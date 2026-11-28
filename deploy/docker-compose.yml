@@ -128,6 +128,13 @@ services:
         MODULE: demo-target
     profiles: [demo]
     restart: unless-stopped
+    # k6 containers reach it as http://demo-target:8090; no port on the host. Admin calls by hand:
+    #   docker compose -f deploy/docker-compose.yml exec demo-target curl -X POST -H "X-Admin-Token: <token>" "localhost:8090/admin/latency?factor=1.2"
+    environment:
+      DEMO_ADMIN_TOKEN: ${DEMO_ADMIN_TOKEN:-}
+      DEMO_LATENCY_FACTOR: ${DEMO_LATENCY_FACTOR:-1.0}
+      DEMO_ERROR_RATE: ${DEMO_ERROR_RATE:-0.0}
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
     healthcheck:
       <<: *java-healthcheck
       test: ["CMD", "curl", "-fsS", "http://localhost:8090/actuator/health"]

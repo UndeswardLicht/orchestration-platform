@@ -4,12 +4,52 @@ spring:
   threads:
     virtual:
       enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
 
 server:
   port: 8090
+  shutdown: graceful
+  tomcat:
+    # Simulated work sleeps on virtual threads; many requests may be open at once (KPI-3 ceiling search)
+    max-connections: 20000
+    accept-count: 1000
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info
+
+springdoc:
+  api-docs:
+    version: openapi_3_0
+  swagger-ui:
+    path: /swagger-ui.html
+
+# Response times (T-04): per endpoint a log-normal distribution (median, sigma) plus a shared slow tail.
+# p95 of a log-normal = median * e^(1.645 * sigma). The experiments use /products (07-evaluation-plan.md).
+demo:
+  # X-Admin-Token for /admin/**; empty switches the admin endpoints off
+  admin-token: ${DEMO_ADMIN_TOKEN:}
+  # Start values; /admin/latency and /admin/errors change them at run time, /admin/reset restores them
+  latency-factor: ${DEMO_LATENCY_FACTOR:1.0}
+  error-rate: ${DEMO_ERROR_RATE:0.0}
+  tail:
+    latency:
+      median-ms: 300
+      sigma: 0.3
+  endpoints:
+    root:
+      base: { median-ms: 15, sigma: 0.3 }
+      tail-probability: 0.01
+    products:
+      base: { median-ms: 40, sigma: 0.35 }
+      tail-probability: 0.02
+    product:
+      base: { median-ms: 30, sigma: 0.35 }
+      tail-probability: 0.02
+    checkout:
+      base: { median-ms: 120, sigma: 0.4 }
+      tail-probability: 0.05
