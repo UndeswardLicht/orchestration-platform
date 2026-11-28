@@ -53,10 +53,18 @@ class RunController {
 
     private static final String DETAILS_EXAMPLE = "{\"run\": " + SUMMARY_EXAMPLE + """
             , "segments": [
-              {"index": 0, "segment": "0:1/2", "workerId": 3, "workerName": "worker-1", "attempt": 1, "status": "RUNNING",
-               "assignedAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:02Z", "finishedAt": null, "exitCode": null},
-              {"index": 1, "segment": "1/2:1", "workerId": 4, "workerName": "worker-2", "attempt": 1, "status": "RUNNING",
-               "assignedAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:03Z", "finishedAt": null, "exitCode": null}]}""";
+              {"index": 0, "segment": "0:1/4", "workerId": 3, "workerName": "worker-1", "attempt": 1, "status": "RUNNING",
+               "assignedAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:02Z", "finishedAt": null, "exitCode": null,
+               "load": {"type": "constant-vus", "vus": 50}, "rpsLimit": 250},
+              {"index": 1, "segment": "1/4:2/4", "workerId": 4, "workerName": "worker-2", "attempt": 1, "status": "RUNNING",
+               "assignedAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:02Z", "finishedAt": null, "exitCode": null,
+               "load": {"type": "constant-vus", "vus": 50}, "rpsLimit": 250},
+              {"index": 2, "segment": "2/4:3/4", "workerId": 5, "workerName": "worker-3", "attempt": 1, "status": "RUNNING",
+               "assignedAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:02Z", "finishedAt": null, "exitCode": null,
+               "load": {"type": "constant-vus", "vus": 50}, "rpsLimit": 250},
+              {"index": 3, "segment": "3/4:1", "workerId": 6, "workerName": "worker-4", "attempt": 1, "status": "RUNNING",
+               "assignedAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:03Z", "finishedAt": null, "exitCode": null,
+               "load": {"type": "constant-vus", "vus": 50}, "rpsLimit": 250}]}""";
 
     private static final String VALIDATION_EXAMPLE = """
             {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",

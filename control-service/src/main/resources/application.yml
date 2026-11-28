@@ -19,6 +19,9 @@ spring:
 server:
   port: 8080
   shutdown: graceful
+  # Behind Caddy: take the scheme, host and client address from X-Forwarded-* (Tomcat trusts them only
+  # from private network addresses), so generated URLs such as Swagger UI's server are https://<domain>
+  forward-headers-strategy: native
   servlet:
     session:
       # Sign-out after this much inactivity (US-23); every request resets the clock

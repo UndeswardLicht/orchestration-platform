@@ -1024,12 +1024,50 @@ export interface components {
              */
             finishedAt?: string | null;
         };
+        /** @description The part of the run's arrival rate that this worker starts */
+        ConstantArrivalRateSegmentLoad: {
+            /**
+             * Format: double
+             * @description Iterations per second of this worker on average: the run's rate / workers
+             * @example 100
+             */
+            rate: number;
+            /**
+             * Format: int32
+             * @example 25
+             */
+            preAllocatedVus: number;
+            /**
+             * Format: int32
+             * @example 50
+             */
+            maxVus: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "constant-arrival-rate";
+        };
+        /** @description The VUs of the run that this worker runs */
+        ConstantVusSegmentLoad: {
+            /**
+             * Format: int32
+             * @description VUs of this worker: the run's VUs / workers, the first workers one more
+             * @example 100
+             */
+            vus: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "constant-vus";
+        };
         /** @description A run with its parameters and segments */
         RunDetails: {
             run: components["schemas"]["RunSummary"];
             segments: components["schemas"]["RunSegment"][];
         };
-        /** @description One k6 execution segment of the run and the worker that runs it */
+        /** @description One k6 execution segment of the run, the worker that runs it and its share of the load */
         RunSegment: {
             /**
              * Format: int32
@@ -1080,7 +1118,18 @@ export interface components {
              * @example 0
              */
             exitCode?: number | null;
+            load: components["schemas"]["SegmentLoad"];
+            /**
+             * Format: int32
+             * @description k6 --rps of this worker: its share of the run's request rate cap (US-22); null for runs from before the cap
+             * @example 250
+             */
+            rpsLimit?: number | null;
         };
+        /** @description What this worker runs of the run's load profile; `type` is the profile's */
+        SegmentLoad: {
+            type: string;
+        } & (components["schemas"]["ConstantVusSegmentLoad"] | components["schemas"]["ConstantArrivalRateSegmentLoad"]);
         CsrfToken: {
             parameterName?: string;
             headerName?: string;
@@ -2503,7 +2552,7 @@ export interface operations {
                      *       "segments": [
                      *         {
                      *           "index": 0,
-                     *           "segment": "0:1/2",
+                     *           "segment": "0:1/4",
                      *           "workerId": 3,
                      *           "workerName": "worker-1",
                      *           "attempt": 1,
@@ -2511,19 +2560,63 @@ export interface operations {
                      *           "assignedAt": "2026-11-30T10:00:00Z",
                      *           "startedAt": "2026-11-30T10:00:02Z",
                      *           "finishedAt": null,
-                     *           "exitCode": null
+                     *           "exitCode": null,
+                     *           "load": {
+                     *             "type": "constant-vus",
+                     *             "vus": 50
+                     *           },
+                     *           "rpsLimit": 250
                      *         },
                      *         {
                      *           "index": 1,
-                     *           "segment": "1/2:1",
+                     *           "segment": "1/4:2/4",
                      *           "workerId": 4,
                      *           "workerName": "worker-2",
                      *           "attempt": 1,
                      *           "status": "RUNNING",
                      *           "assignedAt": "2026-11-30T10:00:00Z",
+                     *           "startedAt": "2026-11-30T10:00:02Z",
+                     *           "finishedAt": null,
+                     *           "exitCode": null,
+                     *           "load": {
+                     *             "type": "constant-vus",
+                     *             "vus": 50
+                     *           },
+                     *           "rpsLimit": 250
+                     *         },
+                     *         {
+                     *           "index": 2,
+                     *           "segment": "2/4:3/4",
+                     *           "workerId": 5,
+                     *           "workerName": "worker-3",
+                     *           "attempt": 1,
+                     *           "status": "RUNNING",
+                     *           "assignedAt": "2026-11-30T10:00:00Z",
+                     *           "startedAt": "2026-11-30T10:00:02Z",
+                     *           "finishedAt": null,
+                     *           "exitCode": null,
+                     *           "load": {
+                     *             "type": "constant-vus",
+                     *             "vus": 50
+                     *           },
+                     *           "rpsLimit": 250
+                     *         },
+                     *         {
+                     *           "index": 3,
+                     *           "segment": "3/4:1",
+                     *           "workerId": 6,
+                     *           "workerName": "worker-4",
+                     *           "attempt": 1,
+                     *           "status": "RUNNING",
+                     *           "assignedAt": "2026-11-30T10:00:00Z",
                      *           "startedAt": "2026-11-30T10:00:03Z",
                      *           "finishedAt": null,
-                     *           "exitCode": null
+                     *           "exitCode": null,
+                     *           "load": {
+                     *             "type": "constant-vus",
+                     *             "vus": 50
+                     *           },
+                     *           "rpsLimit": 250
                      *         }
                      *       ]
                      *     }

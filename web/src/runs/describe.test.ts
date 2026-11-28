@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeProfile, formatDuration, sharePerWorker } from './describe.ts'
+import { describeProfile, describeSegmentLoad, formatDuration, formatRate, ratePerWorker, sharePerWorker } from './describe.ts'
 
 describe('formatDuration', () => {
   it('reads like a test length', () => {
@@ -33,5 +33,30 @@ describe('sharePerWorker', () => {
     // US-22: the request rate cap of each worker
     expect(sharePerWorker(1000, 3)).toBe('333–334')
     expect(sharePerWorker(2000, 1)).toBe('2 000')
+  })
+})
+
+describe('ratePerWorker', () => {
+  // US-05: k6 does not round an arrival rate; every segment starts rate / workers per second on average
+  it('is the exact average with at most two decimals', () => {
+    expect(ratePerWorker(400, 4)).toBe('100')
+    expect(ratePerWorker(10, 4)).toBe('2.5')
+    expect(ratePerWorker(1000, 3)).toBe('333.33')
+    expect(ratePerWorker(4000, 1)).toBe('4 000')
+    expect(ratePerWorker(10, 0)).toBe('–')
+    expect(formatRate(2 / 3)).toBe('0.67')
+  })
+})
+
+describe('describeSegmentLoad', () => {
+  it('names what one worker runs', () => {
+    expect(describeSegmentLoad({ type: 'constant-vus', vus: 100 })).toBe('100 VUs')
+    expect(describeSegmentLoad({ type: 'constant-vus', vus: 1 })).toBe('1 VU')
+    expect(describeSegmentLoad({ type: 'constant-arrival-rate', rate: 2.5, preAllocatedVus: 2, maxVus: 3 })).toBe(
+      '2.5 iterations/s (2–3 VUs)',
+    )
+    expect(describeSegmentLoad({ type: 'constant-arrival-rate', rate: 1250, preAllocatedVus: 1, maxVus: 1 })).toBe(
+      '1 250 iterations/s (1 VU)',
+    )
   })
 })

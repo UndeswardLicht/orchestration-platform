@@ -5,14 +5,15 @@ import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/problem.ts'
 import { formatDateTime, formatNumber } from '../format.ts'
 import { isActive, useRun, type RunSegment, type RunSummary } from '../runs/api.ts'
-import { describeProfile, formatDuration, sharePerWorker } from '../runs/describe.ts'
+import { describeProfile, describeSegmentLoad, formatDuration, ratePerWorker, sharePerWorker } from '../runs/describe.ts'
 import { RunStatusBadge, SegmentStatusBadge } from '../runs/StatusBadge.tsx'
 
 /** Mantine's `md` breakpoint: the segment table from here up, cards below (US-25). */
 const WIDE = '(min-width: 62em)'
 
 /**
- * One run (US-03): status, every parameter, and which worker runs which segment. Refreshes every 2 s
+ * One run (US-03): status, every parameter, and which worker runs which segment with its share of the load
+ * (US-05). Refreshes every 2 s
  * while the run is active. Live metrics (US-09) and the verdict (US-13) arrive in later sprints.
  */
 export function RunPage() {
@@ -120,7 +121,7 @@ function Parameter({ label, children }: { label: string; children: ReactNode }) 
 function Parameters({ run }: { run: RunSummary }) {
   const perWorker =
     'rate' in run.profile
-      ? `${sharePerWorker(run.profile.rate, run.workers)} iterations/s each`
+      ? `${ratePerWorker(run.profile.rate, run.workers)} iterations/s each`
       : `${sharePerWorker(run.profile.vus, run.workers)} VUs each`
   return (
     <Paper withBorder p="md">
@@ -161,6 +162,7 @@ function SegmentTable({ segments }: { segments: RunSegment[] }) {
           <Table.Th>#</Table.Th>
           <Table.Th>Segment</Table.Th>
           <Table.Th>Worker</Table.Th>
+          <Table.Th>Load</Table.Th>
           <Table.Th>Status</Table.Th>
           <Table.Th>Started</Table.Th>
           <Table.Th>Ended</Table.Th>
@@ -173,6 +175,14 @@ function SegmentTable({ segments }: { segments: RunSegment[] }) {
             <Table.Td>{segment.index + 1}</Table.Td>
             <Table.Td>{segment.segment}</Table.Td>
             <Table.Td style={{ wordBreak: 'break-all' }}>{segment.workerName}</Table.Td>
+            <Table.Td>
+              {describeSegmentLoad(segment.load)}
+              {segment.rpsLimit != null && (
+                <Text size="xs" c="dimmed">
+                  at most {formatNumber(segment.rpsLimit)} requests/s
+                </Text>
+              )}
+            </Table.Td>
             <Table.Td>
               <SegmentStatusBadge status={segment.status} />
             </Table.Td>
@@ -200,6 +210,10 @@ function SegmentCards({ segments }: { segments: RunSegment[] }) {
             </Group>
             <Text size="sm" style={{ wordBreak: 'break-all' }}>
               Worker {segment.workerName}
+            </Text>
+            <Text size="sm">
+              Load {describeSegmentLoad(segment.load)}
+              {segment.rpsLimit != null && `, at most ${formatNumber(segment.rpsLimit)} requests/s`}
             </Text>
             <Text size="sm">
               Started {time(segment.startedAt)} · ended {time(segment.finishedAt)}
