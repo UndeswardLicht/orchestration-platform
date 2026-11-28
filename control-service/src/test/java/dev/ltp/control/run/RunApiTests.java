@@ -26,6 +26,7 @@ import dev.ltp.control.worker.HeartbeatMonitor;
 import dev.ltp.control.worker.WorkerProperties;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +48,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * US-03: configure and start a run; it goes QUEUED → RUNNING and appears in the run list. US-22: the
  * administrator's limits (max requests/s, max duration) are checked before the start and enforced while it
- * runs. Workers are played through the real worker protocol ({@link FakeWorker}).
+ * runs. US-05: the load is split evenly over the workers. Workers are played through the real worker
+ * protocol ({@link FakeWorker}).
  *
  * <p>Transactional: every test is rolled back (scenario versions cannot be deleted). Before each test all
  * other workers are set OFFLINE inside the transaction, so only the test's own workers are free. The
@@ -177,6 +179,71 @@ class RunApiTests {
 
         mvc.perform(get("/api/v1/runs").session(viewer)).andExpect(status().isOk());
         mvc.perform(get("/api/v1/runs/" + runId).session(viewer)).andExpect(status().isOk());
+    }
+
+    // --- US-05: even load split ---------------------------------------------------------------------
+
+    /** US-05 AC: 4 workers are online and the run requests 400 VUs → each worker receives 100 VUs (±1). */
+    @Test
+    void fourHundredVusOnFourWorkersAreAHundredPerWorker() throws Exception {
+        setLimits(1000, 1800);
+        long scenarioId = scenario();
+        List<FakeWorker> workers = List.of(worker(), worker(), worker(), worker());
+        Map<String, Object> body = body(scenarioId, 4);
+        body.put("profile", Map.of("type", "constant-vus", "vus", 400));
+        long runId = idOf(start(developer, body).andExpect(status().isAccepted()));
+
+        JsonNode segments = details(runId).path("segments");
+        assertThat(segments.valueStream().map(s -> s.path("segment").asString()))
+                .containsExactly("0:1/4", "1/4:2/4", "2/4:3/4", "3/4:1");
+        assertThat(segments.valueStream().map(s -> s.path("load").path("type").asString())).containsOnly("constant-vus");
+        assertThat(segments.valueStream().map(s -> s.path("load").path("vus").asInt())).containsExactly(100, 100, 100, 100);
+        assertThat(segments.valueStream().map(s -> s.path("rpsLimit").asInt())).containsExactly(250, 250, 250, 250);
+        assertThat(segments.valueStream().map(s -> s.path("workerName").asString()))
+                .containsExactlyInAnyOrderElementsOf(workers.stream().map(w -> w.name).toList());
+
+        List<String> assigned = new ArrayList<>();
+        for (FakeWorker worker : workers) {
+            JsonNode assign = worker.takeAssignment();
+            assigned.add(assign.path("segment").asString());
+            // every worker gets the same sequence and the whole run's 400 VUs; k6 runs its segment's part
+            assertThat(assign.path("sequence").asString()).isEqualTo("0,1/4,2/4,3/4,1");
+            assertThat(assign.path("entryScript").asString()).contains("executor: 'constant-vus', vus: 400,");
+        }
+        assertThat(assigned).containsExactlyInAnyOrder("0:1/4", "1/4:2/4", "2/4:3/4", "3/4:1");
+    }
+
+    @Test
+    void vusThatDoNotDivideEvenlyGiveTheFirstWorkersOneMoreLikeK6() throws Exception {
+        long scenarioId = scenario();
+        worker();
+        worker();
+        worker();
+        worker();
+        long runId = idOf(start(developer, body(scenarioId, 4)).andExpect(status().isAccepted()));
+
+        // 10 VUs on 4 workers: k6 2.4.0 runs 3, 3, 2, 2 (SegmentMathTest)
+        assertThat(details(runId).path("segments").valueStream().map(s -> s.path("load").path("vus").asInt()))
+                .containsExactly(3, 3, 2, 2);
+    }
+
+    @Test
+    void anArrivalRateIsSplitExactlyAndItsVusLikeK6() throws Exception {
+        long scenarioId = scenario();
+        worker();
+        worker();
+        worker();
+        worker();
+        Map<String, Object> body = body(scenarioId, 4);
+        body.put("profile", Map.of("type", "constant-arrival-rate", "rate", 10, "preAllocatedVus", 6, "maxVus", 10));
+        long runId = idOf(start(developer, body).andExpect(status().isAccepted()));
+
+        JsonNode segments = details(runId).path("segments");
+        assertThat(segments.valueStream().map(s -> s.path("load").path("type").asString())).containsOnly("constant-arrival-rate");
+        // k6 starts rate / workers iterations per second in each segment on average; VUs as whole numbers
+        assertThat(segments.valueStream().map(s -> s.path("load").path("rate").asDouble())).containsExactly(2.5, 2.5, 2.5, 2.5);
+        assertThat(segments.valueStream().map(s -> s.path("load").path("preAllocatedVus").asInt())).containsExactly(2, 2, 1, 1);
+        assertThat(segments.valueStream().map(s -> s.path("load").path("maxVus").asInt())).containsExactly(3, 3, 2, 2);
     }
 
     // --- What a run stores and sends to the workers ---------------------------------------------------

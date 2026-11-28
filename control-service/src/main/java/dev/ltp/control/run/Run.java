@@ -1,5 +1,6 @@
 package dev.ltp.control.run;
 
+import dev.ltp.common.segment.SegmentMath;
 import dev.ltp.control.auth.User;
 import dev.ltp.control.scenario.ScenarioVersion;
 import jakarta.persistence.Column;
@@ -195,13 +196,19 @@ public class Run {
     /**
      * Requests per second segment {@code idx} may send (k6 {@code --rps}, which applies to each k6 and is
      * not split by the execution segment, ADR-0007): an equal share of {@link #rpsLimit}, the remainder
-     * going to the first segments, so the shares add up to exactly the limit.
+     * going to the first segments like k6's own split of VUs (US-05), so the shares add up to exactly the
+     * limit.
      */
     public OptionalInt rpsShare(int idx) {
         if (rpsLimit == null) {
             return OptionalInt.empty();
         }
-        return OptionalInt.of(rpsLimit / workerCount + (idx < rpsLimit % workerCount ? 1 : 0));
+        return OptionalInt.of(SegmentMath.share(rpsLimit, idx, workerCount));
+    }
+
+    /** What segment {@code idx} runs of the run's load profile (US-05). */
+    public SegmentLoad loadShare(int idx) {
+        return SegmentLoad.of(getProfile(), idx, workerCount);
     }
 
     public RunStatus getStatus() {

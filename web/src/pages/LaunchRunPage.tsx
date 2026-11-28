@@ -20,7 +20,7 @@ import { canChange } from '../auth/roles.ts'
 import { useCurrentUser } from '../auth/session.ts'
 import { formatNumber } from '../format.ts'
 import { useStartRun, type StartRunRequest } from '../runs/api.ts'
-import { formatDuration, sharePerWorker } from '../runs/describe.ts'
+import { formatDuration, ratePerWorker, sharePerWorker } from '../runs/describe.ts'
 import { useScenarios, useScenarioVersions } from '../scenarios/api.ts'
 import { useLimits, type RunLimits } from '../settings/api.ts'
 import { useWorkers } from '../workers/api.ts'
@@ -242,7 +242,7 @@ function LaunchForm() {
       ? isWhole(form.vus) && `Each worker runs ${sharePerWorker(Number(form.vus), workers)} VUs`
       : isWhole(form.rate) &&
         isWhole(form.preAllocatedVus) &&
-        `Each worker starts ${sharePerWorker(Number(form.rate), workers)} iterations/s with ${sharePerWorker(Number(form.preAllocatedVus), workers)} VUs prepared`)
+        `Each worker starts ${ratePerWorker(Number(form.rate), workers)} iterations/s with ${sharePerWorker(Number(form.preAllocatedVus), workers)} VUs prepared`)
   const cap =
     limits.data && isWhole(form.workers) && workers <= limits.data.maxRps
       ? ` k6 caps each worker at ${sharePerWorker(limits.data.maxRps, workers)} requests/s.`

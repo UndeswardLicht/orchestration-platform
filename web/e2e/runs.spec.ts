@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { fakeApi, fakeWorker, SAMPLE_SCENARIO_SCRIPT } from './fakeApi.ts'
 
 // US-03 at every viewport: start a run from the scenario page; it is QUEUED, turns RUNNING without
-// reloading, and appears in the run list
+// reloading, shows each worker's share of the load (US-05), and appears in the run list
 test('starts a run from a scenario and follows it from QUEUED to RUNNING', async ({ page, baseURL }) => {
   await fakeApi(page, baseURL!, {
     signedIn: true,
@@ -23,6 +23,9 @@ test('starts a run from a scenario and follows it from QUEUED to RUNNING', async
   await expect(page.getByText('QUEUED', { exact: true })).toBeVisible()
   // The page asks every 2 s while the run is active
   await expect(page.getByText('RUNNING', { exact: true }).first()).toBeVisible({ timeout: 10_000 })
+  // US-05: each of the 2 segments runs half of the 400 VUs and half of the 1 000 requests/s cap
+  const segments = page.getByLabel('Segments')
+  await expect(segments).toContainText(/200 VUs.*at most 500 requests\/s.*200 VUs.*at most 500 requests\/s/)
 
   await page.getByRole('link', { name: '← All runs' }).click()
   await expect(page.getByRole('link', { name: 'Run #100' })).toBeVisible()

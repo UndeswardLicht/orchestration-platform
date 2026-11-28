@@ -24,7 +24,40 @@ describe('RunPage', () => {
     const [first, second] = within(segments).getAllByRole('listitem')
     expect(within(first!).getByText('Segment 1 (0:1/2)')).toBeInTheDocument()
     expect(within(first!).getByText('Worker worker-1')).toBeInTheDocument()
+    // US-05: each worker's share of the load and of the request cap
+    expect(within(first!).getByText('Load 100 VUs, at most 500 requests/s')).toBeInTheDocument()
     expect(within(second!).getByText('Segment 2 (1/2:1)')).toBeInTheDocument()
+  })
+
+  // US-05: k6 gives the first workers the remainder; an arrival rate is not rounded
+  it('shows the exact share of every segment', async () => {
+    const segment = RUN_DETAILS.segments[0]!
+    const details: RunDetails = {
+      run: { ...RUN, profile: { type: 'constant-arrival-rate', rate: 10, preAllocatedVus: 6, maxVus: 10 }, workers: 4 },
+      segments: [
+        {
+          ...segment,
+          index: 0,
+          segment: '0:1/4',
+          load: { type: 'constant-arrival-rate', rate: 2.5, preAllocatedVus: 2, maxVus: 3 },
+          rpsLimit: 250,
+        },
+        {
+          ...segment,
+          index: 3,
+          segment: '3/4:1',
+          load: { type: 'constant-arrival-rate', rate: 2.5, preAllocatedVus: 1, maxVus: 2 },
+          rpsLimit: null,
+        },
+      ],
+    }
+    signedInAs(DEVELOPER, { 'GET /api/v1/runs/481': () => json(200, details) })
+    renderRoute('/runs/481')
+
+    expect(await screen.findByText('4 (2.5 iterations/s each)')).toBeInTheDocument()
+    const [first, last] = within(screen.getByRole('list', { name: 'Segments' })).getAllByRole('listitem')
+    expect(within(first!).getByText('Load 2.5 iterations/s (2–3 VUs), at most 250 requests/s')).toBeInTheDocument()
+    expect(within(last!).getByText('Load 2.5 iterations/s (1–2 VUs)')).toBeInTheDocument()
   })
 
   // US-03 acceptance criterion as the user sees it: QUEUED changes to RUNNING without reloading

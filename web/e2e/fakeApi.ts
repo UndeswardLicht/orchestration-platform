@@ -169,6 +169,18 @@ export async function fakeApi(
     startedAt: run.startedAt,
     finishedAt: run.status === 'COMPLETED' || run.status === 'FAILED' ? CREATED_AT : null,
   })
+  // US-05: k6's split, as the Control Service computes it (SegmentMath, SegmentLoad)
+  const share = (total: number, index: number, workers: number) =>
+    Math.floor(total / workers) + (index < total % workers ? 1 : 0)
+  const segmentLoad = (profile: FakeProfile, index: number, workers: number) =>
+    'rate' in profile
+      ? {
+          type: 'constant-arrival-rate',
+          rate: profile.rate / workers,
+          preAllocatedVus: share(profile.preAllocatedVus, index, workers),
+          maxVus: share(profile.maxVus ?? profile.preAllocatedVus, index, workers),
+        }
+      : { type: 'constant-vus', vus: share(profile.vus, index, workers) }
   const segmentStatus = { QUEUED: 'ASSIGNED', RUNNING: 'RUNNING', COMPLETED: 'FINISHED', FAILED: 'FAILED' } as const
   const runDetails = (run: FakeRun) => ({
     run: runSummary(run),
@@ -183,6 +195,8 @@ export async function fakeApi(
       startedAt: run.startedAt,
       finishedAt: null,
       exitCode: null,
+      load: segmentLoad(run.profile, index, run.workers),
+      rpsLimit: share(1000, index, run.workers),
     })),
   })
 

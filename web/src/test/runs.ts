@@ -36,6 +36,8 @@ export const RUN_DETAILS: RunDetails = {
       startedAt: '2026-11-30T10:00:02Z',
       finishedAt: null,
       exitCode: null,
+      load: { type: 'constant-vus', vus: 100 },
+      rpsLimit: 500,
     },
     {
       index: 1,
@@ -48,6 +50,8 @@ export const RUN_DETAILS: RunDetails = {
       startedAt: '2026-11-30T10:00:03Z',
       finishedAt: null,
       exitCode: null,
+      load: { type: 'constant-vus', vus: 100 },
+      rpsLimit: 500,
     },
   ],
 }

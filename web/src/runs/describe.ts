@@ -1,5 +1,5 @@
 import { formatNumber } from '../format.ts'
-import type { LoadProfile, RunStatus, SegmentStatus } from './api.ts'
+import type { LoadProfile, RunStatus, SegmentLoad, SegmentStatus } from './api.ts'
 
 /** Seconds as people read a test length: "45 s", "2 min", "2 min 30 s", "1 h 5 min". */
 export function formatDuration(seconds: number): string {
@@ -11,19 +11,46 @@ export function formatDuration(seconds: number): string {
   return parts.filter(Boolean).join(' ')
 }
 
+function vus(count: number): string {
+  return `${formatNumber(count)} ${count === 1 ? 'VU' : 'VUs'}`
+}
+
+function vuRange(low: number, high: number): string {
+  return low === high ? vus(low) : `${formatNumber(low)}–${formatNumber(high)} VUs`
+}
+
 /** The load of the whole run: "200 VUs" or "400 iterations/s (100–200 VUs)". */
 export function describeProfile(profile: LoadProfile): string {
   if ('rate' in profile) {
     const max = profile.maxVus ?? profile.preAllocatedVus
-    const vus = max === profile.preAllocatedVus ? `${max} VUs` : `${profile.preAllocatedVus}–${max} VUs`
-    return `${profile.rate} iterations/s (${vus})`
+    return `${formatNumber(profile.rate)} iterations/s (${vuRange(profile.preAllocatedVus, max)})`
   }
-  return `${profile.vus} ${profile.vus === 1 ? 'VU' : 'VUs'}`
+  return vus(profile.vus)
+}
+
+/** What one worker runs (US-05): "100 VUs" or "2.5 iterations/s (2–3 VUs)". */
+export function describeSegmentLoad(load: SegmentLoad): string {
+  if ('rate' in load) return `${formatRate(load.rate)} iterations/s (${vuRange(load.preAllocatedVus, load.maxVus)})`
+  return vus(load.vus)
+}
+
+/** An iteration rate with at most two decimals: "100", "2.5", "333.33". */
+export function formatRate(rate: number): string {
+  return formatNumber(Math.round(rate * 100) / 100)
 }
 
 /**
- * What each of `workers` gets when k6 execution segments split `total` (US-05): "100" or "33–34". k6
- * gives every segment the floor or the ceiling of the share.
+ * The arrival rate of each of `workers` (US-05). k6 does not round it: every segment starts `rate / workers`
+ * iterations per second on average, so 10/s on 4 workers is 2.5/s each.
+ */
+export function ratePerWorker(rate: number, workers: number): string {
+  if (workers < 1 || rate < 1) return '–'
+  return formatRate(rate / workers)
+}
+
+/**
+ * What each of `workers` gets when k6 execution segments split a whole number `total` (VUs, or the request
+ * cap) (US-05): "100" or "33–34". k6 gives the first `total % workers` segments the ceiling, the rest the floor.
  */
 export function sharePerWorker(total: number, workers: number): string {
   if (workers < 1 || total < 1) return '–'
