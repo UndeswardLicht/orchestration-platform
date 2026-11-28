@@ -16,6 +16,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.OptionalInt;
 
 /**
  * One load test (US-03): a scenario version against a target with a load profile, split over {@code
@@ -62,6 +63,10 @@ public class Run {
     @Column(name = "worker_count", nullable = false)
     private int workerCount;
 
+    /** {@code settings.max_rps} at the start (US-22); {@code null} only for runs from before the limits. */
+    @Column(name = "rps_limit")
+    private Integer rpsLimit;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     private RunStatus status;
@@ -97,6 +102,7 @@ public class Run {
             LoadProfile profile,
             int durationSec,
             int workerCount,
+            int rpsLimit,
             User startedBy,
             RunSource source,
             Instant now) {
@@ -106,6 +112,10 @@ public class Run {
         setProfile(profile);
         this.durationSec = durationSec;
         this.workerCount = workerCount;
+        if (rpsLimit < workerCount) {
+            throw new IllegalArgumentException("rpsLimit " + rpsLimit + " is below 1 request/s per worker");
+        }
+        this.rpsLimit = rpsLimit;
         this.startedBy = Objects.requireNonNull(startedBy);
         this.source = Objects.requireNonNull(source);
         this.status = RunStatus.QUEUED;
@@ -176,6 +186,22 @@ public class Run {
 
     public int getWorkerCount() {
         return workerCount;
+    }
+
+    public Integer getRpsLimit() {
+        return rpsLimit;
+    }
+
+    /**
+     * Requests per second segment {@code idx} may send (k6 {@code --rps}, which applies to each k6 and is
+     * not split by the execution segment, ADR-0007): an equal share of {@link #rpsLimit}, the remainder
+     * going to the first segments, so the shares add up to exactly the limit.
+     */
+    public OptionalInt rpsShare(int idx) {
+        if (rpsLimit == null) {
+            return OptionalInt.empty();
+        }
+        return OptionalInt.of(rpsLimit / workerCount + (idx < rpsLimit % workerCount ? 1 : 0));
     }
 
     public RunStatus getStatus() {

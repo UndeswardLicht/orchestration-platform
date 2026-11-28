@@ -14,15 +14,25 @@ import org.springframework.validation.annotation.Validated;
  *     host names ignoring case; decision D1 of the Sprint 2 plan. Default {@code demo-target}.
  * @param startTimeout a run whose workers have not all started k6 within this time after it was
  *     created fails
+ * @param stopGrace the worker stops k6 this long after the planned duration if it still runs (US-22):
+ *     covers k6's 30 s graceful stop of the last iterations plus setup and teardown. A stopped run fails.
  * @param finishGrace a RUNNING run fails if its workers have not reported the end this long after
- *     {@code started + duration} (k6 lets iterations finish up to 30 s after the duration)
+ *     {@code started + duration}; the Control Service's backstop behind {@code stopGrace}, so it must be
+ *     longer
  */
 @Validated
 @ConfigurationProperties("ltp.runs")
 public record RunProperties(
-        @NotNull List<String> allowedHosts, @NotNull Duration startTimeout, @NotNull Duration finishGrace) {
+        @NotNull List<String> allowedHosts,
+        @NotNull Duration startTimeout,
+        @NotNull Duration stopGrace,
+        @NotNull Duration finishGrace) {
 
     public RunProperties {
+        if (stopGrace != null && finishGrace != null && finishGrace.compareTo(stopGrace.plusSeconds(10)) < 0) {
+            throw new IllegalArgumentException("ltp.runs.finish-grace (" + finishGrace + ") must be at least 10 s longer than "
+                    + "ltp.runs.stop-grace (" + stopGrace + "), so the worker's own stop is reported first");
+        }
         allowedHosts = allowedHosts == null
                 ? List.of()
                 : allowedHosts.stream()

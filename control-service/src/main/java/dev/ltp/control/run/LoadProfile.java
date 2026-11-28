@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import java.util.OptionalInt;
 
 /**
  * How much load a run generates (US-03), for the whole cluster; k6 execution segments split it across
@@ -41,6 +42,11 @@ public sealed interface LoadProfile permits LoadProfile.ConstantVus, LoadProfile
 
     /** The fewest VUs this profile has, so each worker gets at least one. */
     int minVus();
+
+    /** Iterations per second of the whole run, if the profile fixes them (US-22 compares them with the RPS limit). */
+    default OptionalInt requestedRate() {
+        return OptionalInt.empty();
+    }
 
     @Schema(name = "ConstantVusProfile", description = "A fixed number of virtual users loop the script for the whole duration")
     record ConstantVus(
@@ -91,6 +97,11 @@ public sealed interface LoadProfile permits LoadProfile.ConstantVus, LoadProfile
         @Override
         public int minVus() {
             return preAllocatedVus;
+        }
+
+        @Override
+        public OptionalInt requestedRate() {
+            return OptionalInt.of(rate);
         }
 
         /** {@link #maxVus} with its default. */

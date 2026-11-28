@@ -3,7 +3,7 @@ import { useMediaQuery } from '@mantine/hooks'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/problem.ts'
-import { formatDateTime } from '../format.ts'
+import { formatDateTime, formatNumber } from '../format.ts'
 import { isActive, useRun, type RunSegment, type RunSummary } from '../runs/api.ts'
 import { describeProfile, formatDuration, sharePerWorker } from '../runs/describe.ts'
 import { RunStatusBadge, SegmentStatusBadge } from '../runs/StatusBadge.tsx'
@@ -136,6 +136,11 @@ function Parameters({ run }: { run: RunSummary }) {
           {run.workers} ({perWorker})
         </Parameter>
         <Parameter label="Duration">{formatDuration(run.durationSec)}</Parameter>
+        <Parameter label="Request rate cap">
+          {run.rpsLimit == null
+            ? 'None (started before the limits)'
+            : `${formatNumber(run.rpsLimit)} requests/s (${sharePerWorker(run.rpsLimit, run.workers)} per worker)`}
+        </Parameter>
         <Parameter label="Started by">
           {run.startedBy} ({run.source === 'API' ? 'API token' : 'web app'}) on {formatDateTime(run.createdAt)}
         </Parameter>

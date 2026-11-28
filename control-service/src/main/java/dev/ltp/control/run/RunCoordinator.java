@@ -144,7 +144,8 @@ public class RunCoordinator implements WorkerCommands {
             return;
         }
         Instant now = now();
-        segment.finish(report.exitCode(), now);
+        boolean hasError = report.error() != null && !report.error().isBlank();
+        segment.finish(report.exitCode(), hasError, now);
         List<RunSegment> all = segments.findByRunId(runId);
         if (segment.getStatus() == SegmentStatus.FAILED) {
             failRun(run, all, failureReason(run, segment, report), now);
@@ -246,7 +247,12 @@ public class RunCoordinator implements WorkerCommands {
         log.warn("Run {} FAILED: {}", run.getId(), reason);
     }
 
-    private static Assign assign(Run run, RunSegment segment) {
+    private Assign assign(Run run, RunSegment segment) {
+        List<String> k6Args = new ArrayList<>();
+        run.rpsShare(segment.getIdx()).ifPresent(share -> {
+            k6Args.add("--rps");
+            k6Args.add(Integer.toString(share));
+        });
         return new Assign(
                 run.getId(),
                 segment.getId(),
@@ -254,15 +260,20 @@ public class RunCoordinator implements WorkerCommands {
                 Long.toString(run.getScenarioVersion().getId()),
                 segment.getSegment(),
                 segment.getSequence(),
-                List.of(),
+                k6Args,
                 Map.of("BASE_URL", run.getTargetUrl()),
-                K6Entry.generate(run.getProfile(), run.getDurationSec()));
+                K6Entry.generate(run.getProfile(), run.getDurationSec()),
+                Math.toIntExact(run.getDurationSec() + properties.stopGrace().toSeconds()));
     }
 
     static String failureReason(Run run, RunSegment segment, FinishRequest report) {
         String worker = "'" + segment.getWorker().getName() + "'";
-        if (report.error() != null && !report.error().isBlank()) {
+        boolean hasError = report.error() != null && !report.error().isBlank();
+        if (hasError && report.exitCode() == RunSegment.NOT_STARTED) {
             return "Worker " + worker + " could not run " + describe(segment, run) + ": " + report.error().strip();
+        }
+        if (hasError) {
+            return "k6 on worker " + worker + " (" + describe(segment, run) + "): " + report.error().strip();
         }
         String meaning = K6_EXIT_CODES.get(report.exitCode());
         return "k6 on worker " + worker + " (" + describe(segment, run) + ") ended with exit code " + report.exitCode()

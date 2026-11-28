@@ -9,6 +9,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.Objects;
 
 /**
  * One platform setting edited by an admin (US-22), for example {@code max_rps}. Values are stored as
@@ -33,6 +34,13 @@ public class Setting {
     private User updatedBy;
 
     protected Setting() {}
+
+    /** An admin sets a new value. */
+    void change(String value, User by, Instant now) {
+        this.value = Objects.requireNonNull(value);
+        this.updatedBy = Objects.requireNonNull(by);
+        this.updatedAt = Objects.requireNonNull(now);
+    }
 
     public String getKey() {
         return key;

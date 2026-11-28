@@ -1,4 +1,5 @@
 import type { RunDetails, RunSummary } from '../runs/api.ts'
+import type { RunLimits } from '../settings/api.ts'
 import type { WorkerSummary } from '../workers/api.ts'
 
 export const RUN: RunSummary = {
@@ -11,6 +12,7 @@ export const RUN: RunSummary = {
   profile: { type: 'constant-vus', vus: 200 },
   durationSec: 120,
   workers: 2,
+  rpsLimit: 1000,
   status: 'RUNNING',
   failureReason: null,
   startedBy: 'dana',
@@ -48,6 +50,14 @@ export const RUN_DETAILS: RunDetails = {
       exitCode: null,
     },
   ],
+}
+
+/** The defaults of the Control Service (NFR-06), changed once by the admin. */
+export const LIMITS: RunLimits = {
+  maxRps: 1000,
+  maxDurationSec: 1800,
+  updatedAt: '2026-11-29T09:15:00Z',
+  updatedBy: 'admin',
 }
 
 export function onlineWorker(id: number, status: WorkerSummary['status'] = 'ONLINE'): WorkerSummary {

@@ -92,11 +92,12 @@ public class RunSegment {
     }
 
     /**
-     * k6 ended with {@code exitCode}: FINISHED for a normal exit, else FAILED. A segment whose k6 ran but
-     * ended before its start was reported counts as started at its end.
+     * k6 ended with {@code exitCode}: FINISHED for a normal exit, else FAILED; a segment the worker reports
+     * with an error (for example k6 stopped for running too long, US-22) always FAILED. A segment whose k6
+     * ran but ended before its start was reported counts as started at its end.
      */
-    void finish(int exitCode, Instant now) {
-        SegmentStatus next = isNormalExit(exitCode) ? SegmentStatus.FINISHED : SegmentStatus.FAILED;
+    void finish(int exitCode, boolean withError, Instant now) {
+        SegmentStatus next = isNormalExit(exitCode) && !withError ? SegmentStatus.FINISHED : SegmentStatus.FAILED;
         RunTransitions.check(status, next);
         if (startedAt == null && exitCode != NOT_STARTED) {
             startedAt = now;

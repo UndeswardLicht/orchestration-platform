@@ -5,7 +5,9 @@ import type { Page } from '@playwright/test'
  * with no backend, so every `/api` call is answered here in the browser. Sign-in, `me`, sign-out,
  * scenarios and their versions behave like the real endpoints, and the worker list comes from the
  * options. Started runs are kept: a run is QUEUED when started and RUNNING from its second read on, as
- * if every worker had started k6 by then (US-03). Any other call gets 404, so a missing fake shows up.
+ * if every worker had started k6 by then (US-03). The run limits (US-22) start at the defaults and can be
+ * changed; a start over them is refused like the real one. Any other call gets 404, so a missing fake
+ * shows up.
  */
 export const ADMIN = { id: 1, login: 'admin', role: 'ADMIN' }
 
@@ -113,6 +115,7 @@ export async function fakeApi(
     startedAt: run.status === 'QUEUED' ? null : CREATED_AT,
     reads: 0,
   }))
+  let limits = { maxRps: 1000, maxDurationSec: 1800, updatedAt: CREATED_AT, updatedBy: null as string | null }
   await page.context().addCookies([{ name: 'XSRF-TOKEN', value: 'e2e-csrf-token', url: baseURL }])
 
   const problem = (status: number, detail: string) => ({
@@ -157,6 +160,7 @@ export async function fakeApi(
     profile: run.profile,
     durationSec: run.durationSec,
     workers: run.workers,
+    rpsLimit: 1000,
     status: run.status,
     failureReason: run.failureReason ?? null,
     startedBy: ADMIN.login,
@@ -252,6 +256,18 @@ export async function fakeApi(
         }
         const scenario = saved.find((candidate) => candidate.id === body.scenarioId)
         if (!scenario) return route.fulfill(problem(404, `No scenario with id ${body.scenarioId}`))
+        if (body.durationSec > limits.maxDurationSec) {
+          return route.fulfill({
+            status: 400,
+            contentType: 'application/problem+json',
+            body: JSON.stringify({
+              status: 400,
+              detail: 'The run is longer than the limit per run set by an administrator.',
+              errors: [{ field: 'durationSec', message: `must be at most ${limits.maxDurationSec} s` }],
+              limit: { name: 'max_duration_sec', value: limits.maxDurationSec, requested: body.durationSec },
+            }),
+          })
+        }
         const run: FakeRun = {
           ...body,
           status: 'QUEUED',
@@ -279,6 +295,13 @@ export async function fakeApi(
       case 'POST /api/v1/auth/logout':
         user = null
         return route.fulfill({ status: 204 })
+      case 'GET /api/v1/settings/limits':
+        return route.fulfill({ json: limits })
+      case 'PUT /api/v1/settings/limits': {
+        const body = request.postDataJSON() as { maxRps: number; maxDurationSec: number }
+        limits = { ...body, updatedAt: new Date().toISOString(), updatedBy: ADMIN.login }
+        return route.fulfill({ json: limits })
+      }
       case 'GET /api/v1/workers':
         return route.fulfill({ json: typeof workers === 'function' ? workers() : workers })
       case 'GET /api/v1/scenarios':

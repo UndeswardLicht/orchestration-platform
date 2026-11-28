@@ -2,6 +2,7 @@ package dev.ltp.worker.runner;
 
 import dev.ltp.common.protocol.WorkerProtocol.Assign;
 import java.time.Duration;
+import java.util.OptionalInt;
 
 /** Starts, waits for, stops and removes the k6 container of one segment ({@link K6ContainerRunner}). */
 public interface SegmentRunner {
@@ -11,8 +12,8 @@ public interface SegmentRunner {
 
     K6Segment start(Assign assign, String script);
 
-    /** Waits for k6 to exit and returns its exit code. */
-    int awaitExit(K6Segment segment, Duration timeout) throws InterruptedException;
+    /** Waits up to {@code timeout} for k6 to exit: its exit code, or empty if it still runs. */
+    OptionalInt awaitExit(K6Segment segment, Duration timeout) throws InterruptedException;
 
     /** Stops k6: SIGTERM, then SIGKILL after {@code grace}. */
     void stop(K6Segment segment, Duration grace);

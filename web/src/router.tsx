@@ -9,6 +9,7 @@ import { RunPage } from './pages/RunPage.tsx'
 import { RunsPage } from './pages/RunsPage.tsx'
 import { ScenarioPage } from './pages/ScenarioPage.tsx'
 import { ScenariosPage } from './pages/ScenariosPage.tsx'
+import { SettingsPage } from './pages/SettingsPage.tsx'
 import { WorkersPage } from './pages/WorkersPage.tsx'
 
 export const routes: RouteObject[] = [
@@ -30,6 +31,7 @@ export const routes: RouteObject[] = [
       { path: 'runs/new', element: <LaunchRunPage /> },
       { path: 'runs/:id', element: <RunPage /> },
       { path: 'workers', element: <WorkersPage /> },
+      { path: 'settings', element: <SettingsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

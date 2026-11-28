@@ -1,6 +1,10 @@
 package dev.ltp.control.run;
 
 import dev.ltp.common.segment.SegmentMath;
+import dev.ltp.control.admin.Audit;
+import dev.ltp.control.admin.LimitsService;
+import dev.ltp.control.admin.RunLimits;
+import dev.ltp.control.admin.SettingKeys;
 import dev.ltp.control.auth.User;
 import dev.ltp.control.auth.UserRepository;
 import dev.ltp.control.config.ApiException;
@@ -11,7 +15,10 @@ import dev.ltp.control.worker.Worker;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,9 +30,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Configures and starts runs (US-03) and reads them back. Starting checks everything before anything is
- * saved: scenario version, target URL and allowed host (decision D1), load profile, and enough free
- * workers (decision D2: too few is a 409, never a queue). Then it saves the run as QUEUED with one
- * segment per worker; {@link RunCoordinator} takes it from there.
+ * saved: scenario version, target URL and allowed host (decision D1), load profile, the administrator's
+ * limits (US-22), and enough free workers (decision D2: too few is a 409, never a queue). Then it saves
+ * the run as QUEUED with one segment per worker; {@link RunCoordinator} takes it from there.
+ *
+ * <p>Accepted starts and starts refused by the host allow-list or a limit go to the {@link Audit} log
+ * (NFR-06); plain input mistakes and too few free workers do not.
  */
 @Service
 public class RunService {
@@ -45,6 +55,8 @@ public class RunService {
     private final ScenarioVersionRepository versions;
     private final UserRepository users;
     private final RunProperties properties;
+    private final LimitsService limits;
+    private final Audit audit;
     private final Clock clock;
 
     RunService(
@@ -55,6 +67,8 @@ public class RunService {
             ScenarioVersionRepository versions,
             UserRepository users,
             RunProperties properties,
+            LimitsService limits,
+            Audit audit,
             Clock clock) {
         this.runs = runs;
         this.segments = segments;
@@ -63,21 +77,27 @@ public class RunService {
         this.versions = versions;
         this.users = users;
         this.properties = properties;
+        this.limits = limits;
+        this.audit = audit;
         this.clock = clock;
     }
 
     @Transactional
     public RunStarted start(StartRun request, long userId, RunSource source) {
+        User user = users.findById(userId)
+                .orElseThrow(() -> ApiException.unauthorized("Your account no longer exists. Sign in again."));
         ScenarioVersion version = version(request.scenarioId(), request.scenarioVersion());
         TargetUrl target = TargetUrl.parse(request.targetUrl());
         if (!properties.isAllowed(target.host())) {
+            refused(user, "host_not_allowed", Map.of("host", target.host()));
             throw ApiException.badRequest(
                     TargetUrl.FIELD,
                     "host '" + target.host() + "' may not be load-tested. Allowed for now: "
                             + allowedHostsText() + ". An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS).");
         }
         checkProfile(request.profile(), request.workers());
-        // US-22 checks the administrator's limits (max RPS, max duration) here, before anything is saved
+        RunLimits limit = limits.current();
+        checkLimits(request, limit, user);
 
         List<Worker> workers = freeWorkers.lock(request.workers());
         if (workers.size() < request.workers()) {
@@ -87,10 +107,9 @@ public class RunService {
                     + " free (ONLINE and not running another test). Start more workers or ask for fewer.");
         }
 
-        User user = users.findById(userId)
-                .orElseThrow(() -> ApiException.unauthorized("Your account no longer exists. Sign in again."));
         Instant now = now();
-        Run run = new Run(version, target, request.profile(), request.durationSec(), request.workers(), user, source, now);
+        Run run = new Run(
+                version, target, request.profile(), request.durationSec(), request.workers(), limit.maxRps(), user, source, now);
         try {
             runs.save(run);
             String sequence = SegmentMath.sequence(workers.size());
@@ -112,6 +131,18 @@ public class RunService {
                 target.url(),
                 request.durationSec(),
                 workers.stream().map(Worker::getName).collect(Collectors.joining(", ")));
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("run", run.getId());
+        details.put("scenario", version.getScenario().getId());
+        details.put("version", version.getVersion());
+        details.put("host", target.host());
+        details.put("profile", request.profile().typeName());
+        request.profile().requestedRate().ifPresent(rate -> details.put("rate", rate));
+        details.put("durationSec", request.durationSec());
+        details.put("workers", request.workers());
+        details.put("rpsLimit", limit.maxRps());
+        details.put("source", source);
+        audit.record("run.started", user.getLogin(), details);
         return new RunStarted(run.getId(), run.getStatus());
     }
 
@@ -162,6 +193,76 @@ public class RunService {
                 }
             }
         }
+    }
+
+    /**
+     * The administrator's limits (US-22, NFR-06). A constant-VU profile has no request rate known before
+     * the start; k6's {@code --rps} caps it at run time. An arrival-rate profile starts at least one
+     * request per iteration, so its rate is compared with the RPS limit.
+     */
+    private void checkLimits(StartRun request, RunLimits limit, User user) {
+        if (request.durationSec() > limit.maxDurationSec()) {
+            refused(user, SettingKeys.MAX_DURATION_SEC, Map.of("requested", request.durationSec(), "limit", limit.maxDurationSec()));
+            throw ApiException.limitExceeded(
+                    "durationSec",
+                    "must be at most " + limit.maxDurationSec() + " s (" + human(limit.maxDurationSec())
+                            + "), the longest run an administrator allows",
+                    "The run is longer than the limit of " + human(limit.maxDurationSec())
+                            + " per run set by an administrator.",
+                    SettingKeys.MAX_DURATION_SEC,
+                    limit.maxDurationSec(),
+                    request.durationSec());
+        }
+        int rate = request.profile().requestedRate().orElse(0);
+        if (rate > limit.maxRps()) {
+            refused(user, SettingKeys.MAX_RPS, Map.of("requested", rate, "limit", limit.maxRps()));
+            throw ApiException.limitExceeded(
+                    "profile.rate",
+                    "must be at most " + limit.maxRps() + " iterations/s: every iteration sends at least one request, "
+                            + "and an administrator allows at most " + limit.maxRps() + " requests/s per run",
+                    "The run asks for " + rate + " requests/s, more than the limit of " + limit.maxRps()
+                            + " requests/s per run set by an administrator.",
+                    SettingKeys.MAX_RPS,
+                    limit.maxRps(),
+                    rate);
+        }
+        if (request.workers() > limit.maxRps()) {
+            refused(user, SettingKeys.MAX_RPS, Map.of("workers", request.workers(), "limit", limit.maxRps()));
+            throw ApiException.limitExceeded(
+                    "workers",
+                    "must be at most " + limit.maxRps() + ", so each worker gets at least 1 request/s of the limit of "
+                            + limit.maxRps() + " requests/s per run",
+                    "The limit of " + limit.maxRps() + " requests/s per run cannot be split over " + request.workers()
+                            + " workers.",
+                    SettingKeys.MAX_RPS,
+                    limit.maxRps(),
+                    request.workers());
+        }
+    }
+
+    private void refused(User user, String reason, Map<String, ?> facts) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("reason", reason);
+        details.putAll(new TreeMap<>(facts));
+        audit.record("run.refused", user.getLogin(), details);
+    }
+
+    /** "30 min", "1 h 5 min", "45 s": how the limits read in messages. */
+    static String human(int seconds) {
+        int h = seconds / 3600;
+        int m = seconds % 3600 / 60;
+        int s = seconds % 60;
+        StringBuilder text = new StringBuilder();
+        if (h > 0) {
+            text.append(h).append(" h");
+        }
+        if (m > 0) {
+            text.append(text.isEmpty() ? "" : " ").append(m).append(" min");
+        }
+        if (s > 0 || text.isEmpty()) {
+            text.append(text.isEmpty() ? "" : " ").append(s).append(" s");
+        }
+        return text.toString();
     }
 
     private static String atLeastOnePerWorker(int workers) {

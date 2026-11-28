@@ -163,6 +163,12 @@ const PAGES: PageCase[] = [
     ready: (page) => page.getByText('The run failed'),
   },
   {
+    title: '/settings',
+    path: '/settings',
+    signedIn: true,
+    ready: (page) => page.getByRole('textbox', { name: /^Max requests per second/ }),
+  },
+  {
     title: '/workers (empty)',
     path: '/workers',
     signedIn: true,

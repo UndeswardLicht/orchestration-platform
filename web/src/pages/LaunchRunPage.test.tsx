@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { CSRF_TOKEN, DEVELOPER, json, problem, signedInAs, VIEWER, type FakeRoutes } from '../test/fakeApi.ts'
 import { renderRoute } from '../test/render.tsx'
-import { onlineWorker, RUN_DETAILS } from '../test/runs.ts'
+import { LIMITS, onlineWorker, RUN_DETAILS } from '../test/runs.ts'
 import { CHECKOUT } from '../test/scenarios.ts'
 
 const VERSIONS = [
@@ -16,6 +16,7 @@ function launchApi(routes: FakeRoutes = {}, workers = [onlineWorker(3), onlineWo
     'GET /api/v1/scenarios': () => json(200, [{ ...CHECKOUT, latestVersion: 2 }]),
     'GET /api/v1/scenarios/12/versions': () => json(200, VERSIONS),
     'GET /api/v1/workers': () => json(200, workers),
+    'GET /api/v1/settings/limits': () => json(200, LIMITS),
     'POST /api/v1/runs': () => json(202, { runId: 481, status: 'QUEUED' }),
     'GET /api/v1/runs/481': () =>
       json(200, { ...RUN_DETAILS, run: { ...RUN_DETAILS.run, status: 'QUEUED', startedAt: null } }),
@@ -43,7 +44,7 @@ describe('LaunchRunPage', () => {
     expect(await screen.findByText('2 free now')).toBeInTheDocument()
     await setNumber(/^Workers/, '2')
     await setNumber(/^Virtual users/, '200')
-    expect(screen.getByText('Each worker runs 100 VUs for 1 min.')).toBeInTheDocument()
+    expect(screen.getByText('Each worker runs 100 VUs for 1 min. k6 caps each worker at 500 requests/s.')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Start run' }))
 
@@ -73,7 +74,11 @@ describe('LaunchRunPage', () => {
     await setNumber(/^Iterations per second/, '400')
     await setNumber(/^Prepared VUs/, '20')
     await setNumber(/^Duration/, '90')
-    expect(screen.getByText('Each worker starts 400 iterations/s with 20 VUs prepared for 1 min 30 s.')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Each worker starts 400 iterations/s with 20 VUs prepared for 1 min 30 s. k6 caps each worker at 1 000 requests/s.',
+      ),
+    ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Start run' }))
 
     await screen.findByRole('heading', { name: 'Run #481' })
@@ -102,6 +107,71 @@ describe('LaunchRunPage', () => {
     expect(screen.getByText('At least 3, one per worker.')).toBeInTheDocument()
     expect(screen.getByText(/Start with http:\/\/ or https:\/\//)).toBeInTheDocument()
     expect(api.callsTo('POST /api/v1/runs')).toHaveLength(0)
+  })
+
+  // US-22: the limits are shown before the start, and the form refuses what the server would refuse
+  it('shows the limits per run and the request rate cap of each worker', async () => {
+    launchApi({}, [onlineWorker(3), onlineWorker(4), onlineWorker(5)])
+    renderRoute('/runs/new?scenario=12')
+
+    expect(
+      await screen.findByText('Limits per run, set by an administrator: at most 1 000 requests/s and 30 min.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('1 min · at most 30 min')).toBeInTheDocument()
+    await setNumber(/^Workers/, '3')
+    await setNumber(/^Virtual users/, '30')
+
+    expect(screen.getByText('Each worker runs 10 VUs for 1 min. k6 caps each worker at 333–334 requests/s.')).toBeInTheDocument()
+  })
+
+  it('refuses a rate or a duration over the limits before sending', async () => {
+    const api = launchApi()
+    renderRoute('/runs/new?scenario=12')
+    const user = userEvent.setup()
+    await screen.findByText(/Limits per run/)
+
+    await user.click(screen.getByText('Arrival rate'))
+    await setNumber(/^Iterations per second/, '2000')
+    await setNumber(/^Duration/, '1801')
+    await user.click(screen.getByRole('button', { name: 'Start run' }))
+
+    expect(
+      screen.getByText(
+        'At most 1 000: every iteration sends at least one request, and the limit is 1 000 requests/s per run.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('At most 1 800 s (30 min), the limit per run.')).toBeInTheDocument()
+    expect(api.callsTo('POST /api/v1/runs')).toHaveLength(0)
+  })
+
+  it('shows the limit the server named at the field', async () => {
+    // The limits could not be loaded, so only the Control Service checks them
+    launchApi({
+      'GET /api/v1/settings/limits': () => problem(500, 'Unavailable'),
+      'POST /api/v1/runs': () =>
+        json(400, {
+          status: 400,
+          detail: 'The run asks for 2000 requests/s, more than the limit of 1000 requests/s per run set by an administrator.',
+          errors: [
+            {
+              field: 'profile.rate',
+              message:
+                'must be at most 1000 iterations/s: every iteration sends at least one request, and an administrator allows at most 1000 requests/s per run',
+            },
+          ],
+          limit: { name: 'max_rps', value: 1000, requested: 2000 },
+        }),
+    })
+    renderRoute('/runs/new?scenario=12')
+    const user = userEvent.setup()
+    await screen.findByDisplayValue('Checkout API')
+
+    await user.click(screen.getByText('Arrival rate'))
+    await setNumber(/^Iterations per second/, '2000')
+    await user.click(screen.getByRole('button', { name: 'Start run' }))
+
+    expect(await screen.findByText(/^Must be at most 1000 iterations\/s/)).toBeInTheDocument()
+    expect(screen.queryByText(/Limits per run/)).not.toBeInTheDocument()
   })
 
   it('shows why the server refused the target next to the field', async () => {

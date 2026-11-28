@@ -4,6 +4,30 @@
  */
 
 export interface paths {
+    "/api/v1/settings/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the run limits
+         * @description Maximum request rate and duration of one run. Every signed-in role may read them.
+         */
+        get: operations["getRunLimits"];
+        /**
+         * Change the run limits
+         * @description Applies to runs started afterwards; running runs keep the limits they started with. Every change is written to the audit log. Admins only.
+         */
+        put: operations["updateRunLimits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/v1/workers/{id}/heartbeat": {
         parameters: {
             query?: never;
@@ -171,7 +195,7 @@ export interface paths {
         put?: never;
         /**
          * Start a run
-         * @description Checks the scenario version, the target, the load profile and that enough workers are free, then saves the run as QUEUED with one execution segment per worker. Each worker gets its segment with its next heartbeat (every 2 s); the run is RUNNING once every worker has started k6, and COMPLETED once all have finished. If not every worker starts within 30 s, the run FAILED. Needs the DEVELOPER or ADMIN role.
+         * @description Checks the scenario version, the target, the load profile, the administrator's limits (max requests/s and duration, US-22) and that enough workers are free, then saves the run as QUEUED with one execution segment per worker. k6 caps every worker at its share of the RPS limit and is stopped if it still runs 60 s (ltp.runs.stop-grace) after the duration. Each worker gets its segment with its next heartbeat (every 2 s); the run is RUNNING once every worker has started k6, and COMPLETED once all have finished. If not every worker starts within 30 s, the run FAILED. Needs the DEVELOPER or ADMIN role.
          */
         post: operations["start"];
         delete?: never;
@@ -384,6 +408,60 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description New run limits; both are required */
+        UpdateLimitsRequest: {
+            /**
+             * Format: int32
+             * @description Most HTTP requests per second of one run, over all its workers
+             * @example 1000
+             */
+            maxRps: number;
+            /**
+             * Format: int32
+             * @description Longest duration of one run in seconds (10 s to 24 h)
+             * @example 1800
+             */
+            maxDurationSec: number;
+        };
+        /** @description The run limits in force */
+        LimitsResponse: {
+            /**
+             * Format: int32
+             * @description Most HTTP requests per second of one run, over all its workers
+             * @example 1000
+             */
+            maxRps: number;
+            /**
+             * Format: int32
+             * @description Longest duration of one run in seconds
+             * @example 1800
+             */
+            maxDurationSec: number;
+            /**
+             * Format: date-time
+             * @description Last change
+             * @example 2026-11-29T09:15:00Z
+             */
+            updatedAt: string;
+            /**
+             * @description Who changed them last; null = the defaults
+             * @example admin
+             */
+            updatedBy?: string | null;
+        };
+        ProblemDetail: {
+            /** Format: uri */
+            type?: string;
+            title?: string;
+            /** Format: int32 */
+            status?: number;
+            detail?: string;
+            /** Format: uri */
+            instance?: string;
+            properties?: {
+                [key: string]: Record<string, never>;
+            };
+        };
         /** @description The worker's own state */
         HeartbeatRequest: {
             /**
@@ -416,6 +494,8 @@ export interface components {
                 [key: string]: string;
             };
             entryScript?: string;
+            /** Format: int32 */
+            stopAfterSec?: number;
         });
         Cancel: {
             type: "Cancel";
@@ -428,19 +508,6 @@ export interface components {
         };
         HeartbeatResponse: {
             commands?: (components["schemas"]["Assign"] | components["schemas"]["Cancel"])[];
-        };
-        ProblemDetail: {
-            /** Format: uri */
-            type?: string;
-            title?: string;
-            /** Format: int32 */
-            status?: number;
-            detail?: string;
-            /** Format: uri */
-            instance?: string;
-            properties?: {
-                [key: string]: Record<string, never>;
-            };
         };
         /** @description Who the worker is and what it can use */
         RegisterWorkerRequest: {
@@ -712,7 +779,7 @@ export interface components {
             profile: components["schemas"]["LoadProfile"];
             /**
              * Format: int32
-             * @description Seconds of load (the administrator's maximum applies)
+             * @description Seconds of load; at most the administrator's limit (default 30 min)
              * @example 120
              */
             durationSec: number;
@@ -915,6 +982,12 @@ export interface components {
              */
             workers: number;
             /**
+             * Format: int32
+             * @description Most requests per second of the whole run, the administrator's limit when it started (US-22); each worker gets an equal share. Null for runs from before the limits.
+             * @example 1000
+             */
+            rpsLimit?: number | null;
+            /**
              * @example RUNNING
              * @enum {string}
              */
@@ -1010,8 +1083,8 @@ export interface components {
         };
         CsrfToken: {
             parameterName?: string;
-            token?: string;
             headerName?: string;
+            token?: string;
         };
     };
     responses: never;
@@ -1022,6 +1095,114 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getRunLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The limits */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "maxRps": 1000,
+                     *       "maxDurationSec": 1800,
+                     *       "updatedAt": "2026-11-29T09:15:00Z",
+                     *       "updatedBy": "admin"
+                     *     }
+                     */
+                    "*/*": components["schemas"]["LimitsResponse"];
+                };
+            };
+        };
+    };
+    updateRunLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "maxRps": 500,
+                 *       "maxDurationSec": 900
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateLimitsRequest"];
+            };
+        };
+        responses: {
+            /** @description The new limits */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "maxRps": 500,
+                     *       "maxDurationSec": 900,
+                     *       "updatedAt": "2026-11-29T09:15:00Z",
+                     *       "updatedBy": "admin"
+                     *     }
+                     */
+                    "*/*": components["schemas"]["LimitsResponse"];
+                };
+            };
+            /** @description A value is missing or out of range; `errors` names it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Bad Request",
+                     *       "status": 400,
+                     *       "detail": "Validation failed",
+                     *       "instance": "/api/v1/settings/limits",
+                     *       "errors": [
+                     *         {
+                     *           "field": "maxRps",
+                     *           "message": "must be less than or equal to 100000"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not an admin; nothing is changed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Your role does not allow this action.",
+                     *       "instance": "/api/v1/settings/limits"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     heartbeat: {
         parameters: {
             query?: never;
@@ -1796,6 +1977,7 @@ export interface operations {
                      *           },
                      *           "durationSec": 120,
                      *           "workers": 4,
+                     *           "rpsLimit": 1000,
                      *           "status": "RUNNING",
                      *           "failureReason": null,
                      *           "startedBy": "dana",
@@ -1867,27 +2049,12 @@ export interface operations {
                     "*/*": components["schemas"]["RunStarted"];
                 };
             };
-            /** @description A field is missing or wrong, or the target host is not allowed; `errors` names the field */
+            /** @description A field is missing or wrong, the target host is not allowed, or a limit is exceeded; `errors` names the field, and `limit` names the exceeded limit */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Bad Request",
-                     *       "status": 400,
-                     *       "detail": "Validation failed",
-                     *       "instance": "/api/v1/runs",
-                     *       "errors": [
-                     *         {
-                     *           "field": "targetUrl",
-                     *           "message": "host 'example.com' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS)."
-                     *         }
-                     *       ]
-                     *     }
-                     */
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
@@ -2324,6 +2491,7 @@ export interface operations {
                      *         },
                      *         "durationSec": 120,
                      *         "workers": 4,
+                     *         "rpsLimit": 1000,
                      *         "status": "RUNNING",
                      *         "failureReason": null,
                      *         "startedBy": "dana",

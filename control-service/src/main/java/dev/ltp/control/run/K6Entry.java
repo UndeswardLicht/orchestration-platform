@@ -23,6 +23,9 @@ final class K6Entry {
     /** Name of the scenario the entry module defines; also the {@code scenario} tag of every sample. */
     static final String SCENARIO = "ltp";
 
+    /** Seconds k6 lets running iterations finish after the duration. */
+    static final int GRACEFUL_STOP_SEC = 30;
+
     private K6Entry() {}
 
     static String generate(LoadProfile profile, int durationSec) {
@@ -41,7 +44,8 @@ final class K6Entry {
     }
 
     private static String scenario(LoadProfile profile, int durationSec) {
-        String duration = "'" + durationSec + "s'";
+        // gracefulStop is k6's default, pinned because ltp.runs.stop-grace (US-22) is sized after it
+        String duration = "'" + durationSec + "s', gracefulStop: '" + GRACEFUL_STOP_SEC + "s'";
         return switch (profile) {
             case LoadProfile.ConstantVus p ->
                 "{ executor: 'constant-vus', vus: %d, duration: %s }".formatted(p.vus(), duration);

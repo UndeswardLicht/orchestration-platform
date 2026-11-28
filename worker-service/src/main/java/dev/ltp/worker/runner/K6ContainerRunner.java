@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
@@ -183,21 +184,24 @@ public class K6ContainerRunner implements SegmentRunner {
     }
 
     /**
-     * Waits for k6 to exit and returns its exit code. Polls the container state, because a single long
-     * "wait" call can be cut by the socket proxy or HTTP timeouts.
+     * Waits up to {@code timeout} for k6 to exit and returns its exit code, or empty if it still runs.
+     * Polls the container state, because a single long "wait" call can be cut by the socket proxy or HTTP
+     * timeouts.
      */
     @Override
-    public int awaitExit(K6Segment segment, Duration timeout) throws InterruptedException {
+    public OptionalInt awaitExit(K6Segment segment, Duration timeout) throws InterruptedException {
         Instant deadline = Instant.now().plus(timeout);
-        while (Instant.now().isBefore(deadline)) {
+        while (true) {
             InspectContainerResponse.ContainerState state = inspect(segment).getState();
             if (!Boolean.TRUE.equals(state.getRunning())) {
                 Long exitCode = state.getExitCodeLong();
-                return exitCode == null ? -1 : exitCode.intValue();
+                return OptionalInt.of(exitCode == null ? -1 : exitCode.intValue());
+            }
+            if (!Instant.now().isBefore(deadline)) {
+                return OptionalInt.empty();
             }
             TimeUnit.MILLISECONDS.sleep(POLL_INTERVAL.toMillis());
         }
-        throw new IllegalStateException("k6 container " + segment.containerId() + " still running after " + timeout);
     }
 
     /** Stops k6 (SIGTERM, then SIGKILL after {@code grace}); k6 v2 has no pause/stop command (US-04). */
