@@ -5,12 +5,13 @@ import com.github.dockerjava.core.DefaultDockerClientConfig;
 import com.github.dockerjava.core.DockerClientConfig;
 import com.github.dockerjava.core.DockerClientImpl;
 import com.github.dockerjava.httpclient5.ApacheDockerHttpClient;
+import dev.ltp.worker.runner.K6ContainerRunner;
 import java.time.Duration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Docker client for starting k6 containers.
+ * Docker client and the k6 container runner.
  *
  * <p>The host comes from {@code DOCKER_HOST}. In Compose it points at the socket proxy ({@code
  * tcp://socket-proxy:2375}), never at the raw socket (risk R5). Without it, docker-java uses the
@@ -22,6 +23,12 @@ public class DockerConfig {
     @Bean(destroyMethod = "close")
     DockerClient dockerClient() {
         return createClient();
+    }
+
+    /** Starts k6 segments in limited containers (US-03, US-08). */
+    @Bean
+    K6ContainerRunner k6ContainerRunner(DockerClient dockerClient, WorkerProperties properties) {
+        return new K6ContainerRunner(dockerClient, properties);
     }
 
     /** Also used by tests that talk to Docker directly. */

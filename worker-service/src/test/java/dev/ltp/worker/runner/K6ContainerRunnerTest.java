@@ -98,7 +98,7 @@ class K6ContainerRunnerTest {
                 new Assign(
                         1, 1, 1, "v1", "0:1/2", "0,1/2,1", // 400 RPS: a realistic per-worker rate (NFR-06 allows 1 000 for the whole cluster)
                         List.of("--vus", "4", "--duration", "6s", "--rps", "400"),
-                        Map.of("BASE_URL", "http://" + targetName + ":8080"));
+                        Map.of("BASE_URL", "http://" + targetName + ":8080"), null);
 
         Instant runStart = Instant.now();
         K6Segment segment = runner.start(assign, script);
@@ -169,7 +169,7 @@ class K6ContainerRunnerTest {
         Assign assign =
                 new Assign(
                         2, 5, 1, "v1", "0:1", "0,1", List.of("--vus", "1", "--duration", "5m"),
-                        Map.of("BASE_URL", "http://" + targetName + ":8080"));
+                        Map.of("BASE_URL", "http://" + targetName + ":8080"), null);
         K6Segment segment = runner.start(assign, script);
         try {
             await().atMost(Duration.ofSeconds(30)).until(() -> Files.exists(segment.outputFile()) && Files.size(segment.outputFile()) > 0);
@@ -190,7 +190,7 @@ class K6ContainerRunnerTest {
     @Test
     void removesLeftoverContainers() {
         K6ContainerRunner runner = runner();
-        Assign assign = new Assign(3, 9, 1, "v1", "0:1", "0,1", List.of("--vus", "1", "--duration", "5m"), Map.of("BASE_URL", "http://" + targetName + ":8080"));
+        Assign assign = new Assign(3, 9, 1, "v1", "0:1", "0,1", List.of("--vus", "1", "--duration", "5m"), Map.of("BASE_URL", "http://" + targetName + ":8080"), null);
         K6Segment segment = runner.start(assign, "export default function () {}");
 
         assertThat(runner.removeLeftovers()).isGreaterThanOrEqualTo(1);

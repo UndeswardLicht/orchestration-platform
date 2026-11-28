@@ -39,7 +39,7 @@ import org.slf4j.LoggerFactory;
  * ({@code ioVolume}, see ADR-0007). k6 runs as the owner of that directory, so the worker can read
  * and delete everything k6 writes.
  */
-public class K6ContainerRunner {
+public class K6ContainerRunner implements SegmentRunner {
 
     public static final String LABEL_MANAGED = "ltp.managed";
     public static final String LABEL_RUN_ID = "ltp.run-id";
@@ -54,6 +54,12 @@ public class K6ContainerRunner {
      * request, ADR-0007).
      */
     static final String SYSTEM_TAGS = "status,expected_response";
+
+    /** The scenario script; a generated entry module imports it as {@code ./script.js}. */
+    static final String SCRIPT_FILE = "script.js";
+
+    /** The generated entry module that sets the run's load profile (Control's {@code K6Entry}). */
+    static final String ENTRY_FILE = "entry.js";
 
     static final long PIDS_LIMIT = 256;
     static final Duration POLL_INTERVAL = Duration.ofMillis(250);
@@ -97,15 +103,22 @@ public class K6ContainerRunner {
         this.memoryBytes = memoryMb * 1024 * 1024;
     }
 
-    /** Writes the script, then creates and starts the k6 container. */
+    /**
+     * Writes the script (and the generated entry module, if the assignment has one), then creates and
+     * starts the k6 container.
+     */
+    @Override
     public K6Segment start(Assign assign, String script) {
         String relative = "run-%d/seg-%d-a%d".formatted(assign.runId(), assign.segmentId(), assign.attempt());
         Path dir = ioDir.resolve(relative);
         String containerDir = CONTAINER_IO_DIR + "/" + relative;
         try {
             Files.createDirectories(dir);
-            Files.writeString(dir.resolve("script.js"), script);
-            ensureImage();
+            Files.writeString(dir.resolve(SCRIPT_FILE), script);
+            if (assign.entryScript() != null) {
+                Files.writeString(dir.resolve(ENTRY_FILE), assign.entryScript());
+            }
+            prepare();
 
             HostConfig hostConfig =
                     HostConfig.newHostConfig()
@@ -143,7 +156,10 @@ public class K6ContainerRunner {
         }
     }
 
-    /** k6 arguments: CLI flags from Control override the script's options (checked in SPIKE-1). */
+    /**
+     * k6 arguments: CLI flags from Control override the script's options (checked in SPIKE-1). k6 runs the
+     * entry module when there is one, else the script itself.
+     */
     static List<String> command(Assign assign, String containerDir) {
         List<String> cmd = new ArrayList<>();
         cmd.add("run");
@@ -157,7 +173,7 @@ public class K6ContainerRunner {
         cmd.add("--out");
         cmd.add("json=" + containerDir + "/out.json");
         cmd.addAll(assign.k6Args());
-        cmd.add(containerDir + "/script.js");
+        cmd.add(containerDir + "/" + (assign.entryScript() != null ? ENTRY_FILE : SCRIPT_FILE));
         return cmd;
     }
 
@@ -170,6 +186,7 @@ public class K6ContainerRunner {
      * Waits for k6 to exit and returns its exit code. Polls the container state, because a single long
      * "wait" call can be cut by the socket proxy or HTTP timeouts.
      */
+    @Override
     public int awaitExit(K6Segment segment, Duration timeout) throws InterruptedException {
         Instant deadline = Instant.now().plus(timeout);
         while (Instant.now().isBefore(deadline)) {
@@ -184,6 +201,7 @@ public class K6ContainerRunner {
     }
 
     /** Stops k6 (SIGTERM, then SIGKILL after {@code grace}); k6 v2 has no pause/stop command (US-04). */
+    @Override
     public void stop(K6Segment segment, Duration grace) {
         try {
             docker.stopContainerCmd(segment.containerId()).withTimeout((int) grace.toSeconds()).exec();
@@ -193,6 +211,7 @@ public class K6ContainerRunner {
     }
 
     /** Removes the container and the attempt directory. Safe to call more than once. */
+    @Override
     public void remove(K6Segment segment) {
         try {
             docker.removeContainerCmd(segment.containerId()).withForce(true).exec();
@@ -245,7 +264,9 @@ public class K6ContainerRunner {
         }
     }
 
-    private void ensureImage() {
+    /** Pulls the pinned k6 image if Docker does not have it yet, so the first run starts quickly. */
+    @Override
+    public void prepare() {
         try {
             docker.inspectImageCmd(image).exec();
         } catch (NotFoundException e) {

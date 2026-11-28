@@ -5,6 +5,8 @@ import dev.ltp.worker.heartbeat.WorkerAgent;
 import dev.ltp.worker.heartbeat.WorkerAgentRunner;
 import dev.ltp.worker.registration.ControlClient;
 import dev.ltp.worker.registration.HostResources;
+import dev.ltp.worker.runner.SegmentExecutor;
+import dev.ltp.worker.runner.SegmentRunner;
 import java.time.Duration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.context.annotation.Bean;
@@ -14,7 +16,7 @@ import org.springframework.web.client.RestClient;
 
 /**
  * Connection to the Control Service (US-06): HTTP client with short timeouts, the agent that registers
- * and sends heartbeats, and its health. {@code ltp.worker.agent.enabled=false} keeps the agent from
+ * and sends heartbeats, the executor of assigned segments (US-03), and its health. {@code ltp.worker.agent.enabled=false} keeps the agent from
  * starting (tests that only need the context).
  */
 @Configuration(proxyBeanMethods = false)
@@ -38,14 +40,20 @@ class ControlConfig {
     }
 
     @Bean
-    WorkerAgent workerAgent(ControlClient controlClient, WorkerProperties properties) {
+    SegmentExecutor segmentExecutor(ControlClient controlClient, SegmentRunner segmentRunner) {
+        return new SegmentExecutor(controlClient, segmentRunner);
+    }
+
+    @Bean
+    WorkerAgent workerAgent(ControlClient controlClient, WorkerProperties properties, SegmentExecutor segmentExecutor) {
         return new WorkerAgent(
                 controlClient,
                 properties.registrationToken(),
                 properties.name(),
                 properties.version(),
                 HostResources.detect(),
-                properties.heartbeatInterval());
+                properties.heartbeatInterval(),
+                segmentExecutor);
     }
 
     @Bean

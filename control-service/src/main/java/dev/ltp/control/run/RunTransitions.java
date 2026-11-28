@@ -1,0 +1,58 @@
+package dev.ltp.control.run;
+
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The explicit transition tables of runs and segments (US-03). Every status change goes through {@link
+ * #check}; any other change is a bug and throws.
+ *
+ * <pre>
+ * Run:     QUEUED  -> RUNNING | FAILED          Segment: ASSIGNED -> RUNNING | FINISHED | FAILED
+ *          RUNNING -> COMPLETED | FAILED                 RUNNING  -> FINISHED | FAILED
+ * </pre>
+ *
+ * A segment may go from ASSIGNED straight to FINISHED: a very short k6 run can end before the worker's
+ * next heartbeat reports that it started.
+ */
+public final class RunTransitions {
+
+    private static final Map<RunStatus, Set<RunStatus>> RUN = new EnumMap<>(RunStatus.class);
+    private static final Map<SegmentStatus, Set<SegmentStatus>> SEGMENT = new EnumMap<>(SegmentStatus.class);
+
+    static {
+        RUN.put(RunStatus.QUEUED, EnumSet.of(RunStatus.RUNNING, RunStatus.FAILED));
+        RUN.put(RunStatus.RUNNING, EnumSet.of(RunStatus.COMPLETED, RunStatus.FAILED));
+        RUN.put(RunStatus.COMPLETED, EnumSet.noneOf(RunStatus.class));
+        RUN.put(RunStatus.FAILED, EnumSet.noneOf(RunStatus.class));
+
+        SEGMENT.put(SegmentStatus.ASSIGNED, EnumSet.of(SegmentStatus.RUNNING, SegmentStatus.FINISHED, SegmentStatus.FAILED));
+        SEGMENT.put(SegmentStatus.RUNNING, EnumSet.of(SegmentStatus.FINISHED, SegmentStatus.FAILED));
+        SEGMENT.put(SegmentStatus.FINISHED, EnumSet.noneOf(SegmentStatus.class));
+        SEGMENT.put(SegmentStatus.FAILED, EnumSet.noneOf(SegmentStatus.class));
+    }
+
+    private RunTransitions() {}
+
+    public static boolean allowed(RunStatus from, RunStatus to) {
+        return RUN.get(from).contains(to);
+    }
+
+    public static boolean allowed(SegmentStatus from, SegmentStatus to) {
+        return SEGMENT.get(from).contains(to);
+    }
+
+    static void check(RunStatus from, RunStatus to) {
+        if (!allowed(from, to)) {
+            throw new IllegalStateException("A run cannot change from " + from + " to " + to);
+        }
+    }
+
+    static void check(SegmentStatus from, SegmentStatus to) {
+        if (!allowed(from, to)) {
+            throw new IllegalStateException("A segment cannot change from " + from + " to " + to);
+        }
+    }
+}

@@ -1,0 +1,208 @@
+import { Alert, Anchor, Center, Group, Loader, Paper, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core'
+import { useMediaQuery } from '@mantine/hooks'
+import type { ReactNode } from 'react'
+import { Link, useParams } from 'react-router'
+import { ApiError } from '../api/problem.ts'
+import { formatDateTime } from '../format.ts'
+import { isActive, useRun, type RunSegment, type RunSummary } from '../runs/api.ts'
+import { describeProfile, formatDuration, sharePerWorker } from '../runs/describe.ts'
+import { RunStatusBadge, SegmentStatusBadge } from '../runs/StatusBadge.tsx'
+
+/** Mantine's `md` breakpoint: the segment table from here up, cards below (US-25). */
+const WIDE = '(min-width: 62em)'
+
+/**
+ * One run (US-03): status, every parameter, and which worker runs which segment. Refreshes every 2 s
+ * while the run is active. Live metrics (US-09) and the verdict (US-13) arrive in later sprints.
+ */
+export function RunPage() {
+  const id = Number(useParams().id)
+  return Number.isSafeInteger(id) && id > 0 ? <RunView id={id} /> : <NotFound />
+}
+
+function NotFound() {
+  return (
+    <Stack>
+      <Title order={2}>Run not found</Title>
+      <Text>There is no run at this address. It may have a different id.</Text>
+      <BackLink />
+    </Stack>
+  )
+}
+
+function BackLink() {
+  return (
+    <Anchor component={Link} to="/runs" size="sm">
+      ← All runs
+    </Anchor>
+  )
+}
+
+function RunView({ id }: { id: number }) {
+  const query = useRun(id)
+  const wide = useMediaQuery(WIDE, false, { getInitialValueInEffect: false })
+
+  if (query.isPending) {
+    return (
+      <Center py="xl">
+        <Loader aria-label="Loading the run" />
+      </Center>
+    )
+  }
+  if (query.isError) {
+    if (query.error instanceof ApiError && query.error.status === 404) return <NotFound />
+    return (
+      <Stack>
+        <BackLink />
+        <Alert color="red" title="Could not load the run">
+          {query.error.message}
+        </Alert>
+      </Stack>
+    )
+  }
+
+  const { run, segments } = query.data
+  return (
+    <Stack maw={1200}>
+      <BackLink />
+      <Group gap="sm" wrap="wrap">
+        <Title order={2}>Run #{run.id}</Title>
+        <RunStatusBadge status={run.status} />
+      </Group>
+      <StatusLine run={run} />
+
+      {run.status === 'FAILED' && run.failureReason && (
+        <Alert color="red" title="The run failed" role="alert">
+          <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
+            {run.failureReason}
+          </Text>
+        </Alert>
+      )}
+
+      <Parameters run={run} />
+
+      <Title order={3} size="h4">
+        Segments
+      </Title>
+      {wide ? <SegmentTable segments={segments} /> : <SegmentCards segments={segments} />}
+    </Stack>
+  )
+}
+
+function StatusLine({ run }: { run: RunSummary }) {
+  const text: Record<RunSummary['status'], string> = {
+    QUEUED: 'Waiting until every worker has started k6. Updates every 2 s.',
+    RUNNING: `Every worker is generating load since ${run.startedAt ? formatDateTime(run.startedAt) : '–'}. Updates every 2 s.`,
+    COMPLETED: `Finished ${run.finishedAt ? formatDateTime(run.finishedAt) : ''}.`,
+    FAILED: `Stopped ${run.finishedAt ? formatDateTime(run.finishedAt) : ''}.`,
+  }
+  return (
+    <Text size="sm" aria-live={isActive(run.status) ? 'polite' : undefined}>
+      {text[run.status]}
+    </Text>
+  )
+}
+
+function Parameter({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Stack gap={2}>
+      <Text size="xs" c="dimmed" component="dt">
+        {label}
+      </Text>
+      <Text size="sm" component="dd" m={0} style={{ overflowWrap: 'anywhere' }}>
+        {children}
+      </Text>
+    </Stack>
+  )
+}
+
+/** Everything needed to repeat the run exactly (KPI-5). */
+function Parameters({ run }: { run: RunSummary }) {
+  const perWorker =
+    'rate' in run.profile
+      ? `${sharePerWorker(run.profile.rate, run.workers)} iterations/s each`
+      : `${sharePerWorker(run.profile.vus, run.workers)} VUs each`
+  return (
+    <Paper withBorder p="md">
+      <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} component="dl" m={0} spacing="md">
+        <Parameter label="Scenario">
+          <Anchor component={Link} to={`/scenarios/${run.scenarioId}?version=${run.scenarioVersion}`}>
+            {run.scenarioName} v{run.scenarioVersion}
+          </Anchor>
+        </Parameter>
+        <Parameter label="Target">{run.targetUrl}</Parameter>
+        <Parameter label="Load">{describeProfile(run.profile)}</Parameter>
+        <Parameter label="Workers">
+          {run.workers} ({perWorker})
+        </Parameter>
+        <Parameter label="Duration">{formatDuration(run.durationSec)}</Parameter>
+        <Parameter label="Started by">
+          {run.startedBy} ({run.source === 'API' ? 'API token' : 'web app'}) on {formatDateTime(run.createdAt)}
+        </Parameter>
+      </SimpleGrid>
+    </Paper>
+  )
+}
+
+function time(iso: string | null | undefined) {
+  return iso ? <time dateTime={iso}>{formatDateTime(iso)}</time> : '–'
+}
+
+function SegmentTable({ segments }: { segments: RunSegment[] }) {
+  return (
+    <Table striped verticalSpacing="sm" aria-label="Segments">
+      <Table.Thead>
+        <Table.Tr>
+          <Table.Th>#</Table.Th>
+          <Table.Th>Segment</Table.Th>
+          <Table.Th>Worker</Table.Th>
+          <Table.Th>Status</Table.Th>
+          <Table.Th>Started</Table.Th>
+          <Table.Th>Ended</Table.Th>
+          <Table.Th>Exit code</Table.Th>
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {segments.map((segment) => (
+          <Table.Tr key={segment.index}>
+            <Table.Td>{segment.index + 1}</Table.Td>
+            <Table.Td>{segment.segment}</Table.Td>
+            <Table.Td style={{ wordBreak: 'break-all' }}>{segment.workerName}</Table.Td>
+            <Table.Td>
+              <SegmentStatusBadge status={segment.status} />
+            </Table.Td>
+            <Table.Td>{time(segment.startedAt)}</Table.Td>
+            <Table.Td>{time(segment.finishedAt)}</Table.Td>
+            <Table.Td>{segment.exitCode ?? '–'}</Table.Td>
+          </Table.Tr>
+        ))}
+      </Table.Tbody>
+    </Table>
+  )
+}
+
+function SegmentCards({ segments }: { segments: RunSegment[] }) {
+  return (
+    <Stack gap="sm" component="ul" p={0} m={0} style={{ listStyle: 'none' }} aria-label="Segments">
+      {segments.map((segment) => (
+        <Paper key={segment.index} withBorder p="md" component="li">
+          <Stack gap={4}>
+            <Group justify="space-between" wrap="nowrap" gap="xs">
+              <Text fw={600}>
+                Segment {segment.index + 1} ({segment.segment})
+              </Text>
+              <SegmentStatusBadge status={segment.status} />
+            </Group>
+            <Text size="sm" style={{ wordBreak: 'break-all' }}>
+              Worker {segment.workerName}
+            </Text>
+            <Text size="sm">
+              Started {time(segment.startedAt)} · ended {time(segment.finishedAt)}
+              {segment.exitCode !== null && segment.exitCode !== undefined && ` · exit code ${segment.exitCode}`}
+            </Text>
+          </Stack>
+        </Paper>
+      ))}
+    </Stack>
+  )
+}

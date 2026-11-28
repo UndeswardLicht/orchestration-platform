@@ -1,0 +1,252 @@
+package dev.ltp.worker.runner;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.springframework.test.web.client.ExpectedCount.once;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withNoContent;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+
+import dev.ltp.common.protocol.WorkerProtocol.Assign;
+import dev.ltp.common.protocol.WorkerProtocol.Cancel;
+import dev.ltp.common.protocol.WorkerProtocol.WorkerStatus;
+import dev.ltp.worker.heartbeat.SegmentWork.State;
+import dev.ltp.worker.registration.ControlClient;
+import dev.ltp.worker.registration.Registration;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.mock.http.client.MockClientHttpRequest;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
+
+/** US-03 on the worker side: assigned segments run k6 one at a time, and their end is reported. */
+class SegmentExecutorTest {
+
+    static final String CONTROL = "http://control:8080";
+    static final Registration REGISTRATION = new Registration(3, "secret-3");
+    static final String SCRIPT = "export default function () {}\n";
+    static final Assign ASSIGN = new Assign(
+            41, 7, 1, "31", "0:1/2", "0,1/2,1", List.of(), Map.of("BASE_URL", "http://demo-target:8090"), "// entry\n");
+
+    MockRestServiceServer control;
+    FakeRunner runner;
+    SegmentExecutor executor;
+    AtomicInteger stateChanges;
+
+    @BeforeEach
+    void setUp() {
+        RestClient.Builder builder = RestClient.builder().baseUrl(CONTROL);
+        control = MockRestServiceServer.bindTo(builder).build();
+        runner = new FakeRunner();
+        executor = new SegmentExecutor(new ControlClient(builder.build()), runner, Duration.ofSeconds(30));
+        stateChanges = new AtomicInteger();
+        executor.onStateChange(stateChanges::incrementAndGet);
+    }
+
+    @Test
+    void runsTheAssignedSegmentReportsBusyWithTheSegmentAndReportsItsEnd() throws Exception {
+        expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
+        expectFinish("{\"attempt\": 1, \"exitCode\": 0, \"error\": null}").andRespond(withNoContent());
+        assertThat(executor.state()).isEqualTo(State.IDLE);
+
+        executor.handle(List.of(ASSIGN), REGISTRATION);
+
+        await().atMost(Duration.ofSeconds(5)).until(() -> runner.started.size() == 1);
+        assertThat(runner.started.getFirst().assign()).isEqualTo(ASSIGN);
+        assertThat(runner.started.getFirst().script()).isEqualTo(SCRIPT);
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(new State(WorkerStatus.BUSY, 7L)));
+        assertThat(stateChanges.get()).isPositive();
+
+        runner.exit(0);
+
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
+        assertThat(runner.removed).hasSize(1);
+        control.verify();
+    }
+
+    @Test
+    void theRepeatedAssignOfTheRunningSegmentIsIgnored() throws Exception {
+        expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
+        expectFinish("{\"attempt\": 1, \"exitCode\": 0}").andRespond(withNoContent());
+
+        executor.handle(List.of(ASSIGN), REGISTRATION);
+        await().atMost(Duration.ofSeconds(5)).until(() -> runner.started.size() == 1);
+        executor.handle(List.of(ASSIGN), REGISTRATION);
+        executor.handle(List.of(ASSIGN), REGISTRATION);
+        runner.exit(0);
+
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
+        assertThat(runner.started).hasSize(1);
+        control.verify();
+    }
+
+    @Test
+    void anotherSegmentIsRefusedWhileBusy() throws Exception {
+        expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
+        expectFinish("{\"attempt\": 1, \"exitCode\": 0}").andRespond(withNoContent());
+
+        executor.handle(List.of(ASSIGN), REGISTRATION);
+        await().atMost(Duration.ofSeconds(5)).until(() -> runner.started.size() == 1);
+        Assign other = new Assign(42, 8, 1, "31", "0:1", "0,1", List.of(), Map.of(), null);
+        executor.handle(List.of(other), REGISTRATION);
+        assertThat(executor.state().activeSegment()).isEqualTo(7L);
+        runner.exit(0);
+
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
+        assertThat(runner.started).extracting(start -> start.assign().segmentId()).containsExactly(7L);
+        control.verify();
+    }
+
+    @Test
+    void aFailingK6ExitCodeIsReportedAsIs() throws Exception {
+        expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
+        expectFinish("{\"attempt\": 1, \"exitCode\": 107}").andRespond(withNoContent());
+
+        executor.handle(List.of(ASSIGN), REGISTRATION);
+        await().atMost(Duration.ofSeconds(5)).until(() -> runner.started.size() == 1);
+        runner.exit(107);
+
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
+        control.verify();
+    }
+
+    @Test
+    void aScriptThatCannotBeLoadedIsReportedAsNotStartedWithTheReason() {
+        expectScript().andRespond(withStatus(HttpStatus.FORBIDDEN));
+        control.expect(once(), requestTo(CONTROL + "/internal/v1/segments/7/finish"))
+                .andExpect(content().json("{\"attempt\": 1, \"exitCode\": -1}"))
+                .andExpect(request -> assertThat(((MockClientHttpRequest) request).getBodyAsString())
+                        .contains("Cannot load the script of scenario version 31"))
+                .andRespond(withNoContent());
+
+        executor.handle(List.of(ASSIGN), REGISTRATION);
+
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(control::verify);
+        assertThat(runner.started).isEmpty();
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
+    }
+
+    @Test
+    void k6ThatCannotStartIsReportedAsNotStartedWithTheReason() {
+        expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
+        runner.failStart = new IllegalStateException("no such image");
+        control.expect(once(), requestTo(CONTROL + "/internal/v1/segments/7/finish"))
+                .andExpect(content().json("{\"attempt\": 1, \"exitCode\": -1, \"error\": \"Cannot start k6: no such image\"}"))
+                .andRespond(withNoContent());
+
+        executor.handle(List.of(ASSIGN), REGISTRATION);
+
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(control::verify);
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
+    }
+
+    @Test
+    void cancelStopsTheContainerAndReportsNothing() throws Exception {
+        expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
+
+        executor.handle(List.of(ASSIGN), REGISTRATION);
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().activeSegment() != null);
+        executor.handle(List.of(new Cancel(7)), REGISTRATION);
+
+        await().atMost(Duration.ofSeconds(5)).until(() -> runner.stopped.size() == 1);
+        assertThat(executor.state()).isEqualTo(new State(WorkerStatus.BUSY, null));
+        runner.exit(105);
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
+        assertThat(runner.removed).hasSize(1);
+        // No finish call: MockRestServiceServer fails on unexpected requests
+        control.verify();
+    }
+
+    @Test
+    void cancelOfAnotherSegmentChangesNothing() throws Exception {
+        expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
+        expectFinish("{\"attempt\": 1, \"exitCode\": 0}").andRespond(withNoContent());
+
+        executor.handle(List.of(ASSIGN), REGISTRATION);
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().activeSegment() != null);
+        executor.handle(List.of(new Cancel(99)), REGISTRATION);
+        runner.exit(0);
+
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
+        assertThat(runner.stopped).isEmpty();
+        control.verify();
+    }
+
+    private org.springframework.test.web.client.ResponseActions expectScript() {
+        return control.expect(once(), requestTo(CONTROL + "/internal/v1/scenario-versions/31/script"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer secret-3"));
+    }
+
+    private org.springframework.test.web.client.ResponseActions expectFinish(String json) {
+        return control.expect(once(), requestTo(CONTROL + "/internal/v1/segments/7/finish"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer secret-3"))
+                .andExpect(content().json(json));
+    }
+
+    /** Records what the executor asks for; k6 "exits" when the test says so. */
+    static class FakeRunner implements SegmentRunner {
+
+        record Start(Assign assign, String script) {}
+
+        final List<Start> started = new CopyOnWriteArrayList<>();
+        final List<K6Segment> stopped = new CopyOnWriteArrayList<>();
+        final List<K6Segment> removed = new CopyOnWriteArrayList<>();
+        final CountDownLatch exited = new CountDownLatch(1);
+        volatile int exitCode;
+        volatile RuntimeException failStart;
+
+        void exit(int code) {
+            exitCode = code;
+            exited.countDown();
+        }
+
+        @Override
+        public void prepare() {}
+
+        @Override
+        public K6Segment start(Assign assign, String script) {
+            if (failStart != null) {
+                throw failStart;
+            }
+            started.add(new Start(assign, script));
+            return new K6Segment(assign.runId(), assign.segmentId(), assign.attempt(), "container-" + assign.segmentId(),
+                    Path.of("run"), Path.of("run", "out.json"));
+        }
+
+        @Override
+        public int awaitExit(K6Segment segment, Duration timeout) throws InterruptedException {
+            if (!exited.await(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                throw new IllegalStateException("still running");
+            }
+            return exitCode;
+        }
+
+        @Override
+        public void stop(K6Segment segment, Duration grace) {
+            stopped.add(segment);
+        }
+
+        @Override
+        public void remove(K6Segment segment) {
+            removed.add(segment);
+        }
+    }
+}

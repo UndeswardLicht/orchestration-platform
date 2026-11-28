@@ -270,13 +270,20 @@ function ScenarioView({ id }: { id: number }) {
     <Stack maw={1200}>
       <UnsavedChangesGuard when={dirty} />
       <BackLink />
-      <Group gap="sm" wrap="wrap">
-        <Title order={2} style={{ overflowWrap: 'anywhere' }}>
-          {name}
-        </Title>
-        <Badge variant="light">
-          v{latestVersion.version}
-        </Badge>
+      <Group gap="sm" wrap="wrap" justify="space-between">
+        <Group gap="sm" wrap="wrap">
+          <Title order={2} style={{ overflowWrap: 'anywhere' }}>
+            {name}
+          </Title>
+          <Badge variant="light">
+            v{latestVersion.version}
+          </Badge>
+        </Group>
+        {mayEdit && (
+          <Button component={Link} to={`/runs/new?scenario=${id}`} variant="light">
+            Start run
+          </Button>
+        )}
       </Group>
       {description && <Text style={{ whiteSpace: 'pre-wrap' }}>{description}</Text>}
       <Text size="sm" c="dimmed">

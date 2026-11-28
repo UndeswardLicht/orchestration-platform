@@ -4,7 +4,8 @@ import type { Page } from '@playwright/test'
  * Fake Control Service answers for the e2e tests. CI runs these tests against the Vite dev server only,
  * with no backend, so every `/api` call is answered here in the browser. Sign-in, `me`, sign-out,
  * scenarios and their versions behave like the real endpoints, and the worker list comes from the
- * options; any other call gets 404, so a missing fake shows up.
+ * options. Started runs are kept: a run is QUEUED when started and RUNNING from its second read on, as
+ * if every worker had started k6 by then (US-03). Any other call gets 404, so a missing fake shows up.
  */
 export const ADMIN = { id: 1, login: 'admin', role: 'ADMIN' }
 
@@ -38,8 +39,33 @@ export interface FakeWorker {
   registeredAt: string
 }
 
+type FakeProfile =
+  | { type: 'constant-vus'; vus: number }
+  | { type: 'constant-arrival-rate'; rate: number; preAllocatedVus: number; maxVus: number | null }
+
+export interface FakeRunInput {
+  scenarioId: number
+  status: 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED'
+  profile: FakeProfile
+  workers: number
+  durationSec: number
+  targetUrl?: string
+  failureReason?: string
+}
+
+interface FakeRun extends FakeRunInput {
+  id: number
+  scenarioVersion: number
+  targetUrl: string
+  createdAt: string
+  startedAt: string | null
+  reads: number
+}
+
 interface FakeApiOptions {
   signedIn: boolean
+  /** Runs that exist from the start; they refer to `scenarios` by position (1, 2, ...). */
+  runs?: FakeRunInput[]
   /** Scenarios that exist from the start. */
   scenarios?: FakeScenarioInput[]
   /** What GET /api/v1/workers answers; a function is asked on every call (the page refreshes every 2 s). */
@@ -65,12 +91,27 @@ const CREATED_AT = '2026-11-26T09:30:00Z'
 /** Not a real SHA-256; the UI only shows it. */
 const fakeHash = (script: string) => [...script].reduce((hash, c) => (hash * 31 + c.charCodeAt(0)) >>> 0, 7).toString(16).padStart(64, '0')
 
-export async function fakeApi(page: Page, baseURL: string, { signedIn, scenarios = [], workers = [] }: FakeApiOptions) {
+const fraction = (n: number, d: number) => (n === 0 ? '0' : n === d ? '1' : `${n}/${d}`)
+
+export async function fakeApi(
+  page: Page,
+  baseURL: string,
+  { signedIn, scenarios = [], workers = [], runs = [] }: FakeApiOptions,
+) {
   let user: typeof ADMIN | null = signedIn ? ADMIN : null
   const saved: FakeScenario[] = scenarios.map(({ scripts, ...scenario }, index) => ({
     id: index + 1,
     ...scenario,
     versions: scripts.map((script, v) => ({ version: v + 1, script })),
+  }))
+  const storedRuns: FakeRun[] = runs.map((run, index) => ({
+    targetUrl: 'http://demo-target:8090',
+    ...run,
+    id: 100 + index,
+    scenarioVersion: saved.find((scenario) => scenario.id === run.scenarioId)?.versions.length ?? 1,
+    createdAt: CREATED_AT,
+    startedAt: run.status === 'QUEUED' ? null : CREATED_AT,
+    reads: 0,
   }))
   await page.context().addCookies([{ name: 'XSRF-TOKEN', value: 'e2e-csrf-token', url: baseURL }])
 
@@ -104,6 +145,41 @@ export async function fakeApi(page: Page, baseURL: string, { signedIn, scenarios
     createdBy: ADMIN.login,
     createdAt: CREATED_AT,
     latestVersion: version(scenario, latestOf(scenario)),
+  })
+
+  const runSummary = (run: FakeRun) => ({
+    id: run.id,
+    scenarioId: run.scenarioId,
+    scenarioName: saved.find((scenario) => scenario.id === run.scenarioId)?.name ?? 'Unknown',
+    scenarioVersion: run.scenarioVersion,
+    scenarioVersionId: run.scenarioId * 100 + run.scenarioVersion,
+    targetUrl: run.targetUrl,
+    profile: run.profile,
+    durationSec: run.durationSec,
+    workers: run.workers,
+    status: run.status,
+    failureReason: run.failureReason ?? null,
+    startedBy: ADMIN.login,
+    source: 'UI',
+    createdAt: run.createdAt,
+    startedAt: run.startedAt,
+    finishedAt: run.status === 'COMPLETED' || run.status === 'FAILED' ? CREATED_AT : null,
+  })
+  const segmentStatus = { QUEUED: 'ASSIGNED', RUNNING: 'RUNNING', COMPLETED: 'FINISHED', FAILED: 'FAILED' } as const
+  const runDetails = (run: FakeRun) => ({
+    run: runSummary(run),
+    segments: Array.from({ length: run.workers }, (_, index) => ({
+      index,
+      segment: `${fraction(index, run.workers)}:${fraction(index + 1, run.workers)}`,
+      workerId: index + 1,
+      workerName: `worker-${index + 1}`,
+      attempt: 1,
+      status: segmentStatus[run.status],
+      assignedAt: run.createdAt,
+      startedAt: run.startedAt,
+      finishedAt: null,
+      exitCode: null,
+    })),
   })
 
   // Only the Control Service paths: a glob like **/api/** would also catch Vite's /src/api/*.ts modules
@@ -147,7 +223,47 @@ export async function fakeApi(page: Page, baseURL: string, { signedIn, scenarios
       }
     }
 
+    const runMatch = /^GET \/api\/v1\/runs\/(\d+)$/.exec(key)
+    if (runMatch) {
+      const run = storedRuns.find((candidate) => candidate.id === Number(runMatch[1]))
+      if (!run) return route.fulfill(problem(404, `No run with id ${runMatch[1]}`))
+      run.reads += 1
+      if (run.status === 'QUEUED' && run.reads >= 2) {
+        run.status = 'RUNNING'
+        run.startedAt = new Date().toISOString()
+      }
+      return route.fulfill({ json: runDetails(run) })
+    }
+
     switch (key) {
+      case 'GET /api/v1/runs': {
+        const status = new URL(request.url()).searchParams.get('status')
+        const items = [...storedRuns].reverse().filter((run) => !status || run.status === status).map(runSummary)
+        return route.fulfill({ json: { items, page: 0, size: 20, total: items.length } })
+      }
+      case 'POST /api/v1/runs': {
+        const body = request.postDataJSON() as {
+          scenarioId: number
+          scenarioVersion: number | null
+          targetUrl: string
+          profile: FakeProfile
+          durationSec: number
+          workers: number
+        }
+        const scenario = saved.find((candidate) => candidate.id === body.scenarioId)
+        if (!scenario) return route.fulfill(problem(404, `No scenario with id ${body.scenarioId}`))
+        const run: FakeRun = {
+          ...body,
+          status: 'QUEUED',
+          id: 100 + storedRuns.length,
+          scenarioVersion: body.scenarioVersion ?? latestOf(scenario).version,
+          createdAt: new Date().toISOString(),
+          startedAt: null,
+          reads: 0,
+        }
+        storedRuns.push(run)
+        return route.fulfill({ status: 202, json: { runId: run.id, status: run.status } })
+      }
       case 'GET /api/v1/auth/csrf':
         return route.fulfill({ status: 204 })
       case 'GET /api/v1/auth/me':

@@ -1,6 +1,7 @@
 package dev.ltp.worker.registration;
 
 import dev.ltp.common.protocol.WorkerProtocol;
+import dev.ltp.common.protocol.WorkerProtocol.FinishRequest;
 import dev.ltp.common.protocol.WorkerProtocol.HeartbeatRequest;
 import dev.ltp.common.protocol.WorkerProtocol.HeartbeatResponse;
 import dev.ltp.common.protocol.WorkerProtocol.RegisterRequest;
@@ -44,6 +45,31 @@ public class ControlClient {
                 .retrieve()
                 .body(HeartbeatResponse.class);
         return response == null ? new HeartbeatResponse(null) : response;
+    }
+
+    /** The k6 script of the scenario version an ASSIGN command names in {@code scriptRef} (US-03). */
+    public String script(Registration registration, String scriptRef) {
+        String script = http.get()
+                .uri(WorkerProtocol.BASE_PATH + "/scenario-versions/{id}/script", scriptRef)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + registration.secret())
+                .accept(MediaType.TEXT_PLAIN, MediaType.APPLICATION_PROBLEM_JSON)
+                .retrieve()
+                .body(String.class);
+        if (script == null || script.isEmpty()) {
+            throw new IllegalStateException("The Control Service sent an empty script for version " + scriptRef);
+        }
+        return script;
+    }
+
+    /** Reports that k6 of a segment ended or could not start (US-03). */
+    public void finish(Registration registration, long segmentId, FinishRequest request) {
+        http.post()
+                .uri(WorkerProtocol.BASE_PATH + "/segments/{id}/finish", segmentId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + registration.secret())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .toBodilessEntity();
     }
 
     public void deregister(Registration registration) {

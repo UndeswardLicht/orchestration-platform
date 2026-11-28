@@ -1,9 +1,11 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { RequireAuth } from './auth/RequireAuth.tsx'
 import { AppLayout } from './layout/AppLayout.tsx'
+import { LaunchRunPage } from './pages/LaunchRunPage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { NewScenarioPage } from './pages/NewScenarioPage.tsx'
 import { NotFoundPage } from './pages/NotFoundPage.tsx'
+import { RunPage } from './pages/RunPage.tsx'
 import { RunsPage } from './pages/RunsPage.tsx'
 import { ScenarioPage } from './pages/ScenarioPage.tsx'
 import { ScenariosPage } from './pages/ScenariosPage.tsx'
@@ -25,6 +27,8 @@ export const routes: RouteObject[] = [
       { path: 'scenarios/new', element: <NewScenarioPage /> },
       { path: 'scenarios/:id', element: <ScenarioPage /> },
       { path: 'runs', element: <RunsPage /> },
+      { path: 'runs/new', element: <LaunchRunPage /> },
+      { path: 'runs/:id', element: <RunPage /> },
       { path: 'workers', element: <WorkersPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

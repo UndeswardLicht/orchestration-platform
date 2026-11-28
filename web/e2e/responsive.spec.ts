@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { fakeApi, fakeWorker, SAMPLE_SCENARIO_SCRIPT, type FakeWorker } from './fakeApi.ts'
+import { fakeApi, fakeWorker, SAMPLE_SCENARIO_SCRIPT, type FakeRunInput, type FakeWorker } from './fakeApi.ts'
 
 /**
  * Long texts and several versions, so the layout checks also cover wrapping at 360 px. The latest
@@ -29,12 +29,34 @@ const WORKERS: FakeWorker[] = [
   fakeWorker(4, 'worker-4', 'OFFLINE', 3 * 3600),
 ]
 
+/** A running and a failed run with long texts (target, failure reason), on the scenarios above. */
+const RUNS: FakeRunInput[] = [
+  {
+    scenarioId: 1,
+    status: 'RUNNING',
+    profile: { type: 'constant-vus', vus: 400 },
+    workers: 4,
+    durationSec: 600,
+    targetUrl: 'http://demo-target:8090/a-rather-long-base-path/that-has-to-wrap-on-phones?with=query&and=more',
+  },
+  {
+    scenarioId: 2,
+    status: 'FAILED',
+    profile: { type: 'constant-arrival-rate', rate: 400, preAllocatedVus: 50, maxVus: 100 },
+    workers: 2,
+    durationSec: 90,
+    failureReason:
+      "k6 on worker '3f9c2a7b1e4d-a-rather-long-worker-name-from-a-container-host-name' (segment 2 of 2) ended with exit code 107: the script threw an error",
+  },
+]
+
 interface PageCase {
   title: string
   path: string
   signedIn: boolean
   withScenarios?: boolean
   withWorkers?: boolean
+  withRuns?: boolean
   /** Shown once the page has loaded its data. */
   ready: (page: Page) => ReturnType<Page['getByRole']>
   /** Brings the page into the state to check, after it is ready. */
@@ -90,7 +112,56 @@ const PAGES: PageCase[] = [
       await expect(page.getByRole('button', { name: 'Save as version 4' })).toBeVisible()
     },
   },
-  { title: '/runs', path: '/runs', signedIn: true, ready: heading },
+  {
+    title: '/runs (empty)',
+    path: '/runs',
+    signedIn: true,
+    ready: (page) => page.getByRole('link', { name: 'Start your first run' }),
+  },
+  {
+    title: '/runs (list)',
+    path: '/runs',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    ready: (page) => page.getByRole('link', { name: 'Run #101' }),
+  },
+  {
+    title: '/runs/new',
+    path: '/runs/new?scenario=1',
+    signedIn: true,
+    withScenarios: true,
+    withWorkers: true,
+    ready: (page) => page.getByText('1 free now'),
+  },
+  {
+    title: '/runs/new (arrival rate)',
+    path: '/runs/new?scenario=1',
+    signedIn: true,
+    withScenarios: true,
+    withWorkers: true,
+    ready: (page) => page.getByText('1 free now'),
+    prepare: async (page) => {
+      await page.getByText('Arrival rate').click()
+      await expect(page.getByRole('textbox', { name: /^Iterations per second/ })).toBeVisible()
+    },
+  },
+  {
+    title: '/runs/100',
+    path: '/runs/100',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    ready: (page) => page.getByText('Segment', { exact: false }).first(),
+  },
+  {
+    title: '/runs/101 (failed)',
+    path: '/runs/101',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    ready: (page) => page.getByText('The run failed'),
+  },
   {
     title: '/workers (empty)',
     path: '/workers',
@@ -107,11 +178,12 @@ const PAGES: PageCase[] = [
 ]
 
 async function open(page: Page, baseURL: string | undefined, pageCase: PageCase) {
-  const { path, signedIn, withScenarios, withWorkers, ready, prepare } = pageCase
+  const { path, signedIn, withScenarios, withWorkers, withRuns, ready, prepare } = pageCase
   await fakeApi(page, baseURL!, {
     signedIn,
     scenarios: withScenarios ? SCENARIOS : [],
     workers: withWorkers ? WORKERS : [],
+    runs: withRuns ? RUNS : [],
   })
   await page.goto(path)
   await expect(ready(page)).toBeVisible()

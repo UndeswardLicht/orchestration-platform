@@ -41,13 +41,15 @@ class SchemaV1Tests {
 
     @Test
     void migrationV1IsApplied() {
-        var applied = jdbc.queryForList("select version from flyway_schema_history where success", String.class);
-        assertThat(applied).containsExactly("1");
+        var applied = jdbc.queryForList(
+                "select version from flyway_schema_history where success order by installed_rank", String.class);
+        // Later stories add their own migrations after V1 (V2: runs, US-03)
+        assertThat(applied).startsWith("1");
         var tables = jdbc.queryForList(
                 "select table_name from information_schema.tables where table_schema = 'public'", String.class);
         assertThat(tables)
                 .contains("users", "scenarios", "scenario_versions", "workers", "settings")
-                .doesNotContain("runs", "api_tokens", "targets");
+                .doesNotContain("api_tokens", "targets");
     }
 
     // --- scenario_versions: immutable (US-02) -----------------------------------------------------
@@ -74,7 +76,9 @@ class SchemaV1Tests {
     void scenarioVersionsCannotBeTruncated() {
         insertVersion(1, "export default function () {}");
 
-        assertRejected(() -> jdbc.execute("truncate scenario_versions"))
+        // CASCADE: since V2, runs reference scenario_versions, so a plain TRUNCATE is refused even before
+        // the trigger runs; with CASCADE the trigger is what stops it
+        assertRejected(() -> jdbc.execute("truncate scenario_versions cascade"))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("scenario versions are immutable (TRUNCATE");
     }

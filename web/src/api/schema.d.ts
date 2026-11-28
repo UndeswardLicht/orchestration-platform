@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Send a heartbeat
-         * @description Every 2 s. Updates the last heartbeat time (Control Service clock) and the status; a LOST or OFFLINE worker becomes ONLINE again. A worker without a heartbeat for more than 15 s is marked LOST. The answer carries commands for the worker (ASSIGN, CANCEL; from Sprint 2, empty until then). On 401 the worker registers again.
+         * @description Every 2 s. Updates the last heartbeat time (Control Service clock) and the status; a LOST or OFFLINE worker becomes ONLINE again. A worker without a heartbeat for more than 15 s is marked LOST. The answer carries commands for the worker: ASSIGN (run a segment; repeated until the worker reports it as `activeSegment`) and CANCEL (stop the k6 container of a segment that no longer counts as running). On 401 the worker registers again.
          */
         post: operations["heartbeat"];
         delete?: never;
@@ -58,6 +58,26 @@ export interface paths {
          * @description Exchanges the shared registration token for a worker id and a per-worker secret, which every later call sends as `Authorization: Bearer <secret>`. The secret is returned only here; registering again (after a restart) gives a new one and the old one stops working. The worker is ONLINE at once.
          */
         post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/segments/{segmentId}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report the end of a segment
+         * @description Sent once k6 of the segment has exited (or could not start). A repeated report is ignored. A failing exit code fails the run with a reason naming the worker; when every segment has finished normally the run is COMPLETED.
+         */
+        post: operations["finish"];
         delete?: never;
         options?: never;
         head?: never;
@@ -136,6 +156,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List runs
+         * @description Runs of every scenario, newest first, optionally of one status.
+         */
+        get: operations["list_2"];
+        put?: never;
+        /**
+         * Start a run
+         * @description Checks the scenario version, the target, the load profile and that enough workers are free, then saves the run as QUEUED with one execution segment per worker. Each worker gets its segment with its next heartbeat (every 2 s); the run is RUNNING once every worker has started k6, and COMPLETED once all have finished. If not every worker starts within 30 s, the run FAILED. Needs the DEVELOPER or ADMIN role.
+         */
+        post: operations["start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -196,6 +240,26 @@ export interface paths {
         patch: operations["changeRole"];
         trace?: never;
     };
+    "/internal/v1/scenario-versions/{id}/script": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Load the script of a segment
+         * @description The k6 script of a scenario version, as plain text. Only for a worker that holds an ASSIGNED or RUNNING segment of a run of this version (`scriptRef` of the ASSIGN command).
+         */
+        get: operations["script"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workers": {
         parameters: {
             query?: never;
@@ -207,7 +271,7 @@ export interface paths {
          * List workers
          * @description Every registered worker with its status and last heartbeat, ordered by name. Statuses: ONLINE (free), BUSY (runs a segment), LOST (no heartbeat for more than 15 s), OFFLINE (stopped cleanly).
          */
-        get: operations["list_2"];
+        get: operations["list_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -248,6 +312,26 @@ export interface paths {
          * @description One version with its script, by its number (1, 2, ...). Versions never change.
          */
         get: operations["getVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a run
+         * @description Every parameter of the run and its segments: which worker runs which part, and how far it is.
+         */
+        get: operations["get_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -310,11 +394,14 @@ export interface components {
             status: "ONLINE" | "BUSY" | "LOST" | "OFFLINE" | "ONLINE" | "BUSY";
             /**
              * Format: int64
-             * @description Segment the worker runs (from Sprint 2)
+             * @description Segment whose k6 container the worker runs. Reporting an ASSIGNED segment here confirms that k6 started.
+             * @example 7
              */
             activeSegment?: number | null;
         };
-        Assign: components["schemas"]["Command"] & {
+        Assign: {
+            type: "Assign";
+        } & (Omit<components["schemas"]["Command"], "type"> & {
             /** Format: int64 */
             runId?: number;
             /** Format: int64 */
@@ -328,12 +415,17 @@ export interface components {
             env?: {
                 [key: string]: string;
             };
-        };
-        Cancel: components["schemas"]["Command"] & {
+            entryScript?: string;
+        });
+        Cancel: {
+            type: "Cancel";
+        } & (Omit<components["schemas"]["Command"], "type"> & {
             /** Format: int64 */
             segmentId?: number;
+        });
+        Command: {
+            type: string;
         };
-        Command: Record<string, never>;
         HeartbeatResponse: {
             commands?: (components["schemas"]["Assign"] | components["schemas"]["Cancel"])[];
         };
@@ -379,6 +471,28 @@ export interface components {
             /** Format: int64 */
             workerId?: number;
             workerSecret?: string;
+        };
+        /** @description How k6 of the segment ended */
+        SegmentFinishRequest: {
+            /**
+             * Format: int32
+             * @description Attempt from the ASSIGN command
+             * @example 1
+             */
+            attempt: number;
+            /**
+             * Format: int32
+             * @description k6 exit code: 0 ok, 99 the script's thresholds failed (still a normal end), other values fail the run; -1 if k6 could not be started
+             * @example 0
+             */
+            exitCode: number;
+            /** @description End-of-test summary of k6, if any */
+            k6Summary?: string | null;
+            /**
+             * @description Why the worker could not run the segment
+             * @example Cannot load the script: connection refused
+             */
+            error?: string | null;
         };
         /** @description A new account */
         CreateUserRequest: {
@@ -533,6 +647,95 @@ export interface components {
              */
             createdAt: string;
         };
+        /** @description Starts a fixed number of script iterations per second, whatever the response times */
+        ConstantArrivalRateProfile: {
+            /**
+             * Format: int32
+             * @description Iterations per second of the whole run
+             * @example 400
+             */
+            rate: number;
+            /**
+             * Format: int32
+             * @description VUs prepared before the start, at least one per worker
+             * @example 100
+             */
+            preAllocatedVus: number;
+            /**
+             * Format: int32
+             * @description Most VUs k6 may use when responses slow down; at least preAllocatedVus. Default: preAllocatedVus
+             * @example 200
+             */
+            maxVus?: number | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "constant-arrival-rate";
+        };
+        /** @description A fixed number of virtual users loop the script for the whole duration */
+        ConstantVusProfile: {
+            /**
+             * Format: int32
+             * @description Virtual users of the whole run, at least one per worker
+             * @example 200
+             */
+            vus: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "constant-vus";
+        };
+        /** @description Load profile; `type` picks the kind */
+        LoadProfile: {
+            type: string;
+        } & (components["schemas"]["ConstantVusProfile"] | components["schemas"]["ConstantArrivalRateProfile"]);
+        /** @description What to run, against which target, how hard, how long and on how many workers */
+        StartRunRequest: {
+            /**
+             * Format: int64
+             * @example 12
+             */
+            scenarioId: number;
+            /**
+             * Format: int32
+             * @description Version number of the scenario; omitted = the latest
+             * @example 3
+             */
+            scenarioVersion?: number | null;
+            /**
+             * @description Base URL of the system under test, passed to the script as BASE_URL. Only http/https; for now only hosts an administrator allowed.
+             * @example http://demo-target:8090
+             */
+            targetUrl: string;
+            profile: components["schemas"]["LoadProfile"];
+            /**
+             * Format: int32
+             * @description Seconds of load (the administrator's maximum applies)
+             * @example 120
+             */
+            durationSec: number;
+            /**
+             * Format: int32
+             * @description Number of workers that share the load; each must be free
+             * @example 4
+             */
+            workers: number;
+        };
+        /** @description The accepted run */
+        RunStarted: {
+            /**
+             * Format: int64
+             * @example 481
+             */
+            runId: number;
+            /**
+             * @example QUEUED
+             * @enum {string}
+             */
+            status: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
+        };
         /** @description Login and password */
         LoginRequest: {
             /** @example admin */
@@ -650,10 +853,165 @@ export interface components {
              */
             createdAt: string;
         };
+        /** @description One page of runs, newest first */
+        RunPage: {
+            items: components["schemas"]["RunSummary"][];
+            /**
+             * Format: int32
+             * @description 0-based page number
+             * @example 0
+             */
+            page: number;
+            /**
+             * Format: int32
+             * @example 20
+             */
+            size: number;
+            /**
+             * Format: int64
+             * @description Runs on all pages
+             * @example 57
+             */
+            total: number;
+        };
+        /** @description A run with all its parameters */
+        RunSummary: {
+            /**
+             * Format: int64
+             * @example 481
+             */
+            id: number;
+            /**
+             * Format: int64
+             * @example 12
+             */
+            scenarioId: number;
+            /** @example Checkout API */
+            scenarioName: string;
+            /**
+             * Format: int32
+             * @description Version number within the scenario
+             * @example 3
+             */
+            scenarioVersion: number;
+            /**
+             * Format: int64
+             * @description Id of the exact scenario version
+             * @example 31
+             */
+            scenarioVersionId: number;
+            /** @example http://demo-target:8090 */
+            targetUrl: string;
+            profile: components["schemas"]["LoadProfile"];
+            /**
+             * Format: int32
+             * @example 120
+             */
+            durationSec: number;
+            /**
+             * Format: int32
+             * @description Number of workers (segments)
+             * @example 4
+             */
+            workers: number;
+            /**
+             * @example RUNNING
+             * @enum {string}
+             */
+            status: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
+            /**
+             * @description Why the run FAILED
+             * @example k6 on worker 'worker-2' (segment 2 of 4) ended with exit code 107: the script threw an error
+             */
+            failureReason?: string | null;
+            /**
+             * @description Login of the user who started the run
+             * @example dana
+             */
+            startedBy: string;
+            /**
+             * @example UI
+             * @enum {string}
+             */
+            source: "UI" | "API";
+            /**
+             * Format: date-time
+             * @example 2026-11-30T10:00:00Z
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When every worker had started k6
+             * @example 2026-11-30T10:00:03Z
+             */
+            startedAt?: string | null;
+            /**
+             * Format: date-time
+             * @example 2026-11-30T10:02:04Z
+             */
+            finishedAt?: string | null;
+        };
+        /** @description A run with its parameters and segments */
+        RunDetails: {
+            run: components["schemas"]["RunSummary"];
+            segments: components["schemas"]["RunSegment"][];
+        };
+        /** @description One k6 execution segment of the run and the worker that runs it */
+        RunSegment: {
+            /**
+             * Format: int32
+             * @description 0-based position
+             * @example 0
+             */
+            index: number;
+            /**
+             * @description k6 --execution-segment
+             * @example 0:1/4
+             */
+            segment: string;
+            /**
+             * Format: int64
+             * @example 3
+             */
+            workerId: number;
+            /** @example worker-1 */
+            workerName: string;
+            /**
+             * Format: int32
+             * @example 1
+             */
+            attempt: number;
+            /**
+             * @example RUNNING
+             * @enum {string}
+             */
+            status: "ASSIGNED" | "RUNNING" | "FINISHED" | "FAILED";
+            /**
+             * Format: date-time
+             * @example 2026-11-30T10:00:00Z
+             */
+            assignedAt: string;
+            /**
+             * Format: date-time
+             * @example 2026-11-30T10:00:02Z
+             */
+            startedAt?: string | null;
+            /**
+             * Format: date-time
+             * @example 2026-11-30T10:02:03Z
+             */
+            finishedAt?: string | null;
+            /**
+             * Format: int32
+             * @description k6 exit code; -1 if k6 could not be started
+             * @example 0
+             */
+            exitCode?: number | null;
+        };
         CsrfToken: {
+            parameterName?: string;
             token?: string;
             headerName?: string;
-            parameterName?: string;
         };
     };
     responses: never;
@@ -686,11 +1044,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "commands": []
-                     *     }
-                     */
                     "*/*": components["schemas"]["HeartbeatResponse"];
                 };
             };
@@ -857,6 +1210,88 @@ export interface operations {
                      *     }
                      */
                     "*/*": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    finish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Segment id
+                 * @example 7
+                 */
+                segmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SegmentFinishRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The segment belongs to another worker */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Segment 7 belongs to another worker",
+                     *       "instance": "/internal/v1/segments/7/finish"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such segment */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No segment with id 7",
+                     *       "instance": "/internal/v1/segments/7/finish"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The attempt is outdated (the segment was given to another worker) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Attempt 1 of segment 7 is outdated; the current attempt is 2",
+                     *       "instance": "/internal/v1/segments/7/finish"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -1314,6 +1749,204 @@ export interface operations {
             };
         };
     };
+    list_2: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only runs in this status
+                 * @example RUNNING
+                 */
+                status?: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
+                /**
+                 * @description 0-based page
+                 * @example 0
+                 */
+                page?: number;
+                /**
+                 * @description Runs per page, 1 to 100
+                 * @example 20
+                 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": 481,
+                     *           "scenarioId": 12,
+                     *           "scenarioName": "Checkout API",
+                     *           "scenarioVersion": 3,
+                     *           "scenarioVersionId": 31,
+                     *           "targetUrl": "http://demo-target:8090",
+                     *           "profile": {
+                     *             "type": "constant-vus",
+                     *             "vus": 200
+                     *           },
+                     *           "durationSec": 120,
+                     *           "workers": 4,
+                     *           "status": "RUNNING",
+                     *           "failureReason": null,
+                     *           "startedBy": "dana",
+                     *           "source": "UI",
+                     *           "createdAt": "2026-11-30T10:00:00Z",
+                     *           "startedAt": "2026-11-30T10:00:03Z",
+                     *           "finishedAt": null
+                     *         }
+                     *       ],
+                     *       "page": 0,
+                     *       "size": 20,
+                     *       "total": 1
+                     *     }
+                     */
+                    "*/*": components["schemas"]["RunPage"];
+                };
+            };
+            /** @description Unknown status, or page/size out of range */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Bad Request",
+                     *       "status": 400,
+                     *       "detail": "Validation failed",
+                     *       "instance": "/api/v1/runs",
+                     *       "errors": [
+                     *         {
+                     *           "field": "size",
+                     *           "message": "must be between 1 and 100"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted and QUEUED; `Location` points at the run */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "runId": 481,
+                     *       "status": "QUEUED"
+                     *     }
+                     */
+                    "*/*": components["schemas"]["RunStarted"];
+                };
+            };
+            /** @description A field is missing or wrong, or the target host is not allowed; `errors` names the field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Bad Request",
+                     *       "status": 400,
+                     *       "detail": "Validation failed",
+                     *       "instance": "/api/v1/runs",
+                     *       "errors": [
+                     *         {
+                     *           "field": "targetUrl",
+                     *           "message": "host 'example.com' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS)."
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Viewers cannot start runs; no run is created */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Your role does not allow this action.",
+                     *       "instance": "/api/v1/runs"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such scenario or version */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Scenario 12 has no version 5",
+                     *       "instance": "/api/v1/runs"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Fewer workers are free than requested */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "4 workers were requested, but only 2 are free (ONLINE and not running another test). Start more workers or ask for fewer.",
+                     *       "instance": "/api/v1/runs"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     logout: {
         parameters: {
             query?: never;
@@ -1441,7 +2074,57 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    script: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Scenario version id
+                 * @example 31
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The script */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example import http from 'k6/http';
+                     *     export default function () {
+                     *       http.get(__ENV.BASE_URL + '/');
+                     *     }
+                     */
+                    "text/plain": unknown;
+                };
+            };
+            /** @description This worker runs no segment of this version */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "No active segment of this worker uses scenario version 31",
+                     *       "instance": "/internal/v1/scenario-versions/31/script"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    list_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -1598,6 +2281,101 @@ export interface operations {
                      *       "status": 404,
                      *       "detail": "Scenario 12 has no version 5",
                      *       "instance": "/api/v1/scenarios/12/versions/5"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    get_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Run id
+                 * @example 481
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "run": {
+                     *         "id": 481,
+                     *         "scenarioId": 12,
+                     *         "scenarioName": "Checkout API",
+                     *         "scenarioVersion": 3,
+                     *         "scenarioVersionId": 31,
+                     *         "targetUrl": "http://demo-target:8090",
+                     *         "profile": {
+                     *           "type": "constant-vus",
+                     *           "vus": 200
+                     *         },
+                     *         "durationSec": 120,
+                     *         "workers": 4,
+                     *         "status": "RUNNING",
+                     *         "failureReason": null,
+                     *         "startedBy": "dana",
+                     *         "source": "UI",
+                     *         "createdAt": "2026-11-30T10:00:00Z",
+                     *         "startedAt": "2026-11-30T10:00:03Z",
+                     *         "finishedAt": null
+                     *       },
+                     *       "segments": [
+                     *         {
+                     *           "index": 0,
+                     *           "segment": "0:1/2",
+                     *           "workerId": 3,
+                     *           "workerName": "worker-1",
+                     *           "attempt": 1,
+                     *           "status": "RUNNING",
+                     *           "assignedAt": "2026-11-30T10:00:00Z",
+                     *           "startedAt": "2026-11-30T10:00:02Z",
+                     *           "finishedAt": null,
+                     *           "exitCode": null
+                     *         },
+                     *         {
+                     *           "index": 1,
+                     *           "segment": "1/2:1",
+                     *           "workerId": 4,
+                     *           "workerName": "worker-2",
+                     *           "attempt": 1,
+                     *           "status": "RUNNING",
+                     *           "assignedAt": "2026-11-30T10:00:00Z",
+                     *           "startedAt": "2026-11-30T10:00:03Z",
+                     *           "finishedAt": null,
+                     *           "exitCode": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "*/*": components["schemas"]["RunDetails"];
+                };
+            };
+            /** @description No such run */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No run with id 481",
+                     *       "instance": "/api/v1/runs/481"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["ProblemDetail"];
