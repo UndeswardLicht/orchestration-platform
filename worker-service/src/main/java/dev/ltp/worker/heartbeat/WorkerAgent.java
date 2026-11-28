@@ -4,12 +4,13 @@ import dev.ltp.common.protocol.WorkerProtocol.HeartbeatRequest;
 import dev.ltp.common.protocol.WorkerProtocol.HeartbeatResponse;
 import dev.ltp.common.protocol.WorkerProtocol.RegisterRequest;
 import dev.ltp.common.protocol.WorkerProtocol.RegisterResponse;
-import dev.ltp.common.protocol.WorkerProtocol.WorkerStatus;
 import dev.ltp.worker.registration.ControlClient;
 import dev.ltp.worker.registration.HostResources;
 import dev.ltp.worker.registration.Registration;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,7 +20,9 @@ import org.springframework.web.client.RestClientException;
 /**
  * The worker's side of US-06: register with the registration token, then send a heartbeat every 2 s.
  * Each {@link #step()} does one call and says how long to wait before the next one; {@link
- * WorkerAgentRunner} runs the steps in a loop.
+ * WorkerAgentRunner} runs the steps in a loop. Heartbeats report what the {@link SegmentWork} does and
+ * hand it the commands of the answer (US-03); when its state changes (k6 started or ended), the next
+ * heartbeat goes out at once.
  *
  * <ul>
  *   <li>Control Service not reachable: retry registering after 1, 2, 4, 5, 5, ... s, so a worker that
@@ -41,9 +44,12 @@ public class WorkerAgent {
     private final String registrationToken;
     private final RegisterRequest identity;
     private final Duration heartbeatInterval;
+    private final SegmentWork work;
     private final AtomicReference<Registration> registration = new AtomicReference<>();
+    private final Semaphore wake = new Semaphore(0);
     private int failedAttempts;
 
+    /** An agent that runs no segments (tests of registration and heartbeats). */
     public WorkerAgent(
             ControlClient control,
             String registrationToken,
@@ -51,10 +57,41 @@ public class WorkerAgent {
             String version,
             HostResources resources,
             Duration heartbeatInterval) {
+        this(control, registrationToken, name, version, resources, heartbeatInterval, SegmentWork.NONE);
+    }
+
+    public WorkerAgent(
+            ControlClient control,
+            String registrationToken,
+            String name,
+            String version,
+            HostResources resources,
+            Duration heartbeatInterval,
+            SegmentWork work) {
         this.control = control;
         this.registrationToken = registrationToken;
         this.identity = new RegisterRequest(name, version, resources.cpus(), resources.memMb());
         this.heartbeatInterval = heartbeatInterval;
+        this.work = work;
+        work.onStateChange(this::wakeUp);
+    }
+
+    /** Waits {@code pause}, or less if {@link #wakeUp()} is called meanwhile. */
+    public void pause(Duration pause) throws InterruptedException {
+        if (pause.isPositive()) {
+            wake.tryAcquire(pause.toNanos(), TimeUnit.NANOSECONDS);
+        }
+        wake.drainPermits();
+    }
+
+    /** Sends the next heartbeat at once (the segment work changed). */
+    public void wakeUp() {
+        wake.release();
+    }
+
+    /** Pulls the k6 image and similar preparations; slow, so it runs off the heartbeat thread. */
+    public void prepare() {
+        work.prepare();
     }
 
     /** One call to the Control Service; returns the pause before the next step. */
@@ -108,11 +145,10 @@ public class WorkerAgent {
 
     private Duration heartbeat(Registration current) {
         try {
-            HeartbeatResponse response = control.heartbeat(current, new HeartbeatRequest(WorkerStatus.ONLINE, null));
-            if (!response.commands().isEmpty()) {
-                // ASSIGN and CANCEL are handled from Sprint 2 (US-03, US-05)
-                log.warn("Ignoring {} command(s) from the Control Service", response.commands().size());
-            }
+            SegmentWork.State state = work.state();
+            HeartbeatResponse response =
+                    control.heartbeat(current, new HeartbeatRequest(state.status(), state.activeSegment()));
+            work.handle(response.commands(), current);
             return heartbeatInterval;
         } catch (HttpClientErrorException.Unauthorized | HttpClientErrorException.NotFound e) {
             log.warn("The Control Service no longer accepts worker {} ({}). Registering again.", current.workerId(), e.getStatusCode());

@@ -1,0 +1,64 @@
+import type { RunDetails, RunSummary } from '../runs/api.ts'
+import type { WorkerSummary } from '../workers/api.ts'
+
+export const RUN: RunSummary = {
+  id: 481,
+  scenarioId: 12,
+  scenarioName: 'Checkout API',
+  scenarioVersion: 1,
+  scenarioVersionId: 31,
+  targetUrl: 'http://demo-target:8090',
+  profile: { type: 'constant-vus', vus: 200 },
+  durationSec: 120,
+  workers: 2,
+  status: 'RUNNING',
+  failureReason: null,
+  startedBy: 'dana',
+  source: 'UI',
+  createdAt: '2026-11-30T10:00:00Z',
+  startedAt: '2026-11-30T10:00:03Z',
+  finishedAt: null,
+}
+
+export const RUN_DETAILS: RunDetails = {
+  run: RUN,
+  segments: [
+    {
+      index: 0,
+      segment: '0:1/2',
+      workerId: 3,
+      workerName: 'worker-1',
+      attempt: 1,
+      status: 'RUNNING',
+      assignedAt: '2026-11-30T10:00:00Z',
+      startedAt: '2026-11-30T10:00:02Z',
+      finishedAt: null,
+      exitCode: null,
+    },
+    {
+      index: 1,
+      segment: '1/2:1',
+      workerId: 4,
+      workerName: 'worker-2',
+      attempt: 1,
+      status: 'RUNNING',
+      assignedAt: '2026-11-30T10:00:00Z',
+      startedAt: '2026-11-30T10:00:03Z',
+      finishedAt: null,
+      exitCode: null,
+    },
+  ],
+}
+
+export function onlineWorker(id: number, status: WorkerSummary['status'] = 'ONLINE'): WorkerSummary {
+  return {
+    id,
+    name: `worker-${id}`,
+    status,
+    cpus: 2,
+    memMb: 4096,
+    version: '0.1.0',
+    lastHeartbeatAt: new Date().toISOString(),
+    registeredAt: '2026-11-27T08:00:00Z',
+  }
+}

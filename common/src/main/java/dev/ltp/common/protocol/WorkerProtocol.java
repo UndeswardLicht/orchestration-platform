@@ -1,5 +1,7 @@
 package dev.ltp.common.protocol;
 
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import java.util.List;
 import java.util.Map;
 
@@ -44,14 +46,30 @@ public final class WorkerProtocol {
         }
     }
 
-    /** Commands returned to a worker in a heartbeat response. */
+    /**
+     * Commands returned to a worker in a heartbeat response. In JSON each command names its kind in
+     * {@code "type"}: {@code {"type": "ASSIGN", ...}} or {@code {"type": "CANCEL", "segmentId": 7}}.
+     */
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
+    @JsonSubTypes({
+        @JsonSubTypes.Type(value = Assign.class, name = "ASSIGN"),
+        @JsonSubTypes.Type(value = Cancel.class, name = "CANCEL")
+    })
     public sealed interface Command permits Assign, Cancel {}
 
     /**
-     * Run one execution segment of a run.
+     * Run one execution segment of a run. Sent again with every heartbeat until the worker reports the
+     * segment as its {@code activeSegment}, so a lost response does no harm; a worker ignores an ASSIGN
+     * for the segment it already runs.
      *
+     * @param scriptRef id of the scenario version; the worker loads the script from {@code
+     *     GET /internal/v1/scenario-versions/{scriptRef}/script}
      * @param segment k6 {@code --execution-segment} value, e.g. {@code 1/4:2/4}
      * @param sequence k6 {@code --execution-segment-sequence} value, e.g. {@code 0,1/4,2/4,3/4,1}
+     * @param k6Args further k6 CLI flags
+     * @param env environment of the k6 container, e.g. {@code BASE_URL}
+     * @param entryScript generated k6 entry module that imports the scenario script as {@code
+     *     ./script.js} and sets the load profile; {@code null} runs the script itself
      */
     public record Assign(
             long runId,
@@ -61,7 +79,8 @@ public final class WorkerProtocol {
             String segment,
             String sequence,
             List<String> k6Args,
-            Map<String, String> env)
+            Map<String, String> env,
+            String entryScript)
             implements Command {
         public Assign {
             k6Args = k6Args == null ? List.of() : List.copyOf(k6Args);
@@ -69,6 +88,7 @@ public final class WorkerProtocol {
         }
     }
 
+    /** Stop the k6 container of this segment: the Control Service no longer counts it as running. */
     public record Cancel(long segmentId) implements Command {}
 
     /**
@@ -87,5 +107,13 @@ public final class WorkerProtocol {
         }
     }
 
-    public record FinishRequest(int attempt, int exitCode, String k6Summary) {}
+    /**
+     * The segment ended.
+     *
+     * @param exitCode k6 exit code, or {@code -1} if k6 could not be started
+     * @param k6Summary optional end-of-test summary from k6
+     * @param error why the worker could not run the segment (script download or Docker failure), else
+     *     {@code null}
+     */
+    public record FinishRequest(int attempt, int exitCode, String k6Summary, String error) {}
 }

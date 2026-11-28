@@ -1,0 +1,225 @@
+package dev.ltp.control.run;
+
+import dev.ltp.control.auth.AuthenticatedUser;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import java.net.URI;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Configure and start runs, and read them (US-03). Every role may read; starting needs DEVELOPER or ADMIN
+ * (US-23). A start is answered 202: the run is QUEUED, and becomes RUNNING once every worker has started
+ * k6. The same endpoint serves CI pipelines with an API token (US-15).
+ */
+@RestController
+@RequestMapping("/api/v1/runs")
+@Tag(name = "Runs", description = "Distributed load test runs")
+class RunController {
+
+    private static final String START_EXAMPLE = """
+            {"scenarioId": 12, "scenarioVersion": 3, "targetUrl": "http://demo-target:8090",
+             "profile": {"type": "constant-vus", "vus": 200}, "durationSec": 120, "workers": 4}""";
+
+    private static final String START_RATE_EXAMPLE = """
+            {"scenarioId": 12, "targetUrl": "http://demo-target:8090",
+             "profile": {"type": "constant-arrival-rate", "rate": 400, "preAllocatedVus": 100, "maxVus": 200},
+             "durationSec": 60, "workers": 2}""";
+
+    private static final String SUMMARY_EXAMPLE = """
+            {"id": 481, "scenarioId": 12, "scenarioName": "Checkout API", "scenarioVersion": 3, "scenarioVersionId": 31,
+             "targetUrl": "http://demo-target:8090", "profile": {"type": "constant-vus", "vus": 200},
+             "durationSec": 120, "workers": 4, "status": "RUNNING", "failureReason": null, "startedBy": "dana",
+             "source": "UI", "createdAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:03Z", "finishedAt": null}""";
+
+    private static final String DETAILS_EXAMPLE = "{\"run\": " + SUMMARY_EXAMPLE + """
+            , "segments": [
+              {"index": 0, "segment": "0:1/2", "workerId": 3, "workerName": "worker-1", "attempt": 1, "status": "RUNNING",
+               "assignedAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:02Z", "finishedAt": null, "exitCode": null},
+              {"index": 1, "segment": "1/2:1", "workerId": 4, "workerName": "worker-2", "attempt": 1, "status": "RUNNING",
+               "assignedAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:03Z", "finishedAt": null, "exitCode": null}]}""";
+
+    private static final String VALIDATION_EXAMPLE = """
+            {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
+             "instance": "/api/v1/runs",
+             "errors": [{"field": "targetUrl", "message": "host 'example.com' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS)."}]}""";
+
+    private static final String FORBIDDEN_EXAMPLE = """
+            {"type": "about:blank", "title": "Forbidden", "status": 403,
+             "detail": "Your role does not allow this action.", "instance": "/api/v1/runs"}""";
+
+    private static final String NOT_FOUND_EXAMPLE = """
+            {"type": "about:blank", "title": "Not Found", "status": 404,
+             "detail": "Scenario 12 has no version 5", "instance": "/api/v1/runs"}""";
+
+    private static final String RUN_NOT_FOUND_EXAMPLE = """
+            {"type": "about:blank", "title": "Not Found", "status": 404,
+             "detail": "No run with id 481", "instance": "/api/v1/runs/481"}""";
+
+    private static final String NO_WORKERS_EXAMPLE = """
+            {"type": "about:blank", "title": "Conflict", "status": 409,
+             "detail": "4 workers were requested, but only 2 are free (ONLINE and not running another test). Start more workers or ask for fewer.",
+             "instance": "/api/v1/runs"}""";
+
+    @Schema(description = "What to run, against which target, how hard, how long and on how many workers")
+    record StartRunRequest(
+            @Schema(example = "12") @NotNull Long scenarioId,
+            @Schema(example = "3", nullable = true, description = "Version number of the scenario; omitted = the latest")
+                    @Min(1)
+                    Integer scenarioVersion,
+            @Schema(
+                            example = "http://demo-target:8090",
+                            description = "Base URL of the system under test, passed to the script as BASE_URL. Only "
+                                    + "http/https; for now only hosts an administrator allowed.")
+                    @NotBlank
+                    String targetUrl,
+            @NotNull @Valid LoadProfile profile,
+            @Schema(example = "120", description = "Seconds of load (the administrator's maximum applies)")
+                    @NotNull
+                    @Min(1)
+                    @Max(86_400)
+                    Integer durationSec,
+            @Schema(example = "4", description = "Number of workers that share the load; each must be free")
+                    @NotNull
+                    @Min(1)
+                    @Max(1000)
+                    Integer workers) {}
+
+    private final RunService runService;
+
+    RunController(RunService runService) {
+        this.runService = runService;
+    }
+
+    @PostMapping
+    @PreAuthorize("hasRole('DEVELOPER')")
+    @Operation(
+            summary = "Start a run",
+            description = "Checks the scenario version, the target, the load profile and that enough workers are "
+                    + "free, then saves the run as QUEUED with one execution segment per worker. Each worker gets "
+                    + "its segment with its next heartbeat (every 2 s); the run is RUNNING once every worker has "
+                    + "started k6, and COMPLETED once all have finished. If not every worker starts within 30 s, "
+                    + "the run FAILED. Needs the DEVELOPER or ADMIN role.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    content = @Content(examples = {
+                        @ExampleObject(name = "constant VUs", value = START_EXAMPLE),
+                        @ExampleObject(name = "arrival rate", value = START_RATE_EXAMPLE)
+                    })))
+    @ApiResponse(
+            responseCode = "202",
+            description = "Accepted and QUEUED; `Location` points at the run",
+            content = @Content(
+                    schema = @Schema(implementation = RunStarted.class),
+                    examples = @ExampleObject(value = "{\"runId\": 481, \"status\": \"QUEUED\"}")))
+    @ApiResponse(
+            responseCode = "400",
+            description = "A field is missing or wrong, or the target host is not allowed; `errors` names the field",
+            content = @Content(
+                    mediaType = "application/problem+json",
+                    schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(value = VALIDATION_EXAMPLE)))
+    @ApiResponse(
+            responseCode = "403",
+            description = "Viewers cannot start runs; no run is created",
+            content = @Content(
+                    mediaType = "application/problem+json",
+                    schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(value = FORBIDDEN_EXAMPLE)))
+    @ApiResponse(
+            responseCode = "404",
+            description = "No such scenario or version",
+            content = @Content(
+                    mediaType = "application/problem+json",
+                    schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(value = NOT_FOUND_EXAMPLE)))
+    @ApiResponse(
+            responseCode = "409",
+            description = "Fewer workers are free than requested",
+            content = @Content(
+                    mediaType = "application/problem+json",
+                    schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(value = NO_WORKERS_EXAMPLE)))
+    ResponseEntity<RunStarted> start(
+            @Valid @RequestBody StartRunRequest body, @AuthenticationPrincipal AuthenticatedUser user) {
+        RunStarted started = runService.start(
+                new RunService.StartRun(
+                        body.scenarioId(),
+                        body.scenarioVersion(),
+                        body.targetUrl(),
+                        body.profile(),
+                        body.durationSec(),
+                        body.workers()),
+                user.id(),
+                RunSource.UI);
+        return ResponseEntity.accepted()
+                .location(URI.create("/api/v1/runs/" + started.runId()))
+                .body(started);
+    }
+
+    @GetMapping
+    @Operation(summary = "List runs", description = "Runs of every scenario, newest first, optionally of one status.")
+    @ApiResponse(
+            responseCode = "200",
+            description = "One page of runs",
+            content = @Content(
+                    schema = @Schema(implementation = RunPage.class),
+                    examples = @ExampleObject(
+                            value = "{\"items\": [" + SUMMARY_EXAMPLE + "], \"page\": 0, \"size\": 20, \"total\": 1}")))
+    @ApiResponse(
+            responseCode = "400",
+            description = "Unknown status, or page/size out of range",
+            content = @Content(
+                    mediaType = "application/problem+json",
+                    schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(value = """
+                            {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
+                             "instance": "/api/v1/runs", "errors": [{"field": "size", "message": "must be between 1 and 100"}]}""")))
+    RunPage list(
+            @Parameter(description = "Only runs in this status", example = "RUNNING") @RequestParam(required = false)
+                    RunStatus status,
+            @Parameter(description = "0-based page", example = "0") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Runs per page, 1 to 100", example = "20") @RequestParam(defaultValue = "20")
+                    int size) {
+        return runService.list(status, page, size);
+    }
+
+    @GetMapping("/{id}")
+    @Operation(
+            summary = "Get a run",
+            description = "Every parameter of the run and its segments: which worker runs which part, and how far it is.")
+    @ApiResponse(
+            responseCode = "200",
+            description = "The run",
+            content = @Content(
+                    schema = @Schema(implementation = RunDetails.class),
+                    examples = @ExampleObject(value = DETAILS_EXAMPLE)))
+    @ApiResponse(
+            responseCode = "404",
+            description = "No such run",
+            content = @Content(
+                    mediaType = "application/problem+json",
+                    schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(value = RUN_NOT_FOUND_EXAMPLE)))
+    RunDetails get(@Parameter(description = "Run id", example = "481") @PathVariable long id) {
+        return runService.get(id);
+    }
+}

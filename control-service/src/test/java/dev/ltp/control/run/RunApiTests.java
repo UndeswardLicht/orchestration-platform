@@ -1,0 +1,673 @@
+package dev.ltp.control.run;
+
+import static dev.ltp.control.BrowserCsrf.browserCsrf;
+import static dev.ltp.control.auth.AuthTestSupport.PASSWORD;
+import static dev.ltp.control.auth.AuthTestSupport.TEST_LOGIN_PREFIX;
+import static dev.ltp.control.auth.AuthTestSupport.login;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import dev.ltp.control.IntegrationTest;
+import dev.ltp.control.auth.Role;
+import dev.ltp.control.auth.UserRepository;
+import dev.ltp.control.auth.UserService;
+import dev.ltp.control.scenario.ScenarioService;
+import dev.ltp.control.worker.HeartbeatMonitor;
+import dev.ltp.control.worker.WorkerProperties;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * US-03: configure and start a run; it goes QUEUED → RUNNING and appears in the run list. Workers are
+ * played through the real worker protocol ({@link FakeWorker}).
+ *
+ * <p>Transactional: every test is rolled back (scenario versions cannot be deleted). Before each test all
+ * other workers are set OFFLINE inside the transaction, so only the test's own workers are free. The
+ * scheduled watchdog and heartbeat monitor cannot see uncommitted rows; tests call them with a chosen
+ * time instead of waiting.
+ */
+@IntegrationTest
+@Transactional
+class RunApiTests {
+
+    static final String SCRIPT = """
+            import http from 'k6/http';
+            export default function () {
+              http.get(__ENV.BASE_URL + '/');
+            }
+            """;
+
+    static final String TARGET = "http://demo-target:8090";
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JsonMapper json;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    UserService userService;
+
+    @Autowired
+    UserRepository users;
+
+    @Autowired
+    ScenarioService scenarioService;
+
+    @Autowired
+    WorkerProperties workerProperties;
+
+    @Autowired
+    HeartbeatMonitor heartbeatMonitor;
+
+    @Autowired
+    RunWatchdog watchdog;
+
+    @Autowired
+    RunRepository runs;
+
+    MockHttpSession developer;
+
+    @BeforeEach
+    void onlyTheTestsOwnWorkersAreFree() throws Exception {
+        jdbc.update("update workers set status = 'OFFLINE'");
+        developer = signInAs(Role.DEVELOPER);
+    }
+
+    // --- Acceptance criterion ------------------------------------------------------------------------
+
+    @Test
+    void startedRunIsQueuedThenRunningOnceEveryWorkerStartedK6AndAppearsInTheRunList() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        FakeWorker two = worker();
+
+        long runId = idOf(start(developer, body(scenarioId, 2))
+                .andExpect(status().isAccepted())
+                .andExpect(header().string("Location", matchesPattern("/api/v1/runs/\\d+")))
+                .andExpect(jsonPath("$.status").value("QUEUED")));
+        assertThat(listedStatus(runId)).isEqualTo("QUEUED");
+
+        JsonNode first = one.takeAssignment();
+        JsonNode second = two.takeAssignment();
+        one.busy(first.path("segmentId").asLong());
+        assertThat(listedStatus(runId)).as("one worker has not started k6 yet").isEqualTo("QUEUED");
+
+        two.busy(second.path("segmentId").asLong());
+
+        assertThat(listedStatus(runId)).isEqualTo("RUNNING");
+        JsonNode run = details(runId).path("run");
+        assertThat(run.path("startedAt").isNull()).isFalse();
+        assertThat(run.path("startedBy").asString()).startsWith(TEST_LOGIN_PREFIX + "developer-");
+    }
+
+    @Test
+    void runIsCompletedWhenEveryWorkerReportsANormalEnd() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        FakeWorker two = worker();
+        long runId = idOf(start(developer, body(scenarioId, 2)).andExpect(status().isAccepted()));
+        long first = startK6(one);
+        long second = startK6(two);
+
+        one.finish(first, 1, 0, null).andExpect(status().isNoContent());
+        assertThat(listedStatus(runId)).isEqualTo("RUNNING");
+        // 99: the script's own thresholds failed; the platform verdict (US-13) decides, so this is a normal end
+        two.finish(second, 1, 99, null).andExpect(status().isNoContent());
+
+        JsonNode details = details(runId);
+        assertThat(details.path("run").path("status").asString()).isEqualTo("COMPLETED");
+        assertThat(details.path("run").path("finishedAt").isNull()).isFalse();
+        assertThat(details.path("segments").valueStream().map(s -> s.path("status").asString()))
+                .containsOnly("FINISHED");
+        assertThat(one.idle()).as("the worker is free again: nothing to do").isEmpty();
+    }
+
+    // --- Roles (US-23) -------------------------------------------------------------------------------
+
+    @Test
+    void viewerCannotStartARunAndNoRunIsCreated() throws Exception {
+        long scenarioId = scenario();
+        worker();
+        long before = runs.count();
+
+        start(signInAs(Role.VIEWER), body(scenarioId, 1)).andExpect(status().isForbidden());
+
+        assertThat(runs.count()).isEqualTo(before);
+    }
+
+    @Test
+    void viewerCanReadRuns() throws Exception {
+        long scenarioId = scenario();
+        worker();
+        long runId = idOf(start(developer, body(scenarioId, 1)).andExpect(status().isAccepted()));
+        MockHttpSession viewer = signInAs(Role.VIEWER);
+
+        mvc.perform(get("/api/v1/runs").session(viewer)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/runs/" + runId).session(viewer)).andExpect(status().isOk());
+    }
+
+    // --- What a run stores and sends to the workers ---------------------------------------------------
+
+    @Test
+    void everyParameterIsStoredAndEachWorkerGetsItsOwnSegmentWithTheTarget() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        FakeWorker two = worker();
+        long runId = idOf(start(developer, body(scenarioId, 2)).andExpect(status().isAccepted()));
+
+        JsonNode run = details(runId);
+        JsonNode summary = run.path("run");
+        assertThat(summary.path("scenarioId").asLong()).isEqualTo(scenarioId);
+        assertThat(summary.path("scenarioVersion").asInt()).isEqualTo(1);
+        assertThat(summary.path("targetUrl").asString()).isEqualTo(TARGET);
+        assertThat(summary.path("profile").path("type").asString()).isEqualTo("constant-vus");
+        assertThat(summary.path("profile").path("vus").asInt()).isEqualTo(10);
+        assertThat(summary.path("durationSec").asInt()).isEqualTo(30);
+        assertThat(summary.path("workers").asInt()).isEqualTo(2);
+        assertThat(summary.path("source").asString()).isEqualTo("UI");
+        assertThat(run.path("segments").valueStream().map(s -> s.path("segment").asString()))
+                .containsExactly("0:1/2", "1/2:1");
+        assertThat(run.path("segments").valueStream().map(s -> s.path("workerName").asString()))
+                .containsExactlyInAnyOrder(one.name, two.name);
+
+        JsonNode assign = one.takeAssignment();
+        assertThat(assign.path("runId").asLong()).isEqualTo(runId);
+        assertThat(assign.path("attempt").asInt()).isEqualTo(1);
+        assertThat(assign.path("scriptRef").asString()).isEqualTo(Long.toString(summary.path("scenarioVersionId").asLong()));
+        assertThat(assign.path("sequence").asString()).isEqualTo("0,1/2,1");
+        assertThat(assign.path("env").path("BASE_URL").asString()).isEqualTo(TARGET);
+        assertThat(assign.path("entryScript").asString())
+                .contains("import * as script from './script.js';")
+                .contains("executor: 'constant-vus', vus: 10, duration: '30s'");
+        JsonNode other = two.takeAssignment();
+        assertThat(List.of(assign.path("segment").asString(), other.path("segment").asString()))
+                .containsExactlyInAnyOrder("0:1/2", "1/2:1");
+    }
+
+    @Test
+    void assignIsRepeatedUntilTheWorkerReportsThatK6Started() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        start(developer, body(scenarioId, 1)).andExpect(status().isAccepted());
+
+        long segmentId = one.takeAssignment().path("segmentId").asLong();
+        // k6 still starting: BUSY without an active segment; the ASSIGN comes again
+        assertThat(one.busy(null)).singleElement().satisfies(command ->
+                assertThat(command.path("segmentId").asLong()).isEqualTo(segmentId));
+        assertThat(one.busy(segmentId)).isEmpty();
+        assertThat(one.busy(segmentId)).isEmpty();
+    }
+
+    @Test
+    void withoutAVersionTheLatestIsRunAndAnExplicitVersionIsKept() throws Exception {
+        long scenarioId = scenario();
+        long adminId = users.findActiveByLogin(IntegrationTest.ADMIN_LOGIN).orElseThrow().getId();
+        scenarioService.saveVersion(scenarioId, SCRIPT + "// v2\n", 1, adminId);
+        worker();
+        worker();
+
+        long latest = idOf(start(developer, body(scenarioId, 1)).andExpect(status().isAccepted()));
+        Map<String, Object> first = body(scenarioId, 1);
+        first.put("scenarioVersion", 1);
+        long pinned = idOf(start(developer, first).andExpect(status().isAccepted()));
+
+        assertThat(details(latest).path("run").path("scenarioVersion").asInt()).isEqualTo(2);
+        assertThat(details(pinned).path("run").path("scenarioVersion").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void arrivalRateProfileIsStoredAndReachesK6AsAScenarioOfTheEntryModule() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        Map<String, Object> body = body(scenarioId, 1);
+        body.put("profile", Map.of("type", "constant-arrival-rate", "rate", 400, "preAllocatedVus", 50));
+
+        long runId = idOf(start(developer, body).andExpect(status().isAccepted()));
+
+        JsonNode profile = details(runId).path("run").path("profile");
+        assertThat(profile.path("type").asString()).isEqualTo("constant-arrival-rate");
+        assertThat(profile.path("rate").asInt()).isEqualTo(400);
+        assertThat(profile.path("preAllocatedVus").asInt()).isEqualTo(50);
+        assertThat(profile.path("maxVus").asInt()).as("defaults to preAllocatedVus").isEqualTo(50);
+        assertThat(one.takeAssignment().path("entryScript").asString()).contains(
+                "executor: 'constant-arrival-rate', rate: 400, timeUnit: '1s', duration: '30s', preAllocatedVUs: 50, maxVUs: 50");
+    }
+
+    @Test
+    void onlyAWorkerWithASegmentOfTheVersionMayLoadTheScript() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker assigned = worker();
+        long runId = idOf(start(developer, body(scenarioId, 1)).andExpect(status().isAccepted()));
+        FakeWorker other = worker();
+        String scriptRef = Long.toString(details(runId).path("run").path("scenarioVersionId").asLong());
+
+        assigned.script(scriptRef).andExpect(status().isOk()).andExpect(content().string(SCRIPT));
+        other.script(scriptRef).andExpect(status().isForbidden());
+    }
+
+    // --- Rejected starts -----------------------------------------------------------------------------
+
+    @Test
+    void unknownScenarioOrVersionIs404AndNoRunIsCreated() throws Exception {
+        long scenarioId = scenario();
+        worker();
+        long before = runs.count();
+
+        start(developer, body(Long.MAX_VALUE, 1))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("No scenario with id " + Long.MAX_VALUE));
+        Map<String, Object> missingVersion = body(scenarioId, 1);
+        missingVersion.put("scenarioVersion", 5);
+        start(developer, missingVersion)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Scenario " + scenarioId + " has no version 5"));
+
+        assertThat(runs.count()).isEqualTo(before);
+    }
+
+    @Test
+    void targetHostThatIsNotAllowedIsRejectedWithTheReason() throws Exception {
+        long scenarioId = scenario();
+        worker();
+        Map<String, Object> body = body(scenarioId, 1);
+        body.put("targetUrl", "https://example.com/api");
+
+        start(developer, body)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("targetUrl"))
+                .andExpect(jsonPath("$.errors[0].message").value(containsString("'example.com' may not be load-tested")))
+                .andExpect(jsonPath("$.errors[0].message").value(containsString("demo-target")));
+    }
+
+    @Test
+    void wrongTargetUrlsAreRejected() throws Exception {
+        long scenarioId = scenario();
+        worker();
+        for (String url : List.of("ftp://demo-target/", "demo-target:8090", "http://user:pw@demo-target:8090", "http:///x")) {
+            Map<String, Object> body = body(scenarioId, 1);
+            body.put("targetUrl", url);
+            start(developer, body)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[0].field").value("targetUrl"));
+        }
+    }
+
+    @Test
+    void missingOrWrongFieldsAreRejectedNamingTheField() throws Exception {
+        long scenarioId = scenario();
+        worker();
+        Map<String, Object> wrongValues = new HashMap<>();
+        wrongValues.put("durationSec", 0);
+        wrongValues.put("workers", 0);
+        wrongValues.put("profile", Map.of("type", "constant-vus", "vus", 0));
+        wrongValues.put("targetUrl", " ");
+        wrongValues.put("scenarioId", null);
+        Map<String, String> fieldOf = Map.of("profile", "profile.vus");
+        for (var wrong : wrongValues.entrySet()) {
+            Map<String, Object> body = body(scenarioId, 1);
+            body.put(wrong.getKey(), wrong.getValue());
+            start(developer, body)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[*].field").value(hasItem(fieldOf.getOrDefault(wrong.getKey(), wrong.getKey()))));
+        }
+        for (String required : List.of("profile", "durationSec", "workers", "targetUrl")) {
+            Map<String, Object> body = body(scenarioId, 1);
+            body.remove(required);
+            start(developer, body)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[*].field").value(hasItem(required)));
+        }
+    }
+
+    @Test
+    void eachWorkerNeedsAtLeastOneVu() throws Exception {
+        long scenarioId = scenario();
+        worker();
+        worker();
+        Map<String, Object> body = body(scenarioId, 2);
+        body.put("profile", Map.of("type", "constant-vus", "vus", 1));
+        start(developer, body)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("profile.vus"))
+                .andExpect(jsonPath("$.errors[0].message").value(containsString("number of workers (2)")));
+
+        body.put("profile", Map.of("type", "constant-arrival-rate", "rate", 10, "preAllocatedVus", 1));
+        start(developer, body)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("profile.preAllocatedVus"));
+
+        body.put("profile", Map.of("type", "constant-arrival-rate", "rate", 10, "preAllocatedVus", 4, "maxVus", 3));
+        start(developer, body)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("profile.maxVus"));
+    }
+
+    @Test
+    void unknownProfileTypeIsRejected() throws Exception {
+        long scenarioId = scenario();
+        worker();
+        Map<String, Object> body = body(scenarioId, 1);
+        body.put("profile", Map.of("type", "ramping-vus", "vus", 10));
+
+        start(developer, body).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void moreWorkersThanFreeIs409NamingBothNumbersAndNoRunIsCreated() throws Exception {
+        long scenarioId = scenario();
+        worker();
+        FakeWorker busy = worker();
+        busy.busy(null);
+        long before = runs.count();
+
+        start(developer, body(scenarioId, 2))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(containsString("2 workers were requested, but only 1 is free")));
+
+        assertThat(runs.count()).isEqualTo(before);
+    }
+
+    @Test
+    void aWorkerWithASegmentIsNotFreeForAnotherRun() throws Exception {
+        long scenarioId = scenario();
+        worker();
+        start(developer, body(scenarioId, 1)).andExpect(status().isAccepted());
+
+        // The worker is still ONLINE (it has not picked the segment up yet), but already booked
+        start(developer, body(scenarioId, 1))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(containsString("only 0 are free")));
+    }
+
+    // --- Failures ------------------------------------------------------------------------------------
+
+    @Test
+    void aFailingK6ExitCodeFailsTheRunWithTheReasonAndCancelsTheOtherSegment() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        FakeWorker two = worker();
+        long runId = idOf(start(developer, body(scenarioId, 2)).andExpect(status().isAccepted()));
+        long first = startK6(one);
+        long second = startK6(two);
+
+        one.finish(first, 1, 107, null).andExpect(status().isNoContent());
+
+        JsonNode run = details(runId).path("run");
+        assertThat(run.path("status").asString()).isEqualTo("FAILED");
+        assertThat(run.path("failureReason").asString())
+                .contains("'" + one.name + "'")
+                .contains("exit code 107")
+                .contains("the script threw an error");
+        assertThat(two.busy(second)).singleElement().satisfies(command -> {
+            assertThat(command.path("type").asString()).isEqualTo("CANCEL");
+            assertThat(command.path("segmentId").asLong()).isEqualTo(second);
+        });
+        assertThat(details(runId).path("segments").valueStream().map(s -> s.path("status").asString()))
+                .containsOnly("FAILED");
+    }
+
+    @Test
+    void aWorkerThatCannotRunItsSegmentFailsTheRunAtOnceWithItsError() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        long runId = idOf(start(developer, body(scenarioId, 1)).andExpect(status().isAccepted()));
+        long segmentId = one.takeAssignment().path("segmentId").asLong();
+
+        one.finish(segmentId, 1, -1, "Cannot start k6: no such image").andExpect(status().isNoContent());
+
+        JsonNode run = details(runId);
+        assertThat(run.path("run").path("status").asString()).isEqualTo("FAILED");
+        assertThat(run.path("run").path("failureReason").asString())
+                .isEqualTo("Worker '" + one.name + "' could not run segment 1 of 1: Cannot start k6: no such image");
+        assertThat(run.path("segments").get(0).path("startedAt").isNull()).isTrue();
+        assertThat(run.path("segments").get(0).path("exitCode").asInt()).isEqualTo(-1);
+    }
+
+    @Test
+    void aShortRunThatEndsBeforeItsStartWasReportedStillCompletes() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        long runId = idOf(start(developer, body(scenarioId, 1)).andExpect(status().isAccepted()));
+        long segmentId = one.takeAssignment().path("segmentId").asLong();
+
+        one.finish(segmentId, 1, 0, null).andExpect(status().isNoContent());
+
+        JsonNode run = details(runId).path("run");
+        assertThat(run.path("status").asString()).isEqualTo("COMPLETED");
+        assertThat(run.path("startedAt").isNull()).isFalse();
+    }
+
+    @Test
+    void finishReportsAreChecked() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        FakeWorker other = worker();
+        long runId = idOf(start(developer, body(scenarioId, 1)).andExpect(status().isAccepted()));
+        long segmentId = startK6(one);
+
+        other.finish(segmentId, 1, 0, null).andExpect(status().isForbidden());
+        one.finish(segmentId, 2, 0, null).andExpect(status().isConflict());
+        one.finish(Long.MAX_VALUE, 1, 0, null).andExpect(status().isNotFound());
+        assertThat(listedStatus(runId)).isEqualTo("RUNNING");
+
+        one.finish(segmentId, 1, 0, null).andExpect(status().isNoContent());
+        one.finish(segmentId, 1, 1, null).andExpect(status().isNoContent());
+        assertThat(listedStatus(runId)).as("the repeated report is ignored").isEqualTo("COMPLETED");
+    }
+
+    @Test
+    void aRunWhoseWorkersDoNotStartWithin30SecondsFails() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        FakeWorker late = worker();
+        long runId = idOf(start(developer, body(scenarioId, 2)).andExpect(status().isAccepted()));
+        startK6(one);
+        late.takeAssignment();
+
+        watchdog.check(Instant.now().plusSeconds(20));
+        assertThat(listedStatus(runId)).isEqualTo("QUEUED");
+        watchdog.check(Instant.now().plusSeconds(31));
+
+        JsonNode run = details(runId).path("run");
+        assertThat(run.path("status").asString()).isEqualTo("FAILED");
+        assertThat(run.path("failureReason").asString())
+                .startsWith("Not every worker started k6 within 30 s")
+                .contains("'" + late.name + "'")
+                .doesNotContain("'" + one.name + "'");
+        assertThat(late.idle()).as("the late worker gets nothing more to do").isEmpty();
+    }
+
+    @Test
+    void aLostWorkerFailsTheRunWithTheReason() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        FakeWorker two = worker();
+        long runId = idOf(start(developer, body(scenarioId, 2)).andExpect(status().isAccepted()));
+        startK6(one);
+        startK6(two);
+
+        heartbeatMonitor.markLost(Instant.now().plus(Duration.ofMinutes(1)));
+        watchdog.check(Instant.now());
+
+        JsonNode run = details(runId).path("run");
+        assertThat(run.path("status").asString()).isEqualTo("FAILED");
+        assertThat(run.path("failureReason").asString()).contains("was lost (no heartbeat)");
+    }
+
+    @Test
+    void aWorkerThatIsFreeAgainWithoutReportingTheEndFailsTheRun() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        long runId = idOf(start(developer, body(scenarioId, 1)).andExpect(status().isAccepted()));
+        startK6(one);
+
+        one.idle();
+
+        JsonNode run = details(runId).path("run");
+        assertThat(run.path("status").asString()).isEqualTo("FAILED");
+        assertThat(run.path("failureReason").asString()).contains("'" + one.name + "' stopped running segment 1 of 1");
+    }
+
+    @Test
+    void aRunWhoseEndIsNeverReportedFailsAfterDurationPlusGrace() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        long runId = idOf(start(developer, body(scenarioId, 1)).andExpect(status().isAccepted()));
+        startK6(one);
+
+        watchdog.check(Instant.now().plusSeconds(30 + 60));
+        assertThat(listedStatus(runId)).isEqualTo("RUNNING");
+        watchdog.check(Instant.now().plusSeconds(30 + 121));
+
+        JsonNode run = details(runId).path("run");
+        assertThat(run.path("status").asString()).isEqualTo("FAILED");
+        assertThat(run.path("failureReason").asString()).contains("did not end within 120 s").contains("'" + one.name + "'");
+    }
+
+    // --- Reading -------------------------------------------------------------------------------------
+
+    @Test
+    void theRunListIsNewestFirstAndCanBeFilteredByStatus() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        worker();
+        long older = idOf(start(developer, body(scenarioId, 1)).andExpect(status().isAccepted()));
+        long newer = idOf(start(developer, body(scenarioId, 1)).andExpect(status().isAccepted()));
+        startK6(one);
+
+        JsonNode page = page("/api/v1/runs");
+        assertThat(page.path("items").get(0).path("id").asLong()).isEqualTo(newer);
+        assertThat(page.path("items").get(1).path("id").asLong()).isEqualTo(older);
+        assertThat(page.path("items").get(0).path("scenarioName").asString()).startsWith("it-run-scenario-");
+
+        long running = runIdOfWorker(one);
+        mvc.perform(get("/api/v1/runs").param("status", "RUNNING").session(developer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].id").value(hasItem((int) running)))
+                .andExpect(jsonPath("$.items[*].status").value(not(hasItem("QUEUED"))));
+        mvc.perform(get("/api/v1/runs").param("size", "1").session(developer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.size").value(1));
+    }
+
+    @Test
+    void wrongListParametersAre400() throws Exception {
+        mvc.perform(get("/api/v1/runs").param("size", "0").session(developer)).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/runs").param("size", "101").session(developer)).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/runs").param("page", "-1").session(developer)).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/runs").param("status", "SLEEPING").session(developer)).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void unknownRunIs404() throws Exception {
+        mvc.perform(get("/api/v1/runs/" + Long.MAX_VALUE).session(developer))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("No run with id " + Long.MAX_VALUE));
+    }
+
+    // --- Helpers -------------------------------------------------------------------------------------
+
+    MockHttpSession signInAs(Role role) throws Exception {
+        String login = TEST_LOGIN_PREFIX + role.name().toLowerCase() + "-" + System.nanoTime();
+        userService.create(login, null, PASSWORD, role);
+        return login(mvc, login, PASSWORD);
+    }
+
+    long scenario() {
+        long adminId = users.findActiveByLogin(IntegrationTest.ADMIN_LOGIN).orElseThrow().getId();
+        return scenarioService.create("it-run-scenario-" + System.nanoTime(), null, SCRIPT, adminId).id();
+    }
+
+    FakeWorker worker() throws Exception {
+        return FakeWorker.register(mvc, json, workerProperties.registrationToken(), "it-run-worker-" + System.nanoTime());
+    }
+
+    /** The worker takes its ASSIGN and reports that k6 started; returns the segment id. */
+    static long startK6(FakeWorker worker) throws Exception {
+        long segmentId = worker.takeAssignment().path("segmentId").asLong();
+        assertThat(worker.busy(segmentId)).isEmpty();
+        return segmentId;
+    }
+
+    static Map<String, Object> body(long scenarioId, int workers) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("scenarioId", scenarioId);
+        body.put("targetUrl", TARGET);
+        body.put("profile", Map.of("type", "constant-vus", "vus", 10));
+        body.put("durationSec", 30);
+        body.put("workers", workers);
+        return body;
+    }
+
+    ResultActions start(MockHttpSession session, Map<String, Object> body) throws Exception {
+        return mvc.perform(post("/api/v1/runs")
+                .session(session)
+                .with(browserCsrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(body)));
+    }
+
+    long idOf(ResultActions result) throws Exception {
+        return json.readTree(result.andReturn().getResponse().getContentAsString()).path("runId").asLong();
+    }
+
+    JsonNode details(long runId) throws Exception {
+        String body = mvc.perform(get("/api/v1/runs/" + runId).session(developer))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return json.readTree(body);
+    }
+
+    JsonNode page(String url) throws Exception {
+        return json.readTree(mvc.perform(get(url).session(developer))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    }
+
+    /** Status of the run as the run list shows it. */
+    String listedStatus(long runId) throws Exception {
+        return page("/api/v1/runs?size=100").path("items").valueStream()
+                .filter(item -> item.path("id").asLong() == runId)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("run " + runId + " not in the list"))
+                .path("status")
+                .asString();
+    }
+
+    long runIdOfWorker(FakeWorker worker) {
+        return jdbc.queryForObject(
+                "select run_id from run_segments where worker_id = ? and status = 'RUNNING'", Long.class, worker.id);
+    }
+}

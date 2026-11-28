@@ -158,6 +158,80 @@ class WorkerAgentTest {
         assertThat(agent.registration()).isEmpty();
     }
 
+    // US-03: heartbeats report the segment work and hand it the commands of the answer
+    @Test
+    void heartbeatsReportBusyWithTheActiveSegmentAndPassTheCommandsOn() {
+        RecordingWork work = new RecordingWork(new SegmentWork.State(WorkerProtocol.WorkerStatus.BUSY, 7L));
+        agent = new WorkerAgent(
+                new ControlClient(builderBoundTo()), TOKEN, "worker-1", "0.1.0", new HostResources(2, 4096), INTERVAL, work);
+        expectRegistration().andRespond(withSuccess(REGISTERED, MediaType.APPLICATION_JSON));
+        control.expect(once(), requestTo(CONTROL + "/internal/v1/workers/3/heartbeat"))
+                .andExpect(content().json("{\"status\": \"BUSY\", \"activeSegment\": 7}"))
+                .andRespond(withSuccess("""
+                        {"commands": [
+                          {"type": "ASSIGN", "runId": 41, "segmentId": 8, "attempt": 1, "scriptRef": "31",
+                           "segment": "0:1", "sequence": "0,1", "k6Args": [], "env": {"BASE_URL": "http://demo-target:8090"},
+                           "entryScript": "// entry"},
+                          {"type": "CANCEL", "segmentId": 7}]}""", MediaType.APPLICATION_JSON));
+
+        agent.step();
+        agent.step();
+
+        assertThat(work.handled).singleElement().satisfies(commands -> assertThat(commands).containsExactly(
+                new WorkerProtocol.Assign(41, 8, 1, "31", "0:1", "0,1", List.of(),
+                        java.util.Map.of("BASE_URL", "http://demo-target:8090"), "// entry"),
+                new WorkerProtocol.Cancel(7)));
+        control.verify();
+    }
+
+    @Test
+    void aStateChangeOfTheSegmentWorkEndsThePauseAtOnce() throws Exception {
+        RecordingWork work = new RecordingWork(SegmentWork.State.IDLE);
+        agent = new WorkerAgent(
+                new ControlClient(builderBoundTo()), TOKEN, "worker-1", "0.1.0", new HostResources(2, 4096), INTERVAL, work);
+
+        long start = System.nanoTime();
+        work.listener.run();
+        agent.pause(Duration.ofSeconds(10));
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(1));
+    }
+
+    private RestClient builderBoundTo() {
+        RestClient.Builder builder = RestClient.builder().baseUrl(CONTROL);
+        control = MockRestServiceServer.bindTo(builder).build();
+        return builder.build();
+    }
+
+    /** Segment work with a fixed state that records the commands it gets. */
+    static class RecordingWork implements SegmentWork {
+
+        final List<List<WorkerProtocol.Command>> handled = new ArrayList<>();
+        final SegmentWork.State state;
+        Runnable listener = () -> {};
+
+        RecordingWork(SegmentWork.State state) {
+            this.state = state;
+        }
+
+        @Override
+        public State state() {
+            return state;
+        }
+
+        @Override
+        public void handle(List<WorkerProtocol.Command> commands, Registration registration) {
+            if (!commands.isEmpty()) {
+                handled.add(commands);
+            }
+        }
+
+        @Override
+        public void onStateChange(Runnable listener) {
+            this.listener = listener;
+        }
+    }
+
     // Story acceptance criterion, worker side: a started worker registers (is ONLINE) within 10 s
     @Test
     void theRunnerRegistersRightAfterStartAndDeregistersOnStop() {

@@ -1,0 +1,208 @@
+package dev.ltp.control.run;
+
+import dev.ltp.control.auth.User;
+import dev.ltp.control.scenario.ScenarioVersion;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * One load test (US-03): a scenario version against a target with a load profile, split over {@code
+ * workerCount} segments. Every parameter is stored, so the run can be repeated exactly (KPI-5). Status
+ * changes follow {@link RunTransitions}.
+ */
+@Entity
+@Table(name = "runs")
+public class Run {
+
+    /** Longest stored failure reason (column size). */
+    static final int MAX_REASON = 1000;
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "scenario_version_id", nullable = false)
+    private ScenarioVersion scenarioVersion;
+
+    @Column(name = "target_url", nullable = false, length = 2048)
+    private String targetUrl;
+
+    @Column(name = "target_host", nullable = false, length = 253)
+    private String targetHost;
+
+    @Column(name = "profile_type", nullable = false, length = 32)
+    private String profileType;
+
+    private Integer vus;
+
+    private Integer rate;
+
+    @Column(name = "pre_allocated_vus")
+    private Integer preAllocatedVus;
+
+    @Column(name = "max_vus")
+    private Integer maxVus;
+
+    @Column(name = "duration_sec", nullable = false)
+    private int durationSec;
+
+    @Column(name = "worker_count", nullable = false)
+    private int workerCount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private RunStatus status;
+
+    @Column(name = "failure_reason", length = MAX_REASON)
+    private String failureReason;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "started_by", nullable = false)
+    private User startedBy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 8)
+    private RunSource source;
+
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+
+    @Column(name = "started_at")
+    private Instant startedAt;
+
+    @Column(name = "finished_at")
+    private Instant finishedAt;
+
+    @Version
+    private long version;
+
+    protected Run() {}
+
+    public Run(
+            ScenarioVersion scenarioVersion,
+            TargetUrl target,
+            LoadProfile profile,
+            int durationSec,
+            int workerCount,
+            User startedBy,
+            RunSource source,
+            Instant now) {
+        this.scenarioVersion = Objects.requireNonNull(scenarioVersion);
+        this.targetUrl = target.url();
+        this.targetHost = target.host();
+        setProfile(profile);
+        this.durationSec = durationSec;
+        this.workerCount = workerCount;
+        this.startedBy = Objects.requireNonNull(startedBy);
+        this.source = Objects.requireNonNull(source);
+        this.status = RunStatus.QUEUED;
+        this.createdAt = Objects.requireNonNull(now);
+    }
+
+    /** Every segment has started: QUEUED → RUNNING. */
+    void markRunning(Instant now) {
+        RunTransitions.check(status, RunStatus.RUNNING);
+        status = RunStatus.RUNNING;
+        startedAt = now;
+    }
+
+    /** Every segment finished normally: RUNNING → COMPLETED. */
+    void complete(Instant now) {
+        RunTransitions.check(status, RunStatus.COMPLETED);
+        status = RunStatus.COMPLETED;
+        finishedAt = now;
+    }
+
+    /** QUEUED or RUNNING → FAILED with the reason shown to the user. */
+    void fail(String reason, Instant now) {
+        RunTransitions.check(status, RunStatus.FAILED);
+        status = RunStatus.FAILED;
+        failureReason = reason.length() > MAX_REASON ? reason.substring(0, MAX_REASON - 1) + "…" : reason;
+        finishedAt = now;
+    }
+
+    public LoadProfile getProfile() {
+        return switch (profileType) {
+            case LoadProfile.CONSTANT_VUS -> new LoadProfile.ConstantVus(vus);
+            case LoadProfile.CONSTANT_ARRIVAL_RATE -> new LoadProfile.ConstantArrivalRate(rate, preAllocatedVus, maxVus);
+            default -> throw new IllegalStateException("Unknown profile type " + profileType);
+        };
+    }
+
+    private void setProfile(LoadProfile profile) {
+        profileType = profile.typeName();
+        switch (profile) {
+            case LoadProfile.ConstantVus p -> vus = p.vus();
+            case LoadProfile.ConstantArrivalRate p -> {
+                rate = p.rate();
+                preAllocatedVus = p.preAllocatedVus();
+                maxVus = p.effectiveMaxVus();
+            }
+        }
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public ScenarioVersion getScenarioVersion() {
+        return scenarioVersion;
+    }
+
+    public String getTargetUrl() {
+        return targetUrl;
+    }
+
+    public String getTargetHost() {
+        return targetHost;
+    }
+
+    public int getDurationSec() {
+        return durationSec;
+    }
+
+    public int getWorkerCount() {
+        return workerCount;
+    }
+
+    public RunStatus getStatus() {
+        return status;
+    }
+
+    public String getFailureReason() {
+        return failureReason;
+    }
+
+    public User getStartedBy() {
+        return startedBy;
+    }
+
+    public RunSource getSource() {
+        return source;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getStartedAt() {
+        return startedAt;
+    }
+
+    public Instant getFinishedAt() {
+        return finishedAt;
+    }
+}

@@ -26,6 +26,7 @@ public class WorkerAgentRunner implements SmartLifecycle {
             return;
         }
         thread = Thread.ofVirtual().name("worker-agent").start(this::loop);
+        Thread.ofVirtual().name("worker-prepare").start(agent::prepare);
     }
 
     @Override
@@ -51,10 +52,7 @@ public class WorkerAgentRunner implements SmartLifecycle {
     private void loop() {
         while (!Thread.currentThread().isInterrupted()) {
             try {
-                Duration pause = agent.step();
-                if (pause.isPositive()) {
-                    Thread.sleep(pause);
-                }
+                agent.pause(agent.step());
             } catch (InterruptedException e) {
                 return;
             } catch (RuntimeException e) {

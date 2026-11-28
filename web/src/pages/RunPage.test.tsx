@@ -1,0 +1,61 @@
+import { screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import type { RunDetails } from '../runs/api.ts'
+import { DEVELOPER, json, problem, signedInAs } from '../test/fakeApi.ts'
+import { renderRoute } from '../test/render.tsx'
+import { RUN, RUN_DETAILS } from '../test/runs.ts'
+
+describe('RunPage', () => {
+  it('shows every parameter of the run and which worker runs which segment', async () => {
+    signedInAs(DEVELOPER, { 'GET /api/v1/runs/481': () => json(200, RUN_DETAILS) })
+    renderRoute('/runs/481')
+
+    expect(await screen.findByRole('heading', { name: 'Run #481' })).toBeInTheDocument()
+    expect(screen.getAllByText('RUNNING').length).toBeGreaterThan(0)
+    expect(screen.getByRole('link', { name: 'Checkout API v1' })).toHaveAttribute('href', '/scenarios/12?version=1')
+    expect(screen.getByText('http://demo-target:8090')).toBeInTheDocument()
+    expect(screen.getByText('200 VUs')).toBeInTheDocument()
+    expect(screen.getByText('2 (100 VUs each)')).toBeInTheDocument()
+    expect(screen.getByText('2 min')).toBeInTheDocument()
+
+    const segments = screen.getByRole('list', { name: 'Segments' })
+    const [first, second] = within(segments).getAllByRole('listitem')
+    expect(within(first!).getByText('Segment 1 (0:1/2)')).toBeInTheDocument()
+    expect(within(first!).getByText('Worker worker-1')).toBeInTheDocument()
+    expect(within(second!).getByText('Segment 2 (1/2:1)')).toBeInTheDocument()
+  })
+
+  // US-03 acceptance criterion as the user sees it: QUEUED changes to RUNNING without reloading
+  it('follows a queued run until it is running', async () => {
+    let calls = 0
+    const queued: RunDetails = { ...RUN_DETAILS, run: { ...RUN, status: 'QUEUED', startedAt: null } }
+    signedInAs(DEVELOPER, { 'GET /api/v1/runs/481': () => json(200, calls++ === 0 ? queued : RUN_DETAILS) })
+    renderRoute('/runs/481')
+
+    expect(await screen.findByText(/^Waiting until every worker has started k6/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Every worker is generating load since/, {}, { timeout: 4000 })).toBeInTheDocument()
+  })
+
+  it('shows why a run failed', async () => {
+    const reason = "k6 on worker 'worker-2' (segment 2 of 2) ended with exit code 107: the script threw an error"
+    signedInAs(DEVELOPER, {
+      'GET /api/v1/runs/481': () =>
+        json(200, {
+          ...RUN_DETAILS,
+          run: { ...RUN, status: 'FAILED', failureReason: reason, finishedAt: '2026-11-30T10:00:40Z' },
+        }),
+    })
+    renderRoute('/runs/481')
+
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText('The run failed')).toBeInTheDocument()
+    expect(within(alert).getByText(reason)).toBeInTheDocument()
+  })
+
+  it('says when there is no such run', async () => {
+    signedInAs(DEVELOPER, { 'GET /api/v1/runs/9': () => problem(404, 'No run with id 9') })
+    renderRoute('/runs/9')
+
+    expect(await screen.findByRole('heading', { name: 'Run not found' })).toBeInTheDocument()
+  })
+})

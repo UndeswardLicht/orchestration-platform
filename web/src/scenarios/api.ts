@@ -75,7 +75,7 @@ export function useCreateScenario() {
 }
 
 /** Every version of a scenario, newest first, without scripts (US-02). */
-export function useScenarioVersions(id: number) {
+export function useScenarioVersions(id: number, enabled = true) {
   return useQuery({
     queryKey: [...SCENARIOS_KEY, id, 'versions'],
     queryFn: async () => {
@@ -85,6 +85,7 @@ export function useScenarioVersions(id: number) {
       if (!data) fail(response, error, `Could not load the versions (HTTP ${response.status}).`)
       return data
     },
+    enabled,
     retry: retryOnce,
   })
 }

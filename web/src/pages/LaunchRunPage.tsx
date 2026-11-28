@@ -1,0 +1,402 @@
+import {
+  Alert,
+  Anchor,
+  Button,
+  Group,
+  NumberInput,
+  SegmentedControl,
+  Select,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core'
+import { notifications } from '@mantine/notifications'
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { ApiError } from '../api/problem.ts'
+import { canChange } from '../auth/roles.ts'
+import { useCurrentUser } from '../auth/session.ts'
+import { useStartRun, type StartRunRequest } from '../runs/api.ts'
+import { formatDuration, sharePerWorker } from '../runs/describe.ts'
+import { useScenarios, useScenarioVersions } from '../scenarios/api.ts'
+import { useWorkers } from '../workers/api.ts'
+
+/** The Demo Target of the demo deployment, which the Control Service allows by default (NFR-07). */
+export const DEMO_TARGET_URL = 'http://demo-target:8090'
+
+const LATEST = 'latest'
+
+type ProfileType = 'constant-vus' | 'constant-arrival-rate'
+type Field =
+  | 'scenario'
+  | 'version'
+  | 'targetUrl'
+  | 'vus'
+  | 'rate'
+  | 'preAllocatedVus'
+  | 'maxVus'
+  | 'durationSec'
+  | 'workers'
+type FieldErrors = Partial<Record<Field, string>>
+
+/** Request fields of the Control Service → form fields. */
+const SERVER_FIELDS: Record<string, Field> = {
+  scenarioId: 'scenario',
+  scenarioVersion: 'version',
+  targetUrl: 'targetUrl',
+  'profile.vus': 'vus',
+  'profile.rate': 'rate',
+  'profile.preAllocatedVus': 'preAllocatedVus',
+  'profile.maxVus': 'maxVus',
+  durationSec: 'durationSec',
+  workers: 'workers',
+}
+
+interface Form {
+  scenario: string | null
+  version: string
+  targetUrl: string
+  profileType: ProfileType
+  vus: number | string
+  rate: number | string
+  preAllocatedVus: number | string
+  maxVus: number | string
+  durationSec: number | string
+  workers: number | string
+}
+
+const isWhole = (value: number | string) => typeof value === 'number' && Number.isInteger(value) && value >= 1
+
+function validate(form: Form): FieldErrors {
+  const errors: FieldErrors = {}
+  const workers = Number(form.workers)
+  if (form.scenario === null) errors.scenario = 'Choose a scenario.'
+  if (form.targetUrl.trim() === '') errors.targetUrl = 'Enter the URL of the system to test.'
+  else if (!/^https?:\/\/[^/\s]+/i.test(form.targetUrl.trim())) {
+    errors.targetUrl = 'Start with http:// or https://, for example ' + DEMO_TARGET_URL + '.'
+  }
+  if (!isWhole(form.workers)) errors.workers = 'At least 1 worker.'
+  if (!isWhole(form.durationSec)) errors.durationSec = 'At least 1 second.'
+  const atLeastWorkers = (value: number | string): string | undefined => {
+    if (!isWhole(value)) return 'At least 1.'
+    if (isWhole(form.workers) && Number(value) < workers) return `At least ${workers}, one per worker.`
+    return undefined
+  }
+  if (form.profileType === 'constant-vus') {
+    errors.vus = atLeastWorkers(form.vus)
+  } else {
+    if (!isWhole(form.rate)) errors.rate = 'At least 1 per second.'
+    errors.preAllocatedVus = atLeastWorkers(form.preAllocatedVus)
+    if (form.maxVus !== '' && (!isWhole(form.maxVus) || Number(form.maxVus) < Number(form.preAllocatedVus))) {
+      errors.maxVus = 'At least the prepared VUs, or empty.'
+    }
+  }
+  return Object.fromEntries(Object.entries(errors).filter(([, message]) => message !== undefined))
+}
+
+function sentence(message: string): string {
+  const text = message.charAt(0).toUpperCase() + message.slice(1)
+  return /[.!?]$/.test(text) ? text : `${text}.`
+}
+
+/** Field errors from the server: `errors[]` of a 400, or the worker shortage of a 409. */
+function serverFieldErrors(error: ApiError): FieldErrors {
+  if (error.status === 409) return { workers: error.message }
+  const errors: FieldErrors = {}
+  for (const { field, message } of error.problem?.errors ?? []) {
+    const formField = SERVER_FIELDS[field]
+    if (formField) errors[formField] = sentence(message)
+  }
+  return errors
+}
+
+function toRequest(form: Form): StartRunRequest {
+  const profile: StartRunRequest['profile'] =
+    form.profileType === 'constant-vus'
+      ? { type: 'constant-vus', vus: Number(form.vus) }
+      : {
+          type: 'constant-arrival-rate',
+          rate: Number(form.rate),
+          preAllocatedVus: Number(form.preAllocatedVus),
+          maxVus: form.maxVus === '' ? null : Number(form.maxVus),
+        }
+  return {
+    scenarioId: Number(form.scenario),
+    scenarioVersion: form.version === LATEST ? null : Number(form.version),
+    targetUrl: form.targetUrl.trim(),
+    profile,
+    durationSec: Number(form.durationSec),
+    workers: Number(form.workers),
+  }
+}
+
+/**
+ * Launch a test (US-03, wireframe B.4): scenario and version, target URL, load profile, duration and
+ * number of workers, with the free capacity and the split per worker shown before the start.
+ */
+export function LaunchRunPage() {
+  const { data: user } = useCurrentUser()
+
+  if (!canChange(user)) {
+    return (
+      <Stack>
+        <Title order={2}>Start a run</Title>
+        <Alert color="yellow">Your role ({user?.role}) can view runs but not start them.</Alert>
+        <Anchor component={Link} to="/runs">
+          Back to runs
+        </Anchor>
+      </Stack>
+    )
+  }
+  return <LaunchForm />
+}
+
+function LaunchForm() {
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const scenarios = useScenarios()
+  const workersQuery = useWorkers()
+  const start = useStartRun()
+  const [form, setForm] = useState<Form>(() => ({
+    scenario: searchParams.get('scenario'),
+    version: LATEST,
+    targetUrl: DEMO_TARGET_URL,
+    profileType: 'constant-vus',
+    vus: 10,
+    rate: 50,
+    preAllocatedVus: 10,
+    maxVus: '',
+    durationSec: 60,
+    workers: 1,
+  }))
+  const [errors, setErrors] = useState<FieldErrors>({})
+  const versions = useScenarioVersions(Number(form.scenario), form.scenario !== null)
+
+  const update = <K extends keyof Form>(key: K, value: Form[K]) => {
+    setForm((current) => ({ ...current, [key]: value }))
+    setErrors((current) => ({ ...current, [key === 'profileType' ? 'vus' : key]: undefined }))
+  }
+
+  const free = workersQuery.data?.filter((worker) => worker.status === 'ONLINE').length
+  const selectedScenario = scenarios.data?.find((scenario) => String(scenario.id) === form.scenario)
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const found = validate(form)
+    setErrors(found)
+    if (Object.keys(found).length > 0) return
+    start.mutate(toRequest(form), {
+      onSuccess: (started) => {
+        notifications.show({
+          color: 'green',
+          title: `Run #${started.runId} started`,
+          message: 'It is QUEUED until every worker has started k6.',
+        })
+        void navigate(`/runs/${started.runId}`)
+      },
+      onError: (error) => {
+        if (error instanceof ApiError) setErrors(serverFieldErrors(error))
+      },
+    })
+  }
+
+  const formError =
+    start.error && !(start.error instanceof ApiError && Object.keys(serverFieldErrors(start.error)).length > 0)
+      ? start.error.message
+      : undefined
+
+  if (scenarios.data?.length === 0) {
+    return (
+      <Stack>
+        <Title order={2}>Start a run</Title>
+        <Alert color="blue">
+          A run executes a scenario.{' '}
+          <Anchor component={Link} to="/scenarios/new">
+            Create your first scenario
+          </Anchor>{' '}
+          first.
+        </Alert>
+      </Stack>
+    )
+  }
+
+  const workers = Number(form.workers)
+  const split =
+    isWhole(form.workers) &&
+    (form.profileType === 'constant-vus'
+      ? isWhole(form.vus) && `Each worker runs ${sharePerWorker(Number(form.vus), workers)} VUs`
+      : isWhole(form.rate) &&
+        isWhole(form.preAllocatedVus) &&
+        `Each worker starts ${sharePerWorker(Number(form.rate), workers)} iterations/s with ${sharePerWorker(Number(form.preAllocatedVus), workers)} VUs prepared`)
+
+  return (
+    <form onSubmit={handleSubmit} noValidate>
+      <Stack maw={720}>
+        <Anchor component={Link} to="/runs" size="sm">
+          ← All runs
+        </Anchor>
+        <Title order={2}>Start a run</Title>
+
+        {formError && (
+          <Alert color="red" role="alert">
+            {formError}
+          </Alert>
+        )}
+
+        <SimpleGrid cols={{ base: 1, xs: 2 }}>
+          <Select
+            label="Scenario"
+            placeholder={scenarios.isPending ? 'Loading…' : 'Choose a scenario'}
+            data={(scenarios.data ?? []).map((scenario) => ({ value: String(scenario.id), label: scenario.name }))}
+            value={form.scenario}
+            onChange={(value) => {
+              update('scenario', value)
+              update('version', LATEST)
+            }}
+            error={errors.scenario}
+            searchable
+            withAsterisk
+          />
+          <Select
+            label="Version"
+            data={[
+              {
+                value: LATEST,
+                label: selectedScenario ? `Latest (v${selectedScenario.latestVersion})` : 'Latest',
+              },
+              ...(form.scenario !== null && versions.data
+                ? versions.data.map((version) => ({ value: String(version.version), label: `v${version.version}` }))
+                : []),
+            ]}
+            value={form.version}
+            onChange={(value) => update('version', value ?? LATEST)}
+            error={errors.version}
+            allowDeselect={false}
+            disabled={form.scenario === null}
+          />
+        </SimpleGrid>
+
+        <TextInput
+          label="Target URL"
+          description="Passed to the script as __ENV.BASE_URL. For now only hosts an administrator allowed can be tested."
+          value={form.targetUrl}
+          onChange={(event) => update('targetUrl', event.currentTarget.value)}
+          error={errors.targetUrl}
+          withAsterisk
+        />
+
+        <Stack gap={6}>
+          <Text size="sm" fw={500} id="profile-label">
+            Load profile
+          </Text>
+          <SegmentedControl
+            aria-labelledby="profile-label"
+            value={form.profileType}
+            onChange={(value) => update('profileType', value as ProfileType)}
+            data={[
+              { value: 'constant-vus', label: 'Virtual users' },
+              { value: 'constant-arrival-rate', label: 'Arrival rate' },
+            ]}
+            fullWidth
+          />
+          {form.profileType === 'constant-vus' ? (
+            <NumberInput
+              label="Virtual users"
+              description="Loop the script for the whole duration; shared by all workers"
+              value={form.vus}
+              onChange={(value) => update('vus', value)}
+              error={errors.vus}
+              min={1}
+              allowDecimal={false}
+              withAsterisk
+            />
+          ) : (
+            <SimpleGrid cols={{ base: 1, xs: 3 }}>
+              <NumberInput
+                label="Iterations per second"
+                value={form.rate}
+                onChange={(value) => update('rate', value)}
+                error={errors.rate}
+                min={1}
+                allowDecimal={false}
+                withAsterisk
+              />
+              <NumberInput
+                label="Prepared VUs"
+                value={form.preAllocatedVus}
+                onChange={(value) => update('preAllocatedVus', value)}
+                error={errors.preAllocatedVus}
+                min={1}
+                allowDecimal={false}
+                withAsterisk
+              />
+              <NumberInput
+                label="Max VUs"
+                description="Empty: the prepared VUs"
+                value={form.maxVus}
+                onChange={(value) => update('maxVus', value)}
+                error={errors.maxVus}
+                min={1}
+                allowDecimal={false}
+              />
+            </SimpleGrid>
+          )}
+        </Stack>
+
+        <SimpleGrid cols={{ base: 1, xs: 2 }}>
+          <NumberInput
+            label="Duration (seconds)"
+            description={isWhole(form.durationSec) ? formatDuration(Number(form.durationSec)) : ' '}
+            value={form.durationSec}
+            onChange={(value) => update('durationSec', value)}
+            error={errors.durationSec}
+            min={1}
+            allowDecimal={false}
+            withAsterisk
+          />
+          <NumberInput
+            label="Workers"
+            description={free === undefined ? 'Checking free workers…' : `${free} free now`}
+            value={form.workers}
+            onChange={(value) => update('workers', value)}
+            error={errors.workers}
+            min={1}
+            allowDecimal={false}
+            withAsterisk
+          />
+        </SimpleGrid>
+
+        {free === 0 && (
+          <Alert color="yellow" title="No free worker">
+            Every worker is busy, lost or stopped.{' '}
+            <Anchor component={Link} to="/workers">
+              See the workers
+            </Anchor>
+            .
+          </Alert>
+        )}
+
+        {split && (
+          <Text size="sm" aria-live="polite">
+            {split} for {formatDuration(Number(form.durationSec) || 0)}.
+          </Text>
+        )}
+
+        <Group justify="flex-end" gap="sm">
+          <Button component={Link} to="/runs" variant="subtle">
+            Cancel
+          </Button>
+          <Button type="submit" loading={start.isPending}>
+            Start run
+          </Button>
+        </Group>
+        <Text size="xs" c="dimmed">
+          The run is QUEUED until every worker has started k6, then RUNNING. If a worker does not start within 30 s,
+          the run fails with the reason.
+        </Text>
+      </Stack>
+    </form>
+  )
+}

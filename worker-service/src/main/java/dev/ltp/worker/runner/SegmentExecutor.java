@@ -1,0 +1,222 @@
+package dev.ltp.worker.runner;
+
+import dev.ltp.common.protocol.WorkerProtocol.Assign;
+import dev.ltp.common.protocol.WorkerProtocol.Cancel;
+import dev.ltp.common.protocol.WorkerProtocol.Command;
+import dev.ltp.common.protocol.WorkerProtocol.FinishRequest;
+import dev.ltp.common.protocol.WorkerProtocol.WorkerStatus;
+import dev.ltp.worker.heartbeat.SegmentWork;
+import dev.ltp.worker.registration.ControlClient;
+import dev.ltp.worker.registration.Registration;
+import java.time.Duration;
+import java.util.List;
+import java.util.Objects;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
+
+/**
+ * Runs the segments the Control Service assigns, one at a time (US-03):
+ *
+ * <ol>
+ *   <li>ASSIGN while idle: load the script, start k6 ({@link SegmentRunner}). Heartbeats say BUSY; once the
+ *       container runs they also name the segment as {@code activeSegment}, which tells the Control
+ *       Service that k6 started. A heartbeat goes out at once instead of waiting for the next interval.
+ *   <li>Wait for k6 to exit, report the exit code ({@code finish}), remove the container and its files.
+ *       Heartbeats keep naming the segment until the report is delivered, so the Control Service never
+ *       sees an idle worker with a segment it still counts as running.
+ *   <li>ASSIGN for the segment that already runs is the normal repeat and is ignored; an ASSIGN for another
+ *       segment while busy is refused with a warning (the Control Service gives one at a time).
+ *   <li>CANCEL for the running segment stops its container; nothing is reported, because the Control
+ *       Service already counts the segment as ended.
+ * </ol>
+ *
+ * If the worker cannot load the script or start k6, it reports exit code {@code -1} with the error, so
+ * the run fails at once with a reason instead of after the start timeout.
+ */
+public class SegmentExecutor implements SegmentWork {
+
+    /** k6 exit code meaning "could not be started" (same value as the Control Service's). */
+    public static final int NOT_STARTED = -1;
+
+    /** Upper bound for one segment until US-22 stops k6 at duration + grace. */
+    static final Duration MAX_SEGMENT_TIME = Duration.ofHours(2);
+
+    /** Time k6 gets between SIGTERM and SIGKILL on CANCEL (ADR-0007: it ends in about 2 s). */
+    static final Duration STOP_GRACE = Duration.ofSeconds(3);
+
+    static final List<Duration> FINISH_RETRIES =
+            List.of(Duration.ofSeconds(1), Duration.ofSeconds(2), Duration.ofSeconds(4), Duration.ofSeconds(8));
+
+    private static final Logger log = LoggerFactory.getLogger(SegmentExecutor.class);
+
+    private final ControlClient control;
+    private final SegmentRunner runner;
+    private final Duration maxSegmentTime;
+    private volatile Runnable onStateChange = () -> {};
+    private volatile Registration registration;
+
+    // Guarded by this
+    private Assign current;
+    private K6Segment container;
+    private boolean cancelled;
+
+    public SegmentExecutor(ControlClient control, SegmentRunner runner) {
+        this(control, runner, MAX_SEGMENT_TIME);
+    }
+
+    SegmentExecutor(ControlClient control, SegmentRunner runner, Duration maxSegmentTime) {
+        this.control = control;
+        this.runner = runner;
+        this.maxSegmentTime = maxSegmentTime;
+    }
+
+    @Override
+    public synchronized State state() {
+        if (current == null) {
+            return State.IDLE;
+        }
+        return new State(WorkerStatus.BUSY, container == null || cancelled ? null : current.segmentId());
+    }
+
+    @Override
+    public void onStateChange(Runnable listener) {
+        this.onStateChange = Objects.requireNonNull(listener);
+    }
+
+    @Override
+    public void prepare() {
+        try {
+            runner.prepare();
+        } catch (RuntimeException e) {
+            log.warn("Could not prepare the k6 image ({}); trying again at the first run", e.getMessage());
+        }
+    }
+
+    @Override
+    public void handle(List<Command> commands, Registration registration) {
+        this.registration = registration;
+        for (Command command : commands) {
+            switch (command) {
+                case Assign assign -> assign(assign);
+                case Cancel cancel -> cancel(cancel.segmentId());
+            }
+        }
+    }
+
+    private void assign(Assign assign) {
+        synchronized (this) {
+            if (current != null) {
+                if (current.segmentId() != assign.segmentId() || current.attempt() != assign.attempt()) {
+                    log.warn("Refusing segment {} of run {}: still busy with segment {}",
+                            assign.segmentId(), assign.runId(), current.segmentId());
+                }
+                return;
+            }
+            current = assign;
+            container = null;
+            cancelled = false;
+        }
+        log.info("Assigned run {} segment {} ({}, attempt {})", assign.runId(), assign.segmentId(), assign.segment(), assign.attempt());
+        Thread.ofVirtual().name("segment-" + assign.segmentId()).start(() -> execute(assign));
+    }
+
+    private void cancel(long segmentId) {
+        K6Segment toStop;
+        synchronized (this) {
+            if (current == null || current.segmentId() != segmentId || cancelled) {
+                return;
+            }
+            cancelled = true;
+            toStop = container;
+        }
+        log.warn("The Control Service cancelled segment {}: stopping k6", segmentId);
+        if (toStop != null) {
+            Thread.ofVirtual().name("cancel-" + segmentId).start(() -> runner.stop(toStop, STOP_GRACE));
+        }
+        onStateChange.run();
+    }
+
+    private void execute(Assign assign) {
+        K6Segment started = null;
+        int exitCode = NOT_STARTED;
+        String error = null;
+        try {
+            String script = control.script(registration, assign.scriptRef());
+            if (isCancelled()) {
+                return;
+            }
+            started = runner.start(assign, script);
+            boolean stopNow;
+            synchronized (this) {
+                container = started;
+                stopNow = cancelled;
+            }
+            if (stopNow) {
+                runner.stop(started, STOP_GRACE);
+            }
+            onStateChange.run();
+            exitCode = runner.awaitExit(started, maxSegmentTime);
+            log.info("k6 of run {} segment {} exited with code {}", assign.runId(), assign.segmentId(), exitCode);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            error = "The worker was interrupted";
+        } catch (RuntimeException e) {
+            error = describe(assign, started, e);
+            log.error("Run {} segment {}: {}", assign.runId(), assign.segmentId(), error, e);
+            if (started != null) {
+                runner.stop(started, STOP_GRACE);
+            }
+        } finally {
+            if (started != null) {
+                runner.remove(started);
+            }
+            if (!isCancelled()) {
+                report(assign, new FinishRequest(assign.attempt(), error == null ? exitCode : NOT_STARTED, null, error));
+            }
+            synchronized (this) {
+                current = null;
+                container = null;
+                cancelled = false;
+            }
+            onStateChange.run();
+        }
+    }
+
+    /** Delivers the end of a segment, retrying a few times while the Control Service is unreachable. */
+    private void report(Assign assign, FinishRequest finish) {
+        for (int attempt = 0; ; attempt++) {
+            try {
+                control.finish(registration, assign.segmentId(), finish);
+                return;
+            } catch (HttpClientErrorException e) {
+                log.warn("The Control Service refused the end of segment {}: {}", assign.segmentId(), e.getStatusCode());
+                return;
+            } catch (RestClientException e) {
+                if (attempt >= FINISH_RETRIES.size()) {
+                    log.error("Could not report the end of segment {}: {}", assign.segmentId(), e.getMessage());
+                    return;
+                }
+                try {
+                    Thread.sleep(FINISH_RETRIES.get(attempt));
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+        }
+    }
+
+    private static String describe(Assign assign, K6Segment started, RuntimeException e) {
+        String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+        if (e instanceof RestClientException && started == null) {
+            return "Cannot load the script of scenario version " + assign.scriptRef() + ": " + message;
+        }
+        return started == null ? "Cannot start k6: " + message : "Lost track of k6: " + message;
+    }
+
+    private synchronized boolean isCancelled() {
+        return cancelled;
+    }
+}

@@ -1,0 +1,55 @@
+package dev.ltp.control.run;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.Instant;
+
+/** One row of the run list (US-03): every parameter of the run, without its segments. */
+@Schema(description = "A run with all its parameters")
+public record RunSummary(
+        @Schema(example = "481", requiredMode = Schema.RequiredMode.REQUIRED) long id,
+        @Schema(example = "12", requiredMode = Schema.RequiredMode.REQUIRED) long scenarioId,
+        @Schema(example = "Checkout API", requiredMode = Schema.RequiredMode.REQUIRED) String scenarioName,
+        @Schema(example = "3", description = "Version number within the scenario", requiredMode = Schema.RequiredMode.REQUIRED)
+                int scenarioVersion,
+        @Schema(example = "31", description = "Id of the exact scenario version", requiredMode = Schema.RequiredMode.REQUIRED)
+                long scenarioVersionId,
+        @Schema(example = "http://demo-target:8090", requiredMode = Schema.RequiredMode.REQUIRED) String targetUrl,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LoadProfile profile,
+        @Schema(example = "120", requiredMode = Schema.RequiredMode.REQUIRED) int durationSec,
+        @Schema(example = "4", description = "Number of workers (segments)", requiredMode = Schema.RequiredMode.REQUIRED)
+                int workers,
+        @Schema(example = "RUNNING", requiredMode = Schema.RequiredMode.REQUIRED) RunStatus status,
+        @Schema(
+                        example = "k6 on worker 'worker-2' (segment 2 of 4) ended with exit code 107: the script threw an error",
+                        nullable = true,
+                        description = "Why the run FAILED")
+                String failureReason,
+        @Schema(example = "dana", description = "Login of the user who started the run", requiredMode = Schema.RequiredMode.REQUIRED)
+                String startedBy,
+        @Schema(example = "UI", requiredMode = Schema.RequiredMode.REQUIRED) RunSource source,
+        @Schema(example = "2026-11-30T10:00:00Z", requiredMode = Schema.RequiredMode.REQUIRED) Instant createdAt,
+        @Schema(example = "2026-11-30T10:00:03Z", nullable = true, description = "When every worker had started k6")
+                Instant startedAt,
+        @Schema(example = "2026-11-30T10:02:04Z", nullable = true) Instant finishedAt) {
+
+    static RunSummary of(Run run) {
+        var version = run.getScenarioVersion();
+        return new RunSummary(
+                run.getId(),
+                version.getScenario().getId(),
+                version.getScenario().getName(),
+                version.getVersion(),
+                version.getId(),
+                run.getTargetUrl(),
+                run.getProfile(),
+                run.getDurationSec(),
+                run.getWorkerCount(),
+                run.getStatus(),
+                run.getFailureReason(),
+                run.getStartedBy().getLogin(),
+                run.getSource(),
+                run.getCreatedAt(),
+                run.getStartedAt(),
+                run.getFinishedAt());
+    }
+}
