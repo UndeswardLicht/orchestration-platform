@@ -30,5 +30,8 @@ describe('sharePerWorker', () => {
     expect(sharePerWorker(400, 4)).toBe('100')
     expect(sharePerWorker(100, 3)).toBe('33–34')
     expect(sharePerWorker(1, 1)).toBe('1')
+    // US-22: the request rate cap of each worker
+    expect(sharePerWorker(1000, 3)).toBe('333–334')
+    expect(sharePerWorker(2000, 1)).toBe('2 000')
   })
 })

@@ -11,6 +11,7 @@ import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -30,7 +31,10 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
@@ -41,8 +45,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * US-03: configure and start a run; it goes QUEUED → RUNNING and appears in the run list. Workers are
- * played through the real worker protocol ({@link FakeWorker}).
+ * US-03: configure and start a run; it goes QUEUED → RUNNING and appears in the run list. US-22: the
+ * administrator's limits (max requests/s, max duration) are checked before the start and enforced while it
+ * runs. Workers are played through the real worker protocol ({@link FakeWorker}).
  *
  * <p>Transactional: every test is rolled back (scenario versions cannot be deleted). Before each test all
  * other workers are set OFFLINE inside the transaction, so only the test's own workers are free. The
@@ -51,6 +56,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @IntegrationTest
 @Transactional
+@ExtendWith(OutputCaptureExtension.class)
 class RunApiTests {
 
     static final String SCRIPT = """
@@ -257,7 +263,7 @@ class RunApiTests {
         assertThat(profile.path("preAllocatedVus").asInt()).isEqualTo(50);
         assertThat(profile.path("maxVus").asInt()).as("defaults to preAllocatedVus").isEqualTo(50);
         assertThat(one.takeAssignment().path("entryScript").asString()).contains(
-                "executor: 'constant-arrival-rate', rate: 400, timeUnit: '1s', duration: '30s', preAllocatedVUs: 50, maxVUs: 50");
+                "executor: 'constant-arrival-rate', rate: 400, timeUnit: '1s', duration: '30s', gracefulStop: '30s', preAllocatedVUs: 50, maxVUs: 50");
     }
 
     @Test
@@ -593,7 +599,206 @@ class RunApiTests {
                 .andExpect(jsonPath("$.detail").value("No run with id " + Long.MAX_VALUE));
     }
 
+    // --- US-22: limits ---------------------------------------------------------------------------------
+
+    @Test
+    void aRunAskingForMoreRequestsPerSecondThanTheLimitIsRejectedNamingTheLimit(CapturedOutput output) throws Exception {
+        setLimits(1000, 1800);
+        long scenarioId = scenario();
+        worker();
+        Map<String, Object> body = body(scenarioId, 1);
+        body.put("profile", Map.of("type", "constant-arrival-rate", "rate", 2000, "preAllocatedVus", 100));
+        Integer before = jdbc.queryForObject("select count(*) from runs", Integer.class);
+
+        start(developer, body)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(
+                        "The run asks for 2000 requests/s, more than the limit of 1000 requests/s per run set by an administrator."))
+                .andExpect(jsonPath("$.errors[0].field").value("profile.rate"))
+                .andExpect(jsonPath("$.errors[0].message").value(containsString("at most 1000 iterations/s")))
+                .andExpect(jsonPath("$.limit.name").value("max_rps"))
+                .andExpect(jsonPath("$.limit.value").value(1000))
+                .andExpect(jsonPath("$.limit.requested").value(2000));
+
+        assertThat(jdbc.queryForObject("select count(*) from runs", Integer.class)).isEqualTo(before);
+        assertThat(output.getOut()).containsPattern(
+                "action=run\\.refused user=it-developer-\\d+ reason=max_rps limit=1000 requested=2000");
+    }
+
+    @Test
+    void aRunLongerThanTheLimitIsRejectedNamingTheLimit(CapturedOutput output) throws Exception {
+        setLimits(1000, 1800);
+        long scenarioId = scenario();
+        worker();
+        Map<String, Object> body = body(scenarioId, 1);
+        body.put("durationSec", 1801);
+
+        start(developer, body)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("The run is longer than the limit of 30 min per run set by an administrator."))
+                .andExpect(jsonPath("$.errors[0].field").value("durationSec"))
+                .andExpect(jsonPath("$.errors[0].message").value(containsString("at most 1800 s (30 min)")))
+                .andExpect(jsonPath("$.limit.name").value("max_duration_sec"))
+                .andExpect(jsonPath("$.limit.value").value(1800))
+                .andExpect(jsonPath("$.limit.requested").value(1801));
+        assertThat(output.getOut()).containsPattern("action=run\\.refused user=\\S+ reason=max_duration_sec limit=1800 requested=1801");
+    }
+
+    @Test
+    void aRunExactlyAtTheLimitsIsStarted(CapturedOutput output) throws Exception {
+        setLimits(1000, 1800);
+        long scenarioId = scenario();
+        worker();
+        Map<String, Object> body = body(scenarioId, 1);
+        body.put("profile", Map.of("type", "constant-arrival-rate", "rate", 1000, "preAllocatedVus", 100));
+        body.put("durationSec", 1800);
+
+        long runId = idOf(start(developer, body).andExpect(status().isAccepted()));
+
+        assertThat(details(runId).path("run").path("rpsLimit").asInt()).isEqualTo(1000);
+        assertThat(output.getOut()).containsPattern("action=run\\.started user=\\S+ run=" + runId
+                + " scenario=" + scenarioId + " version=1 host=demo-target profile=constant-arrival-rate rate=1000"
+                + " durationSec=1800 workers=1 rpsLimit=1000 source=UI");
+    }
+
+    @Test
+    void eachWorkerGetsItsShareOfTheRpsLimitAndIsStoppedAfterTheDurationPlusGrace() throws Exception {
+        setLimits(1000, 1800);
+        long scenarioId = scenario();
+        List<FakeWorker> workers = List.of(worker(), worker(), worker());
+        long runId = idOf(start(developer, body(scenarioId, 3)).andExpect(status().isAccepted()));
+
+        Map<String, List<String>> argsBySegment = new HashMap<>();
+        for (FakeWorker worker : workers) {
+            JsonNode assign = worker.takeAssignment();
+            argsBySegment.put(
+                    assign.path("segment").asString(),
+                    assign.path("k6Args").valueStream().map(JsonNode::asString).toList());
+            // 30 s duration + 60 s stop grace (ltp.runs.stop-grace)
+            assertThat(assign.path("stopAfterSec").asInt()).isEqualTo(90);
+        }
+        // k6 --rps applies to each k6 and is not split by the segment (ADR-0007): 334 + 333 + 333 = 1000
+        assertThat(argsBySegment).containsExactlyInAnyOrderEntriesOf(Map.of(
+                "0:1/3", List.of("--rps", "334"),
+                "1/3:2/3", List.of("--rps", "333"),
+                "2/3:1", List.of("--rps", "333")));
+        assertThat(details(runId).path("run").path("rpsLimit").asInt()).isEqualTo(1000);
+    }
+
+    @Test
+    void aRunKeepsTheLimitsItStartedWithAndNewLimitsApplyToLaterRuns() throws Exception {
+        setLimits(1000, 1800);
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        FakeWorker two = worker();
+        long first = idOf(start(developer, body(scenarioId, 2)).andExpect(status().isAccepted()));
+
+        setLimits(100, 60);
+
+        assertThat(details(first).path("run").path("rpsLimit").asInt()).isEqualTo(1000);
+        assertThat(one.takeAssignment().path("k6Args").valueStream().map(JsonNode::asString))
+                .as("still the share of the old limit")
+                .containsExactly("--rps", "500");
+        startK6(two);
+
+        Map<String, Object> longer = body(scenarioId, 1);
+        longer.put("durationSec", 61);
+        start(developer, longer)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.limit.name").value("max_duration_sec"))
+                .andExpect(jsonPath("$.limit.value").value(60));
+
+        FakeWorker three = worker();
+        long second = idOf(start(developer, body(scenarioId, 1)).andExpect(status().isAccepted()));
+        assertThat(details(second).path("run").path("rpsLimit").asInt()).isEqualTo(100);
+        assertThat(three.takeAssignment().path("k6Args").valueStream().map(JsonNode::asString))
+                .containsExactly("--rps", "100");
+    }
+
+    @Test
+    void moreWorkersThanRequestsPerSecondOfTheLimitIsRejected() throws Exception {
+        setLimits(2, 1800);
+        long scenarioId = scenario();
+        worker();
+        worker();
+        worker();
+        Map<String, Object> body = body(scenarioId, 3);
+
+        start(developer, body)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("workers"))
+                .andExpect(jsonPath("$.errors[0].message").value(containsString("at least 1 request/s")))
+                .andExpect(jsonPath("$.limit.name").value("max_rps"));
+    }
+
+    @Test
+    void aConstantVuRunHasNoRateToCheckAndIsCappedAtRunTime() throws Exception {
+        setLimits(10, 1800);
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        Map<String, Object> body = body(scenarioId, 1);
+        body.put("profile", Map.of("type", "constant-vus", "vus", 500));
+
+        start(developer, body).andExpect(status().isAccepted());
+
+        assertThat(one.takeAssignment().path("k6Args").valueStream().map(JsonNode::asString)).containsExactly("--rps", "10");
+    }
+
+    @Test
+    void aHostThatIsNotAllowedIsWrittenToTheAuditLog(CapturedOutput output) throws Exception {
+        long scenarioId = scenario();
+        Map<String, Object> body = body(scenarioId, 1);
+        body.put("targetUrl", "https://example.com/");
+
+        start(developer, body).andExpect(status().isBadRequest());
+
+        assertThat(output.getOut()).containsPattern("action=run\\.refused user=\\S+ reason=host_not_allowed host=example\\.com");
+    }
+
+    @Test
+    void k6StoppedByTheWorkerAfterDurationPlusGraceFailsTheRunWithTheReason() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        long runId = idOf(start(developer, body(scenarioId, 1)).andExpect(status().isAccepted()));
+        long segmentId = startK6(one);
+
+        one.finish(segmentId, 1, 105, "k6 was still running 90 s after its start (the run's duration plus the grace period) and was stopped")
+                .andExpect(status().isNoContent());
+
+        JsonNode run = details(runId);
+        assertThat(run.path("run").path("status").asString()).isEqualTo("FAILED");
+        assertThat(run.path("run").path("failureReason").asString()).isEqualTo("k6 on worker '" + one.name
+                + "' (segment 1 of 1): k6 was still running 90 s after its start (the run's duration plus the grace"
+                + " period) and was stopped");
+        assertThat(run.path("segments").get(0).path("status").asString()).isEqualTo("FAILED");
+        assertThat(run.path("segments").get(0).path("exitCode").asInt()).isEqualTo(105);
+    }
+
+    @Test
+    void anEndReportedWithAnErrorFailsTheRunEvenWithExitCodeZero() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        long runId = idOf(start(developer, body(scenarioId, 1)).andExpect(status().isAccepted()));
+        long segmentId = startK6(one);
+
+        one.finish(segmentId, 1, 0, "k6 was still running 90 s after its start and was stopped").andExpect(status().isNoContent());
+
+        assertThat(details(runId).path("run").path("status").asString()).isEqualTo("FAILED");
+    }
+
     // --- Helpers -------------------------------------------------------------------------------------
+
+    /** The administrator sets the limits (rolled back with the test). */
+    void setLimits(int maxRps, int maxDurationSec) throws Exception {
+        MockHttpSession admin = login(mvc, IntegrationTest.ADMIN_LOGIN, IntegrationTest.ADMIN_PASSWORD);
+        mvc.perform(put("/api/v1/settings/limits")
+                        .session(admin)
+                        .with(browserCsrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"maxRps\": " + maxRps + ", \"maxDurationSec\": " + maxDurationSec + "}"))
+                .andExpect(status().isOk());
+    }
+
 
     MockHttpSession signInAs(Role role) throws Exception {
         String login = TEST_LOGIN_PREFIX + role.name().toLowerCase() + "-" + System.nanoTime();

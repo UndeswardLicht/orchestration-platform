@@ -19,7 +19,7 @@ class K6EntryTest {
                 .contains("export * from './script.js';")
                 .contains("export { default } from './script.js';")
                 .contains("const { vus, duration, iterations, stages, scenarios, ...scriptOptions } = script.options ?? {};")
-                .contains("scenarios: { ltp: { executor: 'constant-vus', vus: 200, duration: '120s' } }");
+                .contains("scenarios: { ltp: { executor: 'constant-vus', vus: 200, duration: '120s', gracefulStop: '30s' } }");
     }
 
     @Test
@@ -27,7 +27,7 @@ class K6EntryTest {
         String entry = K6Entry.generate(new LoadProfile.ConstantArrivalRate(400, 100, 250), 60);
 
         assertThat(entry).contains("{ executor: 'constant-arrival-rate', rate: 400, timeUnit: '1s', duration: '60s', "
-                + "preAllocatedVUs: 100, maxVUs: 250 }");
+                + "gracefulStop: '30s', preAllocatedVUs: 100, maxVUs: 250 }");
     }
 
     @Test

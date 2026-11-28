@@ -18,6 +18,12 @@ public record RunSummary(
         @Schema(example = "120", requiredMode = Schema.RequiredMode.REQUIRED) int durationSec,
         @Schema(example = "4", description = "Number of workers (segments)", requiredMode = Schema.RequiredMode.REQUIRED)
                 int workers,
+        @Schema(
+                        example = "1000",
+                        nullable = true,
+                        description = "Most requests per second of the whole run, the administrator's limit when it "
+                                + "started (US-22); each worker gets an equal share. Null for runs from before the limits.")
+                Integer rpsLimit,
         @Schema(example = "RUNNING", requiredMode = Schema.RequiredMode.REQUIRED) RunStatus status,
         @Schema(
                         example = "k6 on worker 'worker-2' (segment 2 of 4) ended with exit code 107: the script threw an error",
@@ -44,6 +50,7 @@ public record RunSummary(
                 run.getProfile(),
                 run.getDurationSec(),
                 run.getWorkerCount(),
+                run.getRpsLimit(),
                 run.getStatus(),
                 run.getFailureReason(),
                 run.getStartedBy().getLogin(),

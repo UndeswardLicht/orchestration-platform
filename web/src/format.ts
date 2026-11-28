@@ -24,3 +24,8 @@ export function formatMemory(mb: number): string {
   const gb = Math.round((mb / 1024) * 10) / 10
   return `${gb} GB`
 }
+
+/** "1 000": a thousands separator that never breaks the line (a no-break space). */
+export function formatNumber(value: number): string {
+  return new Intl.NumberFormat('en-US').format(value).replace(/,/g, '\u00a0')
+}

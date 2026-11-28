@@ -11,6 +11,7 @@ import dev.ltp.worker.registration.Registration;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
+import java.util.OptionalInt;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.client.HttpClientErrorException;
@@ -34,14 +35,24 @@ import org.springframework.web.client.RestClientException;
  *
  * If the worker cannot load the script or start k6, it reports exit code {@code -1} with the error, so
  * the run fails at once with a reason instead of after the start timeout.
+ *
+ * <p>k6 that still runs {@link Assign#stopAfterSec} after its start (the run's duration plus a grace
+ * period, US-22) is stopped, and the end is reported with k6's exit code and the reason, which fails the
+ * run.
  */
 public class SegmentExecutor implements SegmentWork {
 
     /** k6 exit code meaning "could not be started" (same value as the Control Service's). */
     public static final int NOT_STARTED = -1;
 
-    /** Upper bound for one segment until US-22 stops k6 at duration + grace. */
+    /** Upper bound for one segment if the Control Service sends no {@link Assign#stopAfterSec}. */
     static final Duration MAX_SEGMENT_TIME = Duration.ofHours(2);
+
+    /** How long to wait for the exit code after stopping k6 that ran too long. */
+    static final Duration EXIT_AFTER_STOP = Duration.ofSeconds(10);
+
+    /** Exit code reported when k6 ran too long and its exit code cannot be read: killed. */
+    static final int KILLED = 137;
 
     /** Time k6 gets between SIGTERM and SIGKILL on CANCEL (ADR-0007: it ends in about 2 s). */
     static final Duration STOP_GRACE = Duration.ofSeconds(3);
@@ -142,6 +153,7 @@ public class SegmentExecutor implements SegmentWork {
         K6Segment started = null;
         int exitCode = NOT_STARTED;
         String error = null;
+        String overrun = null;
         try {
             String script = control.script(registration, assign.scriptRef());
             if (isCancelled()) {
@@ -157,8 +169,19 @@ public class SegmentExecutor implements SegmentWork {
                 runner.stop(started, STOP_GRACE);
             }
             onStateChange.run();
-            exitCode = runner.awaitExit(started, maxSegmentTime);
-            log.info("k6 of run {} segment {} exited with code {}", assign.runId(), assign.segmentId(), exitCode);
+            Duration stopAfter = stopAfter(assign);
+            OptionalInt exit = runner.awaitExit(started, stopAfter);
+            if (exit.isPresent()) {
+                exitCode = exit.getAsInt();
+                log.info("k6 of run {} segment {} exited with code {}", assign.runId(), assign.segmentId(), exitCode);
+            } else if (!isCancelled()) {
+                log.warn("k6 of run {} segment {} still runs {} s after its start: stopping it",
+                        assign.runId(), assign.segmentId(), stopAfter.toSeconds());
+                runner.stop(started, STOP_GRACE);
+                exitCode = runner.awaitExit(started, EXIT_AFTER_STOP).orElse(KILLED);
+                overrun = "k6 was still running " + stopAfter.toSeconds()
+                        + " s after its start (the run's duration plus the grace period) and was stopped";
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             error = "The worker was interrupted";
@@ -173,7 +196,10 @@ public class SegmentExecutor implements SegmentWork {
                 runner.remove(started);
             }
             if (!isCancelled()) {
-                report(assign, new FinishRequest(assign.attempt(), error == null ? exitCode : NOT_STARTED, null, error));
+                FinishRequest finish = error != null
+                        ? new FinishRequest(assign.attempt(), NOT_STARTED, null, error)
+                        : new FinishRequest(assign.attempt(), exitCode, null, overrun);
+                report(assign, finish);
             }
             synchronized (this) {
                 current = null;
@@ -206,6 +232,10 @@ public class SegmentExecutor implements SegmentWork {
                 }
             }
         }
+    }
+
+    private Duration stopAfter(Assign assign) {
+        return assign.stopAfterSec() > 0 ? Duration.ofSeconds(assign.stopAfterSec()) : maxSegmentTime;
     }
 
     private static String describe(Assign assign, K6Segment started, RuntimeException e) {

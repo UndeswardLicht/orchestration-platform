@@ -1,5 +1,6 @@
 package dev.ltp.control.config;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 
@@ -11,15 +12,34 @@ public class ApiException extends RuntimeException {
 
     private final HttpStatus status;
     private final Map<String, String> fieldErrors;
+    private final Map<String, Object> properties;
 
     private ApiException(HttpStatus status, String detail, Map<String, String> fieldErrors) {
+        this(status, detail, fieldErrors, Map.of());
+    }
+
+    private ApiException(HttpStatus status, String detail, Map<String, String> fieldErrors, Map<String, Object> properties) {
         super(detail);
         this.status = status;
         this.fieldErrors = Map.copyOf(fieldErrors);
+        this.properties = Map.copyOf(properties);
     }
 
     public static ApiException badRequest(String field, String message) {
         return new ApiException(HttpStatus.BAD_REQUEST, "Validation failed", Map.of(field, message));
+    }
+
+    /**
+     * A request over a limit an administrator set (US-22): 400 naming the field, plus a {@code limit}
+     * property {@code {name, value, requested}} for API clients.
+     */
+    public static ApiException limitExceeded(
+            String field, String message, String detail, String limit, int value, int requested) {
+        Map<String, Object> limitProperty = new LinkedHashMap<>();
+        limitProperty.put("name", limit);
+        limitProperty.put("value", value);
+        limitProperty.put("requested", requested);
+        return new ApiException(HttpStatus.BAD_REQUEST, detail, Map.of(field, message), Map.of("limit", limitProperty));
     }
 
     public static ApiException unauthorized(String detail) {
@@ -44,5 +64,10 @@ public class ApiException extends RuntimeException {
 
     public Map<String, String> fieldErrors() {
         return fieldErrors;
+    }
+
+    /** Extra members of the problem body. */
+    public Map<String, Object> properties() {
+        return properties;
     }
 }

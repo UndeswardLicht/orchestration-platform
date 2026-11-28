@@ -1,3 +1,4 @@
+import { formatNumber } from '../format.ts'
 import type { LoadProfile, RunStatus, SegmentStatus } from './api.ts'
 
 /** Seconds as people read a test length: "45 s", "2 min", "2 min 30 s", "1 h 5 min". */
@@ -28,7 +29,7 @@ export function sharePerWorker(total: number, workers: number): string {
   if (workers < 1 || total < 1) return '–'
   const low = Math.floor(total / workers)
   const high = Math.ceil(total / workers)
-  return low === high ? `${low}` : `${low}–${high}`
+  return low === high ? formatNumber(low) : `${formatNumber(low)}–${formatNumber(high)}`
 }
 
 export const RUN_STATUS_HINT: Record<RunStatus, string> = {

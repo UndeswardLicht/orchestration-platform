@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -35,14 +36,17 @@ import org.springframework.mock.http.client.MockClientHttpRequest;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
-/** US-03 on the worker side: assigned segments run k6 one at a time, and their end is reported. */
+/**
+ * US-03 on the worker side: assigned segments run k6 one at a time, and their end is reported. US-22:
+ * k6 that runs past the run's duration plus grace is stopped, and the run fails with the reason.
+ */
 class SegmentExecutorTest {
 
     static final String CONTROL = "http://control:8080";
     static final Registration REGISTRATION = new Registration(3, "secret-3");
     static final String SCRIPT = "export default function () {}\n";
     static final Assign ASSIGN = new Assign(
-            41, 7, 1, "31", "0:1/2", "0,1/2,1", List.of(), Map.of("BASE_URL", "http://demo-target:8090"), "// entry\n");
+            41, 7, 1, "31", "0:1/2", "0,1/2,1", List.of(), Map.of("BASE_URL", "http://demo-target:8090"), "// entry\n", 180);
 
     MockRestServiceServer control;
     FakeRunner runner;
@@ -77,6 +81,60 @@ class SegmentExecutorTest {
 
         await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
         assertThat(runner.removed).hasSize(1);
+        // US-22: k6 may run for the run's duration plus grace, as the Control Service says
+        assertThat(runner.waits).containsExactly(Duration.ofSeconds(180));
+        control.verify();
+    }
+
+    // US-22: hard stop at duration + grace
+    @Test
+    void k6ThatRunsPastStopAfterIsStoppedAndReportedWithItsExitCodeAndTheReason() throws Exception {
+        expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
+        control.expect(once(), requestTo(CONTROL + "/internal/v1/segments/7/finish"))
+                .andExpect(content().json("{\"attempt\": 1, \"exitCode\": 105}"))
+                .andExpect(request -> assertThat(((MockClientHttpRequest) request).getBodyAsString())
+                        .contains("k6 was still running 180 s after its start (the run's duration plus the grace period) and was stopped"))
+                .andRespond(withNoContent());
+        runner.overrun = true;
+        runner.exitOnStop = 105;
+
+        executor.handle(List.of(ASSIGN), REGISTRATION);
+
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(control::verify);
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
+        assertThat(runner.stopped).hasSize(1);
+        assertThat(runner.removed).hasSize(1);
+        assertThat(runner.waits).containsExactly(Duration.ofSeconds(180), SegmentExecutor.EXIT_AFTER_STOP);
+    }
+
+    @Test
+    void k6ThatDoesNotExitAfterTheStopIsReportedAsKilled() {
+        expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
+        control.expect(once(), requestTo(CONTROL + "/internal/v1/segments/7/finish"))
+                .andExpect(content().json("{\"attempt\": 1, \"exitCode\": 137}"))
+                .andExpect(request -> assertThat(((MockClientHttpRequest) request).getBodyAsString()).contains("was stopped"))
+                .andRespond(withNoContent());
+        runner.overrun = true;
+
+        executor.handle(List.of(ASSIGN), REGISTRATION);
+
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(control::verify);
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
+        assertThat(runner.removed).hasSize(1);
+    }
+
+    @Test
+    void withoutStopAfterTheWorkersOwnUpperBoundApplies() throws Exception {
+        expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
+        expectFinish("{\"attempt\": 1, \"exitCode\": 0}").andRespond(withNoContent());
+        Assign unlimited = new Assign(41, 7, 1, "31", "0:1/2", "0,1/2,1", List.of(), Map.of(), "// entry\n", 0);
+
+        executor.handle(List.of(unlimited), REGISTRATION);
+        await().atMost(Duration.ofSeconds(5)).until(() -> runner.started.size() == 1);
+        runner.exit(0);
+
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
+        assertThat(runner.waits).containsExactly(Duration.ofSeconds(30));
         control.verify();
     }
 
@@ -103,7 +161,7 @@ class SegmentExecutorTest {
 
         executor.handle(List.of(ASSIGN), REGISTRATION);
         await().atMost(Duration.ofSeconds(5)).until(() -> runner.started.size() == 1);
-        Assign other = new Assign(42, 8, 1, "31", "0:1", "0,1", List.of(), Map.of(), null);
+        Assign other = new Assign(42, 8, 1, "31", "0:1", "0,1", List.of(), Map.of(), null, 180);
         executor.handle(List.of(other), REGISTRATION);
         assertThat(executor.state().activeSegment()).isEqualTo(7L);
         runner.exit(0);
@@ -209,9 +267,14 @@ class SegmentExecutorTest {
         final List<Start> started = new CopyOnWriteArrayList<>();
         final List<K6Segment> stopped = new CopyOnWriteArrayList<>();
         final List<K6Segment> removed = new CopyOnWriteArrayList<>();
+        final List<Duration> waits = new CopyOnWriteArrayList<>();
         final CountDownLatch exited = new CountDownLatch(1);
         volatile int exitCode;
         volatile RuntimeException failStart;
+        /** k6 is still running at every timeout, as if it hung; answers at once instead of waiting. */
+        volatile boolean overrun;
+        /** If set, stopping k6 makes it exit with this code. */
+        volatile Integer exitOnStop;
 
         void exit(int code) {
             exitCode = code;
@@ -232,16 +295,23 @@ class SegmentExecutorTest {
         }
 
         @Override
-        public int awaitExit(K6Segment segment, Duration timeout) throws InterruptedException {
-            if (!exited.await(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
-                throw new IllegalStateException("still running");
+        public OptionalInt awaitExit(K6Segment segment, Duration timeout) throws InterruptedException {
+            waits.add(timeout);
+            if (overrun && exited.getCount() > 0) {
+                return OptionalInt.empty();
             }
-            return exitCode;
+            if (!exited.await(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                return OptionalInt.empty();
+            }
+            return OptionalInt.of(exitCode);
         }
 
         @Override
         public void stop(K6Segment segment, Duration grace) {
             stopped.add(segment);
+            if (exitOnStop != null) {
+                exit(exitOnStop);
+            }
         }
 
         @Override

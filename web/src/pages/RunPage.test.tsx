@@ -17,6 +17,8 @@ describe('RunPage', () => {
     expect(screen.getByText('200 VUs')).toBeInTheDocument()
     expect(screen.getByText('2 (100 VUs each)')).toBeInTheDocument()
     expect(screen.getByText('2 min')).toBeInTheDocument()
+    // US-22: the limit the run started with, split over its workers
+    expect(screen.getByText('1 000 requests/s (500 per worker)')).toBeInTheDocument()
 
     const segments = screen.getByRole('list', { name: 'Segments' })
     const [first, second] = within(segments).getAllByRole('listitem')

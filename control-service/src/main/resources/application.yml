@@ -52,7 +52,8 @@ springdoc:
 
 ltp:
   version: ${LTP_VERSION:dev}
-  # Limits (max RPS, max duration, k6 CPU/RAM, warm-up) live in the settings table (V1 migration).
+  # Limits (max RPS, max duration, k6 CPU/RAM, warm-up) live in the settings table (V1 migration);
+  # admins change max RPS and max duration in the UI or with PUT /api/v1/settings/limits (US-22).
   admin:
     # First admin, created on start only if no admin exists (AdminSeeder). The password is required
     # until then; an empty value stops the start with a message.
@@ -70,5 +71,9 @@ ltp:
     allowed-hosts: ${LTP_RUN_ALLOWED_HOSTS:demo-target}
     # A run fails if not every worker has started k6 this long after the start
     start-timeout: 30s
-    # A RUNNING run fails if its end is not reported this long after its planned duration
+    # US-22: the worker stops k6 this long after the planned duration if it still runs (k6 needs up to
+    # 30 s for the last iterations, plus setup and teardown); the run then FAILED
+    stop-grace: 60s
+    # A RUNNING run fails if its end is not reported this long after its planned duration; the
+    # Control Service's backstop behind stop-grace, so at least 10 s longer
     finish-grace: 2m

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatAgo, formatMemory } from './format.ts'
+import { formatAgo, formatMemory, formatNumber } from './format.ts'
 
 const NOW = Date.parse('2026-11-27T10:00:00Z')
 const ago = (seconds: number) => new Date(NOW - seconds * 1000).toISOString()
@@ -32,5 +32,13 @@ describe('formatMemory', () => {
     [4096, '4 GB'],
   ])('%i MB → %s', (mb, text) => {
     expect(formatMemory(mb)).toBe(text)
+  })
+})
+
+describe('formatNumber', () => {
+  it('separates thousands with a no-break space', () => {
+    expect(formatNumber(5)).toBe('5')
+    expect(formatNumber(1000)).toBe('1 000')
+    expect(formatNumber(100000)).toBe('100 000')
   })
 })

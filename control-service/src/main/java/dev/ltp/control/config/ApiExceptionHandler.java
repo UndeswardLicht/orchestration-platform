@@ -29,6 +29,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         if (!e.fieldErrors().isEmpty()) {
             problem.setProperty("errors", toList(e.fieldErrors()));
         }
+        e.properties().forEach(problem::setProperty);
         return problem;
     }
 

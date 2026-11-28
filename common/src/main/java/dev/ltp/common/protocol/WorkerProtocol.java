@@ -70,6 +70,8 @@ public final class WorkerProtocol {
      * @param env environment of the k6 container, e.g. {@code BASE_URL}
      * @param entryScript generated k6 entry module that imports the scenario script as {@code
      *     ./script.js} and sets the load profile; {@code null} runs the script itself
+     * @param stopAfterSec the worker stops k6 this many seconds after starting it, if it is still running:
+     *     the run's duration plus a grace period (US-22); {@code 0} means no limit of the Control Service
      */
     public record Assign(
             long runId,
@@ -80,7 +82,8 @@ public final class WorkerProtocol {
             String sequence,
             List<String> k6Args,
             Map<String, String> env,
-            String entryScript)
+            String entryScript,
+            int stopAfterSec)
             implements Command {
         public Assign {
             k6Args = k6Args == null ? List.of() : List.copyOf(k6Args);
@@ -112,8 +115,10 @@ public final class WorkerProtocol {
      *
      * @param exitCode k6 exit code, or {@code -1} if k6 could not be started
      * @param k6Summary optional end-of-test summary from k6
-     * @param error why the worker could not run the segment (script download or Docker failure), else
-     *     {@code null}
+     * @param error why the segment failed in a way the exit code does not tell: the worker could not run
+     *     it (script download or Docker failure, {@code exitCode} -1), or it stopped k6 because it ran past
+     *     {@link Assign#stopAfterSec} ({@code exitCode} is then k6's, usually 105); else {@code null}. A
+     *     report with an error always fails the segment.
      */
     public record FinishRequest(int attempt, int exitCode, String k6Summary, String error) {}
 }

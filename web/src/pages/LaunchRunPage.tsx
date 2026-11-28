@@ -18,9 +18,11 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ApiError } from '../api/problem.ts'
 import { canChange } from '../auth/roles.ts'
 import { useCurrentUser } from '../auth/session.ts'
+import { formatNumber } from '../format.ts'
 import { useStartRun, type StartRunRequest } from '../runs/api.ts'
 import { formatDuration, sharePerWorker } from '../runs/describe.ts'
 import { useScenarios, useScenarioVersions } from '../scenarios/api.ts'
+import { useLimits, type RunLimits } from '../settings/api.ts'
 import { useWorkers } from '../workers/api.ts'
 
 /** The Demo Target of the demo deployment, which the Control Service allows by default (NFR-07). */
@@ -69,7 +71,8 @@ interface Form {
 
 const isWhole = (value: number | string) => typeof value === 'number' && Number.isInteger(value) && value >= 1
 
-function validate(form: Form): FieldErrors {
+/** Checks the form; with the administrator's `limits` (US-22) also what the Control Service would refuse. */
+function validate(form: Form, limits: RunLimits | undefined): FieldErrors {
   const errors: FieldErrors = {}
   const workers = Number(form.workers)
   if (form.scenario === null) errors.scenario = 'Choose a scenario.'
@@ -84,10 +87,19 @@ function validate(form: Form): FieldErrors {
     if (isWhole(form.workers) && Number(value) < workers) return `At least ${workers}, one per worker.`
     return undefined
   }
+  if (limits && isWhole(form.durationSec) && Number(form.durationSec) > limits.maxDurationSec) {
+    errors.durationSec = `At most ${formatNumber(limits.maxDurationSec)} s (${formatDuration(limits.maxDurationSec)}), the limit per run.`
+  }
+  if (limits && isWhole(form.workers) && workers > limits.maxRps) {
+    errors.workers = `At most ${formatNumber(limits.maxRps)}, so each worker gets at least 1 request/s of the limit.`
+  }
   if (form.profileType === 'constant-vus') {
     errors.vus = atLeastWorkers(form.vus)
   } else {
     if (!isWhole(form.rate)) errors.rate = 'At least 1 per second.'
+    else if (limits && Number(form.rate) > limits.maxRps) {
+      errors.rate = `At most ${formatNumber(limits.maxRps)}: every iteration sends at least one request, and the limit is ${formatNumber(limits.maxRps)} requests/s per run.`
+    }
     errors.preAllocatedVus = atLeastWorkers(form.preAllocatedVus)
     if (form.maxVus !== '' && (!isWhole(form.maxVus) || Number(form.maxVus) < Number(form.preAllocatedVus))) {
       errors.maxVus = 'At least the prepared VUs, or empty.'
@@ -158,6 +170,7 @@ function LaunchForm() {
   const [searchParams] = useSearchParams()
   const scenarios = useScenarios()
   const workersQuery = useWorkers()
+  const limits = useLimits()
   const start = useStartRun()
   const [form, setForm] = useState<Form>(() => ({
     scenario: searchParams.get('scenario'),
@@ -184,7 +197,7 @@ function LaunchForm() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const found = validate(form)
+    const found = validate(form, limits.data)
     setErrors(found)
     if (Object.keys(found).length > 0) return
     start.mutate(toRequest(form), {
@@ -230,6 +243,11 @@ function LaunchForm() {
       : isWhole(form.rate) &&
         isWhole(form.preAllocatedVus) &&
         `Each worker starts ${sharePerWorker(Number(form.rate), workers)} iterations/s with ${sharePerWorker(Number(form.preAllocatedVus), workers)} VUs prepared`)
+  const cap =
+    limits.data && isWhole(form.workers) && workers <= limits.data.maxRps
+      ? ` k6 caps each worker at ${sharePerWorker(limits.data.maxRps, workers)} requests/s.`
+      : ''
+  const duration = Number(form.durationSec)
 
   return (
     <form onSubmit={handleSubmit} noValidate>
@@ -243,6 +261,13 @@ function LaunchForm() {
           <Alert color="red" role="alert">
             {formError}
           </Alert>
+        )}
+
+        {limits.data && (
+          <Text size="sm" c="dimmed">
+            Limits per run, set by an administrator: at most {formatNumber(limits.data.maxRps)} requests/s and{' '}
+            {formatDuration(limits.data.maxDurationSec)}.
+          </Text>
         )}
 
         <SimpleGrid cols={{ base: 1, xs: 2 }}>
@@ -348,7 +373,11 @@ function LaunchForm() {
         <SimpleGrid cols={{ base: 1, xs: 2 }}>
           <NumberInput
             label="Duration (seconds)"
-            description={isWhole(form.durationSec) ? formatDuration(Number(form.durationSec)) : ' '}
+            description={
+              isWhole(form.durationSec)
+                ? formatDuration(duration) + (limits.data ? ` · at most ${formatDuration(limits.data.maxDurationSec)}` : '')
+                : ' '
+            }
             value={form.durationSec}
             onChange={(value) => update('durationSec', value)}
             error={errors.durationSec}
@@ -380,7 +409,7 @@ function LaunchForm() {
 
         {split && (
           <Text size="sm" aria-live="polite">
-            {split} for {formatDuration(Number(form.durationSec) || 0)}.
+            {split} for {formatDuration(duration || 0)}.{cap}
           </Text>
         )}
 
@@ -394,7 +423,7 @@ function LaunchForm() {
         </Group>
         <Text size="xs" c="dimmed">
           The run is QUEUED until every worker has started k6, then RUNNING. If a worker does not start within 30 s,
-          the run fails with the reason.
+          or k6 still runs 60 s after the duration, the run fails with the reason.
         </Text>
       </Stack>
     </form>

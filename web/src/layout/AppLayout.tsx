@@ -7,6 +7,7 @@ const NAV_ITEMS = [
   { to: '/scenarios', label: 'Scenarios' },
   { to: '/runs', label: 'Runs' },
   { to: '/workers', label: 'Workers' },
+  { to: '/settings', label: 'Settings' },
 ]
 
 /**

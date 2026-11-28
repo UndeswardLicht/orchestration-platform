@@ -48,7 +48,7 @@ class RunController {
     private static final String SUMMARY_EXAMPLE = """
             {"id": 481, "scenarioId": 12, "scenarioName": "Checkout API", "scenarioVersion": 3, "scenarioVersionId": 31,
              "targetUrl": "http://demo-target:8090", "profile": {"type": "constant-vus", "vus": 200},
-             "durationSec": 120, "workers": 4, "status": "RUNNING", "failureReason": null, "startedBy": "dana",
+             "durationSec": 120, "workers": 4, "rpsLimit": 1000, "status": "RUNNING", "failureReason": null, "startedBy": "dana",
              "source": "UI", "createdAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:03Z", "finishedAt": null}""";
 
     private static final String DETAILS_EXAMPLE = "{\"run\": " + SUMMARY_EXAMPLE + """
@@ -62,6 +62,13 @@ class RunController {
             {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
              "instance": "/api/v1/runs",
              "errors": [{"field": "targetUrl", "message": "host 'example.com' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS)."}]}""";
+
+    private static final String LIMIT_EXAMPLE = """
+            {"type": "about:blank", "title": "Bad Request", "status": 400,
+             "detail": "The run asks for 2000 requests/s, more than the limit of 1000 requests/s per run set by an administrator.",
+             "instance": "/api/v1/runs",
+             "errors": [{"field": "profile.rate", "message": "must be at most 1000 iterations/s: every iteration sends at least one request, and an administrator allows at most 1000 requests/s per run"}],
+             "limit": {"name": "max_rps", "value": 1000, "requested": 2000}}""";
 
     private static final String FORBIDDEN_EXAMPLE = """
             {"type": "about:blank", "title": "Forbidden", "status": 403,
@@ -93,7 +100,7 @@ class RunController {
                     @NotBlank
                     String targetUrl,
             @NotNull @Valid LoadProfile profile,
-            @Schema(example = "120", description = "Seconds of load (the administrator's maximum applies)")
+            @Schema(example = "120", description = "Seconds of load; at most the administrator's limit (default 30 min)")
                     @NotNull
                     @Min(1)
                     @Max(86_400)
@@ -114,8 +121,10 @@ class RunController {
     @PreAuthorize("hasRole('DEVELOPER')")
     @Operation(
             summary = "Start a run",
-            description = "Checks the scenario version, the target, the load profile and that enough workers are "
-                    + "free, then saves the run as QUEUED with one execution segment per worker. Each worker gets "
+            description = "Checks the scenario version, the target, the load profile, the administrator's limits "
+                    + "(max requests/s and duration, US-22) and that enough workers are free, then saves the run as "
+                    + "QUEUED with one execution segment per worker. k6 caps every worker at its share of the RPS "
+                    + "limit and is stopped if it still runs 60 s (ltp.runs.stop-grace) after the duration. Each worker gets "
                     + "its segment with its next heartbeat (every 2 s); the run is RUNNING once every worker has "
                     + "started k6, and COMPLETED once all have finished. If not every worker starts within 30 s, "
                     + "the run FAILED. Needs the DEVELOPER or ADMIN role.",
@@ -132,11 +141,15 @@ class RunController {
                     examples = @ExampleObject(value = "{\"runId\": 481, \"status\": \"QUEUED\"}")))
     @ApiResponse(
             responseCode = "400",
-            description = "A field is missing or wrong, or the target host is not allowed; `errors` names the field",
+            description = "A field is missing or wrong, the target host is not allowed, or a limit is exceeded; "
+                    + "`errors` names the field, and `limit` names the exceeded limit",
             content = @Content(
                     mediaType = "application/problem+json",
                     schema = @Schema(implementation = ProblemDetail.class),
-                    examples = @ExampleObject(value = VALIDATION_EXAMPLE)))
+                    examples = {
+                        @ExampleObject(name = "host not allowed", value = VALIDATION_EXAMPLE),
+                        @ExampleObject(name = "limit exceeded", value = LIMIT_EXAMPLE)
+                    }))
     @ApiResponse(
             responseCode = "403",
             description = "Viewers cannot start runs; no run is created",
