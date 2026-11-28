@@ -6,8 +6,9 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 /**
  * Demo Target — the only host experiments are run against.
  *
- * <p>T-04 adds endpoints with a configurable latency distribution (log-normal + slow tail), error
- * rate, an admin endpoint to inject +X % latency (KPI-1), and the ownership file token (US-21).
+ * <p>A small shop API whose response times follow a configurable log-normal distribution with a slow
+ * tail, a configurable error rate, and admin endpoints that inject +X % latency (KPI-1) or errors while
+ * it runs (T-04). The ownership file for target verification follows with US-21.
  */
 @SpringBootApplication
 public class DemoTargetApplication {

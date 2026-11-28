@@ -40,6 +40,33 @@ UI: https://localhost · API docs: https://localhost/swagger-ui.html
 For development, run the Control Service from the IDE (PostgreSQL on `localhost:5432`) and
 `cd web && npm run dev`; Vite proxies `/api` to `localhost:8080`.
 
+## Demo Target
+
+The system under test for demos and experiments (`--profile demo`). k6 containers reach it as
+`http://demo-target:8090`; it has no port on the host.
+
+| Endpoint | Response time (median) | Slow tail (median 300 ms) |
+|----------|------------------------|---------------------------|
+| `GET /` | 15 ms | 1 % |
+| `GET /products` (reference for experiments) | 40 ms, p95 ≈ 77 ms, p99 ≈ 300 ms | 2 % |
+| `GET /products/{id}` (ids 1–20) | 30 ms | 2 % |
+| `POST /checkout` `{"items":[{"productId":3,"quantity":2}]}` | 120 ms | 5 % |
+
+Response times are log-normal; the values are in `demo-target/src/main/resources/application.yml`.
+While it runs, the admin endpoints change it. They need `X-Admin-Token: $DEMO_ADMIN_TOKEN` and are
+switched off when no token is set:
+
+```sh
+DT="docker compose -f deploy/docker-compose.yml exec demo-target curl -s -H X-Admin-Token:<token>"
+$DT -X POST "localhost:8090/admin/latency?factor=1.2"   # +20 % on every endpoint (p50, p95, p99 × 1.2)
+$DT -X POST "localhost:8090/admin/errors?rate=0.05"     # 5 % of requests answer 500
+$DT -X POST "localhost:8090/admin/reset"                # back to the configured values
+$DT "localhost:8090/admin/settings"                     # current settings
+```
+
+To try it on its own: `./mvnw -pl demo-target spring-boot:run` (set `DEMO_ADMIN_TOKEN` first), then
+http://localhost:8090/swagger-ui.html.
+
 ## License
 
 Copyright (C) 2026 UndeswardLicht
