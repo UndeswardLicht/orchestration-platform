@@ -263,7 +263,10 @@ public class RunCoordinator implements WorkerCommands {
                 k6Args,
                 Map.of("BASE_URL", run.getTargetUrl()),
                 K6Entry.generate(run.getProfile(), run.getDurationSec()),
-                Math.toIntExact(run.getDurationSec() + properties.stopGrace().toSeconds()));
+                Math.toIntExact(run.getDurationSec() + properties.stopGrace().toSeconds()),
+                // Runs from before V4 have none: the worker then uses its own defaults
+                run.getK6Cpus() == null ? 0 : run.getK6Cpus().doubleValue(),
+                run.getK6MemoryMb() == null ? 0 : run.getK6MemoryMb());
     }
 
     static String failureReason(Run run, RunSegment segment, FinishRequest report) {

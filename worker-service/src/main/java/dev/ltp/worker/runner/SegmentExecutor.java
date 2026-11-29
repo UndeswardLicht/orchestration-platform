@@ -238,6 +238,11 @@ public class SegmentExecutor implements SegmentWork {
         return assign.stopAfterSec() > 0 ? Duration.ofSeconds(assign.stopAfterSec()) : maxSegmentTime;
     }
 
+    /** How long after its start the worker stops k6 of this assignment at the latest (container label). */
+    static Duration latestStop(Assign assign) {
+        return assign.stopAfterSec() > 0 ? Duration.ofSeconds(assign.stopAfterSec()) : MAX_SEGMENT_TIME;
+    }
+
     private static String describe(Assign assign, K6Segment started, RuntimeException e) {
         String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
         if (e instanceof RestClientException && started == null) {

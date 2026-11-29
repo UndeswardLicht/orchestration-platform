@@ -76,7 +76,8 @@ class SchemaV3Tests {
 
     @Test
     void otherSettingsAreNotChecked() {
-        assertThatCode(() -> jdbc.update("update settings set value = '1.5' where key = 'k6_cpu'")).doesNotThrowAnyException();
+        // k6_cpu and k6_mem_mb are checked since V4 (SchemaV4Tests)
+        assertThatCode(() -> jdbc.update("update settings set value = '15' where key = 'warmup_sec'")).doesNotThrowAnyException();
     }
 
     /** Runs a statement the database should reject, inside a savepoint (see {@link SchemaV1Tests}). */

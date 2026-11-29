@@ -72,6 +72,10 @@ public final class WorkerProtocol {
      *     ./script.js} and sets the load profile; {@code null} runs the script itself
      * @param stopAfterSec the worker stops k6 this many seconds after starting it, if it is still running:
      *     the run's duration plus a grace period (US-22); {@code 0} means no limit of the Control Service
+     * @param k6Cpus CPUs of the k6 container (US-08, the administrator's setting when the run started);
+     *     {@code 0} means the worker's own default
+     * @param k6MemoryMb memory of the k6 container in MB, swap included; {@code 0} means the worker's own
+     *     default
      */
     public record Assign(
             long runId,
@@ -83,7 +87,9 @@ public final class WorkerProtocol {
             List<String> k6Args,
             Map<String, String> env,
             String entryScript,
-            int stopAfterSec)
+            int stopAfterSec,
+            double k6Cpus,
+            int k6MemoryMb)
             implements Command {
         public Assign {
             k6Args = k6Args == null ? List.of() : List.copyOf(k6Args);

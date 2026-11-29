@@ -115,7 +115,7 @@ describe('LaunchRunPage', () => {
     renderRoute('/runs/new?scenario=12')
 
     expect(
-      await screen.findByText('Limits per run, set by an administrator: at most 1 000 requests/s and 30 min.'),
+      await screen.findByText('Limits per run, set by an administrator: at most 1 000 requests/s and 30 min; k6 gets 1 CPU and 512 MB on each worker.'),
     ).toBeInTheDocument()
     expect(screen.getByText('1 min · at most 30 min')).toBeInTheDocument()
     await setNumber(/^Workers/, '3')
@@ -219,6 +219,29 @@ describe('LaunchRunPage', () => {
 
     expect(await screen.findByText('No free worker')).toBeInTheDocument()
     expect(screen.getByText('0 free now')).toBeInTheDocument()
+  })
+
+  // US-08: the Control Service only books workers whose machine can give k6 its CPUs and memory
+  it('does not count workers too small for the k6 resources as free', async () => {
+    launchApi(
+      { 'GET /api/v1/settings/limits': () => json(200, { ...LIMITS, k6Cpus: 4, k6MemoryMb: 8192 }) },
+      [onlineWorker(3), { ...onlineWorker(4), cpus: 8, memMb: 16384 }],
+    )
+    renderRoute('/runs/new?scenario=12')
+
+    expect(await screen.findByText('1 free now (1 more too small for k6)')).toBeInTheDocument()
+    expect(screen.getByText(/; k6 gets 4 CPUs and 8 GB on each worker\.$/)).toBeInTheDocument()
+  })
+
+  it('says why no worker is free when all are too small', async () => {
+    launchApi({ 'GET /api/v1/settings/limits': () => json(200, { ...LIMITS, k6Cpus: 4, k6MemoryMb: 8192 }) })
+    renderRoute('/runs/new?scenario=12')
+
+    expect(await screen.findByText('No free worker')).toBeInTheDocument()
+    expect(
+      screen.getByText(/^The online workers have fewer CPUs or less memory than the 4 CPUs and 8 GB k6 gets\./),
+    ).toBeInTheDocument()
+    expect(screen.getByText('0 free now (2 more too small for k6)')).toBeInTheDocument()
   })
 
   it('asks for a scenario first', async () => {

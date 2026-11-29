@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/problem.ts'
 import { formatDateTime, formatNumber } from '../format.ts'
 import { isActive, useRun, type RunSegment, type RunSummary } from '../runs/api.ts'
+import { describeK6Resources } from '../settings/api.ts'
 import { describeProfile, describeSegmentLoad, formatDuration, ratePerWorker, sharePerWorker } from '../runs/describe.ts'
 import { RunStatusBadge, SegmentStatusBadge } from '../runs/StatusBadge.tsx'
 
@@ -141,6 +142,11 @@ function Parameters({ run }: { run: RunSummary }) {
           {run.rpsLimit == null
             ? 'None (started before the limits)'
             : `${formatNumber(run.rpsLimit)} requests/s (${sharePerWorker(run.rpsLimit, run.workers)} per worker)`}
+        </Parameter>
+        <Parameter label="k6 container">
+          {run.k6Cpus == null || run.k6MemoryMb == null
+            ? "The worker's own defaults (started before this setting)"
+            : `${describeK6Resources(run.k6Cpus, run.k6MemoryMb)} on each worker`}
         </Parameter>
         <Parameter label="Started by">
           {run.startedBy} ({run.source === 'API' ? 'API token' : 'web app'}) on {formatDateTime(run.createdAt)}

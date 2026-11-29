@@ -22,7 +22,7 @@ import { formatNumber } from '../format.ts'
 import { useStartRun, type StartRunRequest } from '../runs/api.ts'
 import { formatDuration, ratePerWorker, sharePerWorker } from '../runs/describe.ts'
 import { useScenarios, useScenarioVersions } from '../scenarios/api.ts'
-import { useLimits, type RunLimits } from '../settings/api.ts'
+import { describeK6Resources, fitsK6, useLimits, type RunLimits } from '../settings/api.ts'
 import { useWorkers } from '../workers/api.ts'
 
 /** The Demo Target of the demo deployment, which the Control Service allows by default (NFR-07). */
@@ -192,7 +192,10 @@ function LaunchForm() {
     setErrors((current) => ({ ...current, [key === 'profileType' ? 'vus' : key]: undefined }))
   }
 
-  const free = workersQuery.data?.filter((worker) => worker.status === 'ONLINE').length
+  // US-08: the Control Service only books workers whose machine can give k6 its CPUs and memory
+  const online = workersQuery.data?.filter((worker) => worker.status === 'ONLINE')
+  const free = online && limits.data ? online.filter((worker) => fitsK6(worker, limits.data)).length : online?.length
+  const tooSmall = online && free !== undefined ? online.length - free : 0
   const selectedScenario = scenarios.data?.find((scenario) => String(scenario.id) === form.scenario)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -266,7 +269,8 @@ function LaunchForm() {
         {limits.data && (
           <Text size="sm" c="dimmed">
             Limits per run, set by an administrator: at most {formatNumber(limits.data.maxRps)} requests/s and{' '}
-            {formatDuration(limits.data.maxDurationSec)}.
+            {formatDuration(limits.data.maxDurationSec)}; k6 gets{' '}
+            {describeK6Resources(limits.data.k6Cpus, limits.data.k6MemoryMb)} on each worker.
           </Text>
         )}
 
@@ -387,7 +391,11 @@ function LaunchForm() {
           />
           <NumberInput
             label="Workers"
-            description={free === undefined ? 'Checking free workers…' : `${free} free now`}
+            description={
+              free === undefined
+                ? 'Checking free workers…'
+                : `${free} free now` + (tooSmall > 0 ? ` (${tooSmall} more too small for k6)` : '')
+            }
             value={form.workers}
             onChange={(value) => update('workers', value)}
             error={errors.workers}
@@ -399,7 +407,9 @@ function LaunchForm() {
 
         {free === 0 && (
           <Alert color="yellow" title="No free worker">
-            Every worker is busy, lost or stopped.{' '}
+            {tooSmall > 0 && limits.data
+              ? `The online workers have fewer CPUs or less memory than the ${describeK6Resources(limits.data.k6Cpus, limits.data.k6MemoryMb)} k6 gets. `
+              : 'Every worker is busy, lost or stopped. '}
             <Anchor component={Link} to="/workers">
               See the workers
             </Anchor>

@@ -78,7 +78,10 @@ services:
       - caddy-config:/config
     networks: [backend]
 
-  # Workers never get the raw Docker socket (risk R5): only this restricted API
+  # Workers never get the raw Docker socket (risk R5): only this restricted API (US-08). Exactly what
+  # the worker uses: containers (create, start, inspect, stop, remove, list), images (inspect, pull),
+  # and POST for those. No exec, networks, volumes, events, build, swarm or host info: SocketProxyTest
+  # starts this service with these settings and checks both sides.
   socket-proxy:
     image: tecnativa/docker-socket-proxy:v0.5.0
     profiles: [demo, worker]
@@ -87,7 +90,7 @@ services:
       CONTAINERS: 1
       IMAGES: 1
       POST: 1
-      VOLUMES: 1
+      EVENTS: 0
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks: [docker-api]

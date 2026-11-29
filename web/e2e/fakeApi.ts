@@ -115,7 +115,14 @@ export async function fakeApi(
     startedAt: run.status === 'QUEUED' ? null : CREATED_AT,
     reads: 0,
   }))
-  let limits = { maxRps: 1000, maxDurationSec: 1800, updatedAt: CREATED_AT, updatedBy: null as string | null }
+  let limits = {
+    maxRps: 1000,
+    maxDurationSec: 1800,
+    k6Cpus: 1,
+    k6MemoryMb: 512,
+    updatedAt: CREATED_AT,
+    updatedBy: null as string | null,
+  }
   await page.context().addCookies([{ name: 'XSRF-TOKEN', value: 'e2e-csrf-token', url: baseURL }])
 
   const problem = (status: number, detail: string) => ({
@@ -161,6 +168,8 @@ export async function fakeApi(
     durationSec: run.durationSec,
     workers: run.workers,
     rpsLimit: 1000,
+    k6Cpus: 1,
+    k6MemoryMb: 512,
     status: run.status,
     failureReason: run.failureReason ?? null,
     startedBy: ADMIN.login,
@@ -312,7 +321,7 @@ export async function fakeApi(
       case 'GET /api/v1/settings/limits':
         return route.fulfill({ json: limits })
       case 'PUT /api/v1/settings/limits': {
-        const body = request.postDataJSON() as { maxRps: number; maxDurationSec: number }
+        const body = request.postDataJSON() as { maxRps: number; maxDurationSec: number; k6Cpus: number; k6MemoryMb: number }
         limits = { ...body, updatedAt: new Date().toISOString(), updatedBy: ADMIN.login }
         return route.fulfill({ json: limits })
       }

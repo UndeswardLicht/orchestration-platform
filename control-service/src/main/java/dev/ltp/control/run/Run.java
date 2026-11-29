@@ -1,6 +1,7 @@
 package dev.ltp.control.run;
 
 import dev.ltp.common.segment.SegmentMath;
+import dev.ltp.control.admin.RunLimits;
 import dev.ltp.control.auth.User;
 import dev.ltp.control.scenario.ScenarioVersion;
 import jakarta.persistence.Column;
@@ -15,6 +16,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.OptionalInt;
@@ -68,6 +70,14 @@ public class Run {
     @Column(name = "rps_limit")
     private Integer rpsLimit;
 
+    /** {@code settings.k6_cpu} at the start (US-08); {@code null} only for runs from before V4. */
+    @Column(name = "k6_cpus", precision = 4, scale = 2)
+    private BigDecimal k6Cpus;
+
+    /** {@code settings.k6_mem_mb} at the start (US-08); {@code null} only for runs from before V4. */
+    @Column(name = "k6_mem_mb")
+    private Integer k6MemoryMb;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     private RunStatus status;
@@ -103,7 +113,7 @@ public class Run {
             LoadProfile profile,
             int durationSec,
             int workerCount,
-            int rpsLimit,
+            RunLimits limits,
             User startedBy,
             RunSource source,
             Instant now) {
@@ -113,10 +123,12 @@ public class Run {
         setProfile(profile);
         this.durationSec = durationSec;
         this.workerCount = workerCount;
-        if (rpsLimit < workerCount) {
-            throw new IllegalArgumentException("rpsLimit " + rpsLimit + " is below 1 request/s per worker");
+        if (limits.maxRps() < workerCount) {
+            throw new IllegalArgumentException("rpsLimit " + limits.maxRps() + " is below 1 request/s per worker");
         }
-        this.rpsLimit = rpsLimit;
+        this.rpsLimit = limits.maxRps();
+        this.k6Cpus = limits.k6Cpus();
+        this.k6MemoryMb = limits.k6MemoryMb();
         this.startedBy = Objects.requireNonNull(startedBy);
         this.source = Objects.requireNonNull(source);
         this.status = RunStatus.QUEUED;
@@ -199,6 +211,14 @@ public class Run {
      * going to the first segments like k6's own split of VUs (US-05), so the shares add up to exactly the
      * limit.
      */
+    public BigDecimal getK6Cpus() {
+        return k6Cpus;
+    }
+
+    public Integer getK6MemoryMb() {
+        return k6MemoryMb;
+    }
+
     public OptionalInt rpsShare(int idx) {
         if (rpsLimit == null) {
             return OptionalInt.empty();

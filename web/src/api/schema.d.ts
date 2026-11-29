@@ -13,11 +13,11 @@ export interface paths {
         };
         /**
          * Get the run limits
-         * @description Maximum request rate and duration of one run. Every signed-in role may read them.
+         * @description Maximum request rate and duration of one run, and the CPU and memory each of its k6 containers gets. Every signed-in role may read them.
          */
         get: operations["getRunLimits"];
         /**
-         * Change the run limits
+         * Change the run limits and k6 container resources
          * @description Applies to runs started afterwards; running runs keep the limits they started with. Every change is written to the audit log. Admins only.
          */
         put: operations["updateRunLimits"];
@@ -408,7 +408,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description New run limits; both are required */
+        /** @description New run limits and k6 container resources; all four are required */
         UpdateLimitsRequest: {
             /**
              * Format: int32
@@ -422,8 +422,19 @@ export interface components {
              * @example 1800
              */
             maxDurationSec: number;
+            /**
+             * @description CPUs of each k6 container (0.1 to 16, at most two decimals)
+             * @example 1
+             */
+            k6Cpus: number;
+            /**
+             * Format: int32
+             * @description Memory of each k6 container in MB, swap included (128 MB to 64 GB)
+             * @example 512
+             */
+            k6MemoryMb: number;
         };
-        /** @description The run limits in force */
+        /** @description The run limits and k6 container resources in force */
         LimitsResponse: {
             /**
              * Format: int32
@@ -437,6 +448,17 @@ export interface components {
              * @example 1800
              */
             maxDurationSec: number;
+            /**
+             * @description CPUs of each k6 container
+             * @example 1
+             */
+            k6Cpus: number;
+            /**
+             * Format: int32
+             * @description Memory of each k6 container in MB, swap included
+             * @example 512
+             */
+            k6MemoryMb: number;
             /**
              * Format: date-time
              * @description Last change
@@ -496,6 +518,10 @@ export interface components {
             entryScript?: string;
             /** Format: int32 */
             stopAfterSec?: number;
+            /** Format: double */
+            k6Cpus?: number;
+            /** Format: int32 */
+            k6MemoryMb?: number;
         });
         Cancel: {
             type: "Cancel";
@@ -988,6 +1014,17 @@ export interface components {
              */
             rpsLimit?: number | null;
             /**
+             * @description CPUs each k6 container of the run got, the administrator's setting when it started (US-08). Null for runs from before this setting.
+             * @example 1
+             */
+            k6Cpus?: number | null;
+            /**
+             * Format: int32
+             * @description Memory in MB each k6 container of the run got, swap included (US-08). Null for runs from before this setting.
+             * @example 512
+             */
+            k6MemoryMb?: number | null;
+            /**
              * @example RUNNING
              * @enum {string}
              */
@@ -1163,6 +1200,8 @@ export interface operations {
                      * @example {
                      *       "maxRps": 1000,
                      *       "maxDurationSec": 1800,
+                     *       "k6Cpus": 1,
+                     *       "k6MemoryMb": 512,
                      *       "updatedAt": "2026-11-29T09:15:00Z",
                      *       "updatedBy": "admin"
                      *     }
@@ -1184,7 +1223,9 @@ export interface operations {
                 /**
                  * @example {
                  *       "maxRps": 500,
-                 *       "maxDurationSec": 900
+                 *       "maxDurationSec": 900,
+                 *       "k6Cpus": 2,
+                 *       "k6MemoryMb": 1024
                  *     }
                  */
                 "application/json": components["schemas"]["UpdateLimitsRequest"];
@@ -1201,6 +1242,8 @@ export interface operations {
                      * @example {
                      *       "maxRps": 500,
                      *       "maxDurationSec": 900,
+                     *       "k6Cpus": 2,
+                     *       "k6MemoryMb": 1024,
                      *       "updatedAt": "2026-11-29T09:15:00Z",
                      *       "updatedBy": "admin"
                      *     }
@@ -2027,6 +2070,8 @@ export interface operations {
                      *           "durationSec": 120,
                      *           "workers": 4,
                      *           "rpsLimit": 1000,
+                     *           "k6Cpus": 1,
+                     *           "k6MemoryMb": 512,
                      *           "status": "RUNNING",
                      *           "failureReason": null,
                      *           "startedBy": "dana",
@@ -2541,6 +2586,8 @@ export interface operations {
                      *         "durationSec": 120,
                      *         "workers": 4,
                      *         "rpsLimit": 1000,
+                     *         "k6Cpus": 1,
+                     *         "k6MemoryMb": 512,
                      *         "status": "RUNNING",
                      *         "failureReason": null,
                      *         "startedBy": "dana",

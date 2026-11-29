@@ -1,26 +1,29 @@
 import { Alert, Button, Group, Loader, NumberInput, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError } from '../api/problem.ts'
 import { useCurrentUser } from '../auth/session.ts'
-import { formatDateTime, formatNumber } from '../format.ts'
+import { formatDateTime, formatMemory, formatNumber } from '../format.ts'
 import { formatDuration } from '../runs/describe.ts'
-import { LIMIT_BOUNDS, useLimits, useUpdateLimits, type RunLimits } from '../settings/api.ts'
+import { describeK6Resources, LIMIT_BOUNDS, useLimits, useUpdateLimits, type RunLimits } from '../settings/api.ts'
 
-type Field = 'maxRps' | 'maxDurationSec'
+type Field = 'maxRps' | 'maxDurationSec' | 'k6Cpus' | 'k6MemoryMb'
 type FieldErrors = Partial<Record<Field, string>>
+type Form = Record<Field, number | string>
 
-interface Form {
-  maxRps: number | string
-  maxDurationSec: number | string
-}
+const FIELDS: Field[] = ['maxRps', 'maxDurationSec', 'k6Cpus', 'k6MemoryMb']
 
 function validate(form: Form): FieldErrors {
   const errors: FieldErrors = {}
-  for (const field of ['maxRps', 'maxDurationSec'] as const) {
+  for (const field of FIELDS) {
     const value = form[field]
     const { min, max } = LIMIT_BOUNDS[field]
-    if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
+    if (field === 'k6Cpus') {
+      const twoDecimals = typeof value === 'number' && Math.abs(Math.round(value * 100) - value * 100) < 1e-9
+      if (typeof value !== 'number' || !twoDecimals || value < min || value > max) {
+        errors[field] = `A number from ${min} to ${max}, with at most two decimals.`
+      }
+    } else if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
       errors[field] = `A whole number from ${formatNumber(min)} to ${formatNumber(max)}.`
     }
   }
@@ -30,14 +33,14 @@ function validate(form: Form): FieldErrors {
 function serverFieldErrors(error: ApiError): FieldErrors {
   const errors: FieldErrors = {}
   for (const { field, message } of error.problem?.errors ?? []) {
-    if (field === 'maxRps' || field === 'maxDurationSec') errors[field] = message
+    if ((FIELDS as string[]).includes(field)) errors[field as Field] = message
   }
   return errors
 }
 
 /**
- * Platform settings (US-22): the limits every run must respect. Everyone sees them; only an admin
- * changes them. Changes apply to runs started afterwards.
+ * Platform settings: the limits every run must respect (US-22) and the CPU and memory of each k6 container
+ * (US-08). Everyone sees them; only an admin changes them. Changes apply to runs started afterwards.
  */
 export function SettingsPage() {
   const { data: user } = useCurrentUser()
@@ -54,7 +57,8 @@ export function SettingsPage() {
           <Text size="sm">
             Every run must stay within these limits, so that one run cannot overload the system under test or the
             cluster. A run that asks for more is refused; k6 caps the request rate while the run is going and is
-            stopped if it runs past its duration.
+            stopped if it runs past its duration. Each worker runs k6 in its own container with the CPU and memory
+            below, so a test cannot overload the worker's machine.
           </Text>
           {limits.isPending && <Loader size="sm" aria-label="Loading the limits" />}
           {limits.error && (
@@ -85,26 +89,29 @@ function LastChange({ limits }: { limits: RunLimits }) {
   )
 }
 
+function Value({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Stack gap={2}>
+      <Text size="xs" c="dimmed" component="dt">
+        {label}
+      </Text>
+      <Text size="sm" component="dd" m={0}>
+        {children}
+      </Text>
+    </Stack>
+  )
+}
+
 function LimitsView({ limits }: { limits: RunLimits }) {
   return (
     <Stack gap="sm">
       <SimpleGrid cols={{ base: 1, xs: 2 }} component="dl" m={0} spacing="md">
-        <Stack gap={2}>
-          <Text size="xs" c="dimmed" component="dt">
-            Max requests per second
-          </Text>
-          <Text size="sm" component="dd" m={0}>
-            {formatNumber(limits.maxRps)} per run
-          </Text>
-        </Stack>
-        <Stack gap={2}>
-          <Text size="xs" c="dimmed" component="dt">
-            Max duration
-          </Text>
-          <Text size="sm" component="dd" m={0}>
-            {formatDuration(limits.maxDurationSec)} per run
-          </Text>
-        </Stack>
+        <Value label="Max requests per second">{formatNumber(limits.maxRps)} per run</Value>
+        <Value label="Max duration">{formatDuration(limits.maxDurationSec)} per run</Value>
+        <Value label="k6 CPUs">
+          {limits.k6Cpus} {limits.k6Cpus === 1 ? 'CPU' : 'CPUs'} per worker
+        </Value>
+        <Value label="k6 memory">{formatMemory(limits.k6MemoryMb)} per worker</Value>
       </SimpleGrid>
       <LastChange limits={limits} />
       <Text size="sm" c="dimmed">
@@ -116,9 +123,14 @@ function LimitsView({ limits }: { limits: RunLimits }) {
 
 function LimitsForm({ limits }: { limits: RunLimits }) {
   const save = useUpdateLimits()
-  const [form, setForm] = useState<Form>({ maxRps: limits.maxRps, maxDurationSec: limits.maxDurationSec })
+  const [form, setForm] = useState<Form>({
+    maxRps: limits.maxRps,
+    maxDurationSec: limits.maxDurationSec,
+    k6Cpus: limits.k6Cpus,
+    k6MemoryMb: limits.k6MemoryMb,
+  })
   const [errors, setErrors] = useState<FieldErrors>({})
-  const changed = form.maxRps !== limits.maxRps || form.maxDurationSec !== limits.maxDurationSec
+  const changed = FIELDS.some((field) => form[field] !== limits[field])
 
   const update = (field: Field, value: number | string) => {
     setForm((current) => ({ ...current, [field]: value }))
@@ -131,13 +143,20 @@ function LimitsForm({ limits }: { limits: RunLimits }) {
     setErrors(found)
     if (Object.keys(found).length > 0) return
     save.mutate(
-      { maxRps: Number(form.maxRps), maxDurationSec: Number(form.maxDurationSec) },
+      {
+        maxRps: Number(form.maxRps),
+        maxDurationSec: Number(form.maxDurationSec),
+        k6Cpus: Number(form.k6Cpus),
+        k6MemoryMb: Number(form.k6MemoryMb),
+      },
       {
         onSuccess: (saved) =>
           notifications.show({
             color: 'green',
             title: 'Run limits saved',
-            message: `At most ${formatNumber(saved.maxRps)} requests/s and ${formatDuration(saved.maxDurationSec)} per run, from the next run on.`,
+            message:
+              `At most ${formatNumber(saved.maxRps)} requests/s and ${formatDuration(saved.maxDurationSec)} per run; ` +
+              `k6 gets ${describeK6Resources(saved.k6Cpus, saved.k6MemoryMb)} on each worker. From the next run on.`,
           }),
         onError: (error) => {
           if (error instanceof ApiError) setErrors(serverFieldErrors(error))
@@ -151,6 +170,7 @@ function LimitsForm({ limits }: { limits: RunLimits }) {
       ? save.error.message
       : undefined
   const duration = form.maxDurationSec
+  const memory = form.k6MemoryMb
 
   return (
     <form onSubmit={handleSubmit} noValidate>
@@ -188,6 +208,36 @@ function LimitsForm({ limits }: { limits: RunLimits }) {
             clampBehavior="none"
             withAsterisk
           />
+          <NumberInput
+            label="k6 CPUs per worker"
+            description="CPU limit of each k6 container, e.g. 0.5 or 2"
+            value={form.k6Cpus}
+            onChange={(value) => update('k6Cpus', value)}
+            error={errors.k6Cpus}
+            min={LIMIT_BOUNDS.k6Cpus.min}
+            max={LIMIT_BOUNDS.k6Cpus.max}
+            decimalScale={2}
+            step={0.5}
+            clampBehavior="none"
+            withAsterisk
+          />
+          <NumberInput
+            label="k6 memory per worker (MB)"
+            description={
+              typeof memory === 'number' && Number.isInteger(memory) && memory >= 1024
+                ? `${formatMemory(memory)}, no swap`
+                : 'Memory limit of each k6 container, no swap'
+            }
+            value={form.k6MemoryMb}
+            onChange={(value) => update('k6MemoryMb', value)}
+            error={errors.k6MemoryMb}
+            min={LIMIT_BOUNDS.k6MemoryMb.min}
+            max={LIMIT_BOUNDS.k6MemoryMb.max}
+            allowDecimal={false}
+            clampBehavior="none"
+            thousandSeparator=" "
+            withAsterisk
+          />
         </SimpleGrid>
         <LastChange limits={limits} />
         <Group justify="flex-end">
@@ -196,7 +246,8 @@ function LimitsForm({ limits }: { limits: RunLimits }) {
           </Button>
         </Group>
         <Text size="xs" c="dimmed">
-          Runs that are already going keep the limits they started with.
+          Runs that are already going keep the limits they started with. Workers whose machine has fewer CPUs or less
+          memory than k6 gets are not used for runs.
         </Text>
       </Stack>
     </form>

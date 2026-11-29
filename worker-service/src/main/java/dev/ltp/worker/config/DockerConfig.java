@@ -5,8 +5,11 @@ import com.github.dockerjava.core.DefaultDockerClientConfig;
 import com.github.dockerjava.core.DockerClientConfig;
 import com.github.dockerjava.core.DockerClientImpl;
 import com.github.dockerjava.httpclient5.ApacheDockerHttpClient;
+import dev.ltp.worker.runner.ContainerSweeper;
 import dev.ltp.worker.runner.K6ContainerRunner;
+import java.time.Clock;
 import java.time.Duration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -29,6 +32,13 @@ public class DockerConfig {
     @Bean
     K6ContainerRunner k6ContainerRunner(DockerClient dockerClient, WorkerProperties properties) {
         return new K6ContainerRunner(dockerClient, properties);
+    }
+
+    /** Removes this worker's leftovers at start and abandoned k6 containers every minute (US-08). */
+    @Bean
+    @ConditionalOnBooleanProperty(name = "ltp.worker.agent.enabled", matchIfMissing = true)
+    ContainerSweeper containerSweeper(K6ContainerRunner runner) {
+        return new ContainerSweeper(runner, Clock.systemUTC());
     }
 
     /** Also used by tests that talk to Docker directly. */

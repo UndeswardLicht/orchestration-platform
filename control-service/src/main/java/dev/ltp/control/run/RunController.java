@@ -48,7 +48,8 @@ class RunController {
     private static final String SUMMARY_EXAMPLE = """
             {"id": 481, "scenarioId": 12, "scenarioName": "Checkout API", "scenarioVersion": 3, "scenarioVersionId": 31,
              "targetUrl": "http://demo-target:8090", "profile": {"type": "constant-vus", "vus": 200},
-             "durationSec": 120, "workers": 4, "rpsLimit": 1000, "status": "RUNNING", "failureReason": null, "startedBy": "dana",
+             "durationSec": 120, "workers": 4, "rpsLimit": 1000, "k6Cpus": 1.0, "k6MemoryMb": 512,
+             "status": "RUNNING", "failureReason": null, "startedBy": "dana",
              "source": "UI", "createdAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:03Z", "finishedAt": null}""";
 
     private static final String DETAILS_EXAMPLE = "{\"run\": " + SUMMARY_EXAMPLE + """

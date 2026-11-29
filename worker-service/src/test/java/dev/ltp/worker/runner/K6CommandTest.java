@@ -12,7 +12,7 @@ class K6CommandTest {
     @Test
     void passesSegmentTagsOutputAndControlArgumentsBeforeTheScript() {
         Assign assign =
-                new Assign(7, 3, 1, "v2", "1/4:2/4", "0,1/4,2/4,3/4,1", List.of("--vus", "100", "--rps", "250"), Map.of(), null, 0);
+                new Assign(7, 3, 1, "v2", "1/4:2/4", "0,1/4,2/4,3/4,1", List.of("--vus", "100", "--rps", "250"), Map.of(), null, 0, 0, 0);
 
         assertThat(K6ContainerRunner.command(assign, "/k6-io/run-7/seg-3-a1"))
                 .containsExactly(
@@ -29,7 +29,7 @@ class K6CommandTest {
 
     @Test
     void runsTheGeneratedEntryModuleWhenTheAssignmentHasOne() {
-        Assign assign = new Assign(7, 3, 1, "31", "0:1/2", "0,1/2,1", List.of(), Map.of(), "// entry", 0);
+        Assign assign = new Assign(7, 3, 1, "31", "0:1/2", "0,1/2,1", List.of(), Map.of(), "// entry", 0, 0, 0);
 
         assertThat(K6ContainerRunner.command(assign, "/k6-io/run-7/seg-3-a1"))
                 .endsWith("json=/k6-io/run-7/seg-3-a1/out.json", "/k6-io/run-7/seg-3-a1/entry.js");
