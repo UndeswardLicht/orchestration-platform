@@ -31,3 +31,4 @@ ltp:
     k6-cpus: ${LTP_K6_CPUS:1.0}
     k6-memory-mb: ${LTP_K6_MEMORY_MB:512}
     heartbeat-interval: 2s
+    metrics-grace: ${LTP_METRICS_GRACE:500ms}

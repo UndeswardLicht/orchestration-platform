@@ -101,15 +101,23 @@ public final class WorkerProtocol {
     public record Cancel(long segmentId) implements Command {}
 
     /**
-     * One second of metrics from one worker.
+     * One second of metrics from one worker (T-05).
      *
-     * @param t second offset from the run start
+     * @param epochSecond the whole UTC second the samples belong to (Unix time), from k6's own timestamps.
+     *     All workers use this one clock axis, so their values for a second describe the same moment and
+     *     can be merged (US-10)
      * @param digest base64 of a serialized t-digest of {@code http_req_duration} (ms), see {@code
-     *     dev.ltp.common.digest.DigestCodec}
+     *     dev.ltp.common.digest.DigestCodec}; empty digest if no request ended in this second
+     * @param reqs requests that ended in this second ({@code http_reqs})
+     * @param failed of those, the failed ones ({@code http_req_failed})
+     * @param vus most active VUs k6 reported in this second ({@code vus})
      */
-    public record SecondMetrics(long t, String digest, long reqs, long failed, int vus) {}
+    public record SecondMetrics(long epochSecond, String digest, long reqs, long failed, int vus) {}
 
-    /** Also counts as a heartbeat for the sending worker. */
+    /**
+     * Seconds of one segment attempt, oldest first. A worker resends seconds whose batch failed; the
+     * Control Service keeps the first copy of each second. Also counts as a heartbeat.
+     */
     public record MetricsBatch(int attempt, List<SecondMetrics> seconds) {
         public MetricsBatch {
             seconds = seconds == null ? List.of() : List.copyOf(seconds);

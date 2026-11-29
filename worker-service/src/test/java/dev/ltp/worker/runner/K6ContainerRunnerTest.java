@@ -118,7 +118,7 @@ class K6ContainerRunnerTest {
             assertIsolated(docker.inspectContainerCmd(segment.containerId()).exec(), segment);
 
             K6JsonTailer tailer = new K6JsonTailer(segment.outputFile());
-            SecondAggregator aggregator = new SecondAggregator(runStart);
+            SecondAggregator aggregator = new SecondAggregator();
             List<SecondMetrics> seconds = new ArrayList<>();
             List<Long> lagMillis = new ArrayList<>();
             List<Instant> emittedAt = new ArrayList<>();
@@ -139,7 +139,7 @@ class K6ContainerRunnerTest {
             // Segment 0:1/2 of --vus 4 → 2 VUs (US-05); --duration 6s overrides the script's 1m
             assertThat(seconds.stream().mapToInt(SecondMetrics::vus).max().orElse(0)).isEqualTo(2);
             assertThat(seconds).hasSizeBetween(6, 9);
-            assertThat(seconds.getFirst().t()).isGreaterThanOrEqualTo(0);
+            assertThat(seconds.getFirst().epochSecond()).as("UTC seconds from k6's timestamps").isGreaterThanOrEqualTo(runStart.getEpochSecond() - 1);
 
             RawSeconds raw = RawSeconds.read(segment.outputFile(), runStart);
             assertThat(seconds.stream().mapToLong(SecondMetrics::reqs).sum()).isEqualTo(raw.requests());
@@ -147,7 +147,7 @@ class K6ContainerRunnerTest {
 
             int compared = 0;
             for (SecondMetrics second : seconds) {
-                double[] values = raw.durations(second.t());
+                double[] values = raw.durations(second.epochSecond());
                 TDigest digest = DigestCodec.fromBase64(second.digest());
                 assertThat(digest.size()).isEqualTo(values.length);
                 if (values.length >= 200) {
@@ -208,9 +208,13 @@ class K6ContainerRunnerTest {
     @Test
     void anAssignedSegmentRunsWithTheLimitsOfTheAssignmentAndItsContainerIsRemovedAfterTheRun() throws Exception {
         RestClient.Builder builder = RestClient.builder().baseUrl("http://control:8080");
-        MockRestServiceServer control = MockRestServiceServer.bindTo(builder).build();
+        MockRestServiceServer control = MockRestServiceServer.bindTo(builder).ignoreExpectOrder(true).build();
         control.expect(requestTo("http://control:8080/internal/v1/scenario-versions/31/script"))
                 .andRespond(withSuccess(SLEEPY_SCRIPT, MediaType.TEXT_PLAIN));
+        // T-05: the per-second metrics, not looked at here
+        control.expect(org.springframework.test.web.client.ExpectedCount.manyTimes(),
+                        requestTo("http://control:8080/internal/v1/segments/7/metrics"))
+                .andRespond(withNoContent());
         control.expect(requestTo("http://control:8080/internal/v1/segments/7/finish"))
                 .andExpect(content().json("{\"attempt\": 1, \"exitCode\": 0, \"error\": null}"))
                 .andRespond(withNoContent());
@@ -244,6 +248,55 @@ class K6ContainerRunnerTest {
         assertThat(containerOf(41, 7)).isEmpty();
         assertThat(io.resolve("run-41")).as("files of the segment and the empty run directory").doesNotExist();
     }
+
+    /**
+     * US-05, measured (moved to T-05): one worker's quarter of a 400-VU run reports 100 VUs from k6's own
+     * {@code vus} metric. Real k6 and the real reporter; only the Control Service is a mock that keeps
+     * what it receives.
+     */
+    @Test
+    void theQuarterSegmentOf400VusReports100VusPerSecond() throws Exception {
+        RestClient.Builder builder = RestClient.builder().baseUrl("http://control:8080");
+        MockRestServiceServer control = MockRestServiceServer.bindTo(builder).ignoreExpectOrder(true).build();
+        List<String> batches = new java.util.concurrent.CopyOnWriteArrayList<>();
+        control.expect(requestTo("http://control:8080/internal/v1/scenario-versions/31/script"))
+                .andRespond(withSuccess(ONE_REQUEST_PER_SECOND, MediaType.TEXT_PLAIN));
+        control.expect(org.springframework.test.web.client.ExpectedCount.manyTimes(),
+                        requestTo("http://control:8080/internal/v1/segments/8/metrics"))
+                .andRespond(request -> {
+                    batches.add(((org.springframework.mock.http.client.MockClientHttpRequest) request).getBodyAsString());
+                    return withNoContent().createResponse(request);
+                });
+        control.expect(requestTo("http://control:8080/internal/v1/segments/8/finish")).andRespond(withNoContent());
+        SegmentExecutor executor = new SegmentExecutor(new ControlClient(builder.build()), runner("worker-us05"));
+        // What Control sends worker 2 of 4 for 400 VUs (US-05): its segment, the sequence, the whole run's VUs
+        Assign assign = new Assign(
+                42, 8, 1, "31", "1/4:2/4", "0,1/4,2/4,3/4,1", List.of("--vus", "400", "--duration", "6s"),
+                Map.of("BASE_URL", "http://" + targetName + ":8080"), null, 60, 1.0, 512);
+
+        executor.handle(List.of(assign), new Registration(3, "secret-3"));
+        await().atMost(Duration.ofSeconds(30)).until(() -> executor.state().activeSegment() != null);
+        await().atMost(Duration.ofSeconds(60)).until(() -> executor.state().equals(SegmentWork.State.IDLE));
+
+        List<SecondMetrics> seconds = new ArrayList<>();
+        for (String batch : batches) {
+            seconds.addAll(json.readValue(batch, dev.ltp.common.protocol.WorkerProtocol.MetricsBatch.class).seconds());
+        }
+        assertThat(seconds).as("seconds of a 6 s run").hasSizeGreaterThanOrEqualTo(5);
+        assertThat(seconds).extracting(SecondMetrics::epochSecond).doesNotHaveDuplicates().isSorted();
+        assertThat(seconds.stream().mapToInt(SecondMetrics::vus).max().orElse(0)).as("100 VUs (±1) of 400").isBetween(99, 101);
+        assertThat(seconds.stream().mapToLong(SecondMetrics::reqs).sum()).isPositive();
+        assertThat(seconds.stream().mapToLong(SecondMetrics::failed).sum()).isZero();
+        control.verify();
+    }
+
+    static final String ONE_REQUEST_PER_SECOND = """
+            import http from 'k6/http';
+            import { sleep } from 'k6';
+            export default function () { http.get(`${__ENV.BASE_URL}/`); sleep(1); }
+            """;
+
+    static final tools.jackson.databind.json.JsonMapper json = tools.jackson.databind.json.JsonMapper.builder().build();
 
     /**
      * Several workers may share one Docker host (the Compose demo). At start a worker removes only its own
@@ -377,8 +430,8 @@ class K6ContainerRunnerTest {
                 raw.requests(), bytes, bytes / Math.max(1, raw.requests()), lags[lags.length / 2], lags[(int) (lags.length * 0.95)], lags[lags.length - 1]);
         System.out.printf("[SPIKE-1] max sample disorder %d ms%n", aggregator.maxDisorder().toMillis());
         for (int i = 0; i < emittedAt.size(); i++) {
-            long secondEnd = runStart.toEpochMilli() + (seconds.get(i).t() + 1) * 1000;
-            System.out.printf("[SPIKE-1] second %d emitted %d ms after its end%n", seconds.get(i).t(), emittedAt.get(i).toEpochMilli() - secondEnd);
+            long secondEnd = (seconds.get(i).epochSecond() + 1) * 1000;
+            System.out.printf("[SPIKE-1] second %d emitted %d ms after its end%n", seconds.get(i).epochSecond(), emittedAt.get(i).toEpochMilli() - secondEnd);
         }
         long start = System.nanoTime();
         K6JsonTailer again = new K6JsonTailer(segment.outputFile());
@@ -389,8 +442,8 @@ class K6ContainerRunnerTest {
             TDigest d = DigestCodec.fromBase64(s.digest());
             System.out.printf(
                     "[SPIKE-1] t=%d reqs=%d vus=%d p95=%.3f ms exact=%.3f ms%n",
-                    s.t(), s.reqs(), s.vus(), d.size() == 0 ? Double.NaN : d.quantile(0.95),
-                    raw.durations(s.t()).length == 0 ? Double.NaN : exactQuantile(raw.durations(s.t()), 0.95));
+                    s.epochSecond(), s.reqs(), s.vus(), d.size() == 0 ? Double.NaN : d.quantile(0.95),
+                    raw.durations(s.epochSecond()).length == 0 ? Double.NaN : exactQuantile(raw.durations(s.epochSecond()), 0.95));
         }
     }
 
@@ -424,7 +477,7 @@ class K6ContainerRunnerTest {
             long requests = 0;
             for (K6Sample s : samples) {
                 if (K6Sample.HTTP_REQ_DURATION.equals(s.metric())) {
-                    long t = Math.floorDiv(s.time().toEpochMilli() - runStart.toEpochMilli(), 1000);
+                    long t = Math.floorDiv(s.time().toEpochMilli(), 1000);
                     bySecond.computeIfAbsent(t, k -> new ArrayList<>()).add(s.value());
                 } else if (K6Sample.HTTP_REQS.equals(s.metric())) {
                     requests += (long) s.value();

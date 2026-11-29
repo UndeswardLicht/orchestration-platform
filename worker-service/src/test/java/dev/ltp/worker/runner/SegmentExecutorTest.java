@@ -28,6 +28,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -58,7 +59,7 @@ class SegmentExecutorTest {
         RestClient.Builder builder = RestClient.builder().baseUrl(CONTROL);
         control = MockRestServiceServer.bindTo(builder).build();
         runner = new FakeRunner();
-        executor = new SegmentExecutor(new ControlClient(builder.build()), runner, Duration.ofSeconds(30));
+        executor = new SegmentExecutor(new ControlClient(builder.build()), runner, Duration.ofSeconds(30), SegmentExecutor.METRICS_GRACE);
         stateChanges = new AtomicInteger();
         executor.onStateChange(stateChanges::incrementAndGet);
     }
@@ -83,6 +84,34 @@ class SegmentExecutorTest {
         assertThat(runner.removed).hasSize(1);
         // US-22: k6 may run for the run's duration plus grace, as the Control Service says
         assertThat(runner.waits).containsExactly(Duration.ofSeconds(180));
+        control.verify();
+    }
+
+    // T-05: the per-second metrics k6 wrote reach the Control Service before the end is reported
+    @Test
+    void sendsTheMetricsOfK6BeforeReportingTheEnd(@TempDir Path dir) throws Exception {
+        Path out = dir.resolve("out.json");
+        java.nio.file.Files.writeString(out, """
+                {"metric":"http_req_duration","type":"Point","data":{"time":"2026-11-30T10:00:00.100Z","value":12.5,"tags":{}}}
+                {"metric":"http_reqs","type":"Point","data":{"time":"2026-11-30T10:00:00.100Z","value":1,"tags":{}}}
+                {"metric":"vus","type":"Point","data":{"time":"2026-11-30T10:00:00.200Z","value":3,"tags":{}}}
+                """);
+        runner.outputFile = out;
+        expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
+        long second = java.time.Instant.parse("2026-11-30T10:00:00Z").getEpochSecond();
+        control.expect(once(), requestTo(CONTROL + "/internal/v1/segments/7/metrics"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer secret-3"))
+                .andExpect(content().json("{\"attempt\": 1, \"seconds\": [{\"epochSecond\": " + second
+                        + ", \"reqs\": 1, \"failed\": 0, \"vus\": 3}]}"))
+                .andRespond(withNoContent());
+        expectFinish("{\"attempt\": 1, \"exitCode\": 0, \"error\": null}").andRespond(withNoContent());
+
+        executor.handle(List.of(ASSIGN), REGISTRATION);
+        await().atMost(Duration.ofSeconds(5)).until(() -> runner.started.size() == 1);
+        runner.exit(0);
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> executor.state().equals(State.IDLE));
         control.verify();
     }
 
@@ -275,6 +304,8 @@ class SegmentExecutorTest {
         volatile boolean overrun;
         /** If set, stopping k6 makes it exit with this code. */
         volatile Integer exitOnStop;
+        /** Where "k6" writes its JSON output; by default a file that never exists. */
+        volatile Path outputFile = Path.of("run", "out.json");
 
         void exit(int code) {
             exitCode = code;
@@ -291,7 +322,7 @@ class SegmentExecutorTest {
             }
             started.add(new Start(assign, script));
             return new K6Segment(assign.runId(), assign.segmentId(), assign.attempt(), "container-" + assign.segmentId(),
-                    Path.of("run"), Path.of("run", "out.json"));
+                    Path.of("run"), outputFile);
         }
 
         @Override

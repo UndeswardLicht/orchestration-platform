@@ -28,6 +28,9 @@ describe('RunPage', () => {
     expect(within(first!).getByText('Worker worker-1')).toBeInTheDocument()
     // US-05: each worker's share of the load and of the request cap
     expect(within(first!).getByText('Load 100 VUs, at most 500 requests/s')).toBeInTheDocument()
+    // T-05: what each worker reported so far
+    expect(within(first!).getByText('Reported 58 s · peak 100 VUs · 5 812 requests, 3 failed')).toBeInTheDocument()
+    expect(within(second!).getByText('No metrics reported yet')).toBeInTheDocument()
     expect(within(second!).getByText('Segment 2 (1/2:1)')).toBeInTheDocument()
   })
 

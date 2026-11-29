@@ -4,6 +4,7 @@ import dev.ltp.common.protocol.WorkerProtocol;
 import dev.ltp.common.protocol.WorkerProtocol.FinishRequest;
 import dev.ltp.common.protocol.WorkerProtocol.HeartbeatRequest;
 import dev.ltp.common.protocol.WorkerProtocol.HeartbeatResponse;
+import dev.ltp.common.protocol.WorkerProtocol.MetricsBatch;
 import dev.ltp.common.protocol.WorkerProtocol.RegisterRequest;
 import dev.ltp.common.protocol.WorkerProtocol.RegisterResponse;
 import org.springframework.http.HttpHeaders;
@@ -68,6 +69,17 @@ public class ControlClient {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + registration.secret())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(request)
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    /** One batch of per-second metrics of a segment (T-05). */
+    public void metrics(Registration registration, long segmentId, MetricsBatch batch) {
+        http.post()
+                .uri(WorkerProtocol.BASE_PATH + "/segments/{id}/metrics", segmentId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + registration.secret())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(batch)
                 .retrieve()
                 .toBodilessEntity();
     }

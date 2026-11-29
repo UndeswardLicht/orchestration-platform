@@ -8,6 +8,7 @@ import dev.ltp.common.protocol.WorkerProtocol.WorkerStatus;
 import dev.ltp.worker.heartbeat.SegmentWork;
 import dev.ltp.worker.registration.ControlClient;
 import dev.ltp.worker.registration.Registration;
+import dev.ltp.worker.reporter.MetricsReporter;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
@@ -24,7 +25,9 @@ import org.springframework.web.client.RestClientException;
  *   <li>ASSIGN while idle: load the script, start k6 ({@link SegmentRunner}). Heartbeats say BUSY; once the
  *       container runs they also name the segment as {@code activeSegment}, which tells the Control
  *       Service that k6 started. A heartbeat goes out at once instead of waiting for the next interval.
- *   <li>Wait for k6 to exit, report the exit code ({@code finish}), remove the container and its files.
+ *   <li>While k6 runs, send its per-second metrics ({@link MetricsReporter}, T-05).
+ *   <li>Wait for k6 to exit, send the last seconds, report the exit code ({@code finish}), remove the
+ *       container and its files.
  *       Heartbeats keep naming the segment until the report is delivered, so the Control Service never
  *       sees an idle worker with a segment it still counts as running.
  *   <li>ASSIGN for the segment that already runs is the normal repeat and is ignored; an ASSIGN for another
@@ -46,7 +49,7 @@ public class SegmentExecutor implements SegmentWork {
     public static final int NOT_STARTED = -1;
 
     /** Upper bound for one segment if the Control Service sends no {@link Assign#stopAfterSec}. */
-    static final Duration MAX_SEGMENT_TIME = Duration.ofHours(2);
+    public static final Duration MAX_SEGMENT_TIME = Duration.ofHours(2);
 
     /** How long to wait for the exit code after stopping k6 that ran too long. */
     static final Duration EXIT_AFTER_STOP = Duration.ofSeconds(10);
@@ -62,9 +65,13 @@ public class SegmentExecutor implements SegmentWork {
 
     private static final Logger log = LoggerFactory.getLogger(SegmentExecutor.class);
 
+    /** How long after a second's end k6's samples for it are awaited (ADR-0007: k6 writes in order). */
+    public static final Duration METRICS_GRACE = Duration.ofMillis(500);
+
     private final ControlClient control;
     private final SegmentRunner runner;
     private final Duration maxSegmentTime;
+    private final Duration metricsGrace;
     private volatile Runnable onStateChange = () -> {};
     private volatile Registration registration;
 
@@ -74,13 +81,18 @@ public class SegmentExecutor implements SegmentWork {
     private boolean cancelled;
 
     public SegmentExecutor(ControlClient control, SegmentRunner runner) {
-        this(control, runner, MAX_SEGMENT_TIME);
+        this(control, runner, MAX_SEGMENT_TIME, METRICS_GRACE);
     }
 
-    SegmentExecutor(ControlClient control, SegmentRunner runner, Duration maxSegmentTime) {
+    /**
+     * @param maxSegmentTime how long k6 may run if the assignment has no {@link Assign#stopAfterSec}
+     * @param metricsGrace how long after a second's end its samples are awaited ({@link MetricsReporter})
+     */
+    public SegmentExecutor(ControlClient control, SegmentRunner runner, Duration maxSegmentTime, Duration metricsGrace) {
         this.control = control;
         this.runner = runner;
         this.maxSegmentTime = maxSegmentTime;
+        this.metricsGrace = metricsGrace;
     }
 
     @Override
@@ -151,6 +163,7 @@ public class SegmentExecutor implements SegmentWork {
 
     private void execute(Assign assign) {
         K6Segment started = null;
+        MetricsReporter metrics = null;
         int exitCode = NOT_STARTED;
         String error = null;
         String overrun = null;
@@ -168,6 +181,10 @@ public class SegmentExecutor implements SegmentWork {
             if (stopNow) {
                 runner.stop(started, STOP_GRACE);
             }
+            Registration sender = registration;
+            metrics = new MetricsReporter(
+                    batch -> control.metrics(sender, assign.segmentId(), batch),
+                    assign.segmentId(), assign.attempt(), started.outputFile(), metricsGrace).start();
             onStateChange.run();
             Duration stopAfter = stopAfter(assign);
             OptionalInt exit = runner.awaitExit(started, stopAfter);
@@ -192,6 +209,15 @@ public class SegmentExecutor implements SegmentWork {
                 runner.stop(started, STOP_GRACE);
             }
         } finally {
+            if (metrics != null) {
+                // The last seconds, before the files go and before the end is reported. Metrics trouble
+                // must never keep the container or hold back the end of the segment
+                try {
+                    metrics.finish();
+                } catch (RuntimeException e) {
+                    log.error("Run {} segment {}: could not send the last metrics", assign.runId(), assign.segmentId(), e);
+                }
+            }
             if (started != null) {
                 runner.remove(started);
             }

@@ -99,6 +99,24 @@ final class FakeWorker {
                 .content(json.writeValueAsString(request)));
     }
 
+    /** A metrics batch (T-05) as JSON, e.g. from {@link #second}. */
+    ResultActions metrics(long segmentId, int attempt, List<Map<String, Object>> seconds) throws Exception {
+        return mvc.perform(post(WorkerProtocol.BASE_PATH + "/segments/" + segmentId + "/metrics")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + secret)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("attempt", attempt, "seconds", seconds))));
+    }
+
+    /** One second of metrics with a digest of {@code durations} (ms). */
+    static Map<String, Object> second(long epochSecond, long reqs, long failed, int vus, double... durations) {
+        var digest = dev.ltp.common.digest.DigestCodec.newDigest();
+        for (double duration : durations) {
+            digest.add(duration);
+        }
+        return Map.of("epochSecond", epochSecond, "digest", dev.ltp.common.digest.DigestCodec.toBase64(digest),
+                "reqs", reqs, "failed", failed, "vus", vus);
+    }
+
     ResultActions script(String scriptRef) throws Exception {
         return mvc.perform(get(WorkerProtocol.BASE_PATH + "/scenario-versions/" + scriptRef + "/script")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + secret)

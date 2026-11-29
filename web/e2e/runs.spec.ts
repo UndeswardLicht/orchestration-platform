@@ -26,6 +26,8 @@ test('starts a run from a scenario and follows it from QUEUED to RUNNING', async
   // US-05: each of the 2 segments runs half of the 400 VUs and half of the 1 000 requests/s cap
   const segments = page.getByLabel('Segments')
   await expect(segments).toContainText(/200 VUs.*at most 500 requests\/s.*200 VUs.*at most 500 requests\/s/)
+  // T-05: each worker's reported metrics, peak VUs from k6
+  await expect(segments).toContainText(/12 s · peak 200 VUs.*12 s · peak 200 VUs/)
 
   await page.getByRole('link', { name: '← All runs' }).click()
   await expect(page.getByRole('link', { name: 'Run #100' })).toBeVisible()
