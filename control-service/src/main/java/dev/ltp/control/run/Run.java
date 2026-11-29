@@ -78,6 +78,10 @@ public class Run {
     @Column(name = "k6_mem_mb")
     private Integer k6MemoryMb;
 
+    /** {@code settings.warmup_sec} at the start (US-10); {@code null} only for runs from before V6. */
+    @Column(name = "warmup_sec")
+    private Integer warmupSec;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     private RunStatus status;
@@ -129,6 +133,7 @@ public class Run {
         this.rpsLimit = limits.maxRps();
         this.k6Cpus = limits.k6Cpus();
         this.k6MemoryMb = limits.k6MemoryMb();
+        this.warmupSec = limits.warmupSec();
         this.startedBy = Objects.requireNonNull(startedBy);
         this.source = Objects.requireNonNull(source);
         this.status = RunStatus.QUEUED;
@@ -217,6 +222,10 @@ public class Run {
 
     public Integer getK6MemoryMb() {
         return k6MemoryMb;
+    }
+
+    public Integer getWarmupSec() {
+        return warmupSec;
     }
 
     public OptionalInt rpsShare(int idx) {

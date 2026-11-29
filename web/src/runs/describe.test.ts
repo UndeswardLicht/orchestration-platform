@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { describeProfile, describeReported, describeSegmentLoad, formatDuration, formatRate, ratePerWorker, sharePerWorker } from './describe.ts'
+import {
+  describeProfile,
+  describeReported,
+  describeSegmentLoad,
+  formatDuration,
+  formatMs,
+  formatPercent,
+  formatRate,
+  ratePerWorker,
+  sharePerWorker,
+} from './describe.ts'
 
 describe('formatDuration', () => {
   it('reads like a test length', () => {
@@ -45,6 +55,21 @@ describe('ratePerWorker', () => {
     expect(ratePerWorker(4000, 1)).toBe('4 000')
     expect(ratePerWorker(10, 0)).toBe('–')
     expect(formatRate(2 / 3)).toBe('0.67')
+  })
+})
+
+describe('formatMs and formatPercent', () => {
+  // US-10: the results tiles
+  it('show response times and error rates as people read them', () => {
+    expect(formatMs(4.2731)).toBe('4.27 ms')
+    expect(formatMs(77.41)).toBe('77.4 ms')
+    expect(formatMs(301.9)).toBe('302 ms')
+    expect(formatMs(1210.5)).toBe('1\u00a0211 ms')
+    expect(formatMs(null)).toBe('–')
+    expect(formatPercent(0)).toBe('0 %')
+    expect(formatPercent(0.002)).toBe('0.2 %')
+    expect(formatPercent(0.12345)).toBe('12.35 %')
+    expect(formatPercent(1)).toBe('100 %')
   })
 })
 

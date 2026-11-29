@@ -1,0 +1,86 @@
+import { Badge, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core'
+import { formatNumber, formatTime } from '../format.ts'
+import type { MetricsSummary, RunSummary } from './api.ts'
+import { formatDuration, formatMs, formatPercent, formatRate } from './describe.ts'
+
+/**
+ * What the run measured (US-10): percentiles of all workers' merged t-digests over the steady seconds,
+ * never an average of the workers' own percentiles. "So far" while the run is going.
+ */
+export function Results({ run, summary }: { run: RunSummary; summary: MetricsSummary | null | undefined }) {
+  return (
+    <Paper withBorder p="md" component="section" aria-labelledby="results-title">
+      <Stack gap="sm">
+        <Group gap="xs" wrap="wrap">
+          <Title order={3} size="h4" id="results-title">
+            Results
+          </Title>
+          {summary && !summary.done && <Badge variant="light">So far</Badge>}
+          {summary?.partial && (
+            // Dark text: Mantine's light orange is below 4.5:1 (WCAG 2 AA)
+            <Badge variant="light" color="orange" c="dark.7">
+              Partial: the run did not complete
+            </Badge>
+          )}
+        </Group>
+        {summary ? <Tiles summary={summary} /> : <Text size="sm">{waiting(run)}</Text>}
+        {summary && <Window summary={summary} />}
+      </Stack>
+    </Paper>
+  )
+}
+
+function waiting(run: RunSummary) {
+  if (run.status === 'QUEUED') return 'Results appear once every worker has started k6 and reported its first seconds.'
+  if (run.status === 'RUNNING') return 'Waiting for the first seconds from the workers.'
+  return 'No worker reported any seconds, so there are no results.'
+}
+
+function Tiles({ summary }: { summary: MetricsSummary }) {
+  const tiles: [string, string, string?][] = [
+    ['p95', formatMs(summary.p95), '95 % of requests were faster'],
+    ['p99', formatMs(summary.p99), '99 % of requests were faster'],
+    ['Median', formatMs(summary.p50)],
+    ['Mean', formatMs(summary.mean)],
+    ['Requests/s', formatRate(summary.rps)],
+    ['Error rate', formatPercent(summary.errorRate), `${formatNumber(summary.failed)} failed`],
+    ['Requests', formatNumber(summary.requests)],
+    ['Slowest', formatMs(summary.max)],
+  ]
+  return (
+    <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm" component="dl" m={0}>
+      {tiles.map(([label, value, hint]) => (
+        <Paper key={label} withBorder p="sm" radius="sm">
+          <Text size="xs" c="dimmed" component="dt">
+            {label}
+          </Text>
+          {/* The hint belongs to the value: a <dl> holds only <dt>/<dd> pairs */}
+          <dd style={{ margin: 0 }}>
+            <Text fw={700} size="lg" component="span" display="block">
+              {value}
+            </Text>
+            {hint && (
+              <Text size="xs" c="dimmed" component="span" display="block">
+                {hint}
+              </Text>
+            )}
+          </dd>
+        </Paper>
+      ))}
+    </SimpleGrid>
+  )
+}
+
+function Window({ summary }: { summary: MetricsSummary }) {
+  const span = `${formatDuration(summary.seconds)}, ${formatTime(summary.from)}–${formatTime(summary.to)}`
+  const why = summary.warmupLeftOut
+    ? summary.warmupSec
+      ? ` The first ${formatDuration(summary.warmupSec)} after every worker had started (warm-up) and the seconds after the planned duration are left out.`
+      : ' The seconds after the planned duration are left out.'
+    : ' The run ended before its warm-up was over, so all its seconds are counted.'
+  return (
+    <Text size="xs" c="dimmed">
+      Over {span}.{why} Percentiles come from all workers' merged measurements, not from averaging per worker.
+    </Text>
+  )
+}

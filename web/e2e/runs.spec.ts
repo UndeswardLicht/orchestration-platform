@@ -28,6 +28,11 @@ test('starts a run from a scenario and follows it from QUEUED to RUNNING', async
   await expect(segments).toContainText(/200 VUs.*at most 500 requests\/s.*200 VUs.*at most 500 requests\/s/)
   // T-05: each worker's reported metrics, peak VUs from k6
   await expect(segments).toContainText(/12 s · peak 200 VUs.*12 s · peak 200 VUs/)
+  // US-10: results so far, from the merged digests
+  const results = page.getByRole('region', { name: 'Results' })
+  await expect(results.getByText('So far')).toBeVisible()
+  await expect(results).toContainText('p95')
+  await expect(results).toContainText('77.4 ms')
 
   await page.getByRole('link', { name: '← All runs' }).click()
   await expect(page.getByRole('link', { name: 'Run #100' })).toBeVisible()

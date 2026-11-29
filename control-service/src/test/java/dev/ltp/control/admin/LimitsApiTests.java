@@ -66,6 +66,7 @@ class LimitsApiTests {
                 .andExpect(jsonPath("$.maxDurationSec").value(1800))
                 .andExpect(jsonPath("$.k6Cpus").value(1))
                 .andExpect(jsonPath("$.k6MemoryMb").value(512))
+                .andExpect(jsonPath("$.warmupSec").value(10))
                 .andExpect(jsonPath("$.updatedAt").isNotEmpty())
                 .andExpect(jsonPath("$.updatedBy").isEmpty());
         mvc.perform(get(URL).session(signInAs(Role.DEVELOPER))).andExpect(status().isOk());
@@ -75,12 +76,13 @@ class LimitsApiTests {
     void anAdminChangesTheLimitsAndTheChangeIsAudited(CapturedOutput output) throws Exception {
         resetToDefaults();
 
-        update(admin, "{\"maxRps\": 500, \"maxDurationSec\": 900, \"k6Cpus\": 2.50, \"k6MemoryMb\": 1024}")
+        update(admin, "{\"maxRps\": 500, \"maxDurationSec\": 900, \"k6Cpus\": 2.50, \"k6MemoryMb\": 1024, \"warmupSec\": 15}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.maxRps").value(500))
                 .andExpect(jsonPath("$.maxDurationSec").value(900))
                 .andExpect(jsonPath("$.k6Cpus").value(2.5))
                 .andExpect(jsonPath("$.k6MemoryMb").value(1024))
+                .andExpect(jsonPath("$.warmupSec").value(15))
                 .andExpect(jsonPath("$.updatedBy").value(IntegrationTest.ADMIN_LOGIN));
 
         mvc.perform(get(URL).session(signInAs(Role.VIEWER)))
@@ -90,13 +92,13 @@ class LimitsApiTests {
                 .andExpect(jsonPath("$.k6MemoryMb").value(1024))
                 .andExpect(jsonPath("$.updatedBy").value(IntegrationTest.ADMIN_LOGIN));
         assertThat(jdbc.queryForList(
-                        "select value from settings where key in ('max_rps', 'max_duration_sec', 'k6_cpu', 'k6_mem_mb')"
+                        "select value from settings where key in ('max_rps', 'max_duration_sec', 'k6_cpu', 'k6_mem_mb', 'warmup_sec')"
                                 + " order by key",
                         String.class))
-                .as("k6_cpu, k6_mem_mb, max_duration_sec, max_rps; 2.50 is stored as 2.5")
-                .containsExactly("2.5", "1024", "900", "500");
+                .as("k6_cpu, k6_mem_mb, max_duration_sec, max_rps, warmup_sec; 2.50 is stored as 2.5")
+                .containsExactly("2.5", "1024", "900", "500", "15");
         assertThat(output.getOut()).contains("action=limits.changed user=" + IntegrationTest.ADMIN_LOGIN
-                + " maxRps=1000->500 maxDurationSec=1800->900 k6Cpus=1->2.5 k6MemoryMb=512->1024");
+                + " maxRps=1000->500 maxDurationSec=1800->900 k6Cpus=1->2.5 k6MemoryMb=512->1024 warmupSec=10->15");
     }
 
     @Test
@@ -110,27 +112,30 @@ class LimitsApiTests {
     }
 
     /** A missing value is {@code -}. */
-    @ParameterizedTest(name = "{0} {1} {2} {3} -> {4}")
+    @ParameterizedTest(name = "{0} {1} {2} {3} {4} -> {5}")
     @CsvSource(delimiter = '|', value = {
-        "-      | 900   | 1     | 512   | maxRps",
-        "0      | 900   | 1     | 512   | maxRps",
-        "100001 | 900   | 1     | 512   | maxRps",
-        "500    | -     | 1     | 512   | maxDurationSec",
-        "500    | 9     | 1     | 512   | maxDurationSec",
-        "500    | 86401 | 1     | 512   | maxDurationSec",
-        "500    | 900   | -     | 512   | k6Cpus",
-        "500    | 900   | 0.05  | 512   | k6Cpus",
-        "500    | 900   | 16.5  | 512   | k6Cpus",
-        "500    | 900   | 1.255 | 512   | k6Cpus",
-        "500    | 900   | 1     | -     | k6MemoryMb",
-        "500    | 900   | 1     | 127   | k6MemoryMb",
-        "500    | 900   | 1     | 65537 | k6MemoryMb"
+        "- | 900 | 1 | 512 | 10 | maxRps",
+        "0 | 900 | 1 | 512 | 10 | maxRps",
+        "100001 | 900 | 1 | 512 | 10 | maxRps",
+        "500 | - | 1 | 512 | 10 | maxDurationSec",
+        "500 | 9 | 1 | 512 | 10 | maxDurationSec",
+        "500 | 86401 | 1 | 512 | 10 | maxDurationSec",
+        "500 | 900 | - | 512 | 10 | k6Cpus",
+        "500 | 900 | 0.05 | 512 | 10 | k6Cpus",
+        "500 | 900 | 16.5 | 512 | 10 | k6Cpus",
+        "500 | 900 | 1.255 | 512 | 10 | k6Cpus",
+        "500 | 900 | 1 | - | 10 | k6MemoryMb",
+        "500 | 900 | 1 | 127 | 10 | k6MemoryMb",
+        "500 | 900 | 1 | 65537 | 10 | k6MemoryMb",
+        "500 | 900 | 1 | 512 | - | warmupSec",
+        "500 | 900 | 1 | 512 | -1 | warmupSec",
+        "500 | 900 | 1 | 512 | 601 | warmupSec"
     })
-    void valuesOutOfRangeAreRejectedNamingTheField(String rps, String duration, String cpus, String memory, String field)
-            throws Exception {
+    void valuesOutOfRangeAreRejectedNamingTheField(
+            String rps, String duration, String cpus, String memory, String warmup, String field) throws Exception {
         String before = jdbc.queryForObject("select value from settings where key = 'max_rps'", String.class);
 
-        update(admin, body(rps, duration, cpus, memory))
+        update(admin, body(rps, duration, cpus, memory, warmup))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value(field));
 
@@ -139,8 +144,11 @@ class LimitsApiTests {
 
     @Test
     void theSmallestAndLargestK6ResourcesAreAccepted() throws Exception {
-        update(admin, body("500", "900", "0.1", "128")).andExpect(status().isOk()).andExpect(jsonPath("$.k6Cpus").value(0.1));
-        update(admin, body("500", "900", "16", "65536")).andExpect(status().isOk()).andExpect(jsonPath("$.k6MemoryMb").value(65536));
+        update(admin, body("500", "900", "0.1", "128", "0")).andExpect(status().isOk()).andExpect(jsonPath("$.k6Cpus").value(0.1));
+        update(admin, body("500", "900", "16", "65536", "600"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.k6MemoryMb").value(65536))
+                .andExpect(jsonPath("$.warmupSec").value(600));
     }
 
     @Test
@@ -154,10 +162,17 @@ class LimitsApiTests {
         return login(mvc, login, PASSWORD);
     }
 
-    /** The four values as JSON; {@code -} leaves one out. */
+    /** The five values as JSON, warm-up 10 s; {@code -} leaves one out. */
     static String body(String maxRps, String maxDurationSec, String k6Cpus, String k6MemoryMb) {
+        return body(maxRps, maxDurationSec, k6Cpus, k6MemoryMb, "10");
+    }
+
+    static String body(String maxRps, String maxDurationSec, String k6Cpus, String k6MemoryMb, String warmupSec) {
         StringBuilder json = new StringBuilder("{");
-        String[][] fields = {{"maxRps", maxRps}, {"maxDurationSec", maxDurationSec}, {"k6Cpus", k6Cpus}, {"k6MemoryMb", k6MemoryMb}};
+        String[][] fields = {
+            {"maxRps", maxRps}, {"maxDurationSec", maxDurationSec}, {"k6Cpus", k6Cpus}, {"k6MemoryMb", k6MemoryMb},
+            {"warmupSec", warmupSec}
+        };
         for (String[] field : fields) {
             if (!"-".equals(field[1])) {
                 json.append(json.length() > 1 ? ", " : "").append('"').append(field[0]).append("\": ").append(field[1]);
@@ -171,6 +186,7 @@ class LimitsApiTests {
         jdbc.update("update settings set value = '1800', updated_by = null where key = 'max_duration_sec'");
         jdbc.update("update settings set value = '1.0', updated_by = null where key = 'k6_cpu'");
         jdbc.update("update settings set value = '512', updated_by = null where key = 'k6_mem_mb'");
+        jdbc.update("update settings set value = '10', updated_by = null where key = 'warmup_sec'");
     }
 
     ResultActions update(MockHttpSession session, String body) throws Exception {

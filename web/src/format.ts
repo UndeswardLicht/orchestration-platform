@@ -5,6 +5,13 @@ export function formatDateTime(iso: string): string {
   return dateTime.format(new Date(iso))
 }
 
+const time = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' })
+
+/** The time of a server timestamp with seconds, in the user's time zone, e.g. "10:00:13". */
+export function formatTime(iso: string): string {
+  return time.format(new Date(iso))
+}
+
 /** How long ago a server timestamp was, e.g. "just now", "8 s ago", "3 min ago", "2 h ago", "4 days ago". */
 export function formatAgo(iso: string, now: number): string {
   const seconds = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 1000))

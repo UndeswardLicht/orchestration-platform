@@ -21,6 +21,7 @@ describe('RunPage', () => {
     expect(screen.getByText('1 000 requests/s (500 per worker)')).toBeInTheDocument()
     // US-08: the k6 resources the run started with
     expect(screen.getByText('1 CPU and 512 MB on each worker')).toBeInTheDocument()
+    expect(screen.getByText('10 s, left out of the results')).toBeInTheDocument()
 
     const segments = screen.getByRole('list', { name: 'Segments' })
     const [first, second] = within(segments).getAllByRole('listitem')
@@ -63,6 +64,50 @@ describe('RunPage', () => {
     const [first, last] = within(screen.getByRole('list', { name: 'Segments' })).getAllByRole('listitem')
     expect(within(first!).getByText('Load 2.5 iterations/s (2–3 VUs), at most 250 requests/s')).toBeInTheDocument()
     expect(within(last!).getByText('Load 2.5 iterations/s (1–2 VUs)')).toBeInTheDocument()
+  })
+
+  // US-10: the run's numbers from all workers' merged digests, over its steady seconds
+  it('shows the results so far while the run is going', async () => {
+    signedInAs(DEVELOPER, { 'GET /api/v1/runs/481': () => json(200, RUN_DETAILS) })
+    renderRoute('/runs/481')
+
+    const results = await screen.findByRole('region', { name: 'Results' })
+    expect(within(results).getByText('So far')).toBeInTheDocument()
+    const tile = (label: string) => within(results).getByText(label).parentElement!
+    expect(within(tile('p95')).getByText('77.4 ms')).toBeInTheDocument()
+    expect(within(tile('p99')).getByText('302 ms')).toBeInTheDocument()
+    expect(within(tile('Median')).getByText('38.2 ms')).toBeInTheDocument()
+    expect(within(tile('Requests/s')).getByText('398.6')).toBeInTheDocument()
+    expect(within(tile('Error rate')).getByText('0.2 %')).toBeInTheDocument()
+    expect(within(tile('Error rate')).getByText('40 failed')).toBeInTheDocument()
+    expect(within(tile('Slowest')).getByText('1 211 ms')).toBeInTheDocument()
+    expect(within(results).getByText(/^Over 50 s, .* The first 10 s after every worker had started \(warm-up\)/)).toBeInTheDocument()
+    expect(within(results).queryByText(/^Partial/)).not.toBeInTheDocument()
+  })
+
+  it('marks the results of a failed run as partial', async () => {
+    const failed: RunDetails = {
+      ...RUN_DETAILS,
+      run: { ...RUN, status: 'FAILED', failureReason: 'k6 on worker', finishedAt: '2026-11-30T10:00:20Z' },
+      summary: { ...RUN_DETAILS.summary!, done: true, partial: true, warmupLeftOut: false },
+    }
+    signedInAs(DEVELOPER, { 'GET /api/v1/runs/481': () => json(200, failed) })
+    renderRoute('/runs/481')
+
+    const results = await screen.findByRole('region', { name: 'Results' })
+    expect(within(results).getByText('Partial: the run did not complete')).toBeInTheDocument()
+    expect(within(results).queryByText('So far')).not.toBeInTheDocument()
+    expect(within(results).getByText(/The run ended before its warm-up was over, so all its seconds are counted\./)).toBeInTheDocument()
+  })
+
+  it('says why a queued run has no results yet', async () => {
+    signedInAs(DEVELOPER, {
+      'GET /api/v1/runs/482': () => json(200, { ...RUN_DETAILS, run: { ...RUN, id: 482, status: 'QUEUED', startedAt: null }, summary: null }),
+    })
+    renderRoute('/runs/482')
+
+    const results = await screen.findByRole('region', { name: 'Results' })
+    expect(within(results).getByText(/^Results appear once every worker has started k6/)).toBeInTheDocument()
   })
 
   // US-03 acceptance criterion as the user sees it: QUEUED changes to RUNNING without reloading

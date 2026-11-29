@@ -14,6 +14,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.net.URI;
+import java.util.List;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -48,7 +49,7 @@ class RunController {
     private static final String SUMMARY_EXAMPLE = """
             {"id": 481, "scenarioId": 12, "scenarioName": "Checkout API", "scenarioVersion": 3, "scenarioVersionId": 31,
              "targetUrl": "http://demo-target:8090", "profile": {"type": "constant-vus", "vus": 200},
-             "durationSec": 120, "workers": 4, "rpsLimit": 1000, "k6Cpus": 1.0, "k6MemoryMb": 512,
+             "durationSec": 120, "workers": 4, "rpsLimit": 1000, "k6Cpus": 1.0, "k6MemoryMb": 512, "warmupSec": 10,
              "status": "RUNNING", "failureReason": null, "startedBy": "dana",
              "source": "UI", "createdAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:03Z", "finishedAt": null}""";
 
@@ -69,7 +70,16 @@ class RunController {
               {"index": 3, "segment": "3/4:1", "workerId": 6, "workerName": "worker-4", "attempt": 1, "status": "RUNNING",
                "assignedAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:03Z", "finishedAt": null, "exitCode": null,
                "load": {"type": "constant-vus", "vus": 50}, "rpsLimit": 250,
-               "metrics": {"seconds": 57, "requests": 2871, "failed": 0, "peakVus": 50, "lastSecond": "2026-11-30T10:00:59Z"}}]}""";
+               "metrics": {"seconds": 57, "requests": 2871, "failed": 0, "peakVus": 50, "lastSecond": "2026-11-30T10:00:59Z"}}],
+             "summary": {"p50": 38.2, "p95": 77.4, "p99": 301.9, "mean": 47.1, "max": 1210.5, "rps": 398.6, "errorRate": 0.002,
+              "requests": 19930, "failed": 40, "seconds": 50, "from": "2026-11-30T10:00:13Z", "to": "2026-11-30T10:01:02Z",
+              "warmupSec": 10, "warmupLeftOut": true, "partial": false, "done": false}}""";
+
+    private static final String SECONDS_EXAMPLE = """
+            [{"second": "2026-11-30T10:00:15Z", "workers": 4, "requests": 401, "failed": 1, "vus": 400,
+              "p50": 38.0, "p95": 76.9, "p99": 290.4, "mean": 46.8},
+             {"second": "2026-11-30T10:00:16Z", "workers": 4, "requests": 398, "failed": 0, "vus": 400,
+              "p50": 37.6, "p95": 78.1, "p99": 305.2, "mean": 47.3}]""";
 
     private static final String VALIDATION_EXAMPLE = """
             {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
@@ -231,7 +241,8 @@ class RunController {
     @GetMapping("/{id}")
     @Operation(
             summary = "Get a run",
-            description = "Every parameter of the run and its segments: which worker runs which part, and how far it is.")
+            description = "Every parameter of the run and its segments: which worker runs which part, and how far it is. "
+                    + "The summary (US-10) covers the steady seconds; it is final (`done`) once the run has ended.")
     @ApiResponse(
             responseCode = "200",
             description = "The run",
@@ -247,5 +258,29 @@ class RunController {
                     examples = @ExampleObject(value = RUN_NOT_FOUND_EXAMPLE)))
     RunDetails get(@Parameter(description = "Run id", example = "481") @PathVariable long id) {
         return runService.get(id);
+    }
+
+    @GetMapping("/{id}/metrics")
+    @Operation(
+            operationId = "getRunSeconds",
+            summary = "Get a run's cluster seconds",
+            description = "Every UTC second of the run for the whole cluster, oldest first: the workers' t-digests merged "
+                    + "(US-10), never their percentiles averaged. A second appears once every worker has reported it, "
+                    + "or 5 s after its end at the latest. Every role may read it.")
+    @ApiResponse(
+            responseCode = "200",
+            description = "The seconds; empty while none is written",
+            content = @Content(
+                    array = @io.swagger.v3.oas.annotations.media.ArraySchema(schema = @Schema(implementation = RunResults.Second.class)),
+                    examples = @ExampleObject(value = SECONDS_EXAMPLE)))
+    @ApiResponse(
+            responseCode = "404",
+            description = "No such run",
+            content = @Content(
+                    mediaType = "application/problem+json",
+                    schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(value = RUN_NOT_FOUND_EXAMPLE)))
+    List<RunResults.Second> seconds(@Parameter(description = "Run id", example = "481") @PathVariable long id) {
+        return runService.seconds(id);
     }
 }

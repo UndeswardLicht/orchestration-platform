@@ -7,15 +7,16 @@ import { formatDateTime, formatNumber } from '../format.ts'
 import { isActive, useRun, type RunSegment, type RunSummary } from '../runs/api.ts'
 import { describeK6Resources } from '../settings/api.ts'
 import { describeProfile, describeReported, describeSegmentLoad, formatDuration, ratePerWorker, sharePerWorker } from '../runs/describe.ts'
+import { Results } from '../runs/Results.tsx'
 import { RunStatusBadge, SegmentStatusBadge } from '../runs/StatusBadge.tsx'
 
 /** Mantine's `md` breakpoint: the segment table from here up, cards below (US-25). */
 const WIDE = '(min-width: 62em)'
 
 /**
- * One run (US-03): status, every parameter, and which worker runs which segment with its share of the load
- * (US-05). Refreshes every 2 s
- * while the run is active. Live metrics (US-09) and the verdict (US-13) arrive in later sprints.
+ * One run (US-03): status, what it measured (US-10), every parameter, and which worker runs which segment
+ * with its share of the load (US-05). Refreshes every 2 s while the run is active. Live metrics by SSE
+ * (US-09) and the verdict (US-13) arrive in later sprints.
  */
 export function RunPage() {
   const id = Number(useParams().id)
@@ -63,7 +64,7 @@ function RunView({ id }: { id: number }) {
     )
   }
 
-  const { run, segments } = query.data
+  const { run, segments, summary } = query.data
   return (
     <Stack maw={1200}>
       <BackLink />
@@ -80,6 +81,8 @@ function RunView({ id }: { id: number }) {
           </Text>
         </Alert>
       )}
+
+      <Results run={run} summary={summary} />
 
       <Parameters run={run} />
 
@@ -147,6 +150,13 @@ function Parameters({ run }: { run: RunSummary }) {
           {run.k6Cpus == null || run.k6MemoryMb == null
             ? "The worker's own defaults (started before this setting)"
             : `${describeK6Resources(run.k6Cpus, run.k6MemoryMb)} on each worker`}
+        </Parameter>
+        <Parameter label="Warm-up">
+          {run.warmupSec == null
+            ? 'Not recorded (started before this setting)'
+            : run.warmupSec === 0
+              ? 'None'
+              : `${formatDuration(run.warmupSec)}, left out of the results`}
         </Parameter>
         <Parameter label="Started by">
           {run.startedBy} ({run.source === 'API' ? 'API token' : 'web app'}) on {formatDateTime(run.createdAt)}

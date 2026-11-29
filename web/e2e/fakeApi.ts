@@ -120,6 +120,7 @@ export async function fakeApi(
     maxDurationSec: 1800,
     k6Cpus: 1,
     k6MemoryMb: 512,
+    warmupSec: 10,
     updatedAt: CREATED_AT,
     updatedBy: null as string | null,
   }
@@ -170,6 +171,7 @@ export async function fakeApi(
     rpsLimit: 1000,
     k6Cpus: 1,
     k6MemoryMb: 512,
+    warmupSec: 10,
     status: run.status,
     failureReason: run.failureReason ?? null,
     startedBy: ADMIN.login,
@@ -191,8 +193,31 @@ export async function fakeApi(
         }
       : { type: 'constant-vus', vus: share(profile.vus, index, workers) }
   const segmentStatus = { QUEUED: 'ASSIGNED', RUNNING: 'RUNNING', COMPLETED: 'FINISHED', FAILED: 'FAILED' } as const
+  // US-10: a run that has started shows results of its first seconds
+  const runResults = (run: FakeRun) =>
+    run.status === 'QUEUED'
+      ? null
+      : {
+          p50: 38.24,
+          p95: 77.41,
+          p99: 301.9,
+          mean: 47.08,
+          max: 1210.5,
+          rps: 400,
+          errorRate: 0.002,
+          requests: 4800,
+          failed: 10,
+          seconds: 12,
+          from: CREATED_AT,
+          to: CREATED_AT,
+          warmupSec: 10,
+          warmupLeftOut: true,
+          partial: run.status === 'FAILED',
+          done: run.status === 'COMPLETED' || run.status === 'FAILED',
+        }
   const runDetails = (run: FakeRun) => ({
     run: runSummary(run),
+    summary: runResults(run),
     segments: Array.from({ length: run.workers }, (_, index) => ({
       index,
       segment: `${fraction(index, run.workers)}:${fraction(index + 1, run.workers)}`,
@@ -332,7 +357,13 @@ export async function fakeApi(
       case 'GET /api/v1/settings/limits':
         return route.fulfill({ json: limits })
       case 'PUT /api/v1/settings/limits': {
-        const body = request.postDataJSON() as { maxRps: number; maxDurationSec: number; k6Cpus: number; k6MemoryMb: number }
+        const body = request.postDataJSON() as {
+          maxRps: number
+          maxDurationSec: number
+          k6Cpus: number
+          k6MemoryMb: number
+          warmupSec: number
+        }
         limits = { ...body, updatedAt: new Date().toISOString(), updatedBy: ADMIN.login }
         return route.fulfill({ json: limits })
       }

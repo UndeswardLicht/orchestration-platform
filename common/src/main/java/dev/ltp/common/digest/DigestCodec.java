@@ -14,8 +14,13 @@ import java.util.Collection;
  */
 public final class DigestCodec {
 
-    /** Compression used everywhere (NFR-03 suggests 100–200). */
-    public static final double COMPRESSION = 100;
+    /**
+     * Compression used everywhere (NFR-03 suggests 100–200). 200 since US-10: at 100 one second of 4
+     * merged worker digests (about 1 000 samples) could miss the exact p95 by 5.4 %; at 200 the worst
+     * second was 3.2 % (ClusterMathTest). A serialized digest carries its own compression, so digests
+     * stored at 100 stay readable and merge with new ones.
+     */
+    public static final double COMPRESSION = 200;
 
     private DigestCodec() {}
 
