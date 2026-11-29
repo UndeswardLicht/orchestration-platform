@@ -18,6 +18,7 @@ class WorkerServiceApplicationTests {
     void bindsDefaultsWithPinnedK6Image() {
         assertThat(properties.k6Image()).matches("grafana/k6:\\d+\\.\\d+\\.\\d+");
         assertThat(properties.heartbeatInterval()).isEqualTo(Duration.ofSeconds(2));
+        assertThat(properties.metricsGrace()).isEqualTo(Duration.ofMillis(500));
     }
 
     @Test

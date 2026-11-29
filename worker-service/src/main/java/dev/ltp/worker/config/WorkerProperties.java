@@ -25,6 +25,8 @@ import org.springframework.validation.annotation.Validated;
  * @param k6MemoryMb memory limit per k6 container, swap included, when an assignment brings none (NFR-05:
  *     512 MB)
  * @param heartbeatInterval heartbeat period (NFR-04: 2 s)
+ * @param metricsGrace how long after a second's end the worker waits for k6's samples of it before it
+ *     sends the second (T-05; ADR-0007: k6 writes samples in time order, so 500 ms is plenty)
  */
 @Validated
 @ConfigurationProperties("ltp.worker")
@@ -39,4 +41,5 @@ public record WorkerProperties(
         @NotBlank String k6Network,
         @Positive double k6Cpus,
         @Positive long k6MemoryMb,
-        @NotNull Duration heartbeatInterval) {}
+        @NotNull Duration heartbeatInterval,
+        @NotNull Duration metricsGrace) {}

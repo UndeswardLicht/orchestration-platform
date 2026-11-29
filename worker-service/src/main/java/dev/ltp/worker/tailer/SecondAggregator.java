@@ -4,7 +4,6 @@ import com.tdunning.math.stats.TDigest;
 import dev.ltp.common.digest.DigestCodec;
 import dev.ltp.common.protocol.WorkerProtocol.SecondMetrics;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -12,12 +11,13 @@ import java.util.NavigableMap;
 import java.util.TreeMap;
 
 /**
- * Buckets k6 samples into seconds of the run: one t-digest of {@code http_req_duration} plus counters
- * per second (T-05, US-10).
+ * Buckets k6 samples into whole UTC seconds: one t-digest of {@code http_req_duration} plus counters per
+ * second (T-05, US-10).
  *
- * <p>Second {@code t} covers {@code [runStart + t s, runStart + (t + 1) s)}. Every worker uses the
- * run start sent by Control, so second {@code t} means the same wall-clock second on all workers, and
- * Control can merge their digests per second (never averaging percentiles).
+ * <p>A second covers {@code [s, s + 1)} in Unix time, taken from k6's own sample timestamps. Every
+ * worker uses this one clock axis (worker clocks are kept in sync by NTP), so second {@code s} means the
+ * same moment on all workers, and Control can merge their digests per second (never averaging
+ * percentiles). Workers start k6 a few seconds apart, so a run start would not do.
  *
  * <p>Completeness is driven by the data, not the wall clock: a second is complete once a sample at
  * least {@code grace} after its end has been read (the <em>watermark</em>). k6 writes samples
@@ -27,7 +27,6 @@ import java.util.TreeMap;
  */
 public final class SecondAggregator {
 
-    private final long runStartMillis;
     private final NavigableMap<Long, Bucket> open = new TreeMap<>();
     /** All seconds before this one have been emitted. */
     private long completeBefore = Long.MIN_VALUE;
@@ -35,9 +34,6 @@ public final class SecondAggregator {
     private long lateSamples;
     private long maxDisorderMillis;
 
-    public SecondAggregator(Instant runStart) {
-        this.runStartMillis = runStart.toEpochMilli();
-    }
 
     public void accept(K6Sample sample) {
         long time = sample.time().toEpochMilli();
@@ -45,7 +41,7 @@ public final class SecondAggregator {
             maxDisorderMillis = Math.max(maxDisorderMillis, watermarkMillis - time);
         }
         watermarkMillis = Math.max(watermarkMillis, time);
-        long t = Math.floorDiv(time - runStartMillis, 1000);
+        long t = Math.floorDiv(time, 1000);
         if (t < completeBefore) {
             lateSamples++;
             return;
@@ -71,7 +67,7 @@ public final class SecondAggregator {
         if (watermarkMillis == Long.MIN_VALUE) {
             return List.of();
         }
-        long before = Math.floorDiv(watermarkMillis - grace.toMillis() - runStartMillis, 1000);
+        long before = Math.floorDiv(watermarkMillis - grace.toMillis(), 1000);
         completeBefore = Math.max(completeBefore, before);
         return drain(open.headMap(completeBefore, false));
     }

@@ -88,6 +88,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/v1/segments/{segmentId}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send per-second metrics of a segment
+         * @description About once per second while k6 runs, and the rest right before the end is reported. Seconds are whole UTC seconds from k6's own timestamps, so the seconds of all workers line up. Resending is safe: a second that is already stored is kept. Accepted while the segment runs and up to 60 s after it ended. Also counts as a heartbeat.
+         */
+        post: operations["metrics"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/v1/segments/{segmentId}/finish": {
         parameters: {
             query?: never;
@@ -564,6 +584,46 @@ export interface components {
             /** Format: int64 */
             workerId?: number;
             workerSecret?: string;
+        };
+        /** @description Seconds of one segment attempt, oldest first */
+        MetricsBatch: {
+            /**
+             * Format: int32
+             * @description Attempt from the ASSIGN command
+             * @example 1
+             */
+            attempt: number;
+            /** @description At most 600 seconds; a second already stored is kept as it is */
+            seconds: components["schemas"]["SecondMetrics"][];
+        };
+        /** @description One UTC second of one worker */
+        SecondMetrics: {
+            /**
+             * Format: int64
+             * @description The whole UTC second (Unix time) the samples belong to
+             * @example 1796032807
+             */
+            epochSecond: number;
+            /** @description Base64 t-digest of http_req_duration in ms (DigestCodec) */
+            digest: string;
+            /**
+             * Format: int64
+             * @description Requests that ended in this second
+             * @example 412
+             */
+            reqs: number;
+            /**
+             * Format: int64
+             * @description Of those, the failed ones
+             * @example 0
+             */
+            failed: number;
+            /**
+             * Format: int32
+             * @description Most active VUs in this second
+             * @example 100
+             */
+            vus: number;
         };
         /** @description How k6 of the segment ended */
         SegmentFinishRequest: {
@@ -1099,12 +1159,45 @@ export interface components {
              */
             type: "constant-vus";
         };
+        /** @description Per-second metrics a worker reported for its segment, added up (T-05). Percentiles come with the cluster view (US-10). */
+        ReportedMetrics: {
+            /**
+             * Format: int32
+             * @description Seconds received
+             * @example 58
+             */
+            seconds: number;
+            /**
+             * Format: int64
+             * @description Requests that ended
+             * @example 5812
+             */
+            requests: number;
+            /**
+             * Format: int64
+             * @description Of those, the failed ones
+             * @example 0
+             */
+            failed: number;
+            /**
+             * Format: int32
+             * @description Most VUs in any second (k6's vus metric)
+             * @example 100
+             */
+            peakVus: number;
+            /**
+             * Format: date-time
+             * @description The latest second received
+             * @example 2026-11-30T10:00:59Z
+             */
+            lastSecond?: string | null;
+        };
         /** @description A run with its parameters and segments */
         RunDetails: {
             run: components["schemas"]["RunSummary"];
             segments: components["schemas"]["RunSegment"][];
         };
-        /** @description One k6 execution segment of the run, the worker that runs it and its share of the load */
+        /** @description One k6 execution segment of the run, the worker that runs it, its share of the load and what it reported */
         RunSegment: {
             /**
              * Format: int32
@@ -1162,6 +1255,7 @@ export interface components {
              * @example 250
              */
             rpsLimit?: number | null;
+            metrics: components["schemas"]["ReportedMetrics"];
         };
         /** @description What this worker runs of the run's load profile; `type` is the profile's */
         SegmentLoad: {
@@ -1483,6 +1577,133 @@ export interface operations {
                      *     }
                      */
                     "*/*": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    metrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Segment id
+                 * @example 7
+                 */
+                segmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "attempt": 1,
+                 *       "seconds": [
+                 *         {
+                 *           "epochSecond": 1796032807,
+                 *           "digest": "AAAAAkApAAAAAAAAQEQMzMzMzM1CyAAAANIEGgAEP4AAAEFIAAA/gAAAQZAAAD+AAABB+ZmaP4AAAEIgZmY=",
+                 *           "reqs": 412,
+                 *           "failed": 0,
+                 *           "vus": 100
+                 *         },
+                 *         {
+                 *           "epochSecond": 1796032808,
+                 *           "digest": "AAAAAkApAAAAAAAAQEQMzMzMzM1CyAAAANIEGgAEP4AAAEFIAAA/gAAAQZAAAD+AAABB+ZmaP4AAAEIgZmY=",
+                 *           "reqs": 398,
+                 *           "failed": 2,
+                 *           "vus": 100
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["MetricsBatch"];
+            };
+        };
+        responses: {
+            /** @description Stored (seconds already there are left as they were) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A second lies outside the segment's time (a worker clock off by more than 60 s), its digest is unreadable, a count is negative, or the batch has more than 600 seconds */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Bad Request",
+                     *       "status": 400,
+                     *       "detail": "Validation failed",
+                     *       "instance": "/internal/v1/segments/7/metrics",
+                     *       "errors": [
+                     *         {
+                     *           "field": "seconds[0].digest",
+                     *           "message": "must be a base64 t-digest (DigestCodec), 1 byte to 64 KB"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The segment belongs to another worker */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Segment 7 belongs to another worker",
+                     *       "instance": "/internal/v1/segments/7/metrics"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such segment */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No segment with id 7",
+                     *       "instance": "/internal/v1/segments/7/metrics"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The attempt is outdated, or the segment ended more than 60 s ago; the worker stops sending */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Segment 7 ended at 2026-11-30T10:02:03Z; its metrics are no longer accepted",
+                     *       "instance": "/internal/v1/segments/7/metrics"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -2612,7 +2833,14 @@ export interface operations {
                      *             "type": "constant-vus",
                      *             "vus": 50
                      *           },
-                     *           "rpsLimit": 250
+                     *           "rpsLimit": 250,
+                     *           "metrics": {
+                     *             "seconds": 57,
+                     *             "requests": 2871,
+                     *             "failed": 0,
+                     *             "peakVus": 50,
+                     *             "lastSecond": "2026-11-30T10:00:59Z"
+                     *           }
                      *         },
                      *         {
                      *           "index": 1,
@@ -2629,7 +2857,14 @@ export interface operations {
                      *             "type": "constant-vus",
                      *             "vus": 50
                      *           },
-                     *           "rpsLimit": 250
+                     *           "rpsLimit": 250,
+                     *           "metrics": {
+                     *             "seconds": 57,
+                     *             "requests": 2871,
+                     *             "failed": 0,
+                     *             "peakVus": 50,
+                     *             "lastSecond": "2026-11-30T10:00:59Z"
+                     *           }
                      *         },
                      *         {
                      *           "index": 2,
@@ -2646,7 +2881,14 @@ export interface operations {
                      *             "type": "constant-vus",
                      *             "vus": 50
                      *           },
-                     *           "rpsLimit": 250
+                     *           "rpsLimit": 250,
+                     *           "metrics": {
+                     *             "seconds": 57,
+                     *             "requests": 2871,
+                     *             "failed": 0,
+                     *             "peakVus": 50,
+                     *             "lastSecond": "2026-11-30T10:00:59Z"
+                     *           }
                      *         },
                      *         {
                      *           "index": 3,
@@ -2663,7 +2905,14 @@ export interface operations {
                      *             "type": "constant-vus",
                      *             "vus": 50
                      *           },
-                     *           "rpsLimit": 250
+                     *           "rpsLimit": 250,
+                     *           "metrics": {
+                     *             "seconds": 57,
+                     *             "requests": 2871,
+                     *             "failed": 0,
+                     *             "peakVus": 50,
+                     *             "lastSecond": "2026-11-30T10:00:59Z"
+                     *           }
                      *         }
                      *       ]
                      *     }

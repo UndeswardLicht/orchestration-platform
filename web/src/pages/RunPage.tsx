@@ -6,7 +6,7 @@ import { ApiError } from '../api/problem.ts'
 import { formatDateTime, formatNumber } from '../format.ts'
 import { isActive, useRun, type RunSegment, type RunSummary } from '../runs/api.ts'
 import { describeK6Resources } from '../settings/api.ts'
-import { describeProfile, describeSegmentLoad, formatDuration, ratePerWorker, sharePerWorker } from '../runs/describe.ts'
+import { describeProfile, describeReported, describeSegmentLoad, formatDuration, ratePerWorker, sharePerWorker } from '../runs/describe.ts'
 import { RunStatusBadge, SegmentStatusBadge } from '../runs/StatusBadge.tsx'
 
 /** Mantine's `md` breakpoint: the segment table from here up, cards below (US-25). */
@@ -160,6 +160,25 @@ function time(iso: string | null | undefined) {
   return iso ? <time dateTime={iso}>{formatDateTime(iso)}</time> : '–'
 }
 
+/** What the worker reported so far (T-05); percentiles come with the cluster view (US-10). */
+function Reported({ segment }: { segment: RunSegment }) {
+  const reported = describeReported(segment.metrics)
+  if (!reported) return <>–</>
+  return (
+    <>
+      {reported.main}
+      <Text size="xs" c="dimmed">
+        {reported.counts}
+      </Text>
+    </>
+  )
+}
+
+function reportedLine(segment: RunSegment) {
+  const reported = describeReported(segment.metrics)
+  return reported ? `Reported ${reported.main} · ${reported.counts}` : 'No metrics reported yet'
+}
+
 function SegmentTable({ segments }: { segments: RunSegment[] }) {
   return (
     <Table striped verticalSpacing="sm" aria-label="Segments">
@@ -169,6 +188,7 @@ function SegmentTable({ segments }: { segments: RunSegment[] }) {
           <Table.Th>Segment</Table.Th>
           <Table.Th>Worker</Table.Th>
           <Table.Th>Load</Table.Th>
+          <Table.Th>Reported</Table.Th>
           <Table.Th>Status</Table.Th>
           <Table.Th>Started</Table.Th>
           <Table.Th>Ended</Table.Th>
@@ -188,6 +208,9 @@ function SegmentTable({ segments }: { segments: RunSegment[] }) {
                   at most {formatNumber(segment.rpsLimit)} requests/s
                 </Text>
               )}
+            </Table.Td>
+            <Table.Td>
+              <Reported segment={segment} />
             </Table.Td>
             <Table.Td>
               <SegmentStatusBadge status={segment.status} />
@@ -221,6 +244,7 @@ function SegmentCards({ segments }: { segments: RunSegment[] }) {
               Load {describeSegmentLoad(segment.load)}
               {segment.rpsLimit != null && `, at most ${formatNumber(segment.rpsLimit)} requests/s`}
             </Text>
+            <Text size="sm">{reportedLine(segment)}</Text>
             <Text size="sm">
               Started {time(segment.startedAt)} · ended {time(segment.finishedAt)}
               {segment.exitCode !== null && segment.exitCode !== undefined && ` · exit code ${segment.exitCode}`}

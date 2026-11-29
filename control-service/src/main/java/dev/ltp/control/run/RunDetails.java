@@ -2,7 +2,9 @@ package dev.ltp.control.run;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
+import dev.ltp.control.metrics.MetricsService;
 import java.util.List;
+import java.util.Map;
 
 /** A run with every parameter and its segments (US-03, KPI-5: the run can be repeated exactly). */
 @Schema(description = "A run with its parameters and segments")
@@ -10,7 +12,7 @@ public record RunDetails(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) RunSummary run,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Segment> segments) {
 
-    @Schema(name = "RunSegment", description = "One k6 execution segment of the run, the worker that runs it and its share of the load")
+    @Schema(name = "RunSegment", description = "One k6 execution segment of the run, the worker that runs it, its share of the load and what it reported")
     public record Segment(
             @Schema(example = "0", description = "0-based position", requiredMode = Schema.RequiredMode.REQUIRED) int index,
             @Schema(example = "0:1/4", description = "k6 --execution-segment", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -30,9 +32,11 @@ public record RunDetails(
             @Schema(example = "250", nullable = true,
                             description = "k6 --rps of this worker: its share of the run's request rate cap (US-22); "
                                     + "null for runs from before the cap")
-                    Integer rpsLimit) {
+                    Integer rpsLimit,
+            @Schema(description = "What the worker reported so far (T-05)", requiredMode = Schema.RequiredMode.REQUIRED)
+                    ReportedMetrics metrics) {
 
-        static Segment of(RunSegment segment, Run run) {
+        static Segment of(RunSegment segment, Run run, MetricsService.SegmentMetrics metrics) {
             return new Segment(
                     segment.getIdx(),
                     segment.getSegment(),
@@ -45,11 +49,38 @@ public record RunDetails(
                     segment.getFinishedAt(),
                     segment.getExitCode(),
                     run.loadShare(segment.getIdx()),
-                    run.rpsShare(segment.getIdx()).stream().boxed().findFirst().orElse(null));
+                    run.rpsShare(segment.getIdx()).stream().boxed().findFirst().orElse(null),
+                    ReportedMetrics.of(metrics));
         }
     }
 
-    static RunDetails of(Run run, List<RunSegment> segments) {
-        return new RunDetails(RunSummary.of(run), segments.stream().map(segment -> Segment.of(segment, run)).toList());
+    @Schema(
+            name = "ReportedMetrics",
+            description = "Per-second metrics a worker reported for its segment, added up (T-05). Percentiles come "
+                    + "with the cluster view (US-10).")
+    public record ReportedMetrics(
+            @Schema(example = "58", description = "Seconds received", requiredMode = Schema.RequiredMode.REQUIRED) int seconds,
+            @Schema(example = "5812", description = "Requests that ended", requiredMode = Schema.RequiredMode.REQUIRED)
+                    long requests,
+            @Schema(example = "0", description = "Of those, the failed ones", requiredMode = Schema.RequiredMode.REQUIRED)
+                    long failed,
+            @Schema(example = "100", description = "Most VUs in any second (k6's vus metric)", requiredMode = Schema.RequiredMode.REQUIRED)
+                    int peakVus,
+            @Schema(example = "2026-11-30T10:00:59Z", nullable = true, description = "The latest second received")
+                    Instant lastSecond) {
+
+        static ReportedMetrics of(MetricsService.SegmentMetrics metrics) {
+            return new ReportedMetrics(
+                    metrics.seconds(), metrics.requests(), metrics.failed(), metrics.peakVus(), metrics.lastSecond());
+        }
+    }
+
+    static RunDetails of(Run run, List<RunSegment> segments, Map<Long, MetricsService.SegmentMetrics> metrics) {
+        return new RunDetails(
+                RunSummary.of(run),
+                segments.stream()
+                        .map(segment -> Segment.of(
+                                segment, run, metrics.getOrDefault(segment.getId(), MetricsService.SegmentMetrics.NONE)))
+                        .toList());
     }
 }

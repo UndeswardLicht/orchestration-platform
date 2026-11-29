@@ -206,6 +206,17 @@ export async function fakeApi(
       exitCode: null,
       load: segmentLoad(run.profile, index, run.workers),
       rpsLimit: share(1000, index, run.workers),
+      // T-05: a RUNNING or ended run has reported its first seconds
+      metrics:
+        run.status === 'QUEUED'
+          ? { seconds: 0, requests: 0, failed: 0, peakVus: 0, lastSecond: null }
+          : {
+              seconds: 12,
+              requests: 1200,
+              failed: 0,
+              peakVus: 'rate' in run.profile ? share(run.profile.preAllocatedVus, index, run.workers) : share(run.profile.vus, index, run.workers),
+              lastSecond: CREATED_AT,
+            },
     })),
   })
 

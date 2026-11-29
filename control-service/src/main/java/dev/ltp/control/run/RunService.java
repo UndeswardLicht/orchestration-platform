@@ -8,6 +8,7 @@ import dev.ltp.control.admin.SettingKeys;
 import dev.ltp.control.auth.User;
 import dev.ltp.control.auth.UserRepository;
 import dev.ltp.control.config.ApiException;
+import dev.ltp.control.metrics.MetricsService;
 import dev.ltp.control.scenario.ScenarioRepository;
 import dev.ltp.control.scenario.ScenarioVersion;
 import dev.ltp.control.scenario.ScenarioVersionRepository;
@@ -59,6 +60,7 @@ public class RunService {
     private final LimitsService limits;
     private final Audit audit;
     private final Clock clock;
+    private final MetricsService metrics;
 
     RunService(
             RunRepository runs,
@@ -70,7 +72,8 @@ public class RunService {
             RunProperties properties,
             LimitsService limits,
             Audit audit,
-            Clock clock) {
+            Clock clock,
+            MetricsService metrics) {
         this.runs = runs;
         this.segments = segments;
         this.freeWorkers = freeWorkers;
@@ -81,6 +84,7 @@ public class RunService {
         this.limits = limits;
         this.audit = audit;
         this.clock = clock;
+        this.metrics = metrics;
     }
 
     @Transactional
@@ -161,7 +165,7 @@ public class RunService {
     @Transactional(readOnly = true)
     public RunDetails get(long id) {
         Run run = runs.findDetailsById(id).orElseThrow(() -> ApiException.notFound("No run with id " + id));
-        return RunDetails.of(run, segments.findByRunId(id));
+        return RunDetails.of(run, segments.findByRunId(id), metrics.perSegment(id));
     }
 
     private ScenarioVersion version(long scenarioId, Integer number) {

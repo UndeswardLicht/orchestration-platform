@@ -1,5 +1,5 @@
 import { formatNumber } from '../format.ts'
-import type { LoadProfile, RunStatus, SegmentLoad, SegmentStatus } from './api.ts'
+import type { LoadProfile, ReportedMetrics, RunStatus, SegmentLoad, SegmentStatus } from './api.ts'
 
 /** Seconds as people read a test length: "45 s", "2 min", "2 min 30 s", "1 h 5 min". */
 export function formatDuration(seconds: number): string {
@@ -32,6 +32,18 @@ export function describeProfile(profile: LoadProfile): string {
 export function describeSegmentLoad(load: SegmentLoad): string {
   if ('rate' in load) return `${formatRate(load.rate)} iterations/s (${vuRange(load.preAllocatedVus, load.maxVus)})`
   return vus(load.vus)
+}
+
+/**
+ * What a worker reported so far (T-05), in two parts: "58 s · peak 100 VUs" and "5 812 requests, 3 failed".
+ * `null` while nothing has arrived.
+ */
+export function describeReported(metrics: ReportedMetrics): { main: string; counts: string } | null {
+  if (metrics.seconds === 0) return null
+  return {
+    main: `${formatNumber(metrics.seconds)} s · peak ${vus(metrics.peakVus)}`,
+    counts: `${formatNumber(metrics.requests)} ${metrics.requests === 1 ? 'request' : 'requests'}, ${formatNumber(metrics.failed)} failed`,
+  }
 }
 
 /** An iteration rate with at most two decimals: "100", "2.5", "333.33". */

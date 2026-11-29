@@ -40,6 +40,7 @@ export const RUN_DETAILS: RunDetails = {
       exitCode: null,
       load: { type: 'constant-vus', vus: 100 },
       rpsLimit: 500,
+      metrics: { seconds: 58, requests: 5812, failed: 3, peakVus: 100, lastSecond: '2026-11-30T10:01:00Z' },
     },
     {
       index: 1,
@@ -54,6 +55,7 @@ export const RUN_DETAILS: RunDetails = {
       exitCode: null,
       load: { type: 'constant-vus', vus: 100 },
       rpsLimit: 500,
+      metrics: { seconds: 0, requests: 0, failed: 0, peakVus: 0, lastSecond: null },
     },
   ],
 }

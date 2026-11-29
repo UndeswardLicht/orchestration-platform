@@ -40,8 +40,9 @@ class ControlConfig {
     }
 
     @Bean
-    SegmentExecutor segmentExecutor(ControlClient controlClient, SegmentRunner segmentRunner) {
-        return new SegmentExecutor(controlClient, segmentRunner);
+    SegmentExecutor segmentExecutor(ControlClient controlClient, SegmentRunner segmentRunner, WorkerProperties properties) {
+        return new SegmentExecutor(
+                controlClient, segmentRunner, SegmentExecutor.MAX_SEGMENT_TIME, properties.metricsGrace());
     }
 
     @Bean

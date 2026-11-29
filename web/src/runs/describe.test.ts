@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeProfile, describeSegmentLoad, formatDuration, formatRate, ratePerWorker, sharePerWorker } from './describe.ts'
+import { describeProfile, describeReported, describeSegmentLoad, formatDuration, formatRate, ratePerWorker, sharePerWorker } from './describe.ts'
 
 describe('formatDuration', () => {
   it('reads like a test length', () => {
@@ -45,6 +45,21 @@ describe('ratePerWorker', () => {
     expect(ratePerWorker(4000, 1)).toBe('4 000')
     expect(ratePerWorker(10, 0)).toBe('–')
     expect(formatRate(2 / 3)).toBe('0.67')
+  })
+})
+
+describe('describeReported', () => {
+  // T-05: what a worker reported so far
+  it('sums up the reported seconds, or says nothing arrived', () => {
+    expect(describeReported({ seconds: 58, requests: 5812, failed: 3, peakVus: 100, lastSecond: '2026-11-30T10:01:00Z' })).toEqual({
+      main: '58 s · peak 100 VUs',
+      counts: '5 812 requests, 3 failed',
+    })
+    expect(describeReported({ seconds: 1, requests: 1, failed: 0, peakVus: 1, lastSecond: '2026-11-30T10:01:00Z' })).toEqual({
+      main: '1 s · peak 1 VU',
+      counts: '1 request, 0 failed',
+    })
+    expect(describeReported({ seconds: 0, requests: 0, failed: 0, peakVus: 0, lastSecond: null })).toBeNull()
   })
 })
 
