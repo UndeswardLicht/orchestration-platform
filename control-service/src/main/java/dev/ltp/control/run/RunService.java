@@ -8,6 +8,7 @@ import dev.ltp.control.admin.SettingKeys;
 import dev.ltp.control.auth.User;
 import dev.ltp.control.auth.UserRepository;
 import dev.ltp.control.config.ApiException;
+import dev.ltp.control.metrics.ClusterService;
 import dev.ltp.control.metrics.MetricsService;
 import dev.ltp.control.scenario.ScenarioRepository;
 import dev.ltp.control.scenario.ScenarioVersion;
@@ -61,6 +62,7 @@ public class RunService {
     private final Audit audit;
     private final Clock clock;
     private final MetricsService metrics;
+    private final ClusterService cluster;
 
     RunService(
             RunRepository runs,
@@ -73,7 +75,8 @@ public class RunService {
             LimitsService limits,
             Audit audit,
             Clock clock,
-            MetricsService metrics) {
+            MetricsService metrics,
+            ClusterService cluster) {
         this.runs = runs;
         this.segments = segments;
         this.freeWorkers = freeWorkers;
@@ -85,6 +88,7 @@ public class RunService {
         this.audit = audit;
         this.clock = clock;
         this.metrics = metrics;
+        this.cluster = cluster;
     }
 
     @Transactional
@@ -145,6 +149,7 @@ public class RunService {
         details.put("rpsLimit", limit.maxRps());
         details.put("k6Cpus", limit.k6Cpus().toPlainString());
         details.put("k6MemoryMb", limit.k6MemoryMb());
+        details.put("warmupSec", limit.warmupSec());
         details.put("source", source);
         audit.record("run.started", user.getLogin(), details);
         return new RunStarted(run.getId(), run.getStatus());
@@ -165,7 +170,17 @@ public class RunService {
     @Transactional(readOnly = true)
     public RunDetails get(long id) {
         Run run = runs.findDetailsById(id).orElseThrow(() -> ApiException.notFound("No run with id " + id));
-        return RunDetails.of(run, segments.findByRunId(id), metrics.perSegment(id));
+        return RunDetails.of(run, segments.findByRunId(id), metrics.perSegment(id),
+                cluster.summary(id).map(RunResults.Summary::of).orElse(null));
+    }
+
+    /** The run's cluster seconds (US-10), oldest first. */
+    @Transactional(readOnly = true)
+    public List<RunResults.Second> seconds(long id) {
+        if (!runs.existsById(id)) {
+            throw ApiException.notFound("No run with id " + id);
+        }
+        return cluster.seconds(id).stream().map(RunResults.Second::of).toList();
     }
 
     private ScenarioVersion version(long scenarioId, Integer number) {

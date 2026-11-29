@@ -58,27 +58,31 @@ public class LimitsService {
         all.get(1).change(Integer.toString(limits.maxDurationSec()), user, now);
         all.get(2).change(limits.k6Cpus().toPlainString(), user, now);
         all.get(3).change(Integer.toString(limits.k6MemoryMb()), user, now);
+        all.get(4).change(Integer.toString(limits.warmupSec()), user, now);
 
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("maxRps", before.maxRps() + "->" + limits.maxRps());
         details.put("maxDurationSec", before.maxDurationSec() + "->" + limits.maxDurationSec());
         details.put("k6Cpus", before.k6Cpus().toPlainString() + "->" + limits.k6Cpus().toPlainString());
         details.put("k6MemoryMb", before.k6MemoryMb() + "->" + limits.k6MemoryMb());
+        details.put("warmupSec", before.warmupSec() + "->" + limits.warmupSec());
         audit.record("limits.changed", user.getLogin(), details);
         return view(all);
     }
 
-    /** max_rps, max_duration_sec, k6_cpu, k6_mem_mb, in this order. */
+    /** max_rps, max_duration_sec, k6_cpu, k6_mem_mb, warmup_sec, in this order. */
     private List<Setting> settings() {
         return List.of(
                 setting(SettingKeys.MAX_RPS),
                 setting(SettingKeys.MAX_DURATION_SEC),
                 setting(SettingKeys.K6_CPU),
-                setting(SettingKeys.K6_MEM_MB));
+                setting(SettingKeys.K6_MEM_MB),
+                setting(SettingKeys.WARMUP_SEC));
     }
 
     private static RunLimits limits(List<Setting> all) {
-        return new RunLimits(number(all.get(0)), number(all.get(1)), decimal(all.get(2)), number(all.get(3)));
+        return new RunLimits(
+                number(all.get(0)), number(all.get(1)), decimal(all.get(2)), number(all.get(3)), number(all.get(4)));
     }
 
     private static LimitsView view(List<Setting> all) {

@@ -7,11 +7,11 @@ import { formatDateTime, formatMemory, formatNumber } from '../format.ts'
 import { formatDuration } from '../runs/describe.ts'
 import { describeK6Resources, LIMIT_BOUNDS, useLimits, useUpdateLimits, type RunLimits } from '../settings/api.ts'
 
-type Field = 'maxRps' | 'maxDurationSec' | 'k6Cpus' | 'k6MemoryMb'
+type Field = 'maxRps' | 'maxDurationSec' | 'k6Cpus' | 'k6MemoryMb' | 'warmupSec'
 type FieldErrors = Partial<Record<Field, string>>
 type Form = Record<Field, number | string>
 
-const FIELDS: Field[] = ['maxRps', 'maxDurationSec', 'k6Cpus', 'k6MemoryMb']
+const FIELDS: Field[] = ['maxRps', 'maxDurationSec', 'k6Cpus', 'k6MemoryMb', 'warmupSec']
 
 function validate(form: Form): FieldErrors {
   const errors: FieldErrors = {}
@@ -39,8 +39,9 @@ function serverFieldErrors(error: ApiError): FieldErrors {
 }
 
 /**
- * Platform settings: the limits every run must respect (US-22) and the CPU and memory of each k6 container
- * (US-08). Everyone sees them; only an admin changes them. Changes apply to runs started afterwards.
+ * Platform settings: the limits every run must respect (US-22), the CPU and memory of each k6 container
+ * (US-08) and the warm-up left out of a run's results (US-10). Everyone sees them; only an admin changes
+ * them. Changes apply to runs started afterwards.
  */
 export function SettingsPage() {
   const { data: user } = useCurrentUser()
@@ -58,7 +59,8 @@ export function SettingsPage() {
             Every run must stay within these limits, so that one run cannot overload the system under test or the
             cluster. A run that asks for more is refused; k6 caps the request rate while the run is going and is
             stopped if it runs past its duration. Each worker runs k6 in its own container with the CPU and memory
-            below, so a test cannot overload the worker's machine.
+            below, so a test cannot overload the worker's machine. The results of a run leave out its warm-up: the
+            first seconds after every worker started, while the system under test settles.
           </Text>
           {limits.isPending && <Loader size="sm" aria-label="Loading the limits" />}
           {limits.error && (
@@ -112,6 +114,9 @@ function LimitsView({ limits }: { limits: RunLimits }) {
           {limits.k6Cpus} {limits.k6Cpus === 1 ? 'CPU' : 'CPUs'} per worker
         </Value>
         <Value label="k6 memory">{formatMemory(limits.k6MemoryMb)} per worker</Value>
+        <Value label="Warm-up">
+          {limits.warmupSec === 0 ? 'None' : `${formatDuration(limits.warmupSec)}, left out of the results`}
+        </Value>
       </SimpleGrid>
       <LastChange limits={limits} />
       <Text size="sm" c="dimmed">
@@ -128,6 +133,7 @@ function LimitsForm({ limits }: { limits: RunLimits }) {
     maxDurationSec: limits.maxDurationSec,
     k6Cpus: limits.k6Cpus,
     k6MemoryMb: limits.k6MemoryMb,
+    warmupSec: limits.warmupSec,
   })
   const [errors, setErrors] = useState<FieldErrors>({})
   const changed = FIELDS.some((field) => form[field] !== limits[field])
@@ -148,6 +154,7 @@ function LimitsForm({ limits }: { limits: RunLimits }) {
         maxDurationSec: Number(form.maxDurationSec),
         k6Cpus: Number(form.k6Cpus),
         k6MemoryMb: Number(form.k6MemoryMb),
+        warmupSec: Number(form.warmupSec),
       },
       {
         onSuccess: (saved) =>
@@ -156,7 +163,8 @@ function LimitsForm({ limits }: { limits: RunLimits }) {
             title: 'Run limits saved',
             message:
               `At most ${formatNumber(saved.maxRps)} requests/s and ${formatDuration(saved.maxDurationSec)} per run; ` +
-              `k6 gets ${describeK6Resources(saved.k6Cpus, saved.k6MemoryMb)} on each worker. From the next run on.`,
+              `k6 gets ${describeK6Resources(saved.k6Cpus, saved.k6MemoryMb)} on each worker; warm-up ${formatDuration(saved.warmupSec)}. ` +
+              'From the next run on.',
           }),
         onError: (error) => {
           if (error instanceof ApiError) setErrors(serverFieldErrors(error))
@@ -171,6 +179,7 @@ function LimitsForm({ limits }: { limits: RunLimits }) {
       : undefined
   const duration = form.maxDurationSec
   const memory = form.k6MemoryMb
+  const warmup = form.warmupSec
 
   return (
     <form onSubmit={handleSubmit} noValidate>
@@ -236,6 +245,22 @@ function LimitsForm({ limits }: { limits: RunLimits }) {
             allowDecimal={false}
             clampBehavior="none"
             thousandSeparator=" "
+            withAsterisk
+          />
+          <NumberInput
+            label="Warm-up (seconds)"
+            description={
+              typeof warmup === 'number' && Number.isInteger(warmup) && warmup >= 60
+                ? `${formatDuration(warmup)}, left out of the results`
+                : 'Left out of the results, after every worker started'
+            }
+            value={form.warmupSec}
+            onChange={(value) => update('warmupSec', value)}
+            error={errors.warmupSec}
+            min={LIMIT_BOUNDS.warmupSec.min}
+            max={LIMIT_BOUNDS.warmupSec.max}
+            allowDecimal={false}
+            clampBehavior="none"
             withAsterisk
           />
         </SimpleGrid>

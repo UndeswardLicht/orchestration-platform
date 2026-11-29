@@ -19,7 +19,7 @@ test('an admin sets the run limits and the Launch page enforces them', async ({ 
   await page.getByRole('textbox', { name: /^k6 memory per worker/ }).fill('256')
   await page.getByRole('button', { name: 'Save limits' }).click()
   await expect(
-    page.getByText('At most 500 requests/s and 10 min per run; k6 gets 0.5 CPUs and 256 MB on each worker. From the next run on.'),
+    page.getByText('At most 500 requests/s and 10 min per run; k6 gets 0.5 CPUs and 256 MB on each worker; warm-up 10 s. From the next run on.'),
   ).toBeVisible()
 
   await page.goto('/runs/new?scenario=1')

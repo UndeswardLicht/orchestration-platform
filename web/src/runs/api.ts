@@ -11,6 +11,7 @@ export type RunStatus = RunSummary['status']
 export type SegmentStatus = RunSegment['status']
 export type SegmentLoad = RunSegment['load']
 export type ReportedMetrics = RunSegment['metrics']
+export type MetricsSummary = NonNullable<RunDetails['summary']>
 export type LoadProfile = components['schemas']['LoadProfile']
 export type StartRunRequest = components['schemas']['StartRunRequest']
 export type RunStarted = components['schemas']['RunStarted']

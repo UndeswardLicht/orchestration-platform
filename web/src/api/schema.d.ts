@@ -373,9 +373,29 @@ export interface paths {
         };
         /**
          * Get a run
-         * @description Every parameter of the run and its segments: which worker runs which part, and how far it is.
+         * @description Every parameter of the run and its segments: which worker runs which part, and how far it is. The summary (US-10) covers the steady seconds; it is final (`done`) once the run has ended.
          */
         get: operations["get_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{id}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a run's cluster seconds
+         * @description Every UTC second of the run for the whole cluster, oldest first: the workers' t-digests merged (US-10), never their percentiles averaged. A second appears once every worker has reported it, or 5 s after its end at the latest. Every role may read it.
+         */
+        get: operations["getRunSeconds"];
         put?: never;
         post?: never;
         delete?: never;
@@ -428,7 +448,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description New run limits and k6 container resources; all four are required */
+        /** @description New run limits, k6 container resources and warm-up; all five are required */
         UpdateLimitsRequest: {
             /**
              * Format: int32
@@ -453,6 +473,12 @@ export interface components {
              * @example 512
              */
             k6MemoryMb: number;
+            /**
+             * Format: int32
+             * @description Seconds after every worker started that the run summary leaves out (0 to 600)
+             * @example 10
+             */
+            warmupSec: number;
         };
         /** @description The run limits and k6 container resources in force */
         LimitsResponse: {
@@ -479,6 +505,12 @@ export interface components {
              * @example 512
              */
             k6MemoryMb: number;
+            /**
+             * Format: int32
+             * @description Seconds after every worker started that the run summary leaves out
+             * @example 10
+             */
+            warmupSec: number;
             /**
              * Format: date-time
              * @description Last change
@@ -1085,6 +1117,12 @@ export interface components {
              */
             k6MemoryMb?: number | null;
             /**
+             * Format: int32
+             * @description Seconds after every worker started that the summary leaves out, the administrator's setting when the run started (US-10). Null for runs from before this setting.
+             * @example 10
+             */
+            warmupSec?: number | null;
+            /**
              * @example RUNNING
              * @enum {string}
              */
@@ -1159,6 +1197,100 @@ export interface components {
              */
             type: "constant-vus";
         };
+        /** @description The run's numbers over its steady seconds: from every worker started + warm-up to every worker started + duration. Percentiles come from the merged t-digests of all workers, never from averaging. */
+        MetricsSummary: {
+            /**
+             * Format: double
+             * @description Median response time, ms
+             * @example 38.2
+             */
+            p50?: number | null;
+            /**
+             * Format: double
+             * @description 95th percentile of the response time, ms
+             * @example 77.4
+             */
+            p95?: number | null;
+            /**
+             * Format: double
+             * @description 99th percentile of the response time, ms
+             * @example 301.9
+             */
+            p99?: number | null;
+            /**
+             * Format: double
+             * @description Mean response time, ms
+             * @example 47.1
+             */
+            mean?: number | null;
+            /**
+             * Format: double
+             * @description Slowest response, ms
+             * @example 1210.5
+             */
+            max?: number | null;
+            /**
+             * Format: double
+             * @description Requests per second over the window
+             * @example 398.6
+             */
+            rps: number;
+            /**
+             * Format: double
+             * @description Failed requests / requests, 0 to 1
+             * @example 0.002
+             */
+            errorRate: number;
+            /**
+             * Format: int64
+             * @example 19930
+             */
+            requests: number;
+            /**
+             * Format: int64
+             * @example 40
+             */
+            failed: number;
+            /**
+             * Format: int32
+             * @description Cluster seconds summed up
+             * @example 50
+             */
+            seconds: number;
+            /**
+             * Format: date-time
+             * @description First second of the window
+             * @example 2026-11-30T10:00:13Z
+             */
+            from: string;
+            /**
+             * Format: date-time
+             * @description Last second of the window
+             * @example 2026-11-30T10:01:02Z
+             */
+            to: string;
+            /**
+             * Format: int32
+             * @description Warm-up of the run in seconds
+             * @example 10
+             */
+            warmupSec?: number | null;
+            /**
+             * @description False when there were no steady seconds (the run ended during its warm-up, or never had every worker started): then all its seconds are summed up
+             * @example true
+             */
+            warmupLeftOut: boolean;
+            /**
+             * @description The run did not COMPLETE
+             * @example false
+             */
+            partial: boolean;
+            /**
+             * @description Computed after the run ended and kept; false while the run is going
+             * @example true
+             */
+            done: boolean;
+        } | null;
         /** @description Per-second metrics a worker reported for its segment, added up (T-05). Percentiles come with the cluster view (US-10). */
         ReportedMetrics: {
             /**
@@ -1192,10 +1324,11 @@ export interface components {
              */
             lastSecond?: string | null;
         };
-        /** @description A run with its parameters and segments */
+        /** @description A run with its parameters, segments and summary */
         RunDetails: {
             run: components["schemas"]["RunSummary"];
             segments: components["schemas"]["RunSegment"][];
+            summary?: components["schemas"]["MetricsSummary"];
         };
         /** @description One k6 execution segment of the run, the worker that runs it, its share of the load and what it reported */
         RunSegment: {
@@ -1261,6 +1394,61 @@ export interface components {
         SegmentLoad: {
             type: string;
         } & (components["schemas"]["ConstantVusSegmentLoad"] | components["schemas"]["ConstantArrivalRateSegmentLoad"]);
+        /** @description One UTC second of the whole cluster: the workers' digests merged */
+        ClusterSecond: {
+            /**
+             * Format: date-time
+             * @example 2026-11-30T10:00:15Z
+             */
+            second: string;
+            /**
+             * Format: int32
+             * @description Workers whose values it holds
+             * @example 4
+             */
+            workers: number;
+            /**
+             * Format: int64
+             * @description Requests that ended in this second
+             * @example 401
+             */
+            requests: number;
+            /**
+             * Format: int64
+             * @example 1
+             */
+            failed: number;
+            /**
+             * Format: int32
+             * @description Active VUs of all workers
+             * @example 400
+             */
+            vus: number;
+            /**
+             * Format: double
+             * @description ms; null when no request ended
+             * @example 38
+             */
+            p50?: number | null;
+            /**
+             * Format: double
+             * @description ms
+             * @example 76.9
+             */
+            p95?: number | null;
+            /**
+             * Format: double
+             * @description ms; a single second's p99 rests on few samples
+             * @example 290.4
+             */
+            p99?: number | null;
+            /**
+             * Format: double
+             * @description ms
+             * @example 46.8
+             */
+            mean?: number | null;
+        };
         CsrfToken: {
             parameterName?: string;
             headerName?: string;
@@ -1296,6 +1484,7 @@ export interface operations {
                      *       "maxDurationSec": 1800,
                      *       "k6Cpus": 1,
                      *       "k6MemoryMb": 512,
+                     *       "warmupSec": 10,
                      *       "updatedAt": "2026-11-29T09:15:00Z",
                      *       "updatedBy": "admin"
                      *     }
@@ -1319,7 +1508,8 @@ export interface operations {
                  *       "maxRps": 500,
                  *       "maxDurationSec": 900,
                  *       "k6Cpus": 2,
-                 *       "k6MemoryMb": 1024
+                 *       "k6MemoryMb": 1024,
+                 *       "warmupSec": 15
                  *     }
                  */
                 "application/json": components["schemas"]["UpdateLimitsRequest"];
@@ -1338,6 +1528,7 @@ export interface operations {
                      *       "maxDurationSec": 900,
                      *       "k6Cpus": 2,
                      *       "k6MemoryMb": 1024,
+                     *       "warmupSec": 15,
                      *       "updatedAt": "2026-11-29T09:15:00Z",
                      *       "updatedBy": "admin"
                      *     }
@@ -2293,6 +2484,7 @@ export interface operations {
                      *           "rpsLimit": 1000,
                      *           "k6Cpus": 1,
                      *           "k6MemoryMb": 512,
+                     *           "warmupSec": 10,
                      *           "status": "RUNNING",
                      *           "failureReason": null,
                      *           "startedBy": "dana",
@@ -2809,6 +3001,7 @@ export interface operations {
                      *         "rpsLimit": 1000,
                      *         "k6Cpus": 1,
                      *         "k6MemoryMb": 512,
+                     *         "warmupSec": 10,
                      *         "status": "RUNNING",
                      *         "failureReason": null,
                      *         "startedBy": "dana",
@@ -2914,10 +3107,98 @@ export interface operations {
                      *             "lastSecond": "2026-11-30T10:00:59Z"
                      *           }
                      *         }
-                     *       ]
+                     *       ],
+                     *       "summary": {
+                     *         "p50": 38.2,
+                     *         "p95": 77.4,
+                     *         "p99": 301.9,
+                     *         "mean": 47.1,
+                     *         "max": 1210.5,
+                     *         "rps": 398.6,
+                     *         "errorRate": 0.002,
+                     *         "requests": 19930,
+                     *         "failed": 40,
+                     *         "seconds": 50,
+                     *         "from": "2026-11-30T10:00:13Z",
+                     *         "to": "2026-11-30T10:01:02Z",
+                     *         "warmupSec": 10,
+                     *         "warmupLeftOut": true,
+                     *         "partial": false,
+                     *         "done": false
+                     *       }
                      *     }
                      */
                     "*/*": components["schemas"]["RunDetails"];
+                };
+            };
+            /** @description No such run */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No run with id 481",
+                     *       "instance": "/api/v1/runs/481"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getRunSeconds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Run id
+                 * @example 481
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The seconds; empty while none is written */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "second": "2026-11-30T10:00:15Z",
+                     *         "workers": 4,
+                     *         "requests": 401,
+                     *         "failed": 1,
+                     *         "vus": 400,
+                     *         "p50": 38,
+                     *         "p95": 76.9,
+                     *         "p99": 290.4,
+                     *         "mean": 46.8
+                     *       },
+                     *       {
+                     *         "second": "2026-11-30T10:00:16Z",
+                     *         "workers": 4,
+                     *         "requests": 398,
+                     *         "failed": 0,
+                     *         "vus": 400,
+                     *         "p50": 37.6,
+                     *         "p95": 78.1,
+                     *         "p99": 305.2,
+                     *         "mean": 47.3
+                     *       }
+                     *     ]
+                     */
+                    "*/*": components["schemas"]["ClusterSecond"][];
                 };
             };
             /** @description No such run */

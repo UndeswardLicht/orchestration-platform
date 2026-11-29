@@ -22,7 +22,8 @@ class DigestCodecTest {
         TDigest restored = DigestCodec.fromBase64(DigestCodec.toBase64(digest));
 
         assertThat(restored.size()).isEqualTo(digest.size());
-        assertThat(restored.quantile(0.95)).isCloseTo(digest.quantile(0.95), within(1e-6));
+        // asSmallBytes stores centroid means as 32-bit floats: the round trip changes them by about 1e-7
+        assertThat(restored.quantile(0.95)).isCloseTo(digest.quantile(0.95), org.assertj.core.data.Percentage.withPercentage(1e-5));
     }
 
     /** Workers with different latency: merged digest stays within 5 % of the exact pooled p95/p99. */

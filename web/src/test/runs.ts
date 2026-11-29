@@ -15,6 +15,7 @@ export const RUN: RunSummary = {
   rpsLimit: 1000,
   k6Cpus: 1,
   k6MemoryMb: 512,
+  warmupSec: 10,
   status: 'RUNNING',
   failureReason: null,
   startedBy: 'dana',
@@ -58,6 +59,24 @@ export const RUN_DETAILS: RunDetails = {
       metrics: { seconds: 0, requests: 0, failed: 0, peakVus: 0, lastSecond: null },
     },
   ],
+  summary: {
+    p50: 38.24,
+    p95: 77.41,
+    p99: 301.9,
+    mean: 47.08,
+    max: 1210.5,
+    rps: 398.6,
+    errorRate: 0.002,
+    requests: 19930,
+    failed: 40,
+    seconds: 50,
+    from: '2026-11-30T10:00:13Z',
+    to: '2026-11-30T10:01:02Z',
+    warmupSec: 10,
+    warmupLeftOut: true,
+    partial: false,
+    done: false,
+  },
 }
 
 /** The defaults of the Control Service (NFR-06), changed once by the admin. */
@@ -66,6 +85,7 @@ export const LIMITS: RunLimits = {
   maxDurationSec: 1800,
   k6Cpus: 1,
   k6MemoryMb: 512,
+  warmupSec: 10,
   updatedAt: '2026-11-29T09:15:00Z',
   updatedBy: 'admin',
 }

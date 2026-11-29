@@ -779,7 +779,7 @@ class RunApiTests {
         assertThat(details(runId).path("run").path("rpsLimit").asInt()).isEqualTo(1000);
         assertThat(output.getOut()).containsPattern("action=run\\.started user=\\S+ run=" + runId
                 + " scenario=" + scenarioId + " version=1 host=demo-target profile=constant-arrival-rate rate=1000"
-                + " durationSec=1800 workers=1 rpsLimit=1000 k6Cpus=1 k6MemoryMb=512 source=UI");
+                + " durationSec=1800 workers=1 rpsLimit=1000 k6Cpus=1 k6MemoryMb=512 warmupSec=10 source=UI");
     }
 
     @Test
@@ -916,13 +916,18 @@ class RunApiTests {
     }
 
     void setLimits(int maxRps, int maxDurationSec, String k6Cpus, int k6MemoryMb) throws Exception {
+        setLimits(maxRps, maxDurationSec, k6Cpus, k6MemoryMb, 10);
+    }
+
+    void setLimits(int maxRps, int maxDurationSec, String k6Cpus, int k6MemoryMb, int warmupSec) throws Exception {
         MockHttpSession admin = login(mvc, IntegrationTest.ADMIN_LOGIN, IntegrationTest.ADMIN_PASSWORD);
         mvc.perform(put("/api/v1/settings/limits")
                         .session(admin)
                         .with(browserCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"maxRps\": " + maxRps + ", \"maxDurationSec\": " + maxDurationSec
-                                + ", \"k6Cpus\": " + k6Cpus + ", \"k6MemoryMb\": " + k6MemoryMb + "}"))
+                                + ", \"k6Cpus\": " + k6Cpus + ", \"k6MemoryMb\": " + k6MemoryMb
+                                + ", \"warmupSec\": " + warmupSec + "}"))
                 .andExpect(status().isOk());
     }
 

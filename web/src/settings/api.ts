@@ -15,6 +15,7 @@ export const LIMIT_BOUNDS = {
   maxDurationSec: { min: 10, max: 86_400 },
   k6Cpus: { min: 0.1, max: 16 },
   k6MemoryMb: { min: 128, max: 65_536 },
+  warmupSec: { min: 0, max: 600 },
 } as const
 
 /** What each k6 container gets (US-08): "1 CPU and 512 MB", "2.5 CPUs and 1.5 GB". */

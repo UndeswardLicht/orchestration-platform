@@ -37,6 +37,12 @@ public record RunSummary(
                         description = "Memory in MB each k6 container of the run got, swap included (US-08). Null for "
                                 + "runs from before this setting.")
                 Integer k6MemoryMb,
+        @Schema(
+                        example = "10",
+                        nullable = true,
+                        description = "Seconds after every worker started that the summary leaves out, the administrator's "
+                                + "setting when the run started (US-10). Null for runs from before this setting.")
+                Integer warmupSec,
         @Schema(example = "RUNNING", requiredMode = Schema.RequiredMode.REQUIRED) RunStatus status,
         @Schema(
                         example = "k6 on worker 'worker-2' (segment 2 of 4) ended with exit code 107: the script threw an error",
@@ -66,6 +72,7 @@ public record RunSummary(
                 run.getRpsLimit(),
                 run.getK6Cpus(),
                 run.getK6MemoryMb(),
+                run.getWarmupSec(),
                 run.getStatus(),
                 run.getFailureReason(),
                 run.getStartedBy().getLogin(),

@@ -46,6 +46,18 @@ export function describeReported(metrics: ReportedMetrics): { main: string; coun
   }
 }
 
+/** A response time: "4.27 ms", "77.4 ms", "302 ms", "1 210 ms"; "–" if there is none. */
+export function formatMs(ms: number | null | undefined): string {
+  if (ms == null) return '–'
+  const digits = ms < 10 ? 2 : ms < 100 ? 1 : 0
+  return `${formatNumber(Number(ms.toFixed(digits)))} ms`
+}
+
+/** A share from 0 to 1 as a percentage: "0 %", "0.2 %", "12.35 %". */
+export function formatPercent(share: number): string {
+  return `${formatNumber(Math.round(share * 10_000) / 100)} %`
+}
+
 /** An iteration rate with at most two decimals: "100", "2.5", "333.33". */
 export function formatRate(rate: number): string {
   return formatNumber(Math.round(rate * 100) / 100)

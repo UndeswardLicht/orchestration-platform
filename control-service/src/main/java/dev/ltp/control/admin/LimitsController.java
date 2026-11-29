@@ -35,7 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 class LimitsController {
 
     private static final String LIMITS_EXAMPLE = """
-            {"maxRps": 1000, "maxDurationSec": 1800, "k6Cpus": 1.0, "k6MemoryMb": 512,
+            {"maxRps": 1000, "maxDurationSec": 1800, "k6Cpus": 1.0, "k6MemoryMb": 512, "warmupSec": 10,
              "updatedAt": "2026-11-29T09:15:00Z", "updatedBy": "admin"}""";
 
     private static final String VALIDATION_EXAMPLE = """
@@ -47,7 +47,7 @@ class LimitsController {
             {"type": "about:blank", "title": "Forbidden", "status": 403,
              "detail": "Your role does not allow this action.", "instance": "/api/v1/settings/limits"}""";
 
-    @Schema(description = "New run limits and k6 container resources; all four are required")
+    @Schema(description = "New run limits, k6 container resources and warm-up; all five are required")
     record UpdateLimitsRequest(
             @Schema(example = "1000", description = "Most HTTP requests per second of one run, over all its workers")
                     @NotNull
@@ -69,7 +69,12 @@ class LimitsController {
                     @NotNull
                     @Min(RunLimits.MIN_K6_MEMORY_MB)
                     @Max(RunLimits.MAX_K6_MEMORY_MB)
-                    Integer k6MemoryMb) {}
+                    Integer k6MemoryMb,
+            @Schema(example = "10", description = "Seconds after every worker started that the run summary leaves out (0 to 600)")
+                    @NotNull
+                    @Min(RunLimits.MIN_WARMUP_SEC)
+                    @Max(RunLimits.MAX_WARMUP_SEC)
+                    Integer warmupSec) {}
 
     @Schema(description = "The run limits and k6 container resources in force")
     record LimitsResponse(
@@ -85,6 +90,9 @@ class LimitsController {
             @Schema(example = "512", description = "Memory of each k6 container in MB, swap included",
                             requiredMode = Schema.RequiredMode.REQUIRED)
                     int k6MemoryMb,
+            @Schema(example = "10", description = "Seconds after every worker started that the run summary leaves out",
+                            requiredMode = Schema.RequiredMode.REQUIRED)
+                    int warmupSec,
             @Schema(example = "2026-11-29T09:15:00Z", description = "Last change", requiredMode = Schema.RequiredMode.REQUIRED)
                     Instant updatedAt,
             @Schema(example = "admin", nullable = true, description = "Who changed them last; null = the defaults")
@@ -93,8 +101,8 @@ class LimitsController {
         static LimitsResponse of(LimitsService.LimitsView view) {
             RunLimits limits = view.limits();
             return new LimitsResponse(
-                    limits.maxRps(), limits.maxDurationSec(), limits.k6Cpus(), limits.k6MemoryMb(), view.updatedAt(),
-                    view.updatedBy());
+                    limits.maxRps(), limits.maxDurationSec(), limits.k6Cpus(), limits.k6MemoryMb(), limits.warmupSec(),
+                    view.updatedAt(), view.updatedBy());
         }
     }
 
@@ -129,14 +137,14 @@ class LimitsController {
                     + "Every change is written to the audit log. Admins only.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     content = @Content(examples = @ExampleObject(value = """
-                            {"maxRps": 500, "maxDurationSec": 900, "k6Cpus": 2.0, "k6MemoryMb": 1024}"""))))
+                            {"maxRps": 500, "maxDurationSec": 900, "k6Cpus": 2.0, "k6MemoryMb": 1024, "warmupSec": 15}"""))))
     @ApiResponse(
             responseCode = "200",
             description = "The new limits",
             content = @Content(
                     schema = @Schema(implementation = LimitsResponse.class),
                     examples = @ExampleObject(value = """
-                            {"maxRps": 500, "maxDurationSec": 900, "k6Cpus": 2.0, "k6MemoryMb": 1024,
+                            {"maxRps": 500, "maxDurationSec": 900, "k6Cpus": 2.0, "k6MemoryMb": 1024, "warmupSec": 15,
                              "updatedAt": "2026-11-29T09:15:00Z", "updatedBy": "admin"}""")))
     @ApiResponse(
             responseCode = "400",
@@ -153,7 +161,8 @@ class LimitsController {
                     schema = @Schema(implementation = ProblemDetail.class),
                     examples = @ExampleObject(value = FORBIDDEN_EXAMPLE)))
     LimitsResponse update(@Valid @RequestBody UpdateLimitsRequest body, @AuthenticationPrincipal AuthenticatedUser user) {
-        RunLimits requested = new RunLimits(body.maxRps(), body.maxDurationSec(), body.k6Cpus(), body.k6MemoryMb());
+        RunLimits requested =
+                new RunLimits(body.maxRps(), body.maxDurationSec(), body.k6Cpus(), body.k6MemoryMb(), body.warmupSec());
         return LimitsResponse.of(limits.update(requested, user.id()));
     }
 }

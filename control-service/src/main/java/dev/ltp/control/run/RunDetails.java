@@ -6,11 +6,15 @@ import dev.ltp.control.metrics.MetricsService;
 import java.util.List;
 import java.util.Map;
 
-/** A run with every parameter and its segments (US-03, KPI-5: the run can be repeated exactly). */
-@Schema(description = "A run with its parameters and segments")
+/**
+ * A run with every parameter and its segments (US-03, KPI-5: the run can be repeated exactly), and what it
+ * measured (US-10).
+ */
+@Schema(description = "A run with its parameters, segments and summary")
 public record RunDetails(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) RunSummary run,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Segment> segments) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Segment> segments,
+        @Schema(nullable = true, description = "Null until the first cluster second is written") RunResults.Summary summary) {
 
     @Schema(name = "RunSegment", description = "One k6 execution segment of the run, the worker that runs it, its share of the load and what it reported")
     public record Segment(
@@ -75,12 +79,14 @@ public record RunDetails(
         }
     }
 
-    static RunDetails of(Run run, List<RunSegment> segments, Map<Long, MetricsService.SegmentMetrics> metrics) {
+    static RunDetails of(
+            Run run, List<RunSegment> segments, Map<Long, MetricsService.SegmentMetrics> metrics, RunResults.Summary summary) {
         return new RunDetails(
                 RunSummary.of(run),
                 segments.stream()
                         .map(segment -> Segment.of(
                                 segment, run, metrics.getOrDefault(segment.getId(), MetricsService.SegmentMetrics.NONE)))
-                        .toList());
+                        .toList(),
+                summary);
     }
 }
