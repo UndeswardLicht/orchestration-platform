@@ -1,6 +1,7 @@
 package dev.ltp.control.run;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.math.BigDecimal;
 import java.time.Instant;
 
 /** One row of the run list (US-03): every parameter of the run, without its segments. */
@@ -24,6 +25,18 @@ public record RunSummary(
                         description = "Most requests per second of the whole run, the administrator's limit when it "
                                 + "started (US-22); each worker gets an equal share. Null for runs from before the limits.")
                 Integer rpsLimit,
+        @Schema(
+                        example = "1.0",
+                        nullable = true,
+                        description = "CPUs each k6 container of the run got, the administrator's setting when it started "
+                                + "(US-08). Null for runs from before this setting.")
+                BigDecimal k6Cpus,
+        @Schema(
+                        example = "512",
+                        nullable = true,
+                        description = "Memory in MB each k6 container of the run got, swap included (US-08). Null for "
+                                + "runs from before this setting.")
+                Integer k6MemoryMb,
         @Schema(example = "RUNNING", requiredMode = Schema.RequiredMode.REQUIRED) RunStatus status,
         @Schema(
                         example = "k6 on worker 'worker-2' (segment 2 of 4) ended with exit code 107: the script threw an error",
@@ -51,6 +64,8 @@ public record RunSummary(
                 run.getDurationSec(),
                 run.getWorkerCount(),
                 run.getRpsLimit(),
+                run.getK6Cpus(),
+                run.getK6MemoryMb(),
                 run.getStatus(),
                 run.getFailureReason(),
                 run.getStartedBy().getLogin(),

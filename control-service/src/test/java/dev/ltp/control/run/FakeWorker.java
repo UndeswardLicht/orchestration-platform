@@ -34,10 +34,16 @@ final class FakeWorker {
     }
 
     static FakeWorker register(MockMvc mvc, JsonMapper json, String registrationToken, String name) throws Exception {
+        return register(mvc, json, registrationToken, name, 2, 4096);
+    }
+
+    /** A worker whose host has {@code cpus} CPUs and {@code memMb} MB (US-08: k6 must fit). */
+    static FakeWorker register(MockMvc mvc, JsonMapper json, String registrationToken, String name, int cpus, int memMb)
+            throws Exception {
         String body = mvc.perform(post(WorkerProtocol.BASE_PATH + "/workers/register")
                         .header(WorkerProtocol.REGISTRATION_TOKEN_HEADER, registrationToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("name", name, "version", "0.1.0", "cpus", 2, "memMb", 4096))))
+                        .content(json.writeValueAsString(Map.of("name", name, "version", "0.1.0", "cpus", cpus, "memMb", memMb))))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()

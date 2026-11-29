@@ -20,8 +20,10 @@ import org.springframework.validation.annotation.Validated;
  *     named Docker volume, or an absolute host path (bind mount, used by tests)
  * @param ioDir where {@code ioVolume} is visible to the worker process
  * @param k6Network bridge network for k6 containers (never {@code host})
- * @param k6Cpus CPU limit per k6 container (NFR-05: 1 CPU)
- * @param k6MemoryMb memory limit per k6 container, swap included (NFR-05: 512 MB)
+ * @param k6Cpus CPU limit per k6 container when an assignment brings none (NFR-05: 1 CPU); normally the
+ *     Control Service sends the administrator's setting with every assignment (US-08)
+ * @param k6MemoryMb memory limit per k6 container, swap included, when an assignment brings none (NFR-05:
+ *     512 MB)
  * @param heartbeatInterval heartbeat period (NFR-04: 2 s)
  */
 @Validated

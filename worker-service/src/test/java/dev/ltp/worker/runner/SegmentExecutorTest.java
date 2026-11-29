@@ -46,7 +46,7 @@ class SegmentExecutorTest {
     static final Registration REGISTRATION = new Registration(3, "secret-3");
     static final String SCRIPT = "export default function () {}\n";
     static final Assign ASSIGN = new Assign(
-            41, 7, 1, "31", "0:1/2", "0,1/2,1", List.of(), Map.of("BASE_URL", "http://demo-target:8090"), "// entry\n", 180);
+            41, 7, 1, "31", "0:1/2", "0,1/2,1", List.of(), Map.of("BASE_URL", "http://demo-target:8090"), "// entry\n", 180, 0, 0);
 
     MockRestServiceServer control;
     FakeRunner runner;
@@ -127,7 +127,7 @@ class SegmentExecutorTest {
     void withoutStopAfterTheWorkersOwnUpperBoundApplies() throws Exception {
         expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
         expectFinish("{\"attempt\": 1, \"exitCode\": 0}").andRespond(withNoContent());
-        Assign unlimited = new Assign(41, 7, 1, "31", "0:1/2", "0,1/2,1", List.of(), Map.of(), "// entry\n", 0);
+        Assign unlimited = new Assign(41, 7, 1, "31", "0:1/2", "0,1/2,1", List.of(), Map.of(), "// entry\n", 0, 0, 0);
 
         executor.handle(List.of(unlimited), REGISTRATION);
         await().atMost(Duration.ofSeconds(5)).until(() -> runner.started.size() == 1);
@@ -161,7 +161,7 @@ class SegmentExecutorTest {
 
         executor.handle(List.of(ASSIGN), REGISTRATION);
         await().atMost(Duration.ofSeconds(5)).until(() -> runner.started.size() == 1);
-        Assign other = new Assign(42, 8, 1, "31", "0:1", "0,1", List.of(), Map.of(), null, 180);
+        Assign other = new Assign(42, 8, 1, "31", "0:1", "0,1", List.of(), Map.of(), null, 180, 0, 0);
         executor.handle(List.of(other), REGISTRATION);
         assertThat(executor.state().activeSegment()).isEqualTo(7L);
         runner.exit(0);

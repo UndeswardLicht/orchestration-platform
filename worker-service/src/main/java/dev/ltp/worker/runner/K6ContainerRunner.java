@@ -32,9 +32,16 @@ import org.slf4j.LoggerFactory;
 /**
  * Starts k6 for one segment in a resource-limited, isolated container (US-08, NFR-05, risk R5).
  *
- * <p>Isolation: CPU and memory limits (swap = memory), PID limit, read-only root filesystem with a
- * small {@code /tmp} tmpfs, all capabilities dropped, {@code no-new-privileges}, never privileged,
- * own bridge network (never {@code host}). Labels allow a sweep of leftovers after a worker crash.
+ * <p>Isolation: CPU and memory limits (swap = memory) from the assignment, i.e. the administrator's
+ * setting when the run started (the worker's own configuration only for an assignment without them), PID
+ * limit, read-only root filesystem with a small {@code /tmp} tmpfs, all capabilities dropped, {@code
+ * no-new-privileges}, never privileged, own bridge network (never {@code host}).
+ *
+ * <p>Clean-up: every container is removed after its segment ({@link SegmentExecutor}, in {@code finally}).
+ * Labels name the worker and the time by which the worker stops k6 at the latest, so leftovers are found
+ * even after a crash. Several workers may share one Docker host (the Compose demo), so a worker removes
+ * only its own containers at start ({@link #removeOwnLeftovers}); any worker removes containers that are
+ * clearly abandoned ({@link #removeStale}).
  *
  * <p>Files: the script and the JSON output live in a per-attempt directory on the shared mount
  * ({@code ioVolume}, see ADR-0007). k6 runs as the owner of that directory, so the worker can read
@@ -46,6 +53,10 @@ public class K6ContainerRunner implements SegmentRunner {
     public static final String LABEL_RUN_ID = "ltp.run-id";
     public static final String LABEL_SEGMENT_ID = "ltp.segment-id";
     public static final String LABEL_ATTEMPT = "ltp.attempt";
+    /** Name of the worker that started the container. */
+    public static final String LABEL_WORKER = "ltp.worker";
+    /** Epoch second by which the worker stops k6 at the latest (start + {@link Assign#stopAfterSec}). */
+    public static final String LABEL_DEADLINE = "ltp.deadline";
 
     /** Where the shared mount appears inside k6 containers. */
     static final String CONTAINER_IO_DIR = "/k6-io";
@@ -69,6 +80,7 @@ public class K6ContainerRunner implements SegmentRunner {
     private static final Pattern WINDOWS_PATH = Pattern.compile("^[A-Za-z]:[\\\\/].*");
 
     private final DockerClient docker;
+    private final String workerName;
     private final String image;
     private final String ioSource;
     private final Path ioDir;
@@ -79,6 +91,7 @@ public class K6ContainerRunner implements SegmentRunner {
     public K6ContainerRunner(DockerClient docker, WorkerProperties properties) {
         this(
                 docker,
+                properties.name(),
                 properties.k6Image(),
                 properties.ioVolume(),
                 Path.of(properties.ioDir()),
@@ -89,6 +102,7 @@ public class K6ContainerRunner implements SegmentRunner {
 
     public K6ContainerRunner(
             DockerClient docker,
+            String workerName,
             String image,
             String ioSource,
             Path ioDir,
@@ -96,6 +110,7 @@ public class K6ContainerRunner implements SegmentRunner {
             double cpus,
             long memoryMb) {
         this.docker = docker;
+        this.workerName = workerName;
         this.image = image;
         this.ioSource = ioSource;
         this.ioDir = ioDir;
@@ -114,18 +129,21 @@ public class K6ContainerRunner implements SegmentRunner {
         Path dir = ioDir.resolve(relative);
         String containerDir = CONTAINER_IO_DIR + "/" + relative;
         try {
-            Files.createDirectories(dir);
+            createAttemptDir(dir);
             Files.writeString(dir.resolve(SCRIPT_FILE), script);
             if (assign.entryScript() != null) {
                 Files.writeString(dir.resolve(ENTRY_FILE), assign.entryScript());
             }
             prepare();
 
+            long cpus = assign.k6Cpus() > 0 ? Math.round(assign.k6Cpus() * 1_000_000_000L) : nanoCpus;
+            long memory = assign.k6MemoryMb() > 0 ? assign.k6MemoryMb() * 1024L * 1024 : memoryBytes;
+            long deadline = Instant.now().plus(SegmentExecutor.latestStop(assign)).getEpochSecond();
             HostConfig hostConfig =
                     HostConfig.newHostConfig()
-                            .withNanoCPUs(nanoCpus)
-                            .withMemory(memoryBytes)
-                            .withMemorySwap(memoryBytes)
+                            .withNanoCPUs(cpus)
+                            .withMemory(memory)
+                            .withMemorySwap(memory)
                             .withPidsLimit(PIDS_LIMIT)
                             .withReadonlyRootfs(true)
                             .withTmpFs(Map.of("/tmp", "rw,noexec,nosuid,size=64m"))
@@ -143,14 +161,17 @@ public class K6ContainerRunner implements SegmentRunner {
                             .withLabels(
                                     Map.of(
                                             LABEL_MANAGED, "true",
+                                            LABEL_WORKER, workerName,
                                             LABEL_RUN_ID, Long.toString(assign.runId()),
                                             LABEL_SEGMENT_ID, Long.toString(assign.segmentId()),
-                                            LABEL_ATTEMPT, Integer.toString(assign.attempt())))
+                                            LABEL_ATTEMPT, Integer.toString(assign.attempt()),
+                                            LABEL_DEADLINE, Long.toString(deadline)))
                             .withHostConfig(hostConfig);
             ownerOf(dir).ifPresent(create::withUser);
             String containerId = create.exec().getId();
             docker.startContainerCmd(containerId).exec();
-            log.info("Started k6 container {} for run {} segment {} ({})", containerId, assign.runId(), assign.segmentId(), assign.segment());
+            log.info("Started k6 container {} for run {} segment {} ({}) with {} CPUs and {} MB",
+                    containerId, assign.runId(), assign.segmentId(), assign.segment(), cpus / 1e9, memory / (1024 * 1024));
             return new K6Segment(assign.runId(), assign.segmentId(), assign.attempt(), containerId, dir, dir.resolve("out.json"));
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot prepare " + dir, e);
@@ -222,21 +243,122 @@ public class K6ContainerRunner implements SegmentRunner {
         } catch (NotFoundException e) {
             // already removed
         }
-        deleteRecursively(segment.dir());
+        deleteAttemptDir(segment.dir());
     }
 
-    /** Removes k6 containers left over from a previous worker process. Returns how many were removed. */
-    public int removeLeftovers() {
-        List<Container> leftovers =
-                docker.listContainersCmd().withShowAll(true).withLabelFilter(Map.of(LABEL_MANAGED, "true")).exec();
-        for (Container container : leftovers) {
-            try {
-                docker.removeContainerCmd(container.getId()).withForce(true).exec();
-            } catch (NotFoundException e) {
-                // removed in the meantime
+    /**
+     * Removes every k6 container this worker started that is still there: left over from a previous run
+     * of this worker process (a crash, or a restart while k6 ran). Call it before the first segment.
+     * Returns how many were removed.
+     */
+    public int removeOwnLeftovers() {
+        List<Container> own = docker.listContainersCmd()
+                .withShowAll(true)
+                .withLabelFilter(Map.of(LABEL_MANAGED, "true", LABEL_WORKER, workerName))
+                .exec();
+        for (Container container : own) {
+            log.warn("Removing k6 container {} of run {} left over from an earlier start of this worker",
+                    container.getId(), labels(container).get(LABEL_RUN_ID));
+            removeContainer(container);
+        }
+        return own.size();
+    }
+
+    /**
+     * Removes k6 containers of any worker on this Docker host that are clearly abandoned, so a worker that
+     * never comes back leaves nothing behind:
+     *
+     * <ul>
+     *   <li>ended (or never started) more than {@code endedFor} ago: their worker would have removed them
+     *       right after reading the exit code;
+     *   <li>still running more than {@code overdueBy} after their {@link #LABEL_DEADLINE}: their worker
+     *       would have stopped them at the deadline. Without the label (containers from before US-08) the
+     *       deadline is the creation plus {@link SegmentExecutor#MAX_SEGMENT_TIME}.
+     * </ul>
+     *
+     * Returns the ids of the removed containers.
+     */
+    public List<String> removeStale(Instant now, Duration endedFor, Duration overdueBy) {
+        List<Container> all = docker.listContainersCmd()
+                .withShowAll(true)
+                .withLabelFilter(Map.of(LABEL_MANAGED, "true"))
+                .exec();
+        List<String> removed = new ArrayList<>();
+        for (Container container : all) {
+            Optional<String> reason = staleReason(container, now, endedFor, overdueBy);
+            if (reason.isPresent()) {
+                log.warn("Removing k6 container {} of run {} (worker {}): {}", container.getId(),
+                        labels(container).get(LABEL_RUN_ID), labels(container).getOrDefault(LABEL_WORKER, "unknown"),
+                        reason.get());
+                removeContainer(container);
+                removed.add(container.getId());
             }
         }
-        return leftovers.size();
+        return removed;
+    }
+
+    private Optional<String> staleReason(Container container, Instant now, Duration endedFor, Duration overdueBy) {
+        String state = container.getState() == null ? "" : container.getState();
+        Instant created = Instant.ofEpochSecond(container.getCreated() == null ? 0 : container.getCreated());
+        switch (state) {
+            case "running", "restarting", "paused" -> {
+                Instant deadline = number(container, LABEL_DEADLINE)
+                        .map(Instant::ofEpochSecond)
+                        .orElse(created.plus(SegmentExecutor.MAX_SEGMENT_TIME));
+                return now.isAfter(deadline.plus(overdueBy))
+                        ? Optional.of("still running " + Duration.between(deadline, now).toSeconds() + " s after its deadline")
+                        : Optional.empty();
+            }
+            case "created" -> {
+                return now.isAfter(created.plus(endedFor)) ? Optional.of("created but never started") : Optional.empty();
+            }
+            default -> {
+                Instant ended = finishedAt(container).orElse(created);
+                return now.isAfter(ended.plus(endedFor))
+                        ? Optional.of("ended " + Duration.between(ended, now).toSeconds() + " s ago and was not removed")
+                        : Optional.empty();
+            }
+        }
+    }
+
+    /** When the container's k6 ended, as Docker reports it; empty if unknown. */
+    private Optional<Instant> finishedAt(Container container) {
+        try {
+            String finished = docker.inspectContainerCmd(container.getId()).exec().getState().getFinishedAt();
+            return finished == null ? Optional.empty() : Optional.of(Instant.parse(finished));
+        } catch (RuntimeException e) {
+            // gone in the meantime, or a time that does not parse
+            return Optional.empty();
+        }
+    }
+
+    private static Map<String, String> labels(Container container) {
+        return container.getLabels() == null ? Map.of() : container.getLabels();
+    }
+
+    private static Optional<Long> number(Container container, String label) {
+        try {
+            String value = labels(container).get(label);
+            return value == null ? Optional.empty() : Optional.of(Long.parseLong(value));
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** Removes the container and, if its labels say which segment it ran, its directory on the shared mount. */
+    private void removeContainer(Container container) {
+        try {
+            docker.removeContainerCmd(container.getId()).withForce(true).exec();
+        } catch (NotFoundException e) {
+            // removed in the meantime
+        }
+        Map<String, String> labels = labels(container);
+        String run = labels.get(LABEL_RUN_ID);
+        String segment = labels.get(LABEL_SEGMENT_ID);
+        String attempt = labels.get(LABEL_ATTEMPT);
+        if (run != null && segment != null && attempt != null && (run + segment + attempt).matches("[0-9]+")) {
+            deleteAttemptDir(ioDir.resolve("run-%s/seg-%s-a%s".formatted(run, segment, attempt)));
+        }
     }
 
     private InspectContainerResponse inspect(K6Segment segment) {
@@ -284,6 +406,33 @@ public class K6ContainerRunner implements SegmentRunner {
             } catch (InterruptedException ie) {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException("Interrupted while pulling " + image, ie);
+            }
+        }
+    }
+
+    /**
+     * Creates {@code run-N/seg-M-aK}. Another worker of the same run may remove an empty {@code run-N} at
+     * the same moment ({@link #deleteAttemptDir}), so one more try.
+     */
+    private static void createAttemptDir(Path dir) throws IOException {
+        try {
+            Files.createDirectories(dir);
+        } catch (java.nio.file.NoSuchFileException e) {
+            Files.createDirectories(dir);
+        }
+    }
+
+    /** Deletes the attempt directory, and its run directory once no other attempt is in it. */
+    private void deleteAttemptDir(Path dir) {
+        deleteRecursively(dir);
+        Path runDir = dir.getParent();
+        if (runDir != null && !runDir.equals(ioDir) && runDir.startsWith(ioDir)) {
+            try {
+                Files.deleteIfExists(runDir);
+            } catch (java.nio.file.DirectoryNotEmptyException e) {
+                // another segment of the run is still here; its worker deletes it
+            } catch (IOException e) {
+                log.warn("Could not delete {}: {}", runDir, e.toString());
             }
         }
     }

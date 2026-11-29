@@ -13,12 +13,12 @@ async function setNumber(label: RegExp, value: string) {
 }
 
 describe('SettingsPage', () => {
-  // US-22: an administrator sets the maximum request rate and duration per run
+  // US-22: an administrator sets the maximum request rate and duration per run; US-08: and the k6 resources
   it('lets an admin change the run limits', async () => {
     const api = signedInAs(ADMIN, {
       'GET /api/v1/settings/limits': () => json(200, LIMITS),
       'PUT /api/v1/settings/limits': async (request) => {
-        const body = (await request.json()) as { maxRps: number; maxDurationSec: number }
+        const body = (await request.json()) as Record<string, number>
         return json(200, { ...body, updatedAt: '2026-11-30T08:00:00Z', updatedBy: 'admin' })
       },
     })
@@ -29,18 +29,27 @@ describe('SettingsPage', () => {
     expect(screen.getByRole('heading', { name: 'Run limits' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: /^Max duration/ })).toHaveValue('1800')
     expect(screen.getByText('30 min')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^k6 CPUs per worker/ })).toHaveValue('1')
+    expect(screen.getByRole('textbox', { name: /^k6 memory per worker/ })).toHaveValue('512')
     expect(screen.getByText(/^Last changed by admin on /)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save limits' })).toBeDisabled()
 
     await setNumber(/^Max requests per second/, '500')
     await setNumber(/^Max duration/, '900')
+    await setNumber(/^k6 CPUs per worker/, '2.5')
+    await setNumber(/^k6 memory per worker/, '1536')
     expect(screen.getByText('15 min')).toBeInTheDocument()
+    expect(screen.getByText('1.5 GB, no swap')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Save limits' }))
 
-    expect(await screen.findByText('At most 500 requests/s and 15 min per run, from the next run on.')).toBeInTheDocument()
+    expect(
+      await screen.findByText(
+        'At most 500 requests/s and 15 min per run; k6 gets 2.5 CPUs and 1.5 GB on each worker. From the next run on.',
+      ),
+    ).toBeInTheDocument()
     const [put] = api.callsTo('PUT /api/v1/settings/limits')
     expect(put.headers.get('X-XSRF-TOKEN')).toBe(CSRF_TOKEN)
-    expect(await put.json()).toEqual({ maxRps: 500, maxDurationSec: 900 })
+    expect(await put.json()).toEqual({ maxRps: 500, maxDurationSec: 900, k6Cpus: 2.5, k6MemoryMb: 1536 })
     expect(screen.getByRole('textbox', { name: /^Max requests per second/ })).toHaveValue('500')
     expect(screen.getByRole('button', { name: 'Save limits' })).toBeDisabled()
   })
@@ -53,10 +62,14 @@ describe('SettingsPage', () => {
 
     await setNumber(/^Max requests per second/, '0')
     await setNumber(/^Max duration/, '5')
+    await setNumber(/^k6 CPUs per worker/, '0.05')
+    await setNumber(/^k6 memory per worker/, '100')
     await user.click(screen.getByRole('button', { name: 'Save limits' }))
 
     expect(screen.getByText('A whole number from 1 to 100 000.')).toBeInTheDocument()
     expect(screen.getByText('A whole number from 10 to 86 400.')).toBeInTheDocument()
+    expect(screen.getByText('A number from 0.1 to 16, with at most two decimals.')).toBeInTheDocument()
+    expect(screen.getByText('A whole number from 128 to 65 536.')).toBeInTheDocument()
     expect(api.callsTo('PUT /api/v1/settings/limits')).toHaveLength(0)
   })
 
@@ -88,6 +101,8 @@ describe('SettingsPage', () => {
 
     expect(await screen.findByText('1 000 per run')).toBeInTheDocument()
     expect(screen.getByText('30 min per run')).toBeInTheDocument()
+    expect(screen.getByText('1 CPU per worker')).toBeInTheDocument()
+    expect(screen.getByText('512 MB per worker')).toBeInTheDocument()
     expect(screen.getByText('These are the defaults; no administrator has changed them yet.')).toBeInTheDocument()
     expect(screen.getByText('Only an administrator can change the limits.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save limits' })).not.toBeInTheDocument()

@@ -13,6 +13,8 @@ export const RUN: RunSummary = {
   durationSec: 120,
   workers: 2,
   rpsLimit: 1000,
+  k6Cpus: 1,
+  k6MemoryMb: 512,
   status: 'RUNNING',
   failureReason: null,
   startedBy: 'dana',
@@ -60,6 +62,8 @@ export const RUN_DETAILS: RunDetails = {
 export const LIMITS: RunLimits = {
   maxRps: 1000,
   maxDurationSec: 1800,
+  k6Cpus: 1,
+  k6MemoryMb: 512,
   updatedAt: '2026-11-29T09:15:00Z',
   updatedBy: 'admin',
 }

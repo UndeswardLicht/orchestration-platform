@@ -171,7 +171,7 @@ class WorkerAgentTest {
                         {"commands": [
                           {"type": "ASSIGN", "runId": 41, "segmentId": 8, "attempt": 1, "scriptRef": "31",
                            "segment": "0:1", "sequence": "0,1", "k6Args": [], "env": {"BASE_URL": "http://demo-target:8090"},
-                           "entryScript": "// entry", "stopAfterSec": 180},
+                           "entryScript": "// entry", "stopAfterSec": 180, "k6Cpus": 0.5, "k6MemoryMb": 256},
                           {"type": "CANCEL", "segmentId": 7}]}""", MediaType.APPLICATION_JSON));
 
         agent.step();
@@ -179,7 +179,7 @@ class WorkerAgentTest {
 
         assertThat(work.handled).singleElement().satisfies(commands -> assertThat(commands).containsExactly(
                 new WorkerProtocol.Assign(41, 8, 1, "31", "0:1", "0,1", List.of(),
-                        java.util.Map.of("BASE_URL", "http://demo-target:8090"), "// entry", 180),
+                        java.util.Map.of("BASE_URL", "http://demo-target:8090"), "// entry", 180, 0.5, 256),
                 new WorkerProtocol.Cancel(7)));
         control.verify();
     }

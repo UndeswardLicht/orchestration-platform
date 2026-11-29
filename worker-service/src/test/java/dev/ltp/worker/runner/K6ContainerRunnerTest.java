@@ -3,17 +3,25 @@ package dev.ltp.worker.runner;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withNoContent;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.api.command.InspectContainerResponse;
 import com.github.dockerjava.api.exception.NotFoundException;
 import com.github.dockerjava.api.model.Capability;
+import com.github.dockerjava.api.model.Container;
 import com.github.dockerjava.api.model.HostConfig;
 import com.tdunning.math.stats.TDigest;
 import dev.ltp.common.digest.DigestCodec;
 import dev.ltp.common.protocol.WorkerProtocol.Assign;
 import dev.ltp.common.protocol.WorkerProtocol.SecondMetrics;
 import dev.ltp.worker.config.DockerConfig;
+import dev.ltp.worker.heartbeat.SegmentWork;
+import dev.ltp.worker.registration.ControlClient;
+import dev.ltp.worker.registration.Registration;
 import dev.ltp.worker.tailer.K6JsonTailer;
 import dev.ltp.worker.tailer.K6Sample;
 import dev.ltp.worker.tailer.SecondAggregator;
@@ -34,10 +42,14 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
 
 /**
  * SPIKE-1 / US-08: k6 v2 in a limited container on segment {@code 0:1/2}, JSON output on the shared
- * mount, per-second t-digests built while k6 runs. Needs Docker (ADR-0004).
+ * mount, per-second t-digests built while k6 runs; the limits of the assignment, removal after the run,
+ * and the sweeps of leftover containers. Needs Docker (ADR-0004).
  */
 class K6ContainerRunnerTest {
 
@@ -98,7 +110,7 @@ class K6ContainerRunnerTest {
                 new Assign(
                         1, 1, 1, "v1", "0:1/2", "0,1/2,1", // 400 RPS: a realistic per-worker rate (NFR-06 allows 1 000 for the whole cluster)
                         List.of("--vus", "4", "--duration", "6s", "--rps", "400"),
-                        Map.of("BASE_URL", "http://" + targetName + ":8080"), null, 0);
+                        Map.of("BASE_URL", "http://" + targetName + ":8080"), null, 0, 0, 0);
 
         Instant runStart = Instant.now();
         K6Segment segment = runner.start(assign, script);
@@ -156,6 +168,7 @@ class K6ContainerRunnerTest {
         assertThatThrownBy(() -> docker.inspectContainerCmd(segment.containerId()).exec())
                 .isInstanceOf(NotFoundException.class);
         assertThat(segment.dir()).doesNotExist();
+        assertThat(segment.dir().getParent()).as("the run directory, once empty").doesNotExist();
     }
 
     @Test
@@ -169,7 +182,7 @@ class K6ContainerRunnerTest {
         Assign assign =
                 new Assign(
                         2, 5, 1, "v1", "0:1", "0,1", List.of("--vus", "1", "--duration", "5m"),
-                        Map.of("BASE_URL", "http://" + targetName + ":8080"), null, 0);
+                        Map.of("BASE_URL", "http://" + targetName + ":8080"), null, 0, 0, 0);
         K6Segment segment = runner.start(assign, script);
         try {
             await().atMost(Duration.ofSeconds(30)).until(() -> Files.exists(segment.outputFile()) && Files.size(segment.outputFile()) > 0);
@@ -187,21 +200,131 @@ class K6ContainerRunnerTest {
         }
     }
 
+    /**
+     * US-08 AC: given a segment is assigned to a worker, when the worker starts k6, then the container has
+     * the configured CPU/RAM limits and is removed after the run. The limits come with the assignment
+     * (the administrator's setting), not from the worker's own defaults (1 CPU, 512 MB).
+     */
     @Test
-    void removesLeftoverContainers() {
-        K6ContainerRunner runner = runner();
-        Assign assign = new Assign(3, 9, 1, "v1", "0:1", "0,1", List.of("--vus", "1", "--duration", "5m"), Map.of("BASE_URL", "http://" + targetName + ":8080"), null, 0);
-        K6Segment segment = runner.start(assign, "export default function () {}");
+    void anAssignedSegmentRunsWithTheLimitsOfTheAssignmentAndItsContainerIsRemovedAfterTheRun() throws Exception {
+        RestClient.Builder builder = RestClient.builder().baseUrl("http://control:8080");
+        MockRestServiceServer control = MockRestServiceServer.bindTo(builder).build();
+        control.expect(requestTo("http://control:8080/internal/v1/scenario-versions/31/script"))
+                .andRespond(withSuccess(SLEEPY_SCRIPT, MediaType.TEXT_PLAIN));
+        control.expect(requestTo("http://control:8080/internal/v1/segments/7/finish"))
+                .andExpect(content().json("{\"attempt\": 1, \"exitCode\": 0, \"error\": null}"))
+                .andRespond(withNoContent());
+        K6ContainerRunner runner = runner("worker-ac");
+        SegmentExecutor executor = new SegmentExecutor(new ControlClient(builder.build()), runner);
+        Assign assign = new Assign(
+                41, 7, 1, "31", "0:1", "0,1", List.of("--vus", "1", "--duration", "3s"),
+                Map.of("BASE_URL", "http://" + targetName + ":8080"), null, 60, 0.5, 256);
 
-        assertThat(runner.removeLeftovers()).isGreaterThanOrEqualTo(1);
-        assertThatThrownBy(() -> docker.inspectContainerCmd(segment.containerId()).exec())
-                .isInstanceOf(NotFoundException.class);
-        runner.remove(segment);
+        long before = Instant.now().getEpochSecond();
+        executor.handle(List.of(assign), new Registration(3, "secret-3"));
+        Container running = await().atMost(Duration.ofSeconds(30)).until(() -> containerOf(41, 7), java.util.Optional::isPresent).orElseThrow();
+
+        InspectContainerResponse inspected = docker.inspectContainerCmd(running.getId()).exec();
+        HostConfig host = inspected.getHostConfig();
+        assertThat(host.getNanoCPUs()).isEqualTo(500_000_000L);
+        assertThat(host.getMemory()).isEqualTo(256L * 1024 * 1024);
+        assertThat(host.getMemorySwap()).as("no swap on top of the memory").isEqualTo(256L * 1024 * 1024);
+        assertThat(host.getPrivileged()).isFalse();
+        assertThat(host.getReadonlyRootfs()).isTrue();
+        assertThat(host.getNetworkMode()).isEqualTo(network);
+        assertThat(inspected.getConfig().getLabels())
+                .containsEntry(K6ContainerRunner.LABEL_WORKER, "worker-ac")
+                .containsKey(K6ContainerRunner.LABEL_DEADLINE);
+        long deadline = Long.parseLong(inspected.getConfig().getLabels().get(K6ContainerRunner.LABEL_DEADLINE));
+        assertThat(deadline).as("start + stopAfterSec").isBetween(before + 60, Instant.now().getEpochSecond() + 60);
+
+        // After the run: finish reported, container and its files gone
+        await().atMost(Duration.ofSeconds(60)).until(() -> executor.state().equals(SegmentWork.State.IDLE));
+        control.verify();
+        assertThat(containerOf(41, 7)).isEmpty();
+        assertThat(io.resolve("run-41")).as("files of the segment and the empty run directory").doesNotExist();
+    }
+
+    /**
+     * Several workers may share one Docker host (the Compose demo). At start a worker removes only its own
+     * leftovers; the regular sweep removes only containers that are clearly abandoned, of any worker.
+     */
+    @Test
+    void sweepsRemoveOwnLeftoversAndAbandonedContainersButNothingElse() throws Exception {
+        K6ContainerRunner mine = runner("worker-a");
+        K6ContainerRunner other = runner("worker-b");
+        String foreign = docker.createContainerCmd(K6_IMAGE).withCmd("version").exec().getId();
+        K6Segment myLeftover = mine.start(longRunning(61, 600), SLEEPY_SCRIPT);
+        K6Segment othersRunning = other.start(longRunning(62, 600), SLEEPY_SCRIPT);
+        K6Segment othersOverdue = other.start(longRunning(63, 1), SLEEPY_SCRIPT);
+        K6Segment othersEnded = other.start(new Assign(
+                9, 64, 1, "v1", "0:1", "0,1", List.of("--vus", "1", "--duration", "1s"),
+                Map.of("BASE_URL", "http://" + targetName + ":8080"), null, 600, 0, 0), SLEEPY_SCRIPT);
+        try {
+            assertThat(other.awaitExit(othersEnded, Duration.ofSeconds(60))).isPresent();
+
+            // At start of worker-a: only its own container goes, running or not
+            assertThat(mine.removeOwnLeftovers()).isEqualTo(1);
+            assertGone(myLeftover);
+            assertThat(myLeftover.dir()).doesNotExist();
+            assertExists(othersRunning.containerId(), othersOverdue.containerId(), othersEnded.containerId(), foreign);
+
+            // An ended container is left to its worker until it has been ended for endedFor
+            assertThat(mine.removeStale(Instant.now(), Duration.ofHours(1), Duration.ofHours(1))).isEmpty();
+            assertThat(mine.removeStale(Instant.now().plusSeconds(1), Duration.ZERO, Duration.ofHours(1)))
+                    .containsExactly(othersEnded.containerId());
+            assertThat(othersEnded.dir()).doesNotExist();
+            assertThat(othersEnded.dir().getParent()).as("other segments of run 9 are still there").exists();
+
+            // A running container goes only once it is overdue: past its deadline plus overdueBy
+            assertThat(mine.removeStale(Instant.now().plusSeconds(5), Duration.ofHours(1), Duration.ZERO))
+                    .containsExactly(othersOverdue.containerId());
+            assertThat(othersOverdue.dir()).doesNotExist();
+
+            assertExists(othersRunning.containerId(), foreign);
+        } finally {
+            for (K6Segment segment : List.of(myLeftover, othersRunning, othersOverdue, othersEnded)) {
+                other.remove(segment);
+            }
+            docker.removeContainerCmd(foreign).withForce(true).exec();
+        }
+    }
+
+    static final String SLEEPY_SCRIPT = """
+            import http from 'k6/http';
+            import { sleep } from 'k6';
+            export default function () { http.get(`${__ENV.BASE_URL}/`); sleep(0.5); }
+            """;
+
+    private Assign longRunning(long segmentId, int stopAfterSec) {
+        return new Assign(9, segmentId, 1, "v1", "0:1", "0,1", List.of("--vus", "1", "--duration", "5m"),
+                Map.of("BASE_URL", "http://" + targetName + ":8080"), null, stopAfterSec, 0, 0);
+    }
+
+    private static java.util.Optional<Container> containerOf(long runId, long segmentId) {
+        return docker.listContainersCmd().withShowAll(true)
+                .withLabelFilter(Map.of(K6ContainerRunner.LABEL_RUN_ID, Long.toString(runId),
+                        K6ContainerRunner.LABEL_SEGMENT_ID, Long.toString(segmentId)))
+                .exec().stream().findFirst();
+    }
+
+    private static void assertGone(K6Segment segment) {
+        assertThatThrownBy(() -> docker.inspectContainerCmd(segment.containerId()).exec()).isInstanceOf(NotFoundException.class);
+    }
+
+    private static void assertExists(String... containerIds) {
+        for (String id : containerIds) {
+            assertThat(docker.inspectContainerCmd(id).exec().getId()).isEqualTo(id);
+        }
     }
 
     private K6ContainerRunner runner() {
+        return runner("test-worker");
+    }
+
+    private K6ContainerRunner runner(String workerName) {
         // Bind mount of a temp dir stands in for the named volume used in Compose
-        return new K6ContainerRunner(docker, K6_IMAGE, io.toAbsolutePath().toString(), io, network, 1.0, 512);
+        return new K6ContainerRunner(docker, workerName, K6_IMAGE, io.toAbsolutePath().toString(), io, network, 1.0, 512);
     }
 
     private static void assertIsolated(InspectContainerResponse container, K6Segment segment) {

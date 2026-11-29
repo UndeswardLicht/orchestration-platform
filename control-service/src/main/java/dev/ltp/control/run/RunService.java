@@ -12,6 +12,7 @@ import dev.ltp.control.scenario.ScenarioRepository;
 import dev.ltp.control.scenario.ScenarioVersion;
 import dev.ltp.control.scenario.ScenarioVersionRepository;
 import dev.ltp.control.worker.Worker;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -99,17 +100,14 @@ public class RunService {
         RunLimits limit = limits.current();
         checkLimits(request, limit, user);
 
-        List<Worker> workers = freeWorkers.lock(request.workers());
+        List<Worker> workers = freeWorkers.lock(request.workers(), limit.k6Cpus(), limit.k6MemoryMb());
         if (workers.size() < request.workers()) {
-            long free = freeWorkers.count();
-            throw ApiException.conflict(request.workers() + (request.workers() == 1 ? " worker was" : " workers were")
-                    + " requested, but only " + free + (free == 1 ? " is" : " are")
-                    + " free (ONLINE and not running another test). Start more workers or ask for fewer.");
+            throw ApiException.conflict(tooFewWorkers(request.workers(), limit));
         }
 
         Instant now = now();
         Run run = new Run(
-                version, target, request.profile(), request.durationSec(), request.workers(), limit.maxRps(), user, source, now);
+                version, target, request.profile(), request.durationSec(), request.workers(), limit, user, source, now);
         try {
             runs.save(run);
             String sequence = SegmentMath.sequence(workers.size());
@@ -141,6 +139,8 @@ public class RunService {
         details.put("durationSec", request.durationSec());
         details.put("workers", request.workers());
         details.put("rpsLimit", limit.maxRps());
+        details.put("k6Cpus", limit.k6Cpus().toPlainString());
+        details.put("k6MemoryMb", limit.k6MemoryMb());
         details.put("source", source);
         audit.record("run.started", user.getLogin(), details);
         return new RunStarted(run.getId(), run.getStatus());
@@ -238,6 +238,25 @@ public class RunService {
                     limit.maxRps(),
                     request.workers());
         }
+    }
+
+    /** Why the run cannot have its workers: too few free, or free ones too small for k6 (US-08). */
+    private String tooFewWorkers(int requested, RunLimits limit) {
+        String asked = requested + (requested == 1 ? " worker was" : " workers were") + " requested, but only ";
+        long free = freeWorkers.count();
+        long bigEnough = freeWorkers.countBigEnough(limit.k6Cpus(), limit.k6MemoryMb());
+        if (bigEnough < free && free >= requested) {
+            return asked + bigEnough + " of the " + free + " free workers "
+                    + (bigEnough == 1 ? "has" : "have") + " the " + cpus(limit.k6Cpus()) + " and "
+                    + limit.k6MemoryMb() + " MB that k6 gets on each worker (set by an administrator). "
+                    + "Start larger workers, ask for fewer, or ask an administrator to lower the k6 resources.";
+        }
+        return asked + free + (free == 1 ? " is" : " are")
+                + " free (ONLINE and not running another test). Start more workers or ask for fewer.";
+    }
+
+    static String cpus(BigDecimal cpus) {
+        return cpus.toPlainString() + (cpus.compareTo(BigDecimal.ONE) == 0 ? " CPU" : " CPUs");
     }
 
     private void refused(User user, String reason, Map<String, ?> facts) {

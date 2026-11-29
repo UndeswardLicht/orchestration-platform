@@ -246,6 +246,60 @@ class RunApiTests {
         assertThat(segments.valueStream().map(s -> s.path("load").path("maxVus").asInt())).containsExactly(3, 3, 2, 2);
     }
 
+    // --- US-08: k6 container resources ---------------------------------------------------------------
+
+    /**
+     * US-08 AC, the Control Service's part: the k6 container of an assigned segment gets the CPU and memory
+     * the administrator set, and the run keeps them (KPI-5). That the worker applies them and removes the
+     * container is tested against Docker in the worker (K6ContainerRunnerTest).
+     */
+    @Test
+    void eachWorkerGetsTheAdministratorsK6ResourcesAndTheRunKeepsThem(CapturedOutput output) throws Exception {
+        setLimits(1000, 1800, "0.5", 256);
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        FakeWorker two = worker();
+        long runId = idOf(start(developer, body(scenarioId, 2)).andExpect(status().isAccepted()));
+
+        for (FakeWorker worker : List.of(one, two)) {
+            JsonNode assign = worker.takeAssignment();
+            assertThat(assign.path("k6Cpus").asDouble()).isEqualTo(0.5);
+            assertThat(assign.path("k6MemoryMb").asInt()).isEqualTo(256);
+        }
+        JsonNode run = details(runId).path("run");
+        assertThat(run.path("k6Cpus").asDouble()).isEqualTo(0.5);
+        assertThat(run.path("k6MemoryMb").asInt()).isEqualTo(256);
+        assertThat(output.getOut()).containsPattern("action=run\\.started user=\\S+ run=" + runId + " .* k6Cpus=0\\.5 k6MemoryMb=256 ");
+
+        // A later change applies to later runs only; the repeated ASSIGN still carries the run's own values
+        setLimits(1000, 1800, "2", 1024);
+        assertThat(one.takeAssignment().path("k6MemoryMb").asInt()).isEqualTo(256);
+        assertThat(details(runId).path("run").path("k6MemoryMb").asInt()).isEqualTo(256);
+        FakeWorker three = worker();
+        long later = idOf(start(developer, body(scenarioId, 1)).andExpect(status().isAccepted()));
+        assertThat(three.takeAssignment().path("k6Cpus").asDouble()).isEqualTo(2.0);
+        assertThat(details(later).path("run").path("k6MemoryMb").asInt()).isEqualTo(1024);
+    }
+
+    @Test
+    void aWorkerTooSmallForTheK6ResourcesIsNotFreeForTheRunAndTheAnswerSaysWhy() throws Exception {
+        setLimits(1000, 1800, "4", 8192);
+        long scenarioId = scenario();
+        long runsBefore = runs.count();
+        worker(2, 4096);
+        FakeWorker big = worker(8, 16384);
+
+        start(developer, body(scenarioId, 2))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("2 workers were requested, but only 1 of the 2 free workers has"
+                        + " the 4 CPUs and 8192 MB that k6 gets on each worker (set by an administrator). Start larger"
+                        + " workers, ask for fewer, or ask an administrator to lower the k6 resources."));
+        assertThat(runs.count()).as("nothing was saved").isEqualTo(runsBefore);
+
+        long runId = idOf(start(developer, body(scenarioId, 1)).andExpect(status().isAccepted()));
+        assertThat(big.takeAssignment().path("runId").asLong()).as("the big worker got it").isEqualTo(runId);
+    }
+
     // --- What a run stores and sends to the workers ---------------------------------------------------
 
     @Test
@@ -725,7 +779,7 @@ class RunApiTests {
         assertThat(details(runId).path("run").path("rpsLimit").asInt()).isEqualTo(1000);
         assertThat(output.getOut()).containsPattern("action=run\\.started user=\\S+ run=" + runId
                 + " scenario=" + scenarioId + " version=1 host=demo-target profile=constant-arrival-rate rate=1000"
-                + " durationSec=1800 workers=1 rpsLimit=1000 source=UI");
+                + " durationSec=1800 workers=1 rpsLimit=1000 k6Cpus=1 k6MemoryMb=512 source=UI");
     }
 
     @Test
@@ -856,13 +910,19 @@ class RunApiTests {
     // --- Helpers -------------------------------------------------------------------------------------
 
     /** The administrator sets the limits (rolled back with the test). */
+    /** The run limits with the default k6 resources (1 CPU, 512 MB). */
     void setLimits(int maxRps, int maxDurationSec) throws Exception {
+        setLimits(maxRps, maxDurationSec, "1", 512);
+    }
+
+    void setLimits(int maxRps, int maxDurationSec, String k6Cpus, int k6MemoryMb) throws Exception {
         MockHttpSession admin = login(mvc, IntegrationTest.ADMIN_LOGIN, IntegrationTest.ADMIN_PASSWORD);
         mvc.perform(put("/api/v1/settings/limits")
                         .session(admin)
                         .with(browserCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"maxRps\": " + maxRps + ", \"maxDurationSec\": " + maxDurationSec + "}"))
+                        .content("{\"maxRps\": " + maxRps + ", \"maxDurationSec\": " + maxDurationSec
+                                + ", \"k6Cpus\": " + k6Cpus + ", \"k6MemoryMb\": " + k6MemoryMb + "}"))
                 .andExpect(status().isOk());
     }
 
@@ -880,6 +940,11 @@ class RunApiTests {
 
     FakeWorker worker() throws Exception {
         return FakeWorker.register(mvc, json, workerProperties.registrationToken(), "it-run-worker-" + System.nanoTime());
+    }
+
+    FakeWorker worker(int cpus, int memMb) throws Exception {
+        return FakeWorker.register(
+                mvc, json, workerProperties.registrationToken(), "it-run-worker-" + System.nanoTime(), cpus, memMb);
     }
 
     /** The worker takes its ASSIGN and reports that k6 started; returns the segment id. */
