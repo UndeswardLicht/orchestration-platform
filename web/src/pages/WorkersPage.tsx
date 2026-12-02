@@ -14,11 +14,15 @@ export const START_WORKERS_COMMAND = 'docker compose -f deploy/docker-compose.ym
 
 const STATUS_ORDER: WorkerStatus[] = ['ONLINE', 'BUSY', 'LOST', 'OFFLINE']
 
-/** Dark text on a light badge: every status keeps at least 4.5:1 contrast (NFR-08). */
+/**
+ * A pale background in the status color with dark text: every status keeps at least 4.5:1 contrast
+ * (NFR-08). The text color is set on its own: in Mantine 9 a light badge with a shaded color (such as
+ * green.9) gets that color as background and text alike, which hid the label.
+ */
 const STATUS_COLOR: Record<WorkerStatus, string> = {
-  ONLINE: 'green.9',
-  BUSY: 'blue.9',
-  LOST: 'red.9',
+  ONLINE: 'green',
+  BUSY: 'blue',
+  LOST: 'red',
   OFFLINE: 'gray',
 }
 
@@ -89,7 +93,7 @@ function Capacity({ workers }: { workers: WorkerSummary[] }) {
 
 function StatusBadge({ status }: { status: WorkerStatus }) {
   return (
-    <Badge variant="light" color={STATUS_COLOR[status]} title={STATUS_HINT[status]}>
+    <Badge variant="light" color={STATUS_COLOR[status]} c="dark.7" title={STATUS_HINT[status]}>
       {status}
     </Badge>
   )

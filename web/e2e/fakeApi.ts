@@ -193,6 +193,24 @@ export async function fakeApi(
         }
       : { type: 'constant-vus', vus: share(profile.vus, index, workers) }
   const segmentStatus = { QUEUED: 'ASSIGNED', RUNNING: 'RUNNING', COMPLETED: 'FINISHED', FAILED: 'FAILED' } as const
+  /** ISO of the whole second {@code offset} seconds after the run's start. */
+  const atSecond = (run: FakeRun, offset: number) =>
+    new Date(Math.floor(new Date(run.startedAt ?? CREATED_AT).getTime() / 1000) * 1000 + offset * 1000)
+      .toISOString()
+      .replace('.000Z', 'Z')
+  // Sprint item 7: 70 cluster seconds from just before the start, with a slower warm-up
+  const clusterSeconds = (run: FakeRun) =>
+    Array.from({ length: 70 }, (_, i) => ({
+      second: atSecond(run, i - 1),
+      workers: run.workers,
+      requests: 400 + (i % 5),
+      failed: i === 30 ? 2 : 0,
+      vus: 'vus' in run.profile ? run.profile.vus : run.profile.preAllocatedVus,
+      p50: i < 10 ? 60 : 38,
+      p95: i < 10 ? 140 : 77 + (i % 3),
+      p99: i < 10 ? 420 : 300 + (i % 7),
+      mean: i < 10 ? 70 : 47,
+    }))
   // US-10: a run that has started shows results of its first seconds
   const runResults = (run: FakeRun) =>
     run.status === 'QUEUED'
@@ -208,8 +226,8 @@ export async function fakeApi(
           requests: 4800,
           failed: 10,
           seconds: 12,
-          from: CREATED_AT,
-          to: CREATED_AT,
+          from: atSecond(run, 11),
+          to: atSecond(run, 59),
           warmupSec: 10,
           warmupLeftOut: true,
           partial: run.status === 'FAILED',
@@ -284,6 +302,13 @@ export async function fakeApi(
         scenario.versions.push(next)
         return route.fulfill({ status: 201, json: { created: true, version: version(scenario, next) } })
       }
+    }
+
+    const secondsMatch = /^GET \/api\/v1\/runs\/(\d+)\/metrics$/.exec(key)
+    if (secondsMatch) {
+      const run = storedRuns.find((candidate) => candidate.id === Number(secondsMatch[1]))
+      if (!run) return route.fulfill(problem(404, `No run with id ${secondsMatch[1]}`))
+      return route.fulfill({ json: run.status === 'QUEUED' ? [] : clusterSeconds(run) })
     }
 
     const runMatch = /^GET \/api\/v1\/runs\/(\d+)$/.exec(key)

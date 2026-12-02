@@ -46,6 +46,19 @@ export function describeReported(metrics: ReportedMetrics): { main: string; coun
   }
 }
 
+/** Seconds per page of the per-second table (sprint item 7). */
+export const SECONDS_PER_PAGE = 60
+
+/** "0:07", "1:05", "1:00:00": time since every worker had started (sprint item 7). */
+export function formatOffset(seconds: number): string {
+  const sign = seconds < 0 ? '−' : ''
+  const abs = Math.abs(seconds)
+  const h = Math.floor(abs / 3600)
+  const m = Math.floor((abs % 3600) / 60)
+  const s = String(abs % 60).padStart(2, '0')
+  return h > 0 ? `${sign}${h}:${String(m).padStart(2, '0')}:${s}` : `${sign}${m}:${s}`
+}
+
 /** A response time: "4.27 ms", "77.4 ms", "302 ms", "1 210 ms"; "–" if there is none. */
 export function formatMs(ms: number | null | undefined): string {
   if (ms == null) return '–'

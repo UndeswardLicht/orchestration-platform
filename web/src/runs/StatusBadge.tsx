@@ -2,19 +2,23 @@ import { Badge } from '@mantine/core'
 import type { RunStatus, SegmentStatus } from './api.ts'
 import { RUN_STATUS_HINT, SEGMENT_STATUS_HINT } from './describe.ts'
 
-/** Dark text on a light badge, as on the workers page: every status keeps 4.5:1 contrast (NFR-08). */
+/**
+ * A pale background in the status color with dark text, as on the workers page: every status keeps
+ * 4.5:1 contrast (NFR-08). The text color is set on its own: in Mantine 9 a light badge with a shaded
+ * color (such as green.9) gets that color as background and text alike, which hid the label.
+ */
 const COLOR: Record<RunStatus | SegmentStatus, string> = {
   QUEUED: 'gray',
   ASSIGNED: 'gray',
-  RUNNING: 'blue.9',
-  COMPLETED: 'green.9',
-  FINISHED: 'green.9',
-  FAILED: 'red.9',
+  RUNNING: 'blue',
+  COMPLETED: 'green',
+  FINISHED: 'green',
+  FAILED: 'red',
 }
 
 export function RunStatusBadge({ status }: { status: RunStatus }) {
   return (
-    <Badge variant="light" color={COLOR[status]} title={RUN_STATUS_HINT[status]}>
+    <Badge variant="light" color={COLOR[status]} c="dark.7" title={RUN_STATUS_HINT[status]}>
       {status}
     </Badge>
   )
@@ -22,7 +26,7 @@ export function RunStatusBadge({ status }: { status: RunStatus }) {
 
 export function SegmentStatusBadge({ status }: { status: SegmentStatus }) {
   return (
-    <Badge variant="light" color={COLOR[status]} title={SEGMENT_STATUS_HINT[status]}>
+    <Badge variant="light" color={COLOR[status]} c="dark.7" title={SEGMENT_STATUS_HINT[status]}>
       {status}
     </Badge>
   )

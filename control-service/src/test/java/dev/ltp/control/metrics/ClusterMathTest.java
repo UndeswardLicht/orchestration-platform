@@ -122,6 +122,24 @@ class ClusterMathTest {
         assertThat(exact).isEqualTo(new Window(T0, T0 + 29));
     }
 
+    /**
+     * Found in the Sprint 2 exit demo: workers started 4 s apart, each k6 ran its 60 s from its own start,
+     * so the first workers stopped 4 s before "all started + 60 s". The window ends before the first
+     * worker's end.
+     */
+    @Test
+    void theWindowEndsBeforeTheFirstWorkerStops() {
+        Instant first = Instant.parse("2026-12-02T19:46:56.237Z");
+        Instant all = Instant.parse("2026-12-02T19:47:00.324Z");
+
+        Window window = ClusterMath.steadyWindow(all, first, 10, 60);
+
+        assertThat(window.from()).as("19:47:10.324 -> the next whole second")
+                .isEqualTo(Instant.parse("2026-12-02T19:47:11Z").getEpochSecond());
+        assertThat(window.to()).as("19:47:56.237 -> the second before")
+                .isEqualTo(Instant.parse("2026-12-02T19:47:55Z").getEpochSecond());
+    }
+
     @Test
     void theSummaryCoversTheWindowWithRpsAndErrorRate() {
         List<ClusterSecond> seconds = new ArrayList<>();

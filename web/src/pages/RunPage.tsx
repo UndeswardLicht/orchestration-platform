@@ -4,9 +4,10 @@ import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/problem.ts'
 import { formatDateTime, formatNumber } from '../format.ts'
-import { isActive, useRun, type RunSegment, type RunSummary } from '../runs/api.ts'
+import { isActive, useRun, useRunSeconds, type RunSegment, type RunSummary } from '../runs/api.ts'
 import { describeK6Resources } from '../settings/api.ts'
 import { describeProfile, describeReported, describeSegmentLoad, formatDuration, ratePerWorker, sharePerWorker } from '../runs/describe.ts'
+import { PerSecond } from '../runs/PerSecond.tsx'
 import { Results } from '../runs/Results.tsx'
 import { RunStatusBadge, SegmentStatusBadge } from '../runs/StatusBadge.tsx'
 
@@ -14,7 +15,8 @@ import { RunStatusBadge, SegmentStatusBadge } from '../runs/StatusBadge.tsx'
 const WIDE = '(min-width: 62em)'
 
 /**
- * One run (US-03): status, what it measured (US-10), every parameter, and which worker runs which segment
+ * One run (US-03): status, what it measured (US-10) with a chart and table of every second (sprint item 7),
+ * every parameter, and which worker runs which segment
  * with its share of the load (US-05). Refreshes every 2 s while the run is active. Live metrics by SSE
  * (US-09) and the verdict (US-13) arrive in later sprints.
  */
@@ -43,6 +45,7 @@ function BackLink() {
 
 function RunView({ id }: { id: number }) {
   const query = useRun(id)
+  const seconds = useRunSeconds(id, query.data)
   const wide = useMediaQuery(WIDE, false, { getInitialValueInEffect: false })
 
   if (query.isPending) {
@@ -83,6 +86,12 @@ function RunView({ id }: { id: number }) {
       )}
 
       <Results run={run} summary={summary} />
+      {seconds.data && seconds.data.length > 0 && <PerSecond run={run} seconds={seconds.data} summary={summary} />}
+      {seconds.error && (
+        <Alert color="yellow" title="Could not load the seconds">
+          {seconds.error.message}
+        </Alert>
+      )}
 
       <Parameters run={run} />
 

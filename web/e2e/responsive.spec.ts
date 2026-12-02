@@ -155,6 +155,20 @@ const PAGES: PageCase[] = [
     ready: (page) => page.getByText('Segment', { exact: false }).first(),
   },
   {
+    // Sprint item 7: the charts drawn and every second listed (table from 768 px, cards below)
+    title: '/runs/100 (every second)',
+    path: '/runs/100',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    ready: (page) => page.getByRole('button', { name: /^Show every second/ }),
+    prepare: async (page) => {
+      await expect(page.locator('.recharts-line').first()).toBeVisible()
+      await page.getByRole('button', { name: /^Show every second/ }).click()
+      await expect(page.getByLabel('Every second')).toBeVisible()
+    },
+  },
+  {
     title: '/runs/101 (failed)',
     path: '/runs/101',
     signedIn: true,
@@ -204,6 +218,17 @@ for (const pageCase of PAGES) {
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       )
       expect(overflow).toBeLessThanOrEqual(0)
+    })
+
+    // axe reports text in exactly its background's color as "cannot tell", not as a violation
+    test('shows the text of every badge', async ({ page, baseURL }) => {
+      await open(page, baseURL, pageCase)
+      const hidden = await page.locator('.mantine-Badge-root').evaluateAll((badges) =>
+        badges
+          .filter((badge) => getComputedStyle(badge).color === getComputedStyle(badge).backgroundColor)
+          .map((badge) => badge.textContent),
+      )
+      expect(hidden).toEqual([])
     })
 
     test('has no WCAG 2 AA violations', async ({ page, baseURL }) => {

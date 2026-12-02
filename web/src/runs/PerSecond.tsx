@@ -1,27 +1,14 @@
 import { LineChart } from '@mantine/charts'
-import { Alert, Button, Collapse, Group, Pagination, Paper, Stack, Table, Text, Title } from '@mantine/core'
+import { Button, Collapse, Group, Pagination, Paper, Stack, Table, Text, Title } from '@mantine/core'
 import { useDisclosure, useMediaQuery } from '@mantine/hooks'
 import { useState } from 'react'
 import { ReferenceArea } from 'recharts'
 import { formatNumber, formatTime } from '../format.ts'
 import type { ClusterSecond, MetricsSummary, RunSummary } from './api.ts'
-import { formatMs } from './describe.ts'
-
-/** Seconds per page of the table. */
-export const SECONDS_PER_PAGE = 60
+import { formatMs, formatOffset, SECONDS_PER_PAGE } from './describe.ts'
 
 /** From Mantine's `sm` breakpoint on, the table; cards below (US-25). */
 const WIDE = '(min-width: 48em)'
-
-/** "0:07", "1:05", "1:00:00": time since every worker had started. */
-export function formatOffset(seconds: number): string {
-  const sign = seconds < 0 ? '−' : ''
-  const abs = Math.abs(seconds)
-  const h = Math.floor(abs / 3600)
-  const m = Math.floor((abs % 3600) / 60)
-  const s = String(abs % 60).padStart(2, '0')
-  return h > 0 ? `${sign}${h}:${String(m).padStart(2, '0')}:${s}` : `${sign}${m}:${s}`
-}
 
 /** Seconds since the run's origin: when every worker had started, or its first second before that. */
 function origin(run: RunSummary, seconds: ClusterSecond[]): number {
@@ -145,6 +132,9 @@ export function PerSecond({
 
 type Point = { t: number }
 
+/** Names for Pagination's arrow buttons, which have no text (axe: button-name). */
+const CONTROL_LABELS = { first: 'First page', previous: 'Previous page', next: 'Next page', last: 'Last page' } as const
+
 function EverySecond({ data, seconds }: { data: Point[]; seconds: ClusterSecond[] }) {
   const [opened, { toggle }] = useDisclosure(false)
   const [page, setPage] = useState(1)
@@ -157,19 +147,27 @@ function EverySecond({ data, seconds }: { data: Point[]; seconds: ClusterSecond[
   return (
     <Stack gap="xs">
       <Group>
-        <Button variant="subtle" size="compact-sm" onClick={toggle} aria-expanded={opened} aria-controls="every-second">
+        {/* default variant: the subtle one's hover background is below 4.5:1 (WCAG 2 AA) */}
+        <Button variant="default" size="compact-sm" onClick={toggle} aria-expanded={opened} aria-controls="every-second">
           {opened ? 'Hide every second' : `Show every second (${formatNumber(seconds.length)})`}
         </Button>
       </Group>
-      <Collapse in={opened}>
+      <Collapse expanded={opened}>
         <Stack gap="xs" id="every-second">
           {wide ? <SecondsTable rows={rows} /> : <SecondsCards rows={rows} />}
           {pages > 1 && (
             <Group justify="center">
-              <Pagination total={pages} value={current} onChange={setPage} size="sm" aria-label="Pages of seconds" />
+              <Pagination
+                total={pages}
+                value={current}
+                onChange={setPage}
+                size="sm"
+                aria-label="Pages of seconds"
+                getControlProps={(control) => ({ 'aria-label': CONTROL_LABELS[control] })}
+                getItemProps={(page) => ({ 'aria-label': `Page ${page}` })}
+              />
             </Group>
           )}
-          {seconds.some((second) => second.workers === 0) && <Alert color="yellow">Some seconds have no worker.</Alert>}
         </Stack>
       </Collapse>
     </Stack>

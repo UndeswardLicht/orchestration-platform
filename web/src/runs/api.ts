@@ -12,6 +12,7 @@ export type SegmentStatus = RunSegment['status']
 export type SegmentLoad = RunSegment['load']
 export type ReportedMetrics = RunSegment['metrics']
 export type MetricsSummary = NonNullable<RunDetails['summary']>
+export type ClusterSecond = components['schemas']['ClusterSecond']
 export type LoadProfile = components['schemas']['LoadProfile']
 export type StartRunRequest = components['schemas']['StartRunRequest']
 export type RunStarted = components['schemas']['RunStarted']
@@ -57,7 +58,18 @@ export function useRuns(status: RunStatus | undefined, page: number) {
   })
 }
 
-/** One run with its segments; refreshes while it is active. */
+/**
+ * Whether a run's page should keep asking: while the run is active, and after its end until its summary
+ * is final. The summary and the last seconds are stored about a second after the run ends (US-10), so the
+ * answer that shows the end does not have them yet. A run that ended without any second has no summary
+ * and is not asked for again.
+ */
+export function stillChanging(details: Pick<RunDetails, 'run' | 'summary'> | undefined): boolean {
+  if (!details) return false
+  return isActive(details.run.status) || (details.summary != null && !details.summary.done)
+}
+
+/** One run with its segments; refreshes while it is active, and until its summary is final. */
 export function useRun(id: number) {
   return useQuery({
     queryKey: [...RUNS_KEY, id],
@@ -66,7 +78,26 @@ export function useRun(id: number) {
       if (!data) fail(response, error, `Could not load the run (HTTP ${response.status}).`)
       return data
     },
-    refetchInterval: (query) => (query.state.data && isActive(query.state.data.run.status) ? RUNS_REFRESH_MS : false),
+    refetchInterval: (query) => (stillChanging(query.state.data) ? RUNS_REFRESH_MS : false),
+    retry: retryOnce,
+  })
+}
+
+/**
+ * The run's cluster seconds (US-10), oldest first; refreshes along with the run ({@link stillChanging}).
+ * Not asked for while the run is QUEUED: it has no seconds yet.
+ */
+export function useRunSeconds(id: number, details: Pick<RunDetails, 'run' | 'summary'> | undefined) {
+  const status = details?.run.status
+  return useQuery({
+    queryKey: [...RUNS_KEY, id, 'seconds'],
+    queryFn: async () => {
+      const { data, error, response } = await api.GET('/api/v1/runs/{id}/metrics', { params: { path: { id } } })
+      if (!data) fail(response, error, `Could not load the run's seconds (HTTP ${response.status}).`)
+      return data
+    },
+    enabled: status !== undefined && status !== 'QUEUED',
+    refetchInterval: stillChanging(details) ? RUNS_REFRESH_MS : false,
     retry: retryOnce,
   })
 }

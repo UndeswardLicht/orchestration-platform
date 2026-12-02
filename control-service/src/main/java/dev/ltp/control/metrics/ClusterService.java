@@ -45,8 +45,18 @@ public class ClusterService {
 
     private static final Logger log = LoggerFactory.getLogger(ClusterService.class);
 
-    /** Facts of a run the aggregation needs. */
-    public record RunFacts(long id, String status, Instant startedAt, Instant finishedAt, int durationSec, Integer warmupSec) {
+    /**
+     * Facts of a run the aggregation needs; {@code firstSegmentStart} is when the first of its workers
+     * started k6 ({@code startedAt}: the last).
+     */
+    public record RunFacts(
+            long id,
+            String status,
+            Instant startedAt,
+            Instant firstSegmentStart,
+            Instant finishedAt,
+            int durationSec,
+            Integer warmupSec) {
 
         boolean active() {
             return status.equals("QUEUED") || status.equals("RUNNING");
@@ -54,7 +64,11 @@ public class ClusterService {
 
         /** The steady seconds; null if the run never had every worker started. */
         Window window() {
-            return startedAt == null ? null : ClusterMath.steadyWindow(startedAt, warmupSec == null ? 0 : warmupSec, durationSec);
+            if (startedAt == null) {
+                return null;
+            }
+            Instant first = firstSegmentStart == null ? startedAt : firstSegmentStart;
+            return ClusterMath.steadyWindow(startedAt, first, warmupSec == null ? 0 : warmupSec, durationSec);
         }
     }
 
@@ -142,11 +156,15 @@ public class ClusterService {
     // --- Internals ------------------------------------------------------------------------------------
 
     private Optional<RunFacts> facts(long runId) {
-        return jdbc.query("select id, status, started_at, finished_at, duration_sec, warmup_sec from runs where id = ?",
+        return jdbc.query("""
+                        select r.id, r.status, r.started_at, r.finished_at, r.duration_sec, r.warmup_sec,
+                               (select min(s.started_at) from run_segments s where s.run_id = r.id) as first_segment_start
+                        from runs r where r.id = ?""",
                 (rs, n) -> new RunFacts(
                         rs.getLong("id"),
                         rs.getString("status"),
                         instant(rs, "started_at"),
+                        instant(rs, "first_segment_start"),
                         instant(rs, "finished_at"),
                         rs.getInt("duration_sec"),
                         (Integer) rs.getObject("warmup_sec")),
