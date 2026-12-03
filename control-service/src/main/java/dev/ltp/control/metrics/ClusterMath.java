@@ -70,17 +70,29 @@ public final class ClusterMath {
         return new ClusterSecond(epochSecond, DigestCodec.merge(digests), reqs, failed, vus, workers.size());
     }
 
-    /**
-     * The steady seconds of a run: from {@code startedAt + warmup} (the first whole second after it) to
-     * the last whole second before {@code startedAt + duration}. {@code startedAt} is when every worker
-     * had started k6 (the run became RUNNING), so every second of the window has all workers loading,
-     * and the tail in which k6 lets iterations finish after the duration is left out. Empty if the
-     * duration is not longer than the warm-up.
-     */
+    /** {@link #steadyWindow(Instant, Instant, int, int)} for workers that all started at {@code startedAt}. */
     public static Window steadyWindow(Instant startedAt, int warmupSec, int durationSec) {
-        Instant start = startedAt.plusSeconds(warmupSec);
+        return steadyWindow(startedAt, startedAt, warmupSec, durationSec);
+    }
+
+    /**
+     * The steady seconds of a run, in which every worker loads the target: from {@code allStarted +
+     * warmup} (the first whole second after it) to the last whole second before {@code firstStarted +
+     * duration}.
+     *
+     * <ul>
+     *   <li>{@code allStarted}: when the last worker had started k6 (the run became RUNNING);
+     *   <li>{@code firstStarted}: when the first worker started k6. Each k6 runs {@code duration} from its
+     *       own start, so this worker stops first; after that the cluster winds down (Sprint 2 exit demo:
+     *       workers started 4 s apart, and the last 3 s of the old window had half the load).
+     * </ul>
+     *
+     * Empty if the duration is not longer than the warm-up plus the spread of the starts.
+     */
+    public static Window steadyWindow(Instant allStarted, Instant firstStarted, int warmupSec, int durationSec) {
+        Instant start = allStarted.plusSeconds(warmupSec);
         long from = start.getEpochSecond() + (start.getNano() > 0 ? 1 : 0);
-        long to = startedAt.plusSeconds(durationSec).getEpochSecond() - 1;
+        long to = firstStarted.plusSeconds(durationSec).getEpochSecond() - 1;
         return new Window(from, to);
     }
 

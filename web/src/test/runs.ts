@@ -1,4 +1,4 @@
-import type { RunDetails, RunSummary } from '../runs/api.ts'
+import type { ClusterSecond, RunDetails, RunSummary } from '../runs/api.ts'
 import type { RunLimits } from '../settings/api.ts'
 import type { WorkerSummary } from '../workers/api.ts'
 
@@ -102,3 +102,19 @@ export function onlineWorker(id: number, status: WorkerSummary['status'] = 'ONLI
     registeredAt: '2026-11-27T08:00:00Z',
   }
 }
+
+/**
+ * 70 cluster seconds of RUN, from one second before its start (10:00:03): a slower warm-up, then steady.
+ * Sprint item 7.
+ */
+export const SECONDS: ClusterSecond[] = Array.from({ length: 70 }, (_, i) => ({
+  second: new Date(Date.parse('2026-11-30T10:00:02Z') + i * 1000).toISOString().replace('.000Z', 'Z'),
+  workers: 2,
+  requests: 400 + (i % 5),
+  failed: i === 30 ? 2 : 0,
+  vus: 200,
+  p50: i < 10 ? 60 : 38,
+  p95: i < 10 ? 140 : 77,
+  p99: i < 10 ? 420 : 300,
+  mean: i < 10 ? 70 : 47,
+}))

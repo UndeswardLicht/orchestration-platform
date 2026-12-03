@@ -97,6 +97,8 @@ class ClusterApiTests {
         long segmentTwo = RunApiTests.startK6(two);
         Instant startedAt = startedAt(runId);
         long first = startedAt.getEpochSecond();
+        // The window ends before the first worker's k6 does: its start + 10 s
+        long last = firstSegmentStart(runId).plusSeconds(10).getEpochSecond() - 1;
 
         // Seconds from just before the start to after the duration: warm-up and tail must be left out
         List<Double> steady = new ArrayList<>();
@@ -106,7 +108,7 @@ class ClusterApiTests {
             double[] slow = latencies(300, 1.6);
             one.metrics(segmentOne, 1, List.of(second(s, fast, 1, 100))).andExpect(status().isNoContent());
             two.metrics(segmentTwo, 1, List.of(second(s, slow, 0, 50))).andExpect(status().isNoContent());
-            if (s >= first + 3 && s <= first + 9) {
+            if (s >= first + 3 && s <= last) {
                 Arrays.stream(fast).forEach(steady::add);
                 Arrays.stream(slow).forEach(steady::add);
                 steadyRequests += fast.length + slow.length;
@@ -138,11 +140,11 @@ class ClusterApiTests {
         assertThat(summary.path("warmupLeftOut").asBoolean()).isTrue();
         // startedAt + 2 s warm-up → the next whole second; startedAt + 10 s duration → the second before
         assertThat(Instant.parse(summary.path("from").asString())).isEqualTo(Instant.ofEpochSecond(first + 3));
-        assertThat(Instant.parse(summary.path("to").asString())).isEqualTo(Instant.ofEpochSecond(first + 9));
-        assertThat(summary.path("seconds").asInt()).isEqualTo(7);
+        assertThat(Instant.parse(summary.path("to").asString())).isEqualTo(Instant.ofEpochSecond(last));
+        assertThat(summary.path("seconds").asInt()).isEqualTo((int) (last - first - 2));
         assertThat(summary.path("requests").asLong()).isEqualTo(steadyRequests);
         assertThat(summary.path("rps").asDouble()).isEqualTo(900.0);
-        assertThat(summary.path("errorRate").asDouble()).isCloseTo(7.0 / steadyRequests, withPercentage(0.001));
+        assertThat(summary.path("errorRate").asDouble()).isCloseTo((double) (last - first - 2) / steadyRequests, withPercentage(0.001));
         double[] reference = steady.stream().mapToDouble(Double::doubleValue).toArray();
         assertThat(summary.path("p95").asDouble()).isCloseTo(exactQuantile(reference, 0.95), withPercentage(5));
         assertThat(summary.path("p99").asDouble()).isCloseTo(exactQuantile(reference, 0.99), withPercentage(5));
@@ -305,6 +307,14 @@ class ClusterApiTests {
     }
 
     /** When every worker had started k6; read through the API, which sees what JPA has not flushed yet. */
+    /** When the first worker started k6: the earliest segment start. */
+    Instant firstSegmentStart(long runId) throws Exception {
+        return details(runId).path("segments").valueStream()
+                .map(segment -> Instant.parse(segment.path("startedAt").asString()))
+                .min(Instant::compareTo)
+                .orElseThrow();
+    }
+
     Instant startedAt(long runId) throws Exception {
         return Instant.parse(details(runId).path("run").path("startedAt").asString());
     }

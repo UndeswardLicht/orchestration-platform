@@ -5,6 +5,7 @@ import {
   describeSegmentLoad,
   formatDuration,
   formatMs,
+  formatOffset,
   formatPercent,
   formatRate,
   ratePerWorker,
@@ -55,6 +56,17 @@ describe('ratePerWorker', () => {
     expect(ratePerWorker(4000, 1)).toBe('4 000')
     expect(ratePerWorker(10, 0)).toBe('–')
     expect(formatRate(2 / 3)).toBe('0.67')
+  })
+})
+
+describe('formatOffset', () => {
+  // Sprint item 7: time since every worker had started
+  it('reads like a stopwatch', () => {
+    expect(formatOffset(0)).toBe('0:00')
+    expect(formatOffset(7)).toBe('0:07')
+    expect(formatOffset(65)).toBe('1:05')
+    expect(formatOffset(3600)).toBe('1:00:00')
+    expect(formatOffset(-1)).toBe('−0:01')
   })
 })
 

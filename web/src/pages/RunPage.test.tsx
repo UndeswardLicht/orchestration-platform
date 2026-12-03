@@ -1,9 +1,10 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { RunDetails } from '../runs/api.ts'
 import { DEVELOPER, json, problem, signedInAs } from '../test/fakeApi.ts'
 import { renderRoute } from '../test/render.tsx'
-import { RUN, RUN_DETAILS } from '../test/runs.ts'
+import { RUN, RUN_DETAILS, SECONDS } from '../test/runs.ts'
 
 describe('RunPage', () => {
   it('shows every parameter of the run and which worker runs which segment', async () => {
@@ -100,6 +101,23 @@ describe('RunPage', () => {
     expect(within(results).getByText(/The run ended before its warm-up was over, so all its seconds are counted\./)).toBeInTheDocument()
   })
 
+  // Found in the Sprint 2 exit demo: the final summary is stored just after the run ends
+  it('keeps asking after the end until the results are final', async () => {
+    let calls = 0
+    const ended = { ...RUN, status: 'COMPLETED' as const, finishedAt: '2026-11-30T10:02:04Z' }
+    const notYet: RunDetails = { ...RUN_DETAILS, run: ended }
+    const final: RunDetails = { ...RUN_DETAILS, run: ended, summary: { ...RUN_DETAILS.summary!, done: true } }
+    signedInAs(DEVELOPER, {
+      'GET /api/v1/runs/481': () => json(200, calls++ === 0 ? notYet : final),
+      'GET /api/v1/runs/481/metrics': () => json(200, SECONDS),
+    })
+    renderRoute('/runs/481')
+
+    const results = await screen.findByRole('region', { name: 'Results' })
+    expect(within(results).getByText('So far')).toBeInTheDocument()
+    await waitFor(() => expect(within(results).queryByText('So far')).not.toBeInTheDocument(), { timeout: 5000 })
+  })
+
   it('says why a queued run has no results yet', async () => {
     signedInAs(DEVELOPER, {
       'GET /api/v1/runs/482': () => json(200, { ...RUN_DETAILS, run: { ...RUN, id: 482, status: 'QUEUED', startedAt: null }, summary: null }),
@@ -108,6 +126,61 @@ describe('RunPage', () => {
 
     const results = await screen.findByRole('region', { name: 'Results' })
     expect(within(results).getByText(/^Results appear once every worker has started k6/)).toBeInTheDocument()
+  })
+
+  // Sprint item 7: latency and throughput charts, and every second as a table (their text alternative)
+  it('shows the run second by second, with every second in a paged list', async () => {
+    signedInAs(DEVELOPER, {
+      'GET /api/v1/runs/481': () => json(200, RUN_DETAILS),
+      'GET /api/v1/runs/481/metrics': () => json(200, SECONDS),
+    })
+    renderRoute('/runs/481')
+    const user = userEvent.setup()
+
+    const section = await screen.findByRole('region', { name: 'Second by second' })
+    expect(within(section).getByRole('img', { name: /^Response times per second: p50, p95 and p99 in ms over 70 seconds; highest p95 140 ms/ })).toBeInTheDocument()
+    expect(within(section).getByRole('img', { name: /^Requests and failed requests per second over 70 seconds; at most 404 requests/ })).toBeInTheDocument()
+    expect(within(section).getByText(/Shaded: the warm-up and the seconds after the planned duration/)).toBeInTheDocument()
+
+    const toggle = within(section).getByRole('button', { name: 'Show every second (70)' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await user.click(toggle)
+    expect(within(section).getByRole('button', { name: 'Hide every second' })).toHaveAttribute('aria-expanded', 'true')
+
+    // Phone layout in jsdom: one card per second, 60 a page; time since every worker had started
+    const list = within(section).getByRole('list', { name: 'Every second' })
+    const items = within(list).getAllByRole('listitem')
+    expect(items).toHaveLength(60)
+    expect(items[0]).toHaveTextContent('−0:01: p95 140 ms, p99 420 ms')
+    expect(items[0]).toHaveTextContent('400 requests, 0 failed, 200 VUs, 2 workers')
+    expect(items[31]).toHaveTextContent('0:30: p95 77 ms, p99 300 ms')
+    expect(items[30]).toHaveTextContent('0:29:')
+    expect(items[30]).toHaveTextContent('2 failed')
+
+    await user.click(within(section).getByRole('button', { name: 'Page 2' }))
+    const second = within(within(section).getByRole('list', { name: 'Every second' })).getAllByRole('listitem')
+    expect(second).toHaveLength(10)
+    expect(second[9]).toHaveTextContent('1:08:')
+  })
+
+  it('shows no chart while no second is written', async () => {
+    signedInAs(DEVELOPER, {
+      'GET /api/v1/runs/481': () => json(200, RUN_DETAILS),
+      'GET /api/v1/runs/481/metrics': () => json(200, []),
+    })
+    renderRoute('/runs/481')
+    expect(await screen.findByRole('heading', { name: 'Run #481' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Second by second' })).not.toBeInTheDocument()
+  })
+
+  it('says when the seconds cannot be loaded', async () => {
+    signedInAs(DEVELOPER, {
+      'GET /api/v1/runs/481': () => json(200, RUN_DETAILS),
+      'GET /api/v1/runs/481/metrics': () => json(500, { status: 500, detail: 'Database down' }),
+    })
+    renderRoute('/runs/481')
+
+    expect(await screen.findByText('Could not load the seconds', {}, { timeout: 8000 })).toBeInTheDocument()
   })
 
   // US-03 acceptance criterion as the user sees it: QUEUED changes to RUNNING without reloading
