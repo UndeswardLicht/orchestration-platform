@@ -25,6 +25,7 @@ public interface RunRepository extends JpaRepository<Run, Long> {
             value = """
                     select r from Run r
                     join fetch r.scenarioVersion v join fetch v.scenario join fetch r.startedBy
+                    left join fetch r.cancelledBy
                     where :status is null or r.status = :status
                     order by r.createdAt desc, r.id desc""",
             countQuery = "select count(r) from Run r where :status is null or r.status = :status")
@@ -33,11 +34,16 @@ public interface RunRepository extends JpaRepository<Run, Long> {
     @Query("""
             select r from Run r
             join fetch r.scenarioVersion v join fetch v.scenario join fetch r.startedBy
+            left join fetch r.cancelledBy
             where r.id = :id""")
     Optional<Run> findDetailsById(long id);
 
     @Query("select r.id from Run r where r.status = dev.ltp.control.run.RunStatus.QUEUED and r.createdAt < :cutoff")
     List<Long> findQueuedCreatedBefore(Instant cutoff);
+
+    /** CANCELLING runs whose Cancel is older than {@code cutoff} (US-04). */
+    @Query("select r.id from Run r where r.status = dev.ltp.control.run.RunStatus.CANCELLING and r.cancelRequestedAt < :cutoff")
+    List<Long> findCancellingRequestedBefore(Instant cutoff);
 
     @Query("select r from Run r where r.status = dev.ltp.control.run.RunStatus.RUNNING")
     List<Run> findRunning();

@@ -36,7 +36,10 @@ const WORKERS: FakeWorker[] = [
   fakeWorker(4, 'worker-4', 'OFFLINE', 3 * 3600),
 ]
 
-/** A running and a failed run with long texts (target, failure reason), on the scenarios above. */
+/**
+ * A running, a failed and a cancelled run with long texts (target, failure reason, the workers that did
+ * not confirm the stop), on the scenarios above.
+ */
 const RUNS: FakeRunInput[] = [
   {
     scenarioId: 1,
@@ -54,6 +57,16 @@ const RUNS: FakeRunInput[] = [
     durationSec: 90,
     failureReason:
       "k6 on worker '3f9c2a7b1e4d-a-rather-long-worker-name-from-a-container-host-name' (segment 2 of 2) ended with exit code 107: the script threw an error",
+  },
+  {
+    scenarioId: 1,
+    status: 'CANCELLED',
+    profile: { type: 'constant-vus', vus: 40 },
+    workers: 2,
+    durationSec: 120,
+    cancelledBy: 'someone-typing-a-very-long-login-name-without-any-spaces-at-all',
+    failureReason:
+      "Not confirmed within 10 s that k6 stopped on worker '3f9c2a7b1e4d-a-rather-long-worker-name-from-a-container-host-name' (lost). A worker that comes back is told to stop it; k6 also stops at the run's time limit.",
   },
 ]
 
@@ -223,6 +236,27 @@ const PAGES: PageCase[] = [
     withScenarios: true,
     withRuns: true,
     ready: (page) => page.getByText('The run failed'),
+  },
+  {
+    // US-04: the confirmation, with its red buttons
+    title: '/runs/100 (cancel dialog)',
+    path: '/runs/100',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    ready: (page) => page.getByRole('button', { name: 'Cancel run' }),
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'Cancel run' }).click()
+      await expect(page.getByRole('dialog', { name: 'Cancel run #100?' })).toBeVisible()
+    },
+  },
+  {
+    title: '/runs/102 (cancelled)',
+    path: '/runs/102',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    ready: (page) => page.getByText('Not every worker confirmed that k6 stopped'),
   },
   {
     title: '/settings',

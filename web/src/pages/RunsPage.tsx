@@ -15,7 +15,7 @@ const ALL = 'ALL'
 
 /**
  * The run list (US-03): every run, newest first, with its status. Refreshes every 2 s while a listed run
- * is QUEUED or RUNNING, so a started run visibly turns RUNNING. Filter by status; 20 runs per page.
+ * is QUEUED, RUNNING or CANCELLING, so a started run visibly turns RUNNING. Filter by status; 20 runs per page.
  */
 export function RunsPage() {
   const { data: user } = useCurrentUser()

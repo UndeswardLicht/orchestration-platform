@@ -33,6 +33,7 @@ export function Results({ run, summary }: { run: RunSummary; summary: MetricsSum
 function waiting(run: RunSummary) {
   if (run.status === 'QUEUED') return 'Results appear once every worker has started k6 and reported its first seconds.'
   if (run.status === 'RUNNING') return 'Waiting for the first seconds from the workers.'
+  if (run.status === 'CANCELLING') return 'Cancelled; waiting for the last seconds from the workers.'
   return 'No worker reported any seconds, so there are no results.'
 }
 

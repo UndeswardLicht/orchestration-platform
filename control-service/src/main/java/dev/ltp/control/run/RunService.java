@@ -155,6 +155,35 @@ public class RunService {
         return new RunStarted(run.getId(), run.getStatus());
     }
 
+    /**
+     * Cancels a QUEUED or RUNNING run (US-04): it is CANCELLING, and {@link RunCoordinator} tells its
+     * workers to stop k6 with their next heartbeat. A run that is already CANCELLING is returned as it is;
+     * an ended run is a 409. Any DEVELOPER or ADMIN may cancel any run (decision D5 of the Sprint 3 plan);
+     * the audit log says who.
+     */
+    @Transactional
+    public RunSummary cancel(long id, long userId) {
+        User user = users.findById(userId)
+                .orElseThrow(() -> ApiException.unauthorized("Your account no longer exists. Sign in again."));
+        Run run = runs.lockById(id).orElseThrow(() -> ApiException.notFound("No run with id " + id));
+        if (run.getStatus() == RunStatus.CANCELLING) {
+            return RunSummary.of(run);
+        }
+        if (!run.getStatus().isActive()) {
+            throw ApiException.conflict("Run " + id + " has already ended (" + run.getStatus()
+                    + "); only a QUEUED or RUNNING run can be cancelled.");
+        }
+        RunStatus previous = run.getStatus();
+        run.requestCancel(user, now());
+        log.info("Run {} CANCELLING: cancelled by '{}' while {}", id, user.getLogin(), previous);
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("run", id);
+        details.put("status", previous);
+        details.put("host", run.getTargetHost());
+        audit.record("run.cancelled", user.getLogin(), details);
+        return RunSummary.of(run);
+    }
+
     @Transactional(readOnly = true)
     public RunPage list(RunStatus status, int page, int size) {
         if (page < 0) {

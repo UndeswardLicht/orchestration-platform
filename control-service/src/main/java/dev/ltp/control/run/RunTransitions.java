@@ -10,12 +10,16 @@ import java.util.Set;
  * #check}; any other change is a bug and throws.
  *
  * <pre>
- * Run:     QUEUED  -> RUNNING | FAILED          Segment: ASSIGNED -> RUNNING | FINISHED | FAILED
- *          RUNNING -> COMPLETED | FAILED                 RUNNING  -> FINISHED | FAILED
+ * Run:     QUEUED     -> RUNNING | FAILED | CANCELLING
+ *          RUNNING    -> COMPLETED | FAILED | CANCELLING
+ *          CANCELLING -> CANCELLED
+ * Segment: ASSIGNED   -> RUNNING | FINISHED | FAILED | CANCELLED
+ *          RUNNING    -> FINISHED | FAILED | CANCELLED
  * </pre>
  *
  * A segment may go from ASSIGNED straight to FINISHED: a very short k6 run can end before the worker's
- * next heartbeat reports that it started.
+ * next heartbeat reports that it started. A CANCELLING run always ends CANCELLED (US-04), whatever its
+ * workers report meanwhile.
  */
 public final class RunTransitions {
 
@@ -23,15 +27,19 @@ public final class RunTransitions {
     private static final Map<SegmentStatus, Set<SegmentStatus>> SEGMENT = new EnumMap<>(SegmentStatus.class);
 
     static {
-        RUN.put(RunStatus.QUEUED, EnumSet.of(RunStatus.RUNNING, RunStatus.FAILED));
-        RUN.put(RunStatus.RUNNING, EnumSet.of(RunStatus.COMPLETED, RunStatus.FAILED));
+        RUN.put(RunStatus.QUEUED, EnumSet.of(RunStatus.RUNNING, RunStatus.FAILED, RunStatus.CANCELLING));
+        RUN.put(RunStatus.RUNNING, EnumSet.of(RunStatus.COMPLETED, RunStatus.FAILED, RunStatus.CANCELLING));
+        RUN.put(RunStatus.CANCELLING, EnumSet.of(RunStatus.CANCELLED));
         RUN.put(RunStatus.COMPLETED, EnumSet.noneOf(RunStatus.class));
         RUN.put(RunStatus.FAILED, EnumSet.noneOf(RunStatus.class));
+        RUN.put(RunStatus.CANCELLED, EnumSet.noneOf(RunStatus.class));
 
-        SEGMENT.put(SegmentStatus.ASSIGNED, EnumSet.of(SegmentStatus.RUNNING, SegmentStatus.FINISHED, SegmentStatus.FAILED));
-        SEGMENT.put(SegmentStatus.RUNNING, EnumSet.of(SegmentStatus.FINISHED, SegmentStatus.FAILED));
+        SEGMENT.put(SegmentStatus.ASSIGNED, EnumSet.of(
+                SegmentStatus.RUNNING, SegmentStatus.FINISHED, SegmentStatus.FAILED, SegmentStatus.CANCELLED));
+        SEGMENT.put(SegmentStatus.RUNNING, EnumSet.of(SegmentStatus.FINISHED, SegmentStatus.FAILED, SegmentStatus.CANCELLED));
         SEGMENT.put(SegmentStatus.FINISHED, EnumSet.noneOf(SegmentStatus.class));
         SEGMENT.put(SegmentStatus.FAILED, EnumSet.noneOf(SegmentStatus.class));
+        SEGMENT.put(SegmentStatus.CANCELLED, EnumSet.noneOf(SegmentStatus.class));
     }
 
     private RunTransitions() {}

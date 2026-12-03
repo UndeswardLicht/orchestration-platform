@@ -14,6 +14,8 @@ const COLOR: Record<RunStatus | SegmentStatus, string> = {
   COMPLETED: 'green',
   FINISHED: 'green',
   FAILED: 'red',
+  CANCELLING: 'yellow',
+  CANCELLED: 'orange',
 }
 
 export function RunStatusBadge({ status }: { status: RunStatus }) {

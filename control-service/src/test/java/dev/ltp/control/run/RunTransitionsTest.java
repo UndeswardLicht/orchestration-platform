@@ -7,24 +7,29 @@ import java.util.EnumSet;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/** US-03: the explicit transition tables of runs and segments, checked cell by cell. */
+/** US-03, US-04: the explicit transition tables of runs and segments, checked cell by cell. */
 class RunTransitionsTest {
 
     @Test
     void runTransitions() {
-        assertAllowedExactly(RunStatus.QUEUED, EnumSet.of(RunStatus.RUNNING, RunStatus.FAILED));
-        assertAllowedExactly(RunStatus.RUNNING, EnumSet.of(RunStatus.COMPLETED, RunStatus.FAILED));
+        assertAllowedExactly(RunStatus.QUEUED, EnumSet.of(RunStatus.RUNNING, RunStatus.FAILED, RunStatus.CANCELLING));
+        assertAllowedExactly(RunStatus.RUNNING, EnumSet.of(RunStatus.COMPLETED, RunStatus.FAILED, RunStatus.CANCELLING));
+        // A cancelled run always ends CANCELLED, whatever its workers report meanwhile
+        assertAllowedExactly(RunStatus.CANCELLING, EnumSet.of(RunStatus.CANCELLED));
         assertAllowedExactly(RunStatus.COMPLETED, EnumSet.noneOf(RunStatus.class));
         assertAllowedExactly(RunStatus.FAILED, EnumSet.noneOf(RunStatus.class));
+        assertAllowedExactly(RunStatus.CANCELLED, EnumSet.noneOf(RunStatus.class));
     }
 
     @Test
     void segmentTransitions() {
+        assertSegmentAllowedExactly(SegmentStatus.ASSIGNED, EnumSet.of(
+                SegmentStatus.RUNNING, SegmentStatus.FINISHED, SegmentStatus.FAILED, SegmentStatus.CANCELLED));
         assertSegmentAllowedExactly(
-                SegmentStatus.ASSIGNED, EnumSet.of(SegmentStatus.RUNNING, SegmentStatus.FINISHED, SegmentStatus.FAILED));
-        assertSegmentAllowedExactly(SegmentStatus.RUNNING, EnumSet.of(SegmentStatus.FINISHED, SegmentStatus.FAILED));
+                SegmentStatus.RUNNING, EnumSet.of(SegmentStatus.FINISHED, SegmentStatus.FAILED, SegmentStatus.CANCELLED));
         assertSegmentAllowedExactly(SegmentStatus.FINISHED, EnumSet.noneOf(SegmentStatus.class));
         assertSegmentAllowedExactly(SegmentStatus.FAILED, EnumSet.noneOf(SegmentStatus.class));
+        assertSegmentAllowedExactly(SegmentStatus.CANCELLED, EnumSet.noneOf(SegmentStatus.class));
     }
 
     @Test
@@ -39,7 +44,8 @@ class RunTransitionsTest {
     @Test
     void activeStatusesHoldTheirWorkers() {
         assertThat(EnumSet.allOf(RunStatus.class).stream().filter(RunStatus::isActive))
-                .containsExactly(RunStatus.QUEUED, RunStatus.RUNNING);
+                .as("a CANCELLING run keeps its workers until they confirm the stop")
+                .containsExactly(RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.CANCELLING);
         assertThat(EnumSet.allOf(SegmentStatus.class).stream().filter(SegmentStatus::isActive))
                 .containsExactly(SegmentStatus.ASSIGNED, SegmentStatus.RUNNING);
     }

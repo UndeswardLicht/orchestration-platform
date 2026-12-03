@@ -19,6 +19,8 @@ import org.springframework.validation.annotation.Validated;
  * @param finishGrace a RUNNING run fails if its workers have not reported the end this long after
  *     {@code started + duration}; the Control Service's backstop behind {@code stopGrace}, so it must be
  *     longer
+ * @param cancelTimeout a CANCELLING run becomes CANCELLED this long after Cancel was pressed even if not
+ *     every worker confirmed that k6 stopped (US-04); the run then names those workers
  */
 @Validated
 @ConfigurationProperties("ltp.runs")
@@ -26,7 +28,8 @@ public record RunProperties(
         @NotNull List<String> allowedHosts,
         @NotNull Duration startTimeout,
         @NotNull Duration stopGrace,
-        @NotNull Duration finishGrace) {
+        @NotNull Duration finishGrace,
+        @NotNull Duration cancelTimeout) {
 
     public RunProperties {
         if (stopGrace != null && finishGrace != null && finishGrace.compareTo(stopGrace.plusSeconds(10)) < 0) {

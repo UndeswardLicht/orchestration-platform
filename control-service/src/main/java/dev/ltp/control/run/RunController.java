@@ -28,8 +28,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Configure and start runs, and read them (US-03). Every role may read; starting needs DEVELOPER or ADMIN
- * (US-23). A start is answered 202: the run is QUEUED, and becomes RUNNING once every worker has started
+ * Configure, start and cancel runs, and read them (US-03, US-04). Every role may read; starting and
+ * cancelling need DEVELOPER or ADMIN (US-23). A start is answered 202: the run is QUEUED, and becomes RUNNING once every worker has started
  * k6. The same endpoint serves CI pipelines with an API token (US-15).
  */
 @RestController
@@ -51,7 +51,16 @@ class RunController {
              "targetUrl": "http://demo-target:8090", "profile": {"type": "constant-vus", "vus": 200},
              "durationSec": 120, "workers": 4, "rpsLimit": 1000, "k6Cpus": 1.0, "k6MemoryMb": 512, "warmupSec": 10,
              "status": "RUNNING", "failureReason": null, "startedBy": "dana",
-             "source": "UI", "createdAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:03Z", "finishedAt": null}""";
+             "source": "UI", "createdAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:03Z", "finishedAt": null,
+             "cancelledBy": null, "cancelRequestedAt": null}""";
+
+    private static final String CANCELLING_EXAMPLE = """
+            {"id": 481, "scenarioId": 12, "scenarioName": "Checkout API", "scenarioVersion": 3, "scenarioVersionId": 31,
+             "targetUrl": "http://demo-target:8090", "profile": {"type": "constant-vus", "vus": 200},
+             "durationSec": 120, "workers": 4, "rpsLimit": 1000, "k6Cpus": 1.0, "k6MemoryMb": 512, "warmupSec": 10,
+             "status": "CANCELLING", "failureReason": null, "startedBy": "dana",
+             "source": "UI", "createdAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:03Z", "finishedAt": null,
+             "cancelledBy": "vera", "cancelRequestedAt": "2026-11-30T10:01:10Z"}""";
 
     private static final String DETAILS_EXAMPLE = "{\"run\": " + SUMMARY_EXAMPLE + """
             , "segments": [
@@ -209,6 +218,54 @@ class RunController {
         return ResponseEntity.accepted()
                 .location(URI.create("/api/v1/runs/" + started.runId()))
                 .body(started);
+    }
+
+    @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasRole('DEVELOPER')")
+    @Operation(
+            summary = "Cancel a run",
+            description = "Stops a QUEUED or RUNNING run (US-04). The run is CANCELLING at once; each of its workers "
+                    + "gets CANCEL with its next heartbeat (every 2 s), stops k6 (3 s to end, then killed), removes the "
+                    + "container and confirms. The run is CANCELLED when every worker has confirmed, or 10 s after the "
+                    + "cancel at the latest (ltp.runs.cancel-timeout), then naming the workers that did not confirm. "
+                    + "What was measured until then stays, and the summary is marked partial. Cancelling a CANCELLING "
+                    + "run again changes nothing. Any DEVELOPER or ADMIN may cancel any run; the audit log records who.")
+    @ApiResponse(
+            responseCode = "202",
+            description = "Accepted: the run is CANCELLING",
+            content = @Content(
+                    schema = @Schema(implementation = RunSummary.class),
+                    examples = @ExampleObject(value = CANCELLING_EXAMPLE)))
+    @ApiResponse(
+            responseCode = "403",
+            description = "Viewers cannot cancel runs; nothing changes",
+            content = @Content(
+                    mediaType = "application/problem+json",
+                    schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(value = """
+                            {"type": "about:blank", "title": "Forbidden", "status": 403,
+                             "detail": "Your role does not allow this action.", "instance": "/api/v1/runs/481/cancel"}""")))
+    @ApiResponse(
+            responseCode = "404",
+            description = "No such run",
+            content = @Content(
+                    mediaType = "application/problem+json",
+                    schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(value = RUN_NOT_FOUND_EXAMPLE)))
+    @ApiResponse(
+            responseCode = "409",
+            description = "The run has already ended",
+            content = @Content(
+                    mediaType = "application/problem+json",
+                    schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(value = """
+                            {"type": "about:blank", "title": "Conflict", "status": 409,
+                             "detail": "Run 481 has already ended (COMPLETED); only a QUEUED or RUNNING run can be cancelled.",
+                             "instance": "/api/v1/runs/481/cancel"}""")))
+    ResponseEntity<RunSummary> cancel(
+            @Parameter(description = "Run id", example = "481") @PathVariable long id,
+            @AuthenticationPrincipal AuthenticatedUser user) {
+        return ResponseEntity.accepted().body(runService.cancel(id, user.id()));
     }
 
     @GetMapping

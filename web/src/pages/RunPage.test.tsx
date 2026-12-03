@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { RunDetails } from '../runs/api.ts'
-import { DEVELOPER, json, problem, signedInAs } from '../test/fakeApi.ts'
+import { DEVELOPER, VIEWER, json, problem, signedInAs } from '../test/fakeApi.ts'
 import { renderRoute } from '../test/render.tsx'
 import { RUN, RUN_DETAILS, SECONDS } from '../test/runs.ts'
 
@@ -208,6 +208,98 @@ describe('RunPage', () => {
     const alert = await screen.findByRole('alert')
     expect(within(alert).getByText('The run failed')).toBeInTheDocument()
     expect(within(alert).getByText(reason)).toBeInTheDocument()
+  })
+
+  // US-04 acceptance criterion as the user sees it: Cancel, then CANCELLING, then CANCELLED without reloading
+  it('cancels a running run after asking, and follows it until every worker has stopped', async () => {
+    const cancelling = { ...RUN, status: 'CANCELLING' as const, cancelledBy: 'dana', cancelRequestedAt: '2026-11-30T10:01:10Z' }
+    const cancelled = { ...cancelling, status: 'CANCELLED' as const, finishedAt: '2026-11-30T10:01:15Z' }
+    let state: 'running' | 'cancelling' | 'cancelled' = 'running'
+    let reads = 0
+    const api = signedInAs(DEVELOPER, {
+      'GET /api/v1/runs/481': () => {
+        if (state === 'cancelling' && reads++ > 0) state = 'cancelled'
+        const run = state === 'running' ? RUN : state === 'cancelling' ? cancelling : cancelled
+        return json(200, { ...RUN_DETAILS, run })
+      },
+      'POST /api/v1/runs/481/cancel': () => {
+        state = 'cancelling'
+        return json(202, cancelling)
+      },
+    })
+    renderRoute('/runs/481')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel run' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Cancel run #481?' })
+    expect(within(dialog).getByText(/Every worker stops k6 within 10 s/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Keep running' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(api.callsTo('POST /api/v1/runs/481/cancel')).toHaveLength(0)
+
+    await user.click(screen.getByRole('button', { name: 'Cancel run' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel run' }))
+
+    expect(await screen.findByText(/^Cancelled by dana .*Waiting until every worker has stopped k6/)).toBeInTheDocument()
+    expect(screen.getAllByText('CANCELLING').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Cancel run' })).not.toBeInTheDocument()
+    expect(api.callsTo('POST /api/v1/runs/481/cancel')).toHaveLength(1)
+
+    expect(await screen.findByText(/^Cancelled by dana .*Stopped /, {}, { timeout: 4000 })).toBeInTheDocument()
+    expect(screen.getAllByText('CANCELLED').length).toBeGreaterThan(0)
+  })
+
+  it('says why a cancel was refused', async () => {
+    signedInAs(DEVELOPER, {
+      'GET /api/v1/runs/481': () => json(200, RUN_DETAILS),
+      'POST /api/v1/runs/481/cancel': () =>
+        problem(409, 'Run 481 has already ended (COMPLETED); only a QUEUED or RUNNING run can be cancelled.'),
+    })
+    renderRoute('/runs/481')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel run' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel run' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Run 481 has already ended (COMPLETED)')
+  })
+
+  it('offers Cancel only to developers and admins, and only while the run is queued or running', async () => {
+    signedInAs(VIEWER, { 'GET /api/v1/runs/481': () => json(200, RUN_DETAILS) })
+    const viewer = renderRoute('/runs/481')
+    expect(await screen.findByRole('heading', { name: 'Run #481' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancel run' })).not.toBeInTheDocument()
+    viewer.unmount()
+
+    const completed = { ...RUN, status: 'COMPLETED' as const, finishedAt: '2026-11-30T10:02:04Z' }
+    signedInAs(DEVELOPER, { 'GET /api/v1/runs/481': () => json(200, { ...RUN_DETAILS, run: completed }) })
+    renderRoute('/runs/481')
+    expect(await screen.findByText(/^Finished/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancel run' })).not.toBeInTheDocument()
+  })
+
+  it('names the workers that did not confirm the stop', async () => {
+    const note = "Not confirmed within 10 s that k6 stopped on worker 'worker-2' (lost)."
+    signedInAs(DEVELOPER, {
+      'GET /api/v1/runs/481': () =>
+        json(200, {
+          ...RUN_DETAILS,
+          run: {
+            ...RUN,
+            status: 'CANCELLED',
+            failureReason: note,
+            cancelledBy: 'vera',
+            cancelRequestedAt: '2026-11-30T10:01:10Z',
+            finishedAt: '2026-11-30T10:01:21Z',
+          },
+        }),
+    })
+    renderRoute('/runs/481')
+
+    expect(await screen.findByText('Not every worker confirmed that k6 stopped')).toBeInTheDocument()
+    expect(screen.getByText(note)).toBeInTheDocument()
+    expect(screen.getByText(/^Cancelled by vera/)).toBeInTheDocument()
   })
 
   it('says when there is no such run', async () => {

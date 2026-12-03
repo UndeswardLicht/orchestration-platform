@@ -101,6 +101,8 @@ export const RUN_STATUS_HINT: Record<RunStatus, string> = {
   RUNNING: 'Every worker is generating load',
   COMPLETED: 'Every worker finished normally',
   FAILED: 'Stopped early; the reason is shown on the run',
+  CANCELLING: 'Cancelled; the workers are stopping k6 (at most 10 s)',
+  CANCELLED: 'Cancelled by a user; every worker stopped k6',
 }
 
 export const SEGMENT_STATUS_HINT: Record<SegmentStatus, string> = {
@@ -108,4 +110,5 @@ export const SEGMENT_STATUS_HINT: Record<SegmentStatus, string> = {
   RUNNING: 'k6 runs on the worker',
   FINISHED: 'k6 ended normally',
   FAILED: 'k6 failed, did not start, or the run stopped',
+  CANCELLED: 'The run was cancelled and the worker stopped k6',
 }

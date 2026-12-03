@@ -39,7 +39,8 @@ import org.springframework.web.client.RestClient;
 
 /**
  * US-03 on the worker side: assigned segments run k6 one at a time, and their end is reported. US-22:
- * k6 that runs past the run's duration plus grace is stopped, and the run fails with the reason.
+ * k6 that runs past the run's duration plus grace is stopped, and the run fails with the reason. US-04:
+ * CANCEL stops k6, and the end is reported once the container is gone.
  */
 class SegmentExecutorTest {
 
@@ -243,20 +244,49 @@ class SegmentExecutorTest {
         await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
     }
 
+    // US-04: the report after CANCEL is the Control Service's confirmation that the container is gone
     @Test
-    void cancelStopsTheContainerAndReportsNothing() throws Exception {
+    void cancelStopsTheContainerRemovesItAndThenReportsTheEnd() throws Exception {
         expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
+        expectFinish("{\"attempt\": 1, \"exitCode\": 105, \"error\": null}")
+                .andExpect(request -> assertThat(runner.removed).as("removed before the report").hasSize(1))
+                .andRespond(withNoContent());
 
         executor.handle(List.of(ASSIGN), REGISTRATION);
         await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().activeSegment() != null);
         executor.handle(List.of(new Cancel(7)), REGISTRATION);
 
         await().atMost(Duration.ofSeconds(5)).until(() -> runner.stopped.size() == 1);
+        assertThat(runner.graces).containsExactly(Duration.ofSeconds(3));
+        // No longer names the segment, but stays busy until the container is gone
         assertThat(executor.state()).isEqualTo(new State(WorkerStatus.BUSY, null));
         runner.exit(105);
         await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
-        assertThat(runner.removed).hasSize(1);
-        // No finish call: MockRestServiceServer fails on unexpected requests
+        control.verify();
+    }
+
+    @Test
+    void cancelWhileTheScriptLoadsStartsNoK6AndReportsNotStarted() throws Exception {
+        CountDownLatch loading = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        expectScript().andRespond(request -> {
+            loading.countDown();
+            try {
+                release.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return withSuccess(SCRIPT, MediaType.TEXT_PLAIN).createResponse(request);
+        });
+        expectFinish("{\"attempt\": 1, \"exitCode\": -1, \"error\": null}").andRespond(withNoContent());
+
+        executor.handle(List.of(ASSIGN), REGISTRATION);
+        assertThat(loading.await(5, TimeUnit.SECONDS)).isTrue();
+        executor.handle(List.of(new Cancel(7)), REGISTRATION);
+        release.countDown();
+
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
+        assertThat(runner.started).isEmpty();
         control.verify();
     }
 
@@ -295,6 +325,7 @@ class SegmentExecutorTest {
 
         final List<Start> started = new CopyOnWriteArrayList<>();
         final List<K6Segment> stopped = new CopyOnWriteArrayList<>();
+        final List<Duration> graces = new CopyOnWriteArrayList<>();
         final List<K6Segment> removed = new CopyOnWriteArrayList<>();
         final List<Duration> waits = new CopyOnWriteArrayList<>();
         final CountDownLatch exited = new CountDownLatch(1);
@@ -340,6 +371,7 @@ class SegmentExecutorTest {
         @Override
         public void stop(K6Segment segment, Duration grace) {
             stopped.add(segment);
+            graces.add(grace);
             if (exitOnStop != null) {
                 exit(exitOnStop);
             }
