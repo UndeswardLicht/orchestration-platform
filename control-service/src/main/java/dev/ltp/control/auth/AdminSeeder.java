@@ -1,6 +1,9 @@
 package dev.ltp.control.auth;
 
+import dev.ltp.control.audit.Audit;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,11 +35,13 @@ public class AdminSeeder implements ApplicationRunner {
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final AdminProperties properties;
+    private final Audit audit;
 
-    public AdminSeeder(UserRepository users, PasswordEncoder passwordEncoder, AdminProperties properties) {
+    public AdminSeeder(UserRepository users, PasswordEncoder passwordEncoder, AdminProperties properties, Audit audit) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.properties = properties;
+        this.audit = audit;
     }
 
     @Override
@@ -67,8 +72,14 @@ public class AdminSeeder implements ApplicationRunner {
             log.warn("The admin password is a placeholder or shorter than {} characters."
                     + " Change it before exposing the platform.", RECOMMENDED_MIN_LENGTH);
         }
-        users.save(new User(login, null, passwordEncoder.encode(password), Role.ADMIN));
+        User admin = users.save(new User(login, null, passwordEncoder.encode(password), Role.ADMIN));
         log.info("Created the first admin account '{}'", login);
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("user", admin.getId());
+        details.put("login", login);
+        details.put("role", Role.ADMIN);
+        details.put("seeded", true);
+        audit.recordSystem("user.created", details);
         return true;
     }
 }

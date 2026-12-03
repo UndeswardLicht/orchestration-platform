@@ -444,6 +444,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List audit log entries
+         * @description Newest first, optionally filtered by action, login and time. Entries are kept for ltp.audit.retention (90 days by default). Admins only.
+         */
+        get: operations["listAuditEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/audit/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the actions in the audit log
+         * @description Every action that has at least one entry, alphabetically; for the action filter. Admins only.
+         */
+        get: operations["listAuditActions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1450,9 +1490,75 @@ export interface components {
             mean?: number | null;
         };
         CsrfToken: {
+            token?: string;
             parameterName?: string;
             headerName?: string;
-            token?: string;
+        };
+        /** @description One audit log entry */
+        AuditEntry: {
+            /**
+             * Format: int64
+             * @example 812
+             */
+            id: number;
+            /**
+             * Format: date-time
+             * @example 2026-12-03T10:15:30.123456Z
+             */
+            at: string;
+            /**
+             * @description What happened, as `area.verb`
+             * @example run.refused
+             */
+            action: string;
+            /**
+             * @description USER: a signed-in user; ANONYMOUS: someone not signed in (failed sign-in); SYSTEM: the platform itself; TOKEN: an API token (from US-15)
+             * @example USER
+             * @enum {string}
+             */
+            actorKind: "USER" | "ANONYMOUS" | "SYSTEM" | "TOKEN";
+            /**
+             * @description Login as it was then (for ANONYMOUS the login that was tried); null for SYSTEM
+             * @example dana
+             */
+            actor?: string | null;
+            /**
+             * @description Client address; null for actions without a request
+             * @example 203.0.113.7
+             */
+            ip?: string | null;
+            /**
+             * @description Facts of the action, in the order they were written; values are strings, numbers or booleans
+             * @example {
+             *       "reason": "max_rps",
+             *       "requested": 2000,
+             *       "limit": 1000
+             *     }
+             */
+            details: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description One page of audit entries, newest first */
+        AuditPage: {
+            items: components["schemas"]["AuditEntry"][];
+            /**
+             * Format: int32
+             * @description 0-based page number
+             * @example 0
+             */
+            page: number;
+            /**
+             * Format: int32
+             * @example 50
+             */
+            size: number;
+            /**
+             * Format: int64
+             * @description Entries on all pages
+             * @example 312
+             */
+            total: number;
         };
     };
     responses: never;
@@ -3272,6 +3378,179 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listAuditEntries: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only this action
+                 * @example run.refused
+                 */
+                action?: string;
+                /**
+                 * @description Only this login (exact, ignoring case)
+                 * @example dana
+                 */
+                actor?: string;
+                /**
+                 * @description Entries at or after this time (ISO-8601)
+                 * @example 2026-12-01T00:00:00Z
+                 */
+                from?: string;
+                /**
+                 * @description Entries before this time (ISO-8601)
+                 * @example 2026-12-04T00:00:00Z
+                 */
+                to?: string;
+                /**
+                 * @description 0-based page
+                 * @example 0
+                 */
+                page?: number;
+                /**
+                 * @description Entries per page, 1 to 200
+                 * @example 50
+                 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": 812,
+                     *           "at": "2026-12-03T10:15:30.123456Z",
+                     *           "action": "run.refused",
+                     *           "actorKind": "USER",
+                     *           "actor": "dana",
+                     *           "ip": "203.0.113.7",
+                     *           "details": {
+                     *             "reason": "max_rps",
+                     *             "requested": 2000,
+                     *             "limit": 1000
+                     *           }
+                     *         },
+                     *         {
+                     *           "id": 811,
+                     *           "at": "2026-12-03T10:14:02.5Z",
+                     *           "action": "auth.sign_in_failed",
+                     *           "actorKind": "ANONYMOUS",
+                     *           "actor": "dnaa",
+                     *           "ip": "203.0.113.7",
+                     *           "details": {
+                     *             "reason": "bad_credentials"
+                     *           }
+                     *         }
+                     *       ],
+                     *       "page": 0,
+                     *       "size": 50,
+                     *       "total": 2
+                     *     }
+                     */
+                    "*/*": components["schemas"]["AuditPage"];
+                };
+            };
+            /** @description page/size out of range, a time that is not ISO-8601, or 'to' not after 'from' */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Bad Request",
+                     *       "status": 400,
+                     *       "detail": "Validation failed",
+                     *       "instance": "/api/v1/admin/audit",
+                     *       "errors": [
+                     *         {
+                     *           "field": "size",
+                     *           "message": "must be between 1 and 200"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Your role does not allow this action.",
+                     *       "instance": "/api/v1/admin/audit"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listAuditActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The actions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       "auth.sign_in_failed",
+                     *       "limits.changed",
+                     *       "run.refused",
+                     *       "run.started",
+                     *       "user.created"
+                     *     ]
+                     */
+                    "*/*": string[];
+                };
+            };
+            /** @description Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Your role does not allow this action.",
+                     *       "instance": "/api/v1/admin/audit"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
             };
         };
     };

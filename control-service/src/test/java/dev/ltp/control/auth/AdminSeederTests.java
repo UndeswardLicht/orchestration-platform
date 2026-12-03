@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.ltp.control.IntegrationTest;
+import dev.ltp.control.audit.Audit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,6 +27,9 @@ class AdminSeederTests {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    Audit audit;
 
     @Test
     void adminIsCreatedOnStartWithASaltedHash() {
@@ -91,7 +95,7 @@ class AdminSeederTests {
     }
 
     AdminSeeder seederWith(String login, String password) {
-        return new AdminSeeder(users, passwordEncoder, new AdminProperties(login, password));
+        return new AdminSeeder(users, passwordEncoder, new AdminProperties(login, password), audit);
     }
 
     void deleteAllAdmins() {

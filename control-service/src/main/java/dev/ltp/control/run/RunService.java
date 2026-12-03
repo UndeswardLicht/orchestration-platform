@@ -1,10 +1,10 @@
 package dev.ltp.control.run;
 
 import dev.ltp.common.segment.SegmentMath;
-import dev.ltp.control.admin.Audit;
 import dev.ltp.control.admin.LimitsService;
 import dev.ltp.control.admin.RunLimits;
 import dev.ltp.control.admin.SettingKeys;
+import dev.ltp.control.audit.Audit;
 import dev.ltp.control.auth.User;
 import dev.ltp.control.auth.UserRepository;
 import dev.ltp.control.config.ApiException;
@@ -282,7 +282,7 @@ public class RunService {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("reason", reason);
         details.putAll(new TreeMap<>(facts));
-        audit.record("run.refused", user.getLogin(), details);
+        audit.recordRefusal("run.refused", user.getLogin(), details);
     }
 
     /** "30 min", "1 h 5 min", "45 s": how the limits read in messages. */

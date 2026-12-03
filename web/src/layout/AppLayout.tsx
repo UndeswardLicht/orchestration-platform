@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { to: '/runs', label: 'Runs' },
   { to: '/workers', label: 'Workers' },
   { to: '/settings', label: 'Settings' },
+  { to: '/audit', label: 'Audit log', adminOnly: true },
 ]
 
 /**
@@ -50,7 +51,7 @@ export function AppLayout() {
       </AppShell.Header>
 
       <AppShell.Navbar p="xs" aria-label="Main navigation">
-        {NAV_ITEMS.map((item) => (
+        {NAV_ITEMS.filter((item) => !item.adminOnly || user?.role === 'ADMIN').map((item) => (
           <NavLink key={item.to} component={RouterNavLink} to={item.to} label={item.label} onClick={close} />
         ))}
       </AppShell.Navbar>

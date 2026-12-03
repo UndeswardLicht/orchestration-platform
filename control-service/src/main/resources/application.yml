@@ -62,6 +62,9 @@ ltp:
     # until then; an empty value stops the start with a message.
     login: ${LTP_ADMIN_LOGIN:admin}
     password: ${LTP_ADMIN_PASSWORD:}
+  audit:
+    # Audit log entries older than this are deleted (checked every 6 h); at least 1 day
+    retention: ${LTP_AUDIT_RETENTION:90d}
   security:
     # Same value as server.servlet.session.cookie.secure, applied to the CSRF cookie
     secure-cookies: ${LTP_SECURE_COOKIES:true}
