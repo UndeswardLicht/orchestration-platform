@@ -1,5 +1,6 @@
 package dev.ltp.control.auth;
 
+import dev.ltp.control.audit.Audit;
 import dev.ltp.control.config.ApiException;
 import dev.ltp.control.config.SecurityConfig;
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,9 +14,13 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import java.util.Map;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -71,16 +76,19 @@ class AuthController {
     private final SessionAuthenticationStrategy loginSessionStrategy;
     private final SecurityContextRepository securityContextRepository;
     private final CookieCsrfTokenRepository csrfTokenRepository;
+    private final Audit audit;
 
     AuthController(
             AuthenticationManager authenticationManager,
             SessionAuthenticationStrategy loginSessionStrategy,
             SecurityContextRepository securityContextRepository,
-            CookieCsrfTokenRepository csrfTokenRepository) {
+            CookieCsrfTokenRepository csrfTokenRepository,
+            Audit audit) {
         this.authenticationManager = authenticationManager;
         this.loginSessionStrategy = loginSessionStrategy;
         this.securityContextRepository = securityContextRepository;
         this.csrfTokenRepository = csrfTokenRepository;
+        this.audit = audit;
     }
 
     @GetMapping("/csrf")
@@ -126,6 +134,9 @@ class AuthController {
             authentication = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(body.login().strip(), body.password()));
         } catch (AuthenticationException e) {
+            // The class tells an admin whether the login exists or the account is unusable; the answer
+            // to the client stays the same for every case
+            audit.recordSignInFailure(body.login(), Map.of("reason", reason(e)));
             throw ApiException.unauthorized("Invalid login or password");
         }
         loginSessionStrategy.onAuthentication(authentication, request, response);
@@ -165,6 +176,16 @@ class AuthController {
     @ApiResponse(responseCode = "401", description = "Not signed in", content = @Content)
     CurrentUserResponse me(@AuthenticationPrincipal AuthenticatedUser user) {
         return CurrentUserResponse.of(user);
+    }
+
+    /** Short reason for the audit log: bad_credentials (wrong password or unknown login), disabled... */
+    static String reason(AuthenticationException e) {
+        return switch (e) {
+            case BadCredentialsException ignored -> "bad_credentials";
+            case DisabledException ignored -> "disabled";
+            case LockedException ignored -> "locked";
+            default -> "other";
+        };
     }
 
     /** The login replaced the CSRF token; load the new one so its cookie is part of this response. */

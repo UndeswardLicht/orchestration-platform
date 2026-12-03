@@ -64,8 +64,21 @@ interface FakeRun extends FakeRunInput {
   reads: number
 }
 
+/** An audit log entry as the Control Service lists it (admins only). */
+export interface FakeAuditEntry {
+  id: number
+  at: string
+  action: string
+  actorKind: 'USER' | 'ANONYMOUS' | 'SYSTEM' | 'TOKEN'
+  actor: string | null
+  ip: string | null
+  details: Record<string, unknown>
+}
+
 interface FakeApiOptions {
   signedIn: boolean
+  /** Audit log entries, newest first. */
+  audit?: FakeAuditEntry[]
   /** Runs that exist from the start; they refer to `scenarios` by position (1, 2, ...). */
   runs?: FakeRunInput[]
   /** Scenarios that exist from the start. */
@@ -98,7 +111,7 @@ const fraction = (n: number, d: number) => (n === 0 ? '0' : n === d ? '1' : `${n
 export async function fakeApi(
   page: Page,
   baseURL: string,
-  { signedIn, scenarios = [], workers = [], runs = [] }: FakeApiOptions,
+  { signedIn, scenarios = [], workers = [], runs = [], audit = [] }: FakeApiOptions,
 ) {
   let user: typeof ADMIN | null = signedIn ? ADMIN : null
   const saved: FakeScenario[] = scenarios.map(({ scripts, ...scenario }, index) => ({
@@ -394,6 +407,21 @@ export async function fakeApi(
       }
       case 'GET /api/v1/workers':
         return route.fulfill({ json: typeof workers === 'function' ? workers() : workers })
+      case 'GET /api/v1/admin/audit': {
+        const query = new URL(request.url()).searchParams
+        const action = query.get('action')
+        const actor = query.get('actor')?.toLowerCase()
+        const size = Number(query.get('size') ?? 50)
+        const number = Number(query.get('page') ?? 0)
+        const items = audit.filter(
+          (entry) => (!action || entry.action === action) && (!actor || entry.actor?.toLowerCase() === actor),
+        )
+        return route.fulfill({
+          json: { items: items.slice(number * size, (number + 1) * size), page: number, size, total: items.length },
+        })
+      }
+      case 'GET /api/v1/admin/audit/actions':
+        return route.fulfill({ json: [...new Set(audit.map((entry) => entry.action))].sort() })
       case 'GET /api/v1/scenarios':
         return route.fulfill({ json: [...saved].sort((a, b) => a.name.localeCompare(b.name)).map(summary) })
       case 'POST /api/v1/scenarios': {

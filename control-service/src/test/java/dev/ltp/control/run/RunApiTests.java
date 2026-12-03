@@ -877,6 +877,45 @@ class RunApiTests {
     }
 
     @Test
+    void aRefusedStartStaysInTheAuditLogAlthoughNoRunIsCreated() throws Exception {
+        long scenarioId = scenario();
+        String host = "refused-" + System.nanoTime() + ".example.com";
+        Map<String, Object> body = body(scenarioId, 1);
+        body.put("targetUrl", "https://" + host + "/");
+        long runsBefore = jdbc.queryForObject("select count(*) from runs", Long.class);
+
+        start(developer, body).andExpect(status().isBadRequest());
+
+        assertThat(jdbc.queryForObject("select count(*) from runs", Long.class)).isEqualTo(runsBefore);
+        // Written in its own transaction: committed although the start (and this test) is rolled back
+        Map<String, Object> entry = jdbc.queryForMap(
+                "select actor_kind, actor, ip, details::text as details from audit_log"
+                        + " where action = 'run.refused' and details->>'host' = ?",
+                host);
+        assertThat(entry.get("actor_kind")).isEqualTo("USER");
+        assertThat((String) entry.get("actor")).startsWith(TEST_LOGIN_PREFIX + "developer-");
+        assertThat(entry.get("ip")).isEqualTo("127.0.0.1");
+        assertThat((String) entry.get("details")).isEqualTo("{\"reason\":\"host_not_allowed\",\"host\":\"" + host + "\"}");
+    }
+
+    @Test
+    void anAcceptedStartIsInTheAuditLogWithItsParameters() throws Exception {
+        long scenarioId = scenario();
+        worker();
+
+        long runId = idOf(start(developer, body(scenarioId, 1)).andExpect(status().isAccepted()));
+
+        Map<String, Object> entry = jdbc.queryForMap(
+                "select actor, details::text as details from audit_log"
+                        + " where action = 'run.started' and (details->>'run')::bigint = ?",
+                runId);
+        assertThat((String) entry.get("actor")).startsWith(TEST_LOGIN_PREFIX + "developer-");
+        assertThat((String) entry.get("details"))
+                .startsWith("{\"run\":" + runId + ",\"scenario\":" + scenarioId + ",\"version\":1,\"host\":\"demo-target\"")
+                .contains("\"source\":\"UI\"");
+    }
+
+    @Test
     void k6StoppedByTheWorkerAfterDurationPlusGraceFailsTheRunWithTheReason() throws Exception {
         long scenarioId = scenario();
         FakeWorker one = worker();

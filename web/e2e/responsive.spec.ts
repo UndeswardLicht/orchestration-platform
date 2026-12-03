@@ -1,6 +1,13 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { fakeApi, fakeWorker, SAMPLE_SCENARIO_SCRIPT, type FakeRunInput, type FakeWorker } from './fakeApi.ts'
+import {
+  fakeApi,
+  fakeWorker,
+  SAMPLE_SCENARIO_SCRIPT,
+  type FakeAuditEntry,
+  type FakeRunInput,
+  type FakeWorker,
+} from './fakeApi.ts'
 
 /**
  * Long texts and several versions, so the layout checks also cover wrapping at 360 px. The latest
@@ -50,6 +57,46 @@ const RUNS: FakeRunInput[] = [
   },
 ]
 
+/** Every kind of actor, an IPv6 address and a long tried login, so wrapping is checked at 360 px too. */
+const AUDIT: FakeAuditEntry[] = [
+  {
+    id: 4,
+    at: '2026-12-03T10:15:30Z',
+    action: 'run.refused',
+    actorKind: 'USER',
+    actor: 'dana',
+    ip: '2001:db8:85a3:0000:0000:8a2e:0370:7334',
+    details: { reason: 'host_not_allowed', host: 'a-rather-long-host-name.that-nobody-verified.example.com' },
+  },
+  {
+    id: 3,
+    at: '2026-12-03T10:14:00Z',
+    action: 'run.started',
+    actorKind: 'USER',
+    actor: 'dana',
+    ip: '203.0.113.7',
+    details: { run: 101, scenario: 2, version: 1, host: 'demo-target', profile: 'constant-vus', durationSec: 90, workers: 2 },
+  },
+  {
+    id: 2,
+    at: '2026-12-03T10:13:00Z',
+    action: 'auth.sign_in_failed',
+    actorKind: 'ANONYMOUS',
+    actor: 'someone-typing-a-very-long-login-name-without-any-spaces-at-all',
+    ip: '203.0.113.9',
+    details: { reason: 'bad_credentials' },
+  },
+  {
+    id: 1,
+    at: '2026-12-03T03:00:00Z',
+    action: 'audit.purged',
+    actorKind: 'SYSTEM',
+    actor: null,
+    ip: null,
+    details: { deleted: 12, olderThan: '2026-09-04T03:00:00Z', retentionDays: 90 },
+  },
+]
+
 interface PageCase {
   title: string
   path: string
@@ -57,6 +104,7 @@ interface PageCase {
   withScenarios?: boolean
   withWorkers?: boolean
   withRuns?: boolean
+  withAudit?: boolean
   /** Shown once the page has loaded its data. */
   ready: (page: Page) => ReturnType<Page['getByRole']>
   /** Brings the page into the state to check, after it is ready. */
@@ -183,6 +231,19 @@ const PAGES: PageCase[] = [
     ready: (page) => page.getByRole('textbox', { name: /^Max requests per second/ }),
   },
   {
+    title: '/audit (empty)',
+    path: '/audit',
+    signedIn: true,
+    ready: (page) => page.getByText('No entries yet'),
+  },
+  {
+    title: '/audit (list)',
+    path: '/audit',
+    signedIn: true,
+    withAudit: true,
+    ready: (page) => page.getByText('4 entries'),
+  },
+  {
     title: '/workers (empty)',
     path: '/workers',
     signedIn: true,
@@ -198,12 +259,13 @@ const PAGES: PageCase[] = [
 ]
 
 async function open(page: Page, baseURL: string | undefined, pageCase: PageCase) {
-  const { path, signedIn, withScenarios, withWorkers, withRuns, ready, prepare } = pageCase
+  const { path, signedIn, withScenarios, withWorkers, withRuns, withAudit, ready, prepare } = pageCase
   await fakeApi(page, baseURL!, {
     signedIn,
     scenarios: withScenarios ? SCENARIOS : [],
     workers: withWorkers ? WORKERS : [],
     runs: withRuns ? RUNS : [],
+    audit: withAudit ? AUDIT : [],
   })
   await page.goto(path)
   await expect(ready(page)).toBeVisible()

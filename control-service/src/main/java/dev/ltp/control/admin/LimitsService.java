@@ -1,5 +1,6 @@
 package dev.ltp.control.admin;
 
+import dev.ltp.control.audit.Audit;
 import dev.ltp.control.auth.User;
 import dev.ltp.control.auth.UserRepository;
 import dev.ltp.control.config.ApiException;
