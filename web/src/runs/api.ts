@@ -17,7 +17,7 @@ export type LoadProfile = components['schemas']['LoadProfile']
 export type StartRunRequest = components['schemas']['StartRunRequest']
 export type RunStarted = components['schemas']['RunStarted']
 
-export const RUN_STATUSES: RunStatus[] = ['QUEUED', 'RUNNING', 'COMPLETED', 'FAILED']
+export const RUN_STATUSES: RunStatus[] = ['QUEUED', 'RUNNING', 'CANCELLING', 'COMPLETED', 'FAILED', 'CANCELLED']
 
 export const RUNS_KEY = ['runs'] as const
 
@@ -26,8 +26,13 @@ export const RUNS_REFRESH_MS = 2000
 
 export const RUNS_PAGE_SIZE = 20
 
-/** The run still occupies its workers and can change. */
+/** The run still occupies its workers and can change (a CANCELLING run until every worker stopped k6). */
 export function isActive(status: RunStatus): boolean {
+  return status === 'QUEUED' || status === 'RUNNING' || status === 'CANCELLING'
+}
+
+/** Cancel may be pressed (US-04): the run has not ended and is not being cancelled already. */
+export function canBeCancelled(status: RunStatus): boolean {
   return status === 'QUEUED' || status === 'RUNNING'
 }
 
@@ -99,6 +104,26 @@ export function useRunSeconds(id: number, details: Pick<RunDetails, 'run' | 'sum
     enabled: status !== undefined && status !== 'QUEUED',
     refetchInterval: stillChanging(details) ? RUNS_REFRESH_MS : false,
     retry: retryOnce,
+  })
+}
+
+/**
+ * Cancels the run (US-04). The answer is the run as CANCELLING; it is shown at once, and the run keeps
+ * refreshing until every worker has stopped k6. After a refusal (the run ended meanwhile) the run is read
+ * again, so the page shows why.
+ */
+export function useCancelRun(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (): Promise<RunSummary> => {
+      const { data, error, response } = await api.POST('/api/v1/runs/{id}/cancel', { params: { path: { id } } })
+      if (!data) fail(response, error, `Could not cancel the run (HTTP ${response.status}).`)
+      return data
+    },
+    onSuccess: (run) => {
+      queryClient.setQueryData<RunDetails>([...RUNS_KEY, id], (old) => (old ? { ...old, run } : old))
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: RUNS_KEY }),
   })
 }
 

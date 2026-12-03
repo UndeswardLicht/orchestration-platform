@@ -107,6 +107,20 @@ public class RunSegment {
         finishedAt = now;
     }
 
+    /**
+     * The run was cancelled (US-04) and the worker stopped k6 ({@code exitCode} as it reported it, or
+     * {@code null}), or did not confirm in time: → CANCELLED.
+     */
+    void cancel(Integer exitCode, Instant now) {
+        RunTransitions.check(status, SegmentStatus.CANCELLED);
+        if (startedAt == null && exitCode != null && exitCode != NOT_STARTED) {
+            startedAt = now;
+        }
+        status = SegmentStatus.CANCELLED;
+        this.exitCode = exitCode;
+        finishedAt = now;
+    }
+
     /** The segment stops counting as running (worker lost, timeout, run failed): → FAILED. */
     void fail(Instant now) {
         RunTransitions.check(status, SegmentStatus.FAILED);

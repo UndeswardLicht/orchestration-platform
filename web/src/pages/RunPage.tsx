@@ -1,10 +1,34 @@
-import { Alert, Anchor, Center, Group, Loader, Paper, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core'
+import {
+  Alert,
+  Anchor,
+  Button,
+  Center,
+  Group,
+  Loader,
+  Modal,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Table,
+  Text,
+  Title,
+} from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/problem.ts'
+import { canChange } from '../auth/roles.ts'
+import { useCurrentUser } from '../auth/session.ts'
 import { formatDateTime, formatNumber } from '../format.ts'
-import { isActive, useRun, useRunSeconds, type RunSegment, type RunSummary } from '../runs/api.ts'
+import {
+  canBeCancelled,
+  isActive,
+  useCancelRun,
+  useRun,
+  useRunSeconds,
+  type RunSegment,
+  type RunSummary,
+} from '../runs/api.ts'
 import { describeK6Resources } from '../settings/api.ts'
 import { describeProfile, describeReported, describeSegmentLoad, formatDuration, ratePerWorker, sharePerWorker } from '../runs/describe.ts'
 import { PerSecond } from '../runs/PerSecond.tsx'
@@ -17,8 +41,9 @@ const WIDE = '(min-width: 62em)'
 /**
  * One run (US-03): status, what it measured (US-10) with a chart and table of every second (sprint item 7),
  * every parameter, and which worker runs which segment
- * with its share of the load (US-05). Refreshes every 2 s while the run is active. Live metrics by SSE
- * (US-09) and the verdict (US-13) arrive in later sprints.
+ * with its share of the load (US-05). Developers and admins can cancel it while it is QUEUED or RUNNING
+ * (US-04). Refreshes every 2 s while the run is active. Live metrics by SSE (US-09) and the verdict
+ * (US-13) arrive in later sprints.
  */
 export function RunPage() {
   const id = Number(useParams().id)
@@ -71,14 +96,30 @@ function RunView({ id }: { id: number }) {
   return (
     <Stack maw={1200}>
       <BackLink />
-      <Group gap="sm" wrap="wrap">
-        <Title order={2}>Run #{run.id}</Title>
-        <RunStatusBadge status={run.status} />
+      <Group justify="space-between" gap="sm" wrap="wrap">
+        <Group gap="sm" wrap="wrap">
+          <Title order={2}>Run #{run.id}</Title>
+          <RunStatusBadge status={run.status} />
+        </Group>
+        <CancelRun run={run} />
       </Group>
       <StatusLine run={run} />
 
       {run.status === 'FAILED' && run.failureReason && (
         <Alert color="red" title="The run failed" role="alert">
+          <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
+            {run.failureReason}
+          </Text>
+        </Alert>
+      )}
+
+      {run.status === 'CANCELLED' && run.failureReason && (
+        // Dark title: Mantine's orange title on the light orange background is only 3.6:1 (NFR-08)
+        <Alert
+          color="orange"
+          title="Not every worker confirmed that k6 stopped"
+          styles={{ title: { color: 'var(--mantine-color-dark-7)' } }}
+        >
           <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
             {run.failureReason}
           </Text>
@@ -103,12 +144,67 @@ function RunView({ id }: { id: number }) {
   )
 }
 
+/**
+ * The Cancel button (US-04) with a confirmation, for developers and admins while the run is QUEUED or
+ * RUNNING. The Control Service checks the role again; a run that ended meanwhile is refused (409) and the
+ * page then shows its real status.
+ */
+function CancelRun({ run }: { run: RunSummary }) {
+  const { data: user } = useCurrentUser()
+  const [asking, setAsking] = useState(false)
+  const cancel = useCancelRun(run.id)
+
+  if (!canChange(user) || !canBeCancelled(run.status)) return null
+  const close = () => {
+    setAsking(false)
+    cancel.reset()
+  }
+  return (
+    <>
+      {/* red.9 keeps 4.5:1 on white (NFR-08); Mantine's default red is lighter */}
+      <Button variant="outline" color="red.9" onClick={() => setAsking(true)}>
+        Cancel run
+      </Button>
+      <Modal
+        opened={asking}
+        onClose={close}
+        title={`Cancel run #${run.id}?`}
+        centered
+        closeButtonProps={{ 'aria-label': 'Close without cancelling' }}
+      >
+        <Stack gap="sm">
+          <Text size="sm">
+            Every worker stops k6 within 10 s. What was measured until then is kept and marked as partial. A cancelled run
+            cannot be resumed; start it again to repeat it.
+          </Text>
+          {cancel.isError && (
+            <Alert color="red" role="alert">
+              {cancel.error.message}
+            </Alert>
+          )}
+          <Group justify="flex-end" gap="sm">
+            <Button variant="default" onClick={close}>
+              Keep running
+            </Button>
+            <Button color="red.9" loading={cancel.isPending} onClick={() => cancel.mutate(undefined, { onSuccess: close })}>
+              Cancel run
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+    </>
+  )
+}
+
 function StatusLine({ run }: { run: RunSummary }) {
+  const cancelled = `Cancelled by ${run.cancelledBy ?? 'a user'} ${run.cancelRequestedAt ? formatDateTime(run.cancelRequestedAt) : ''}`
   const text: Record<RunSummary['status'], string> = {
     QUEUED: 'Waiting until every worker has started k6. Updates every 2 s.',
     RUNNING: `Every worker is generating load since ${run.startedAt ? formatDateTime(run.startedAt) : '–'}. Updates every 2 s.`,
+    CANCELLING: `${cancelled}. Waiting until every worker has stopped k6 (at most 10 s). Updates every 2 s.`,
     COMPLETED: `Finished ${run.finishedAt ? formatDateTime(run.finishedAt) : ''}.`,
     FAILED: `Stopped ${run.finishedAt ? formatDateTime(run.finishedAt) : ''}.`,
+    CANCELLED: `${cancelled}. Stopped ${run.finishedAt ? formatDateTime(run.finishedAt) : ''}.`,
   }
   return (
     <Text size="sm" aria-live={isActive(run.status) ? 'polite' : undefined}>

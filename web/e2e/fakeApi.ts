@@ -5,7 +5,8 @@ import type { Page } from '@playwright/test'
  * with no backend, so every `/api` call is answered here in the browser. Sign-in, `me`, sign-out,
  * scenarios and their versions behave like the real endpoints, and the worker list comes from the
  * options. Started runs are kept: a run is QUEUED when started and RUNNING from its second read on, as
- * if every worker had started k6 by then (US-03). The run limits (US-22) start at the defaults and can be
+ * if every worker had started k6 by then (US-03). A cancelled run is CANCELLING and CANCELLED from its
+ * second read on, as if every worker had stopped k6 by then (US-04). The run limits (US-22) start at the defaults and can be
  * changed; a start over them is refused like the real one. Any other call gets 404, so a missing fake
  * shows up.
  */
@@ -47,12 +48,15 @@ type FakeProfile =
 
 export interface FakeRunInput {
   scenarioId: number
-  status: 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED'
+  status: 'QUEUED' | 'RUNNING' | 'CANCELLING' | 'COMPLETED' | 'FAILED' | 'CANCELLED'
   profile: FakeProfile
   workers: number
   durationSec: number
   targetUrl?: string
+  /** For FAILED: why; for CANCELLED: the workers that did not confirm the stop. */
   failureReason?: string
+  /** For CANCELLING and CANCELLED. */
+  cancelledBy?: string
 }
 
 interface FakeRun extends FakeRunInput {
@@ -62,6 +66,7 @@ interface FakeRun extends FakeRunInput {
   createdAt: string
   startedAt: string | null
   reads: number
+  cancelRequestedAt?: string
 }
 
 /** An audit log entry as the Control Service lists it (admins only). */
@@ -127,6 +132,7 @@ export async function fakeApi(
     createdAt: CREATED_AT,
     startedAt: run.status === 'QUEUED' ? null : CREATED_AT,
     reads: 0,
+    cancelRequestedAt: run.cancelledBy ? CREATED_AT : undefined,
   }))
   let limits = {
     maxRps: 1000,
@@ -171,6 +177,7 @@ export async function fakeApi(
     latestVersion: version(scenario, latestOf(scenario)),
   })
 
+  const ended = (run: FakeRun) => run.status === 'COMPLETED' || run.status === 'FAILED' || run.status === 'CANCELLED'
   const runSummary = (run: FakeRun) => ({
     id: run.id,
     scenarioId: run.scenarioId,
@@ -191,7 +198,9 @@ export async function fakeApi(
     source: 'UI',
     createdAt: run.createdAt,
     startedAt: run.startedAt,
-    finishedAt: run.status === 'COMPLETED' || run.status === 'FAILED' ? CREATED_AT : null,
+    finishedAt: ended(run) ? CREATED_AT : null,
+    cancelledBy: run.cancelledBy ?? null,
+    cancelRequestedAt: run.cancelRequestedAt ?? null,
   })
   // US-05: k6's split, as the Control Service computes it (SegmentMath, SegmentLoad)
   const share = (total: number, index: number, workers: number) =>
@@ -205,7 +214,14 @@ export async function fakeApi(
           maxVus: share(profile.maxVus ?? profile.preAllocatedVus, index, workers),
         }
       : { type: 'constant-vus', vus: share(profile.vus, index, workers) }
-  const segmentStatus = { QUEUED: 'ASSIGNED', RUNNING: 'RUNNING', COMPLETED: 'FINISHED', FAILED: 'FAILED' } as const
+  const segmentStatus = {
+    QUEUED: 'ASSIGNED',
+    RUNNING: 'RUNNING',
+    CANCELLING: 'RUNNING',
+    COMPLETED: 'FINISHED',
+    FAILED: 'FAILED',
+    CANCELLED: 'CANCELLED',
+  } as const
   /** ISO of the whole second {@code offset} seconds after the run's start. */
   const atSecond = (run: FakeRun, offset: number) =>
     new Date(Math.floor(new Date(run.startedAt ?? CREATED_AT).getTime() / 1000) * 1000 + offset * 1000)
@@ -243,8 +259,8 @@ export async function fakeApi(
           to: atSecond(run, 59),
           warmupSec: 10,
           warmupLeftOut: true,
-          partial: run.status === 'FAILED',
-          done: run.status === 'COMPLETED' || run.status === 'FAILED',
+          partial: run.status === 'FAILED' || run.status === 'CANCELLED',
+          done: ended(run),
         }
   const runDetails = (run: FakeRun) => ({
     run: runSummary(run),
@@ -333,7 +349,26 @@ export async function fakeApi(
         run.status = 'RUNNING'
         run.startedAt = new Date().toISOString()
       }
+      if (run.status === 'CANCELLING' && run.reads >= 2) run.status = 'CANCELLED'
       return route.fulfill({ json: runDetails(run) })
+    }
+
+    // US-04: QUEUED or RUNNING → CANCELLING; repeated → unchanged; ended → 409
+    const cancelMatch = /^POST \/api\/v1\/runs\/(\d+)\/cancel$/.exec(key)
+    if (cancelMatch) {
+      const run = storedRuns.find((candidate) => candidate.id === Number(cancelMatch[1]))
+      if (!run) return route.fulfill(problem(404, `No run with id ${cancelMatch[1]}`))
+      if (run.status === 'QUEUED' || run.status === 'RUNNING') {
+        run.status = 'CANCELLING'
+        run.cancelledBy = ADMIN.login
+        run.cancelRequestedAt = new Date().toISOString()
+        run.reads = 0
+      } else if (run.status !== 'CANCELLING') {
+        return route.fulfill(
+          problem(409, `Run ${run.id} has already ended (${run.status}); only a QUEUED or RUNNING run can be cancelled.`),
+        )
+      }
+      return route.fulfill({ status: 202, json: runSummary(run) })
     }
 
     switch (key) {

@@ -224,6 +224,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a run
+         * @description Stops a QUEUED or RUNNING run (US-04). The run is CANCELLING at once; each of its workers gets CANCEL with its next heartbeat (every 2 s), stops k6 (3 s to end, then killed), removes the container and confirms. The run is CANCELLED when every worker has confirmed, or 10 s after the cancel at the latest (ltp.runs.cancel-timeout), then naming the workers that did not confirm. What was measured until then stays, and the summary is marked partial. Cancelling a CANCELLING run again changes nothing. Any DEVELOPER or ADMIN may cancel any run; the audit log records who.
+         */
+        post: operations["cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -959,7 +979,118 @@ export interface components {
              * @example QUEUED
              * @enum {string}
              */
-            status: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
+            status: "QUEUED" | "RUNNING" | "CANCELLING" | "COMPLETED" | "FAILED" | "CANCELLED";
+        };
+        /** @description A run with all its parameters */
+        RunSummary: {
+            /**
+             * Format: int64
+             * @example 481
+             */
+            id: number;
+            /**
+             * Format: int64
+             * @example 12
+             */
+            scenarioId: number;
+            /** @example Checkout API */
+            scenarioName: string;
+            /**
+             * Format: int32
+             * @description Version number within the scenario
+             * @example 3
+             */
+            scenarioVersion: number;
+            /**
+             * Format: int64
+             * @description Id of the exact scenario version
+             * @example 31
+             */
+            scenarioVersionId: number;
+            /** @example http://demo-target:8090 */
+            targetUrl: string;
+            profile: components["schemas"]["LoadProfile"];
+            /**
+             * Format: int32
+             * @example 120
+             */
+            durationSec: number;
+            /**
+             * Format: int32
+             * @description Number of workers (segments)
+             * @example 4
+             */
+            workers: number;
+            /**
+             * Format: int32
+             * @description Most requests per second of the whole run, the administrator's limit when it started (US-22); each worker gets an equal share. Null for runs from before the limits.
+             * @example 1000
+             */
+            rpsLimit?: number | null;
+            /**
+             * @description CPUs each k6 container of the run got, the administrator's setting when it started (US-08). Null for runs from before this setting.
+             * @example 1
+             */
+            k6Cpus?: number | null;
+            /**
+             * Format: int32
+             * @description Memory in MB each k6 container of the run got, swap included (US-08). Null for runs from before this setting.
+             * @example 512
+             */
+            k6MemoryMb?: number | null;
+            /**
+             * Format: int32
+             * @description Seconds after every worker started that the summary leaves out, the administrator's setting when the run started (US-10). Null for runs from before this setting.
+             * @example 10
+             */
+            warmupSec?: number | null;
+            /**
+             * @example RUNNING
+             * @enum {string}
+             */
+            status: "QUEUED" | "RUNNING" | "CANCELLING" | "COMPLETED" | "FAILED" | "CANCELLED";
+            /**
+             * @description Why the run FAILED; for a CANCELLED run, which workers did not confirm in time that k6 stopped (null if all did)
+             * @example k6 on worker 'worker-2' (segment 2 of 4) ended with exit code 107: the script threw an error
+             */
+            failureReason?: string | null;
+            /**
+             * @description Login of the user who started the run
+             * @example dana
+             */
+            startedBy: string;
+            /**
+             * @example UI
+             * @enum {string}
+             */
+            source: "UI" | "API";
+            /**
+             * Format: date-time
+             * @example 2026-11-30T10:00:00Z
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When every worker had started k6
+             * @example 2026-11-30T10:00:03Z
+             */
+            startedAt?: string | null;
+            /**
+             * Format: date-time
+             * @example 2026-11-30T10:02:04Z
+             */
+            finishedAt?: string | null;
+            /**
+             * @description Login of the user who cancelled the run (US-04)
+             * @example dana
+             */
+            cancelledBy?: string | null;
+            /**
+             * Format: date-time
+             * @description When Cancel was pressed (US-04)
+             * @example 2026-11-30T10:01:10Z
+             */
+            cancelRequestedAt?: string | null;
         };
         /** @description Login and password */
         LoginRequest: {
@@ -1098,106 +1229,6 @@ export interface components {
              * @example 57
              */
             total: number;
-        };
-        /** @description A run with all its parameters */
-        RunSummary: {
-            /**
-             * Format: int64
-             * @example 481
-             */
-            id: number;
-            /**
-             * Format: int64
-             * @example 12
-             */
-            scenarioId: number;
-            /** @example Checkout API */
-            scenarioName: string;
-            /**
-             * Format: int32
-             * @description Version number within the scenario
-             * @example 3
-             */
-            scenarioVersion: number;
-            /**
-             * Format: int64
-             * @description Id of the exact scenario version
-             * @example 31
-             */
-            scenarioVersionId: number;
-            /** @example http://demo-target:8090 */
-            targetUrl: string;
-            profile: components["schemas"]["LoadProfile"];
-            /**
-             * Format: int32
-             * @example 120
-             */
-            durationSec: number;
-            /**
-             * Format: int32
-             * @description Number of workers (segments)
-             * @example 4
-             */
-            workers: number;
-            /**
-             * Format: int32
-             * @description Most requests per second of the whole run, the administrator's limit when it started (US-22); each worker gets an equal share. Null for runs from before the limits.
-             * @example 1000
-             */
-            rpsLimit?: number | null;
-            /**
-             * @description CPUs each k6 container of the run got, the administrator's setting when it started (US-08). Null for runs from before this setting.
-             * @example 1
-             */
-            k6Cpus?: number | null;
-            /**
-             * Format: int32
-             * @description Memory in MB each k6 container of the run got, swap included (US-08). Null for runs from before this setting.
-             * @example 512
-             */
-            k6MemoryMb?: number | null;
-            /**
-             * Format: int32
-             * @description Seconds after every worker started that the summary leaves out, the administrator's setting when the run started (US-10). Null for runs from before this setting.
-             * @example 10
-             */
-            warmupSec?: number | null;
-            /**
-             * @example RUNNING
-             * @enum {string}
-             */
-            status: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
-            /**
-             * @description Why the run FAILED
-             * @example k6 on worker 'worker-2' (segment 2 of 4) ended with exit code 107: the script threw an error
-             */
-            failureReason?: string | null;
-            /**
-             * @description Login of the user who started the run
-             * @example dana
-             */
-            startedBy: string;
-            /**
-             * @example UI
-             * @enum {string}
-             */
-            source: "UI" | "API";
-            /**
-             * Format: date-time
-             * @example 2026-11-30T10:00:00Z
-             */
-            createdAt: string;
-            /**
-             * Format: date-time
-             * @description When every worker had started k6
-             * @example 2026-11-30T10:00:03Z
-             */
-            startedAt?: string | null;
-            /**
-             * Format: date-time
-             * @example 2026-11-30T10:02:04Z
-             */
-            finishedAt?: string | null;
         };
         /** @description The part of the run's arrival rate that this worker starts */
         ConstantArrivalRateSegmentLoad: {
@@ -1399,7 +1430,7 @@ export interface components {
              * @example RUNNING
              * @enum {string}
              */
-            status: "ASSIGNED" | "RUNNING" | "FINISHED" | "FAILED";
+            status: "ASSIGNED" | "RUNNING" | "FINISHED" | "FAILED" | "CANCELLED";
             /**
              * Format: date-time
              * @example 2026-11-30T10:00:00Z
@@ -2547,7 +2578,7 @@ export interface operations {
                  * @description Only runs in this status
                  * @example RUNNING
                  */
-                status?: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
+                status?: "QUEUED" | "RUNNING" | "CANCELLING" | "COMPLETED" | "FAILED" | "CANCELLED";
                 /**
                  * @description 0-based page
                  * @example 0
@@ -2597,7 +2628,9 @@ export interface operations {
                      *           "source": "UI",
                      *           "createdAt": "2026-11-30T10:00:00Z",
                      *           "startedAt": "2026-11-30T10:00:03Z",
-                     *           "finishedAt": null
+                     *           "finishedAt": null,
+                     *           "cancelledBy": null,
+                     *           "cancelRequestedAt": null
                      *         }
                      *       ],
                      *       "page": 0,
@@ -2720,6 +2753,115 @@ export interface operations {
                      *       "status": 409,
                      *       "detail": "4 workers were requested, but only 2 are free (ONLINE and not running another test). Start more workers or ask for fewer.",
                      *       "instance": "/api/v1/runs"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Run id
+                 * @example 481
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted: the run is CANCELLING */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 481,
+                     *       "scenarioId": 12,
+                     *       "scenarioName": "Checkout API",
+                     *       "scenarioVersion": 3,
+                     *       "scenarioVersionId": 31,
+                     *       "targetUrl": "http://demo-target:8090",
+                     *       "profile": {
+                     *         "type": "constant-vus",
+                     *         "vus": 200
+                     *       },
+                     *       "durationSec": 120,
+                     *       "workers": 4,
+                     *       "rpsLimit": 1000,
+                     *       "k6Cpus": 1,
+                     *       "k6MemoryMb": 512,
+                     *       "warmupSec": 10,
+                     *       "status": "CANCELLING",
+                     *       "failureReason": null,
+                     *       "startedBy": "dana",
+                     *       "source": "UI",
+                     *       "createdAt": "2026-11-30T10:00:00Z",
+                     *       "startedAt": "2026-11-30T10:00:03Z",
+                     *       "finishedAt": null,
+                     *       "cancelledBy": "vera",
+                     *       "cancelRequestedAt": "2026-11-30T10:01:10Z"
+                     *     }
+                     */
+                    "*/*": components["schemas"]["RunSummary"];
+                };
+            };
+            /** @description Viewers cannot cancel runs; nothing changes */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Your role does not allow this action.",
+                     *       "instance": "/api/v1/runs/481/cancel"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such run */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No run with id 481",
+                     *       "instance": "/api/v1/runs/481"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The run has already ended */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Run 481 has already ended (COMPLETED); only a QUEUED or RUNNING run can be cancelled.",
+                     *       "instance": "/api/v1/runs/481/cancel"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["ProblemDetail"];
@@ -3114,7 +3256,9 @@ export interface operations {
                      *         "source": "UI",
                      *         "createdAt": "2026-11-30T10:00:00Z",
                      *         "startedAt": "2026-11-30T10:00:03Z",
-                     *         "finishedAt": null
+                     *         "finishedAt": null,
+                     *         "cancelledBy": null,
+                     *         "cancelRequestedAt": null
                      *       },
                      *       "segments": [
                      *         {

@@ -106,6 +106,14 @@ public class Run {
     @Column(name = "finished_at")
     private Instant finishedAt;
 
+    /** Who pressed Cancel (US-04); set with {@link #cancelRequestedAt}. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cancelled_by")
+    private User cancelledBy;
+
+    @Column(name = "cancel_requested_at")
+    private Instant cancelRequestedAt;
+
     @Version
     private long version;
 
@@ -158,8 +166,31 @@ public class Run {
     void fail(String reason, Instant now) {
         RunTransitions.check(status, RunStatus.FAILED);
         status = RunStatus.FAILED;
-        failureReason = reason.length() > MAX_REASON ? reason.substring(0, MAX_REASON - 1) + "…" : reason;
+        failureReason = cut(reason);
         finishedAt = now;
+    }
+
+    /** A user pressed Cancel (US-04): QUEUED or RUNNING → CANCELLING. */
+    void requestCancel(User by, Instant now) {
+        RunTransitions.check(status, RunStatus.CANCELLING);
+        status = RunStatus.CANCELLING;
+        cancelledBy = Objects.requireNonNull(by);
+        cancelRequestedAt = Objects.requireNonNull(now);
+    }
+
+    /**
+     * Every worker stopped k6, or some did not confirm in time: CANCELLING → CANCELLED. {@code note} names
+     * those that did not confirm, or is {@code null}.
+     */
+    void cancelled(String note, Instant now) {
+        RunTransitions.check(status, RunStatus.CANCELLED);
+        status = RunStatus.CANCELLED;
+        failureReason = note == null ? null : cut(note);
+        finishedAt = now;
+    }
+
+    private static String cut(String reason) {
+        return reason.length() > MAX_REASON ? reason.substring(0, MAX_REASON - 1) + "…" : reason;
     }
 
     public LoadProfile getProfile() {
@@ -266,5 +297,13 @@ public class Run {
 
     public Instant getFinishedAt() {
         return finishedAt;
+    }
+
+    public User getCancelledBy() {
+        return cancelledBy;
+    }
+
+    public Instant getCancelRequestedAt() {
+        return cancelRequestedAt;
     }
 }

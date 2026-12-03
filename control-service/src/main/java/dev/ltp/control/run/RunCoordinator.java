@@ -40,6 +40,14 @@ import org.springframework.transaction.annotation.Transactional;
  * keeps loading the target after its run failed. {@link RunWatchdog} fails runs whose workers do not
  * start in time, are lost, or do not finish.
  *
+ * <p>Cancel (US-04): the run is CANCELLING ({@link RunService#cancel}). Each heartbeat of one of its
+ * workers is answered with CANCEL instead of ASSIGN; the worker stops k6 ({@code docker stop -t 3}),
+ * removes the container and reports the end. That report, or an idle heartbeat of a worker that never
+ * started its segment, makes the segment CANCELLED; when none is left, the run is CANCELLED. Whatever a
+ * worker reports meanwhile (a failing exit code, an idle worker) cancels, never fails. Workers that did
+ * not confirm within {@link RunProperties#cancelTimeout} are named on the run by the watchdog
+ * ({@link #cancelIfUnconfirmed}).
+ *
  * <p>Every change locks the run row first ({@link RunRepository#lockById}), and segments are loaded only
  * after that lock, so concurrent heartbeats, finish reports and the watchdog never work on stale state.
  */
@@ -95,12 +103,17 @@ public class RunCoordinator implements WorkerCommands {
             if (running == null || running.getWorker().getId() != workerId) {
                 log.warn("Worker {} runs segment {}, which is not one of its segments: cancelling it", workerId, activeSegment);
                 commands.add(new Cancel(activeSegment));
-            } else if (running.getStatus() == SegmentStatus.ASSIGNED) {
-                running.markRunning(now);
-                log.info("Run {} segment {} ({}) RUNNING on worker '{}'",
-                        running.getRun().getId(), running.getIdx(), running.getSegment(), running.getWorker().getName());
-            } else if (running.getStatus() == SegmentStatus.FAILED) {
-                commands.add(new Cancel(activeSegment));
+            } else {
+                if (running.getStatus() == SegmentStatus.ASSIGNED) {
+                    running.markRunning(now);
+                    log.info("Run {} segment {} ({}) RUNNING on worker '{}'",
+                            running.getRun().getId(), running.getIdx(), running.getSegment(), running.getWorker().getName());
+                }
+                if (running.getStatus() == SegmentStatus.FAILED
+                        || running.getStatus() == SegmentStatus.CANCELLED
+                        || running.getRun().getStatus() == RunStatus.CANCELLING) {
+                    commands.add(new Cancel(activeSegment));
+                }
             }
         }
 
@@ -110,8 +123,20 @@ public class RunCoordinator implements WorkerCommands {
                 if (segment.getWorker().getId() != workerId || segment.getId().equals(activeSegment)) {
                     continue;
                 }
-                if (segment.getStatus() == SegmentStatus.ASSIGNED) {
+                boolean cancelling = run.getStatus() == RunStatus.CANCELLING;
+                if (segment.getStatus() == SegmentStatus.ASSIGNED && cancelling) {
+                    if (reported == WorkerStatus.ONLINE) {
+                        // Idle: it never took the segment, so there is nothing to stop
+                        cancelSegment(run, segment, null, "never started k6", now);
+                    } else {
+                        // Busy without a running k6: it may be loading the script of this segment
+                        commands.add(new Cancel(segment.getId()));
+                    }
+                } else if (segment.getStatus() == SegmentStatus.ASSIGNED) {
                     commands.add(assign(run, segment));
+                } else if (segment.getStatus() == SegmentStatus.RUNNING && reported == WorkerStatus.ONLINE && cancelling) {
+                    // Idle again: k6 is stopped and its container removed, even if the report got lost
+                    cancelSegment(run, segment, null, "is idle again", now);
                 } else if (segment.getStatus() == SegmentStatus.RUNNING && reported == WorkerStatus.ONLINE) {
                     // The worker is free and runs nothing, but never reported the end: it restarted, or k6 vanished
                     failRun(run, all, "Worker '" + segment.getWorker().getName() + "' stopped running " + describe(segment, run)
@@ -144,9 +169,16 @@ public class RunCoordinator implements WorkerCommands {
             return;
         }
         Instant now = now();
+        List<RunSegment> all;
+        if (run.getStatus() == RunStatus.CANCELLING) {
+            cancelSegment(run, segment, report.exitCode(), "stopped k6 (exit code " + report.exitCode() + ")", now);
+            all = segments.findByRunId(runId);
+            advance(run, all, now);
+            return;
+        }
         boolean hasError = report.error() != null && !report.error().isBlank();
         segment.finish(report.exitCode(), hasError, now);
-        List<RunSegment> all = segments.findByRunId(runId);
+        all = segments.findByRunId(runId);
         if (segment.getStatus() == SegmentStatus.FAILED) {
             failRun(run, all, failureReason(run, segment, report), now);
         } else {
@@ -185,10 +217,16 @@ public class RunCoordinator implements WorkerCommands {
         failRun(run, all, "Not every worker started k6 within " + properties.startTimeout().toSeconds() + " s: " + late, now);
     }
 
-    /** Fails a run that has an active segment on a LOST or OFFLINE worker (reassignment follows in US-07). */
+    /**
+     * Fails a run that has an active segment on a LOST or OFFLINE worker (reassignment follows in US-07).
+     * A CANCELLING run is left to {@link #cancelIfUnconfirmed}: a lost worker cannot confirm anyway.
+     */
     @Transactional
     public void failIfWorkerGone(long runId, Instant now) {
         Run run = lock(List.of(runId)).getFirst();
+        if (run.getStatus() == RunStatus.CANCELLING) {
+            return;
+        }
         List<RunSegment> all = segments.findByRunId(runId);
         all.stream()
                 .filter(segment -> segment.getStatus().isActive())
@@ -218,6 +256,35 @@ public class RunCoordinator implements WorkerCommands {
                 + " s after its planned duration; no end reported by " + open, now);
     }
 
+    /**
+     * Ends a CANCELLING run whose workers have not all confirmed the stop within the cancel timeout
+     * (US-04): their segments are CANCELLED anyway and the run names those workers. Such a worker gets
+     * CANCEL with its next heartbeat if it comes back; otherwise it stops k6 itself at the run's time limit
+     * (US-22) and removes leftover containers when it restarts (US-08).
+     */
+    @Transactional
+    public void cancelIfUnconfirmed(long runId, Instant now) {
+        Run run = lock(List.of(runId)).getFirst();
+        if (run.getStatus() != RunStatus.CANCELLING
+                || !run.getCancelRequestedAt().plus(properties.cancelTimeout()).isBefore(now)) {
+            return;
+        }
+        List<RunSegment> open = segments.findByRunId(runId).stream()
+                .filter(segment -> segment.getStatus().isActive())
+                .toList();
+        String workers = open.stream()
+                .map(segment -> "'" + segment.getWorker().getName() + "'"
+                        + (segment.getWorker().getStatus() == WorkerStatus.LOST ? " (lost)"
+                                : segment.getWorker().getStatus() == WorkerStatus.OFFLINE ? " (shut down)" : ""))
+                .collect(Collectors.joining(", "));
+        open.forEach(segment -> segment.cancel(null, now));
+        String note = "Not confirmed within " + properties.cancelTimeout().toSeconds() + " s that k6 stopped on "
+                + (open.size() == 1 ? "worker " : "workers ") + workers
+                + ". A worker that comes back is told to stop it; k6 also stops at the run's time limit.";
+        run.cancelled(note, now);
+        log.warn("Run {} CANCELLED: {}", run.getId(), note);
+    }
+
     boolean isOverdue(Run run, Instant now) {
         return run.getStartedAt() != null
                 && run.getStartedAt().plusSeconds(run.getDurationSec()).plus(properties.finishGrace()).isBefore(now);
@@ -225,8 +292,18 @@ public class RunCoordinator implements WorkerCommands {
 
     // --- Internals ------------------------------------------------------------------------------------
 
-    /** RUNNING once every segment has started; COMPLETED once every segment has FINISHED. */
+    /**
+     * RUNNING once every segment has started; COMPLETED once every segment has FINISHED; a CANCELLING run
+     * CANCELLED once no segment is active.
+     */
     private void advance(Run run, List<RunSegment> all, Instant now) {
+        if (run.getStatus() == RunStatus.CANCELLING) {
+            if (all.stream().noneMatch(segment -> segment.getStatus().isActive())) {
+                run.cancelled(null, now);
+                log.info("Run {} CANCELLED: every worker stopped k6", run.getId());
+            }
+            return;
+        }
         if (run.getStatus() == RunStatus.QUEUED && all.stream().allMatch(RunSegment::hasStarted)) {
             run.markRunning(now);
             log.info("Run {} RUNNING: all {} workers started k6", run.getId(), all.size());
@@ -239,12 +316,18 @@ public class RunCoordinator implements WorkerCommands {
 
     /** Fails the run and every segment that still counts as running; their workers then get CANCEL. */
     private void failRun(Run run, List<RunSegment> all, String reason, Instant now) {
-        if (!run.getStatus().isActive()) {
+        if (run.getStatus() != RunStatus.QUEUED && run.getStatus() != RunStatus.RUNNING) {
             return;
         }
         run.fail(reason, now);
         all.stream().filter(segment -> segment.getStatus().isActive()).forEach(segment -> segment.fail(now));
         log.warn("Run {} FAILED: {}", run.getId(), reason);
+    }
+
+    /** A segment of a CANCELLING run is confirmed stopped (US-04). */
+    private static void cancelSegment(Run run, RunSegment segment, Integer exitCode, String how, Instant now) {
+        segment.cancel(exitCode, now);
+        log.info("Run {} segment {} CANCELLED: worker '{}' {}", run.getId(), segment.getIdx(), segment.getWorker().getName(), how);
     }
 
     private Assign assign(Run run, RunSegment segment) {

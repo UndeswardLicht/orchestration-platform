@@ -205,6 +205,32 @@ class ClusterApiTests {
         assertThat(summary.path("seconds").asInt()).isEqualTo(4);
     }
 
+    // US-04: what was measured until the cancel stays, marked partial
+    @Test
+    void aCancelledRunGetsAPartialSummaryOfWhatItMeasured() throws Exception {
+        FakeWorker one = worker();
+        long runId = start(1, 30);
+        long segment = RunApiTests.startK6(one);
+        long first = startedAt(runId).getEpochSecond();
+        for (long s = first; s < first + 15; s++) {
+            one.metrics(segment, 1, List.of(second(s, latencies(50, 1), 0, 5))).andExpect(status().isNoContent());
+        }
+
+        mvc.perform(post("/api/v1/runs/" + runId + "/cancel").session(developer).with(browserCsrf()))
+                .andExpect(status().isAccepted());
+        aggregate(runId, Instant.now());
+        assertThat(details(runId).path("summary").path("done").asBoolean()).as("still CANCELLING").isFalse();
+
+        one.finish(segment, 1, 105, null).andExpect(status().isNoContent());
+        aggregate(runId, Instant.now());
+
+        JsonNode summary = details(runId).path("summary");
+        assertThat(details(runId).path("run").path("status").asString()).isEqualTo("CANCELLED");
+        assertThat(summary.path("done").asBoolean()).isTrue();
+        assertThat(summary.path("partial").asBoolean()).isTrue();
+        assertThat(summary.path("seconds").asInt()).isEqualTo(4);
+    }
+
     @Test
     void aRunThatEndedDuringItsWarmUpIsSummedUpWhole() throws Exception {
         FakeWorker one = worker();

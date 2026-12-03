@@ -47,7 +47,8 @@ public record RunSummary(
         @Schema(
                         example = "k6 on worker 'worker-2' (segment 2 of 4) ended with exit code 107: the script threw an error",
                         nullable = true,
-                        description = "Why the run FAILED")
+                        description = "Why the run FAILED; for a CANCELLED run, which workers did not confirm in time "
+                                + "that k6 stopped (null if all did)")
                 String failureReason,
         @Schema(example = "dana", description = "Login of the user who started the run", requiredMode = Schema.RequiredMode.REQUIRED)
                 String startedBy,
@@ -55,7 +56,11 @@ public record RunSummary(
         @Schema(example = "2026-11-30T10:00:00Z", requiredMode = Schema.RequiredMode.REQUIRED) Instant createdAt,
         @Schema(example = "2026-11-30T10:00:03Z", nullable = true, description = "When every worker had started k6")
                 Instant startedAt,
-        @Schema(example = "2026-11-30T10:02:04Z", nullable = true) Instant finishedAt) {
+        @Schema(example = "2026-11-30T10:02:04Z", nullable = true) Instant finishedAt,
+        @Schema(example = "dana", nullable = true, description = "Login of the user who cancelled the run (US-04)")
+                String cancelledBy,
+        @Schema(example = "2026-11-30T10:01:10Z", nullable = true, description = "When Cancel was pressed (US-04)")
+                Instant cancelRequestedAt) {
 
     static RunSummary of(Run run) {
         var version = run.getScenarioVersion();
@@ -79,6 +84,8 @@ public record RunSummary(
                 run.getSource(),
                 run.getCreatedAt(),
                 run.getStartedAt(),
-                run.getFinishedAt());
+                run.getFinishedAt(),
+                run.getCancelledBy() == null ? null : run.getCancelledBy().getLogin(),
+                run.getCancelRequestedAt());
     }
 }

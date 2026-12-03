@@ -46,3 +46,29 @@ test('starts a run from a scenario and follows it from QUEUED to RUNNING', async
   await expect(page.getByRole('link', { name: 'Run #100' })).toBeVisible()
   await expect(page.getByText('400 VUs on 2 workers, 1 min')).toBeVisible()
 })
+
+// US-04 at every viewport: cancel a running run after confirming; it is CANCELLING, then CANCELLED
+// without reloading, and its results are marked partial
+test('cancels a running run and follows it until it is cancelled', async ({ page, baseURL }) => {
+  await fakeApi(page, baseURL!, {
+    signedIn: true,
+    scenarios: [{ name: 'Checkout API', scripts: [SAMPLE_SCENARIO_SCRIPT] }],
+    runs: [{ scenarioId: 1, status: 'RUNNING', profile: { type: 'constant-vus', vus: 40 }, workers: 2, durationSec: 120 }],
+  })
+
+  await page.goto('/runs/100')
+  await page.getByRole('button', { name: 'Cancel run' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Cancel run #100?' })
+  await expect(dialog).toContainText('Every worker stops k6 within 10 s')
+  await dialog.getByRole('button', { name: 'Cancel run' }).click()
+
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText(/^Cancelled by admin .*Waiting until every worker has stopped k6/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Cancel run' })).toHaveCount(0)
+  await expect(page.getByText('CANCELLED', { exact: true }).first()).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText(/^Cancelled by admin .*Stopped /)).toBeVisible()
+  await expect(page.getByText('Partial: the run did not complete')).toBeVisible()
+
+  await page.goto('/runs?status=CANCELLED')
+  await expect(page.getByRole('link', { name: 'Run #100' })).toBeVisible()
+})

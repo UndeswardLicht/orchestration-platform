@@ -83,3 +83,6 @@ ltp:
     # A RUNNING run fails if its end is not reported this long after its planned duration; the
     # Control Service's backstop behind stop-grace, so at least 10 s longer
     finish-grace: 2m
+    # US-04: a cancelled run is CANCELLED this long after Cancel even if a worker has not confirmed
+    # that its k6 container is gone (it is lost or hangs); the run names those workers
+    cancel-timeout: 10s

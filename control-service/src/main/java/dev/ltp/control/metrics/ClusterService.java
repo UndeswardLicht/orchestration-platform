@@ -59,7 +59,8 @@ public class ClusterService {
             Integer warmupSec) {
 
         boolean active() {
-            return status.equals("QUEUED") || status.equals("RUNNING");
+            // A CANCELLING run's workers still send their last seconds (US-04)
+            return status.equals("QUEUED") || status.equals("RUNNING") || status.equals("CANCELLING");
         }
 
         /** The steady seconds; null if the run never had every worker started. */
@@ -91,7 +92,7 @@ public class ClusterService {
     @Transactional(readOnly = true)
     public List<Long> runsToAggregate(Instant now) {
         return jdbc.queryForList(
-                "select id from runs where status in ('QUEUED', 'RUNNING') or finished_at > ? order by id",
+                "select id from runs where status in ('QUEUED', 'RUNNING', 'CANCELLING') or finished_at > ? order by id",
                 Long.class, Timestamp.from(now.minus(AFTER_END)));
     }
 

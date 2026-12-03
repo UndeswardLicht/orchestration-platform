@@ -32,8 +32,11 @@ import org.springframework.web.client.RestClientException;
  *       sees an idle worker with a segment it still counts as running.
  *   <li>ASSIGN for the segment that already runs is the normal repeat and is ignored; an ASSIGN for another
  *       segment while busy is refused with a warning (the Control Service gives one at a time).
- *   <li>CANCEL for the running segment stops its container; nothing is reported, because the Control
- *       Service already counts the segment as ended.
+ *   <li>CANCEL for the running segment stops its container ({@code docker stop}: k6 gets 3 s to end, then
+ *       it is killed). The last seconds are sent, the container removed, and the end reported like any
+ *       other, which tells the Control Service that the container is gone (US-04). CANCEL while the
+ *       script is still loading starts no k6 and reports exit code {@code -1}. The Control Service
+ *       ignores the report if it already counts the segment as ended (its run failed).
  * </ol>
  *
  * If the worker cannot load the script or start k6, it reports exit code {@code -1} with the error, so
@@ -221,12 +224,11 @@ public class SegmentExecutor implements SegmentWork {
             if (started != null) {
                 runner.remove(started);
             }
-            if (!isCancelled()) {
-                FinishRequest finish = error != null
-                        ? new FinishRequest(assign.attempt(), NOT_STARTED, null, error)
-                        : new FinishRequest(assign.attempt(), exitCode, null, overrun);
-                report(assign, finish);
-            }
+            // Also after CANCEL: the report is the Control Service's confirmation that k6 is gone (US-04)
+            FinishRequest finish = error != null
+                    ? new FinishRequest(assign.attempt(), NOT_STARTED, null, error)
+                    : new FinishRequest(assign.attempt(), exitCode, null, overrun);
+            report(assign, finish);
             synchronized (this) {
                 current = null;
                 container = null;
