@@ -15,6 +15,8 @@ SSE, run history, baseline comparison and a quality-gate REST API for CI.
 | `web/` | React + TypeScript + Vite + Mantine UI |
 | `experiments/` | Python experiment runner and analysis notebooks |
 | `deploy/` | Docker Compose stack, Caddyfile, `.env.example` |
+| `*/Dockerfile` | One image per service: `control-service/`, `worker-service/`, `demo-target/`, `web/` |
+| `containerization/` | Container documentation: images, containers, variables, architecture, resources, security |
 | `database/` | Database documentation: data dictionary, logical schema, integrity, indexes |
 | `.github/workflows/` | CI, CD and a sample performance-gate pipeline |
 
@@ -34,6 +36,22 @@ which the Control Service applies when it starts. Everything about the database 
 | [Indexes](database/indexes.md) | Every index and why it exists |
 | [Roles and access](database/roles-and-access.md) | Database roles (none a superuser), privileges per table, passwords |
 | [Test data](database/test-data.md) | Reference data, and a demo data script with edge cases ([`database/seed/`](database/seed/demo-data.sql)) |
+
+## Containers
+
+Every component runs in Docker; one Compose command starts the whole stack. Our four services have one
+multi-stage Dockerfile each and run as non-root users; PostgreSQL, the Docker socket proxy and k6 use
+pinned upstream images. Everything about it is in [`containerization/`](containerization/README.md):
+
+| Document | Contents |
+|---|---|
+| [Overview](containerization/README.md) | Files, how to run, profiles, upgrading an older stack |
+| [Architecture](containerization/architecture.md) | Container and network diagram, start-up order, build and delivery pipeline |
+| [Images](containerization/images.md) | Each image: purpose, base image and why, size, optimizations; layer caching strategy |
+| [Containers](containerization/containers.md) | Each container: role, ports, volumes, variables, health check, limits, shutdown |
+| [Environment variables](containerization/environment.md) | Every variable, default, required or not |
+| [Resources](containerization/resources.md) | Minimum CPU/RAM, measured usage, cold start, image sizes |
+| [Security](containerization/security.md) | Users, secrets, network isolation, vulnerability scan |
 
 ## Build and test
 

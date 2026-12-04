@@ -27,16 +27,12 @@ jobs:
       matrix:
         include:
           - image: control
-            module: control-service
-            dockerfile: Dockerfile
+            dockerfile: control-service/Dockerfile
           - image: worker
-            module: worker-service
-            dockerfile: Dockerfile
+            dockerfile: worker-service/Dockerfile
           - image: demo-target
-            module: demo-target
-            dockerfile: Dockerfile
+            dockerfile: demo-target/Dockerfile
           - image: web
-            module: ""
             dockerfile: web/Dockerfile
     steps:
       - uses: actions/checkout@v7
@@ -52,15 +48,15 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.PREFIX }}/${{ matrix.image }}
+          # Immutable tags only: the commit (sha-xxxxxxx) and release tags (v1.2.3). No "latest": the deploy
+          # job below runs exactly the sha tag it just built.
           tags: |
             type=sha
             type=ref,event=tag
-            type=raw,value=latest,enable={{is_default_branch}}
       - uses: docker/build-push-action@v7
         with:
           context: .
           file: ${{ matrix.dockerfile }}
-          build-args: MODULE=${{ matrix.module }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -83,6 +79,10 @@ jobs:
             set -euo pipefail
             cd ~/ltp
             git pull --ff-only
+            # The images just pushed (tag sha-<7 chars>); overrides LTP_VERSION from the VM's deploy/.env
+            export LTP_VERSION="sha-$(echo '${{ github.sha }}' | cut -c1-7)"
             docker compose -f deploy/docker-compose.yml pull
             docker compose -f deploy/docker-compose.yml up -d --no-build
+            # Old LTP images (earlier versions, no longer used by a container) and dangling layers
+            docker image prune -af --filter "label=org.opencontainers.image.source=https://github.com/UndeswardLicht/orchestration-platform"
             docker image prune -f

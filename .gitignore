@@ -32,3 +32,4 @@ experiments/data/raw/*
 experiments/.venv/
 .ipynb_checkpoints/
 __pycache__/
+/containerization/README.md

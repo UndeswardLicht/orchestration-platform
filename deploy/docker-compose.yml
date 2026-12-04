@@ -1,14 +1,17 @@
-# LTP stack.
+# LTP stack (containerization/README.md describes every image, container, variable and network).
 #   Core (caddy, control, postgres):          docker compose -f deploy/docker-compose.yml up -d
 #   + 2 workers + Demo Target (NFR-09 demo):  docker compose -f deploy/docker-compose.yml --profile demo up -d
 #   Worker-only host (KPI-3 experiments):     docker compose -f deploy/docker-compose.yml --profile worker up -d worker socket-proxy
-# Images are built locally from the repo; CD sets LTP_IMAGE_PREFIX=ghcr.io/<owner>/ltp to pull instead.
+# Images are built locally from the repo (tag LTP_VERSION, default "dev"); CD pushes ghcr.io/<owner>/ltp/*
+# tagged with the commit (sha-xxxxxxx) or release (v1.2.3), and a production host sets LTP_IMAGE_PREFIX
+# and LTP_VERSION to one of those. Never "latest".
 # Secrets have no defaults here: they come from deploy/.env (copy .env.example). A service that needs one
 # refuses to start without it (postgres on its first start, control, worker), so no host runs with a
 # well-known password. Empty rather than ${VAR:?}: Compose reads the whole file, and a worker-only host
 # must not need the control host's secrets.
 name: ltp
 
+# Health check timing shared by the Spring Boot services (actuator health over curl)
 x-java-healthcheck: &java-healthcheck
   interval: 10s
   timeout: 3s
@@ -16,6 +19,7 @@ x-java-healthcheck: &java-healthcheck
   start_period: 30s
 
 services:
+  # ---- Database (official image) ---------------------------------------------------------------------
   postgres:
     image: postgres:18.7-alpine
     restart: unless-stopped
@@ -30,21 +34,31 @@ services:
       LTP_DB_APP_PASSWORD: ${LTP_DB_APP_PASSWORD:-}
       LTP_DB_READONLY_PASSWORD: ${LTP_DB_READONLY_PASSWORD:-}
     volumes:
+      # All data: survives "down" and image upgrades; removed only by "down -v"
       - pgdata:/var/lib/postgresql
+      # Role set-up script, run on the first start only (read-only)
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 20
+    # The image stops PostgreSQL with SIGINT ("fast" shutdown, writes a checkpoint); give it time for that
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+    # No host port: only the Control Service reaches it, on the internal backend network
     networks: [backend]
 
+  # ---- Control Service (own image: control-service/Dockerfile) ---------------------------------------
   control:
     image: ${LTP_IMAGE_PREFIX:-ltp}/control:${LTP_VERSION:-dev}
     build:
       context: ..
-      args:
-        MODULE: control-service
+      dockerfile: control-service/Dockerfile
     restart: unless-stopped
     depends_on:
       postgres:
@@ -66,16 +80,22 @@ services:
       LTP_RUN_ALLOWED_HOSTS: ${LTP_RUN_ALLOWED_HOSTS:-demo-target}
       LTP_AUDIT_RETENTION: ${LTP_AUDIT_RETENTION:-90d}
       LTP_VERSION: ${LTP_VERSION:-dev}
+      # Logs as JSON lines (Elastic Common Schema) on stdout
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
     healthcheck:
       <<: *java-healthcheck
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health/readiness"]
+    # Spring finishes open requests for up to 30 s after SIGTERM; Docker kills only after this
+    stop_grace_period: 40s
     deploy:
       resources:
         limits:
           cpus: "2" # NFR-02 is measured on 2 vCPU
-    networks: [backend]
+          memory: 1G
+    # No host port: reached through Caddy (frontend) and by the workers (workers network)
+    networks: [frontend, backend, workers]
 
+  # ---- Web UI + reverse proxy (own image: web/Dockerfile) --------------------------------------------
   caddy:
     image: ${LTP_IMAGE_PREFIX:-ltp}/web:${LTP_VERSION:-dev}
     build:
@@ -87,14 +107,31 @@ services:
         condition: service_healthy
     environment:
       LTP_DOMAIN: ${LTP_DOMAIN:-localhost}
+    # The only published ports of the stack (HTTP redirects to HTTPS)
     ports:
-      - "80:80"
-      - "443:443"
+      - "${LTP_HTTP_PORT:-80}:80"
+      - "${LTP_HTTPS_PORT:-443}:443"
     volumes:
+      # TLS certificates and keys (Let's Encrypt or the local CA): kept, so they are not issued again
       - caddy-data:/data
+      # Caddy's autosaved configuration
       - caddy-config:/config
-    networks: [backend]
+    healthcheck:
+      # Caddy's admin API answers only inside the container (localhost:2019)
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+    stop_grace_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 256M
+    networks: [frontend]
 
+  # ---- Docker API filter (third-party image) ---------------------------------------------------------
   # Workers never get the raw Docker socket (risk R5): only this restricted API (US-08). Exactly what
   # the worker uses: containers (create, start, inspect, stop, remove, list), images (inspect, pull),
   # and POST for those. No exec, networks, volumes, events, build, swarm or host info: SocketProxyTest
@@ -109,19 +146,34 @@ services:
       POST: 1
       EVENTS: 0
     volumes:
+      # Read-only mount; HAProxy inside lets only the allowed API paths through
       - /var/run/docker.sock:/var/run/docker.sock:ro
+    healthcheck:
+      # /_ping is allowed by default (PING=1) and proves the proxy reaches the Docker engine
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:2375/_ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 64M
+    # Internal network: reachable only by the worker, no route outside the host
     networks: [docker-api]
 
+  # ---- Worker Service (own image: worker-service/Dockerfile) -----------------------------------------
   worker:
     image: ${LTP_IMAGE_PREFIX:-ltp}/worker:${LTP_VERSION:-dev}
     build:
       context: ..
-      args:
-        MODULE: worker-service
+      dockerfile: worker-service/Dockerfile
     profiles: [demo, worker]
     restart: unless-stopped
     depends_on:
-      - socket-proxy
+      socket-proxy:
+        condition: service_healthy
     environment:
       LTP_CONTROL_URL: ${LTP_CONTROL_URL:-http://control:8080}
       # Required: the worker does not start without it
@@ -138,16 +190,23 @@ services:
     healthcheck:
       <<: *java-healthcheck
       test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]
+    # On SIGTERM the worker stops its k6 containers (about 3 s) and deregisters
+    stop_grace_period: 40s
     deploy:
       replicas: ${LTP_WORKER_REPLICAS:-2}
-    networks: [backend, docker-api]
+      resources:
+        # The worker only coordinates; k6 runs in its own containers with their own limits (NFR-05)
+        limits:
+          cpus: "1"
+          memory: 512M
+    networks: [workers, docker-api]
 
+  # ---- System under test (own image: demo-target/Dockerfile) -----------------------------------------
   demo-target:
     image: ${LTP_IMAGE_PREFIX:-ltp}/demo-target:${LTP_VERSION:-dev}
     build:
       context: ..
-      args:
-        MODULE: demo-target
+      dockerfile: demo-target/Dockerfile
     profiles: [demo]
     restart: unless-stopped
     # k6 containers reach it as http://demo-target:8090; no port on the host. Admin calls by hand:
@@ -160,19 +219,37 @@ services:
     healthcheck:
       <<: *java-healthcheck
       test: ["CMD", "curl", "-fsS", "http://localhost:8090/actuator/health"]
+    stop_grace_period: 40s
+    deploy:
+      resources:
+        # Memory only: a CPU cap would make the target the bottleneck in the KPI-3 experiments
+        limits:
+          memory: 1G
     networks: [k6]
 
+# Each network joins only the containers that must talk to each other (containerization/architecture.md)
 networks:
+  # Caddy ↔ Control Service. Not internal: Caddy needs the internet for Let's Encrypt
+  frontend:
+  # Control Service ↔ PostgreSQL. Internal: no route outside the host, Caddy and workers cannot reach it
   backend:
+    internal: true
+  # Workers → Control Service. Not internal: on a worker-only host the Control Service is on another
+  # machine (LTP_CONTROL_URL)
+  workers:
+  # Worker → socket proxy. Internal
   docker-api:
     internal: true
-  # k6 containers are attached here by the worker (never the host network)
+  # k6 containers (attached by the worker, never the host network) → Demo Target and other test targets
   k6:
     name: ltp-k6
 
 volumes:
+  # PostgreSQL data
   pgdata:
+  # Caddy certificates and config
   caddy-data:
   caddy-config:
+  # Scripts and results exchanged between a worker and its k6 containers (temporary files)
   k6-io:
     name: ltp-k6-io

@@ -42,6 +42,10 @@
         <t-digest.version>3.3</t-digest.version>
         <docker-java.version>3.7.1</docker-java.version>
         <jacoco.version>0.8.16</jacoco.version>
+        <!-- Transitive dependencies of docker-java, raised past known CVEs (Trivy scan,
+             containerization/security.md). Remove once docker-java brings these versions itself. -->
+        <guava.version>33.8.0-jre</guava.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
 
         <!-- k6 image used by workers; pinned on purpose (risk R8) -->
         <k6.image>grafana/k6:2.4.0</k6.image>
@@ -73,6 +77,26 @@
                 <groupId>com.github.docker-java</groupId>
                 <artifactId>docker-java-transport-httpclient5</artifactId>
                 <version>${docker-java.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>${guava.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcprov-jdk18on</artifactId>
+                <version>${bouncycastle.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcpkix-jdk18on</artifactId>
+                <version>${bouncycastle.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcutil-jdk18on</artifactId>
+                <version>${bouncycastle.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
