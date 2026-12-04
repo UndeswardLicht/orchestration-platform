@@ -57,6 +57,8 @@ export interface FakeRunInput {
   failureReason?: string
   /** For CANCELLING and CANCELLED. */
   cancelledBy?: string
+  /** US-07: the last worker was lost 20 s after the start and an extra worker took its segment over. */
+  reassigned?: boolean
 }
 
 interface FakeRun extends FakeRunInput {
@@ -201,6 +203,7 @@ export async function fakeApi(
     finishedAt: ended(run) ? CREATED_AT : null,
     cancelledBy: run.cancelledBy ?? null,
     cancelRequestedAt: run.cancelRequestedAt ?? null,
+    reassigned: run.reassigned ?? false,
   })
   // US-05: k6's split, as the Control Service computes it (SegmentMath, SegmentLoad)
   const share = (total: number, index: number, workers: number) =>
@@ -259,37 +262,56 @@ export async function fakeApi(
           to: atSecond(run, 59),
           warmupSec: 10,
           warmupLeftOut: true,
+          gapSeconds: run.reassigned ? 5 : 0,
           partial: run.status === 'FAILED' || run.status === 'CANCELLED',
           done: ended(run),
         }
   const runDetails = (run: FakeRun) => ({
     run: runSummary(run),
     summary: runResults(run),
-    segments: Array.from({ length: run.workers }, (_, index) => ({
-      index,
-      segment: `${fraction(index, run.workers)}:${fraction(index + 1, run.workers)}`,
-      workerId: index + 1,
-      workerName: `worker-${index + 1}`,
-      attempt: 1,
-      status: segmentStatus[run.status],
-      assignedAt: run.createdAt,
-      startedAt: run.startedAt,
-      finishedAt: null,
-      exitCode: null,
-      load: segmentLoad(run.profile, index, run.workers),
-      rpsLimit: share(1000, index, run.workers),
-      // T-05: a RUNNING or ended run has reported its first seconds
-      metrics:
-        run.status === 'QUEUED'
-          ? { seconds: 0, requests: 0, failed: 0, peakVus: 0, lastSecond: null }
-          : {
-              seconds: 12,
-              requests: 1200,
-              failed: 0,
-              peakVus: 'rate' in run.profile ? share(run.profile.preAllocatedVus, index, run.workers) : share(run.profile.vus, index, run.workers),
-              lastSecond: CREATED_AT,
-            },
-    })),
+    segments: Array.from({ length: run.workers }, (_, index) => {
+      // US-07: the last segment moved to an extra worker 20 s after the start
+      const moved = run.reassigned === true && index === run.workers - 1
+      const worker = moved ? run.workers + 1 : index + 1
+      return {
+        index,
+        segment: `${fraction(index, run.workers)}:${fraction(index + 1, run.workers)}`,
+        workerId: worker,
+        workerName: `worker-${worker}`,
+        attempt: moved ? 2 : 1,
+        status: segmentStatus[run.status],
+        assignedAt: moved ? atSecond(run, 20) : run.createdAt,
+        startedAt: moved ? atSecond(run, 23) : run.startedAt,
+        finishedAt: null,
+        exitCode: null,
+        load: segmentLoad(run.profile, index, run.workers),
+        rpsLimit: share(1000, index, run.workers),
+        // T-05: a RUNNING or ended run has reported its first seconds
+        metrics:
+          run.status === 'QUEUED'
+            ? { seconds: 0, requests: 0, failed: 0, peakVus: 0, lastSecond: null }
+            : {
+                seconds: 12,
+                requests: 1200,
+                failed: 0,
+                peakVus: 'rate' in run.profile ? share(run.profile.preAllocatedVus, index, run.workers) : share(run.profile.vus, index, run.workers),
+                lastSecond: CREATED_AT,
+              },
+        previousAttempts: moved
+          ? [
+              {
+                attempt: 1,
+                workerId: index + 1,
+                workerName: `worker-${index + 1}`,
+                assignedAt: run.createdAt,
+                startedAt: run.startedAt,
+                endedAt: atSecond(run, 20),
+                endedBecause: 'LOST',
+              },
+            ]
+          : [],
+      }
+    }),
   })
 
   // Only the Control Service paths: a glob like **/api/** would also catch Vite's /src/api/*.ts modules

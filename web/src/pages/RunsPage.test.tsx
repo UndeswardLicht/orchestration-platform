@@ -44,6 +44,16 @@ describe('RunsPage', () => {
     expect(within(second!).getByText('400 iterations/s (50–100 VUs) on 1 worker, 45 s')).toBeInTheDocument()
   })
 
+  // US-07
+  it('marks runs in which a worker was replaced', async () => {
+    signedInAs(DEVELOPER, { 'GET /api/v1/runs': () => page([{ ...RUN, reassigned: true }, FAILED]) })
+    renderRoute('/runs')
+
+    const [first, second] = within(await screen.findByRole('list', { name: 'Runs' })).getAllByRole('listitem')
+    expect(within(first!).getByText('Reassigned')).toBeInTheDocument()
+    expect(within(second!).queryByText('Reassigned')).not.toBeInTheDocument()
+  })
+
   it('shows a table on wide screens', async () => {
     wideScreen()
     signedInAs(DEVELOPER, { 'GET /api/v1/runs': () => page([RUN]) })

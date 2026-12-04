@@ -40,11 +40,15 @@ public final class ClusterMath {
         }
     }
 
-    /** The run's numbers over the seconds of its window. */
+    /**
+     * The run's numbers over the seconds of its window; {@code gapSeconds} of the window were left out
+     * because a worker was missing in them (US-07, D8).
+     */
     public record Summary(
             Window window,
             int seconds,
             boolean warmupLeftOut,
+            int gapSeconds,
             long reqs,
             long failed,
             double rps,
@@ -96,12 +100,21 @@ public final class ClusterMath {
         return new Window(from, to);
     }
 
+    /** {@link #summarize(List, Window, int)} keeping every second, whatever its number of workers. */
+    public static Summary summarize(List<ClusterSecond> seconds, Window window) {
+        return summarize(seconds, window, 0);
+    }
+
     /**
      * Sums up {@code seconds} (oldest first, one cluster second each). The summary covers the seconds in
      * {@code window}; if none of them has data (a run that failed during its warm-up, or a run without
      * a start), it covers all seconds instead, and {@code warmupLeftOut} is false. Empty input: none.
+     *
+     * <p>Seconds with fewer than {@code fullWorkers} workers are left out (US-07, D8: the gap between a
+     * lost worker and its replacement would otherwise show as lower load), unless that would leave
+     * nothing. The requests per second are then over the seconds that are left.
      */
-    public static Summary summarize(List<ClusterSecond> seconds, Window window) {
+    public static Summary summarize(List<ClusterSecond> seconds, Window window, int fullWorkers) {
         List<ClusterSecond> steady = window == null
                 ? List.of()
                 : seconds.stream().filter(second -> window.contains(second.epochSecond())).toList();
@@ -109,6 +122,12 @@ public final class ClusterMath {
         List<ClusterSecond> used = warmupLeftOut ? steady : seconds;
         if (used.isEmpty()) {
             return null;
+        }
+        List<ClusterSecond> full = used.stream().filter(second -> second.workers() >= fullWorkers).toList();
+        List<ClusterSecond> gaps = List.of();
+        if (!full.isEmpty() && full.size() < used.size()) {
+            gaps = used.stream().filter(second -> second.workers() < fullWorkers).toList();
+            used = full;
         }
         long reqs = 0;
         long failed = 0;
@@ -120,12 +139,14 @@ public final class ClusterMath {
         }
         TDigest all = DigestCodec.merge(digests);
         Window covered = new Window(used.getFirst().epochSecond(), used.getLast().epochSecond());
-        int span = Math.toIntExact(covered.to() - covered.from() + 1);
+        long gapsInside = gaps.stream().filter(second -> covered.contains(second.epochSecond())).count();
+        int span = Math.toIntExact(covered.to() - covered.from() + 1 - gapsInside);
         boolean empty = all.size() == 0;
         return new Summary(
                 covered,
                 used.size(),
                 warmupLeftOut,
+                gaps.size(),
                 reqs,
                 failed,
                 (double) reqs / span,

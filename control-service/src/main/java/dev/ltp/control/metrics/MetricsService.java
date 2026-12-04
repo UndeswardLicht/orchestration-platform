@@ -26,7 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
  * {@code metric_points}, as they came: one t-digest per worker and second. Merging them into cluster
  * values and run summaries is US-10; percentiles are never averaged.
  *
- * <p>Checks: the segment belongs to the sending worker (403) and the attempt is its current one (409); it
+ * <p>Checks: the segment belongs to the sending worker (403) and the attempt is its current one (409; also
+ * for a worker whose attempt was reissued to another worker, US-07); it
  * is still running, or ended less than {@link #AFTER_END} ago, so the last seconds of a stopped segment
  * still arrive (409 after that). Every second must lie between the segment's assignment and now, allowing
  * {@link #CLOCK_SKEW}, and carry a readable digest (400). A second that is already stored is kept as it
@@ -53,7 +54,10 @@ public class MetricsService {
             values (?, ?, ?, ?, ?, ?, ?, ?)
             on conflict (run_segment_id, attempt, second) do nothing""";
 
-    /** What a segment's worker reported so far (the run page, T-05); counts of the current attempt. */
+    /**
+     * What a segment's workers reported so far (the run page, T-05); counts of all its attempts, as the
+     * seconds of a reissued attempt count too (US-07).
+     */
     public record SegmentMetrics(int seconds, long requests, long failed, int peakVus, Instant lastSecond) {
 
         public static final SegmentMetrics NONE = new SegmentMetrics(0, 0, 0, 0, null);
@@ -74,7 +78,7 @@ public class MetricsService {
     public int accept(long workerId, long segmentId, MetricsBatch batch) {
         Instant now = clock.instant();
         Target target = target(segmentId);
-        if (target.workerId() != workerId) {
+        if (target.workerId() != workerId && !ranBefore(segmentId, batch.attempt(), workerId)) {
             throw ApiException.forbidden("Segment " + segmentId + " belongs to another worker");
         }
         if (batch.attempt() != target.attempt()) {
@@ -99,7 +103,7 @@ public class MetricsService {
         return stored;
     }
 
-    /** For each segment of the run, what its worker reported in its current attempt. */
+    /** For each segment of the run, what its workers reported, over all its attempts. */
     @Transactional(readOnly = true)
     public Map<Long, SegmentMetrics> perSegment(long runId) {
         Map<Long, SegmentMetrics> result = new HashMap<>();
@@ -107,7 +111,6 @@ public class MetricsService {
                         select m.run_segment_id, count(*) as seconds, sum(m.reqs) as reqs, sum(m.failed) as failed,
                                max(m.vus) as vus, max(m.second) as last
                         from metric_points m
-                        join run_segments s on s.id = m.run_segment_id and s.attempt = m.attempt
                         where m.run_id = ?
                         group by m.run_segment_id""",
                 rs -> {
@@ -117,6 +120,13 @@ public class MetricsService {
                 },
                 runId);
         return result;
+    }
+
+    /** Whether the worker ran this attempt of the segment before it was reissued (US-07). */
+    private boolean ranBefore(long segmentId, int attempt, long workerId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists (select 1 from run_segment_attempts where run_segment_id = ? and attempt = ? and worker_id = ?)",
+                Boolean.class, segmentId, attempt, workerId));
     }
 
     private Target target(long segmentId) {

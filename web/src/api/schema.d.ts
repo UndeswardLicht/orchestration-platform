@@ -1091,6 +1091,11 @@ export interface components {
              * @example 2026-11-30T10:01:10Z
              */
             cancelRequestedAt?: string | null;
+            /**
+             * @description A worker was lost during the run: a segment was reissued to another worker, or ended LOST shortly before the planned end (US-07)
+             * @example false
+             */
+            reassigned: boolean;
         };
         /** @description Login and password */
         LoginRequest: {
@@ -1352,6 +1357,12 @@ export interface components {
              */
             warmupLeftOut: boolean;
             /**
+             * Format: int32
+             * @description Seconds of the window left out because a worker was missing in them: the gap between a lost worker and its replacement (US-07)
+             * @example 0
+             */
+            gapSeconds: number;
+            /**
              * @description The run did not COMPLETE
              * @example false
              */
@@ -1423,6 +1434,7 @@ export interface components {
             workerName: string;
             /**
              * Format: int32
+             * @description Above 1 once the segment was reissued (US-07)
              * @example 1
              */
             attempt: number;
@@ -1430,7 +1442,7 @@ export interface components {
              * @example RUNNING
              * @enum {string}
              */
-            status: "ASSIGNED" | "RUNNING" | "FINISHED" | "FAILED" | "CANCELLED";
+            status: "ASSIGNED" | "RUNNING" | "FINISHED" | "FAILED" | "CANCELLED" | "LOST";
             /**
              * Format: date-time
              * @example 2026-11-30T10:00:00Z
@@ -1460,6 +1472,45 @@ export interface components {
              */
             rpsLimit?: number | null;
             metrics: components["schemas"]["ReportedMetrics"];
+            /** @description Earlier attempts on workers that were lost, oldest first; empty if never reissued (US-07) */
+            previousAttempts: components["schemas"]["SegmentAttempt"][];
+        };
+        /** @description An earlier attempt of a segment, taken away from its worker (US-07) */
+        SegmentAttempt: {
+            /**
+             * Format: int32
+             * @example 1
+             */
+            attempt: number;
+            /**
+             * Format: int64
+             * @example 2
+             */
+            workerId: number;
+            /** @example worker-2 */
+            workerName: string;
+            /**
+             * Format: date-time
+             * @example 2026-11-30T10:00:00Z
+             */
+            assignedAt: string;
+            /**
+             * Format: date-time
+             * @example 2026-11-30T10:00:02Z
+             */
+            startedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When it was reissued
+             * @example 2026-11-30T10:00:48Z
+             */
+            endedAt: string;
+            /**
+             * @description LOST: no heartbeat for the timeout; OFFLINE: the worker shut down; RESTARTED: the worker came back idle without reporting the end
+             * @example LOST
+             * @enum {string}
+             */
+            endedBecause: "LOST" | "OFFLINE" | "RESTARTED";
         };
         /** @description What this worker runs of the run's load profile; `type` is the profile's */
         SegmentLoad: {
@@ -2630,7 +2681,8 @@ export interface operations {
                      *           "startedAt": "2026-11-30T10:00:03Z",
                      *           "finishedAt": null,
                      *           "cancelledBy": null,
-                     *           "cancelRequestedAt": null
+                     *           "cancelRequestedAt": null,
+                     *           "reassigned": false
                      *         }
                      *       ],
                      *       "page": 0,
@@ -2807,7 +2859,8 @@ export interface operations {
                      *       "startedAt": "2026-11-30T10:00:03Z",
                      *       "finishedAt": null,
                      *       "cancelledBy": "vera",
-                     *       "cancelRequestedAt": "2026-11-30T10:01:10Z"
+                     *       "cancelRequestedAt": "2026-11-30T10:01:10Z",
+                     *       "reassigned": false
                      *     }
                      */
                     "*/*": components["schemas"]["RunSummary"];
@@ -3258,7 +3311,8 @@ export interface operations {
                      *         "startedAt": "2026-11-30T10:00:03Z",
                      *         "finishedAt": null,
                      *         "cancelledBy": null,
-                     *         "cancelRequestedAt": null
+                     *         "cancelRequestedAt": null,
+                     *         "reassigned": true
                      *       },
                      *       "segments": [
                      *         {
@@ -3283,17 +3337,18 @@ export interface operations {
                      *             "failed": 0,
                      *             "peakVus": 50,
                      *             "lastSecond": "2026-11-30T10:00:59Z"
-                     *           }
+                     *           },
+                     *           "previousAttempts": []
                      *         },
                      *         {
                      *           "index": 1,
                      *           "segment": "1/4:2/4",
-                     *           "workerId": 4,
-                     *           "workerName": "worker-2",
-                     *           "attempt": 1,
+                     *           "workerId": 7,
+                     *           "workerName": "worker-5",
+                     *           "attempt": 2,
                      *           "status": "RUNNING",
-                     *           "assignedAt": "2026-11-30T10:00:00Z",
-                     *           "startedAt": "2026-11-30T10:00:02Z",
+                     *           "assignedAt": "2026-11-30T10:00:48Z",
+                     *           "startedAt": "2026-11-30T10:00:51Z",
                      *           "finishedAt": null,
                      *           "exitCode": null,
                      *           "load": {
@@ -3302,12 +3357,23 @@ export interface operations {
                      *           },
                      *           "rpsLimit": 250,
                      *           "metrics": {
-                     *             "seconds": 57,
-                     *             "requests": 2871,
+                     *             "seconds": 38,
+                     *             "requests": 1903,
                      *             "failed": 0,
                      *             "peakVus": 50,
                      *             "lastSecond": "2026-11-30T10:00:59Z"
-                     *           }
+                     *           },
+                     *           "previousAttempts": [
+                     *             {
+                     *               "attempt": 1,
+                     *               "workerId": 4,
+                     *               "workerName": "worker-2",
+                     *               "assignedAt": "2026-11-30T10:00:00Z",
+                     *               "startedAt": "2026-11-30T10:00:02Z",
+                     *               "endedAt": "2026-11-30T10:00:48Z",
+                     *               "endedBecause": "LOST"
+                     *             }
+                     *           ]
                      *         },
                      *         {
                      *           "index": 2,
@@ -3331,7 +3397,8 @@ export interface operations {
                      *             "failed": 0,
                      *             "peakVus": 50,
                      *             "lastSecond": "2026-11-30T10:00:59Z"
-                     *           }
+                     *           },
+                     *           "previousAttempts": []
                      *         },
                      *         {
                      *           "index": 3,
@@ -3355,7 +3422,8 @@ export interface operations {
                      *             "failed": 0,
                      *             "peakVus": 50,
                      *             "lastSecond": "2026-11-30T10:00:59Z"
-                     *           }
+                     *           },
+                     *           "previousAttempts": []
                      *         }
                      *       ],
                      *       "summary": {
@@ -3373,6 +3441,7 @@ export interface operations {
                      *         "to": "2026-11-30T10:01:02Z",
                      *         "warmupSec": 10,
                      *         "warmupLeftOut": true,
+                     *         "gapSeconds": 0,
                      *         "partial": false,
                      *         "done": false
                      *       }

@@ -19,7 +19,9 @@ import dev.ltp.control.auth.UserRepository;
 import dev.ltp.control.auth.UserService;
 import dev.ltp.control.metrics.ClusterService;
 import dev.ltp.control.scenario.ScenarioService;
+import dev.ltp.control.worker.HeartbeatMonitor;
 import dev.ltp.control.worker.WorkerProperties;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -69,6 +71,12 @@ class ClusterApiTests {
 
     @Autowired
     ClusterService cluster;
+
+    @Autowired
+    HeartbeatMonitor heartbeatMonitor;
+
+    @Autowired
+    RunWatchdog watchdog;
 
     @Autowired
     jakarta.persistence.EntityManager entityManager;
@@ -229,6 +237,54 @@ class ClusterApiTests {
         assertThat(summary.path("done").asBoolean()).isTrue();
         assertThat(summary.path("partial").asBoolean()).isTrue();
         assertThat(summary.path("seconds").asInt()).isEqualTo(4);
+    }
+
+    /**
+     * US-07, D8: worker two reports 5 s, is lost, and its replacement reports from the 10th second. The
+     * lost worker's seconds count; the 5 s gap with one worker is left out of the summary, so its requests
+     * per second are the full load.
+     */
+    @Test
+    void aReassignedRunKeepsTheLostWorkersSecondsAndLeavesTheGapOutOfItsSummary() throws Exception {
+        setWarmup(0);
+        FakeWorker one = worker();
+        FakeWorker two = worker();
+        FakeWorker spare = worker();
+        long runId = start(2, 20);
+        long segmentOne = RunApiTests.startK6(one);
+        long segmentTwo = RunApiTests.startK6(two);
+        long s0 = startedAt(runId).getEpochSecond();
+        for (long s = s0; s < s0 + 20; s++) {
+            one.metrics(segmentOne, 1, List.of(second(s, latencies(10, 1), 0, 5))).andExpect(status().isNoContent());
+        }
+        for (long s = s0; s < s0 + 5; s++) {
+            two.metrics(segmentTwo, 1, List.of(second(s, latencies(10, 1), 0, 5))).andExpect(status().isNoContent());
+        }
+
+        jdbc.update("update workers set last_heartbeat_at = ? where id = ?", Timestamp.from(Instant.now().minusSeconds(16)), two.id);
+        heartbeatMonitor.markLost(Instant.now());
+        watchdog.check(Instant.now());
+        assertThat(spare.takeAssignment().path("attempt").asInt()).isEqualTo(2);
+        assertThat(spare.busy(segmentTwo)).isEmpty();
+        for (long s = s0 + 10; s < s0 + 20; s++) {
+            spare.metrics(segmentTwo, 2, List.of(second(s, latencies(10, 1), 0, 5))).andExpect(status().isNoContent());
+        }
+        spare.finish(segmentTwo, 2, 0, null).andExpect(status().isNoContent());
+        one.finish(segmentOne, 1, 0, null).andExpect(status().isNoContent());
+        aggregate(runId, Instant.now());
+
+        List<Long> withOneWorker = seconds(runId).valueStream()
+                .filter(second -> second.path("workers").asInt() == 1)
+                .map(second -> Instant.parse(second.path("second").asString()).getEpochSecond())
+                .toList();
+        assertThat(withOneWorker).containsExactly(s0 + 5, s0 + 6, s0 + 7, s0 + 8, s0 + 9);
+        JsonNode summary = details(runId).path("summary");
+        assertThat(details(runId).path("run").path("status").asString()).isEqualTo("COMPLETED");
+        assertThat(summary.path("done").asBoolean()).isTrue();
+        assertThat(summary.path("partial").asBoolean()).isFalse();
+        assertThat(summary.path("gapSeconds").asInt()).isEqualTo(5);
+        assertThat(summary.path("rps").asDouble()).as("two workers, 10 requests/s each").isEqualTo(20.0);
+        assertThat(summary.path("requests").asLong()).isEqualTo(20L * summary.path("seconds").asInt());
     }
 
     @Test

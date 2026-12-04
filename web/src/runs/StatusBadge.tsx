@@ -1,6 +1,6 @@
 import { Badge } from '@mantine/core'
 import type { RunStatus, SegmentStatus } from './api.ts'
-import { RUN_STATUS_HINT, SEGMENT_STATUS_HINT } from './describe.ts'
+import { REASSIGNED_HINT, RUN_STATUS_HINT, SEGMENT_STATUS_HINT } from './describe.ts'
 
 /**
  * A pale background in the status color with dark text, as on the workers page: every status keeps
@@ -16,12 +16,22 @@ const COLOR: Record<RunStatus | SegmentStatus, string> = {
   FAILED: 'red',
   CANCELLING: 'yellow',
   CANCELLED: 'orange',
+  LOST: 'grape',
 }
 
 export function RunStatusBadge({ status }: { status: RunStatus }) {
   return (
     <Badge variant="light" color={COLOR[status]} c="dark.7" title={RUN_STATUS_HINT[status]}>
       {status}
+    </Badge>
+  )
+}
+
+/** A worker was lost during the run and replaced, or its segment ended LOST (US-07). */
+export function ReassignedBadge() {
+  return (
+    <Badge variant="light" color="cyan" c="dark.7" title={REASSIGNED_HINT}>
+      Reassigned
     </Badge>
   )
 }

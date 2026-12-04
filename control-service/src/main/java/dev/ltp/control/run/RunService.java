@@ -53,6 +53,7 @@ public class RunService {
 
     private final RunRepository runs;
     private final RunSegmentRepository segments;
+    private final SegmentAttemptRepository attempts;
     private final FreeWorkers freeWorkers;
     private final ScenarioRepository scenarios;
     private final ScenarioVersionRepository versions;
@@ -67,6 +68,7 @@ public class RunService {
     RunService(
             RunRepository runs,
             RunSegmentRepository segments,
+            SegmentAttemptRepository attempts,
             FreeWorkers freeWorkers,
             ScenarioRepository scenarios,
             ScenarioVersionRepository versions,
@@ -79,6 +81,7 @@ public class RunService {
             ClusterService cluster) {
         this.runs = runs;
         this.segments = segments;
+        this.attempts = attempts;
         this.freeWorkers = freeWorkers;
         this.scenarios = scenarios;
         this.versions = versions;
@@ -199,7 +202,7 @@ public class RunService {
     @Transactional(readOnly = true)
     public RunDetails get(long id) {
         Run run = runs.findDetailsById(id).orElseThrow(() -> ApiException.notFound("No run with id " + id));
-        return RunDetails.of(run, segments.findByRunId(id), metrics.perSegment(id),
+        return RunDetails.of(run, segments.findByRunId(id), attempts.findByRunId(id), metrics.perSegment(id),
                 cluster.summary(id).map(RunResults.Summary::of).orElse(null));
     }
 

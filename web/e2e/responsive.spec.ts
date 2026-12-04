@@ -38,7 +38,7 @@ const WORKERS: FakeWorker[] = [
 
 /**
  * A running, a failed and a cancelled run with long texts (target, failure reason, the workers that did
- * not confirm the stop), on the scenarios above.
+ * not confirm the stop), and a completed run in which a worker was replaced (US-07), on the scenarios above.
  */
 const RUNS: FakeRunInput[] = [
   {
@@ -67,6 +67,14 @@ const RUNS: FakeRunInput[] = [
     cancelledBy: 'someone-typing-a-very-long-login-name-without-any-spaces-at-all',
     failureReason:
       "Not confirmed within 10 s that k6 stopped on worker '3f9c2a7b1e4d-a-rather-long-worker-name-from-a-container-host-name' (lost). A worker that comes back is told to stop it; k6 also stops at the run's time limit.",
+  },
+  {
+    scenarioId: 1,
+    status: 'COMPLETED',
+    profile: { type: 'constant-vus', vus: 40 },
+    workers: 2,
+    durationSec: 120,
+    reassigned: true,
   },
 ]
 
@@ -257,6 +265,15 @@ const PAGES: PageCase[] = [
     withScenarios: true,
     withRuns: true,
     ready: (page) => page.getByText('Not every worker confirmed that k6 stopped'),
+  },
+  {
+    // US-07: the Reassigned badge, the explanation and the segment's earlier worker
+    title: '/runs/103 (reassigned)',
+    path: '/runs/103',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    ready: (page) => page.getByText('A worker was replaced during this run'),
   },
   {
     title: '/settings',

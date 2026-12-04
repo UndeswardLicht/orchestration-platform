@@ -13,12 +13,13 @@ import java.util.Set;
  * Run:     QUEUED     -> RUNNING | FAILED | CANCELLING
  *          RUNNING    -> COMPLETED | FAILED | CANCELLING
  *          CANCELLING -> CANCELLED
- * Segment: ASSIGNED   -> RUNNING | FINISHED | FAILED | CANCELLED
- *          RUNNING    -> FINISHED | FAILED | CANCELLED
+ * Segment: ASSIGNED   -> ASSIGNED | RUNNING | FINISHED | FAILED | CANCELLED | LOST
+ *          RUNNING    -> ASSIGNED | FINISHED | FAILED | CANCELLED | LOST
  * </pre>
  *
  * A segment may go from ASSIGNED straight to FINISHED: a very short k6 run can end before the worker's
- * next heartbeat reports that it started. A CANCELLING run always ends CANCELLED (US-04), whatever its
+ * next heartbeat reports that it started. → ASSIGNED is a reissue (US-07): the worker was lost, and the
+ * segment starts over as a new attempt on another worker. A CANCELLING run always ends CANCELLED (US-04), whatever its
  * workers report meanwhile.
  */
 public final class RunTransitions {
@@ -35,11 +36,15 @@ public final class RunTransitions {
         RUN.put(RunStatus.CANCELLED, EnumSet.noneOf(RunStatus.class));
 
         SEGMENT.put(SegmentStatus.ASSIGNED, EnumSet.of(
-                SegmentStatus.RUNNING, SegmentStatus.FINISHED, SegmentStatus.FAILED, SegmentStatus.CANCELLED));
-        SEGMENT.put(SegmentStatus.RUNNING, EnumSet.of(SegmentStatus.FINISHED, SegmentStatus.FAILED, SegmentStatus.CANCELLED));
+                SegmentStatus.ASSIGNED, SegmentStatus.RUNNING, SegmentStatus.FINISHED, SegmentStatus.FAILED,
+                SegmentStatus.CANCELLED, SegmentStatus.LOST));
+        SEGMENT.put(SegmentStatus.RUNNING, EnumSet.of(
+                SegmentStatus.ASSIGNED, SegmentStatus.FINISHED, SegmentStatus.FAILED, SegmentStatus.CANCELLED,
+                SegmentStatus.LOST));
         SEGMENT.put(SegmentStatus.FINISHED, EnumSet.noneOf(SegmentStatus.class));
         SEGMENT.put(SegmentStatus.FAILED, EnumSet.noneOf(SegmentStatus.class));
         SEGMENT.put(SegmentStatus.CANCELLED, EnumSet.noneOf(SegmentStatus.class));
+        SEGMENT.put(SegmentStatus.LOST, EnumSet.noneOf(SegmentStatus.class));
     }
 
     private RunTransitions() {}

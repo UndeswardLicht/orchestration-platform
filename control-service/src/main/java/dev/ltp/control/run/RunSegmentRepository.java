@@ -22,8 +22,8 @@ public interface RunSegmentRepository extends JpaRepository<RunSegment, Long> {
     List<Long> findActiveRunIdsOfWorker(long workerId);
 
     /**
-     * Runs with an active segment on a worker that is LOST or OFFLINE. Until reassignment exists (US-07)
-     * such a run fails.
+     * Runs with an active segment on a worker that is LOST or OFFLINE: the segment is reissued to another
+     * worker (US-07).
      */
     @Query("""
             select distinct s.run.id from RunSegment s

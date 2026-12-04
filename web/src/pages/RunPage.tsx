@@ -30,10 +30,19 @@ import {
   type RunSummary,
 } from '../runs/api.ts'
 import { describeK6Resources } from '../settings/api.ts'
-import { describeProfile, describeReported, describeSegmentLoad, formatDuration, ratePerWorker, sharePerWorker } from '../runs/describe.ts'
+import {
+  describePreviousAttempts,
+  describeProfile,
+  describeReassignment,
+  describeReported,
+  describeSegmentLoad,
+  formatDuration,
+  ratePerWorker,
+  sharePerWorker,
+} from '../runs/describe.ts'
 import { PerSecond } from '../runs/PerSecond.tsx'
 import { Results } from '../runs/Results.tsx'
-import { RunStatusBadge, SegmentStatusBadge } from '../runs/StatusBadge.tsx'
+import { ReassignedBadge, RunStatusBadge, SegmentStatusBadge } from '../runs/StatusBadge.tsx'
 
 /** Mantine's `md` breakpoint: the segment table from here up, cards below (US-25). */
 const WIDE = '(min-width: 62em)'
@@ -100,6 +109,7 @@ function RunView({ id }: { id: number }) {
         <Group gap="sm" wrap="wrap">
           <Title order={2}>Run #{run.id}</Title>
           <RunStatusBadge status={run.status} />
+          {run.reassigned && <ReassignedBadge />}
         </Group>
         <CancelRun run={run} />
       </Group>
@@ -125,6 +135,8 @@ function RunView({ id }: { id: number }) {
           </Text>
         </Alert>
       )}
+
+      {run.reassigned && <Reassignment segments={segments} />}
 
       <Results run={run} summary={summary} />
       {seconds.data && seconds.data.length > 0 && <PerSecond run={run} seconds={seconds.data} summary={summary} />}
@@ -193,6 +205,30 @@ function CancelRun({ run }: { run: RunSummary }) {
         </Stack>
       </Modal>
     </>
+  )
+}
+
+/** What happened to the run's lost workers (US-07). */
+function Reassignment({ segments }: { segments: RunSegment[] }) {
+  return (
+    // Dark title, as on the orange alert: Mantine's cyan title on the light background is too pale (NFR-08)
+    <Alert
+      color="cyan"
+      title="A worker was replaced during this run"
+      styles={{ title: { color: 'var(--mantine-color-dark-7)' } }}
+    >
+      <Stack gap={4}>
+        {describeReassignment(segments).map((line) => (
+          <Text key={line} size="sm" style={{ overflowWrap: 'anywhere' }}>
+            {line}
+          </Text>
+        ))}
+        <Text size="sm">
+          The lost worker's seconds are kept. Seconds in which it was missing are left out of the results, so they do not
+          show as lower load.
+        </Text>
+      </Stack>
+    </Alert>
   )
 }
 
@@ -289,6 +325,17 @@ function Reported({ segment }: { segment: RunSegment }) {
   )
 }
 
+/** The workers that ran the segment before it was reissued (US-07), with its attempt number. */
+function Earlier({ segment }: { segment: RunSegment }) {
+  const earlier = describePreviousAttempts(segment)
+  if (!earlier) return null
+  return (
+    <Text size="xs" c="dimmed" style={{ wordBreak: 'normal', overflowWrap: 'anywhere' }}>
+      Attempt {segment.attempt}. {earlier}
+    </Text>
+  )
+}
+
 function reportedLine(segment: RunSegment) {
   const reported = describeReported(segment.metrics)
   return reported ? `Reported ${reported.main} · ${reported.counts}` : 'No metrics reported yet'
@@ -315,7 +362,10 @@ function SegmentTable({ segments }: { segments: RunSegment[] }) {
           <Table.Tr key={segment.index}>
             <Table.Td>{segment.index + 1}</Table.Td>
             <Table.Td>{segment.segment}</Table.Td>
-            <Table.Td style={{ wordBreak: 'break-all' }}>{segment.workerName}</Table.Td>
+            <Table.Td style={{ wordBreak: 'break-all' }}>
+              {segment.workerName}
+              <Earlier segment={segment} />
+            </Table.Td>
             <Table.Td>
               {describeSegmentLoad(segment.load)}
               {segment.rpsLimit != null && (
@@ -355,6 +405,7 @@ function SegmentCards({ segments }: { segments: RunSegment[] }) {
             <Text size="sm" style={{ wordBreak: 'break-all' }}>
               Worker {segment.workerName}
             </Text>
+            <Earlier segment={segment} />
             <Text size="sm">
               Load {describeSegmentLoad(segment.load)}
               {segment.rpsLimit != null && `, at most ${formatNumber(segment.rpsLimit)} requests/s`}
