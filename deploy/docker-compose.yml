@@ -3,6 +3,10 @@
 #   + 2 workers + Demo Target (NFR-09 demo):  docker compose -f deploy/docker-compose.yml --profile demo up -d
 #   Worker-only host (KPI-3 experiments):     docker compose -f deploy/docker-compose.yml --profile worker up -d worker socket-proxy
 # Images are built locally from the repo; CD sets LTP_IMAGE_PREFIX=ghcr.io/<owner>/ltp to pull instead.
+# Secrets have no defaults here: they come from deploy/.env (copy .env.example). A service that needs one
+# refuses to start without it (postgres on its first start, control, worker), so no host runs with a
+# well-known password. Empty rather than ${VAR:?}: Compose reads the whole file, and a worker-only host
+# must not need the control host's secrets.
 name: ltp
 
 x-java-healthcheck: &java-healthcheck
@@ -18,9 +22,16 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-ltp}
       POSTGRES_USER: ${POSTGRES_USER:-ltp}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ltp}
+      # Superuser, for administration only; the image refuses to create the database without it
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      # Login roles created by initdb/10-ltp-roles.sh on the first start (database/roles-and-access.md);
+      # required: the script stops the first start without them
+      LTP_DB_MIGRATOR_PASSWORD: ${LTP_DB_MIGRATOR_PASSWORD:-}
+      LTP_DB_APP_PASSWORD: ${LTP_DB_APP_PASSWORD:-}
+      LTP_DB_READONLY_PASSWORD: ${LTP_DB_READONLY_PASSWORD:-}
     volumes:
       - pgdata:/var/lib/postgresql
+      - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -40,11 +51,16 @@ services:
         condition: service_healthy
     environment:
       LTP_DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-ltp}
-      LTP_DB_USER: ${POSTGRES_USER:-ltp}
-      LTP_DB_PASSWORD: ${POSTGRES_PASSWORD:-ltp}
-      LTP_WORKER_REGISTRATION_TOKEN: ${LTP_WORKER_REGISTRATION_TOKEN:-change-me}
+      # Not the superuser: data as ltp_app, migrations as ltp_migrator
+      LTP_DB_USER: ltp_app
+      LTP_DB_PASSWORD: ${LTP_DB_APP_PASSWORD:-}
+      LTP_DB_MIGRATOR_USER: ltp_migrator
+      LTP_DB_MIGRATOR_PASSWORD: ${LTP_DB_MIGRATOR_PASSWORD:-}
+      # Required: the Control Service does not start without them (the admin password only until an
+      # admin exists)
+      LTP_WORKER_REGISTRATION_TOKEN: ${LTP_WORKER_REGISTRATION_TOKEN:-}
       LTP_ADMIN_LOGIN: ${LTP_ADMIN_LOGIN:-admin}
-      LTP_ADMIN_PASSWORD: ${LTP_ADMIN_PASSWORD:-admin}
+      LTP_ADMIN_PASSWORD: ${LTP_ADMIN_PASSWORD:-}
       LTP_SESSION_TIMEOUT: ${LTP_SESSION_TIMEOUT:-8h}
       LTP_SECURE_COOKIES: ${LTP_SECURE_COOKIES:-true}
       LTP_RUN_ALLOWED_HOSTS: ${LTP_RUN_ALLOWED_HOSTS:-demo-target}
@@ -108,7 +124,8 @@ services:
       - socket-proxy
     environment:
       LTP_CONTROL_URL: ${LTP_CONTROL_URL:-http://control:8080}
-      LTP_WORKER_REGISTRATION_TOKEN: ${LTP_WORKER_REGISTRATION_TOKEN:-change-me}
+      # Required: the worker does not start without it
+      LTP_WORKER_REGISTRATION_TOKEN: ${LTP_WORKER_REGISTRATION_TOKEN:-}
       LTP_VERSION: ${LTP_VERSION:-dev}
       DOCKER_HOST: tcp://socket-proxy:2375
       LTP_K6_IO_VOLUME: ltp-k6-io

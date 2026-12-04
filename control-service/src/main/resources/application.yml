@@ -4,10 +4,13 @@ spring:
   threads:
     virtual:
       enabled: true
+  # Two database logins, neither a superuser (database/roles-and-access.md; created by
+  # deploy/postgres/initdb/10-ltp-roles.sh). The application reads and writes data as ltp_app; Flyway
+  # changes the schema as ltp_migrator, acting as the owner role ltp_owner.
   datasource:
     url: ${LTP_DB_URL:jdbc:postgresql://localhost:5432/ltp}
-    username: ${LTP_DB_USER:ltp}
-    password: ${LTP_DB_PASSWORD:ltp}
+    username: ${LTP_DB_USER:ltp_app}
+    password: ${LTP_DB_PASSWORD:}
   jpa:
     open-in-view: false
     hibernate:
@@ -15,6 +18,10 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    user: ${LTP_DB_MIGRATOR_USER:ltp_migrator}
+    password: ${LTP_DB_MIGRATOR_PASSWORD:}
+    # Tables, functions and Flyway's history table are owned by ltp_owner, not by the login
+    init-sqls: SET ROLE ltp_owner
 
 server:
   port: 8080
@@ -69,7 +76,8 @@ ltp:
     # Same value as server.servlet.session.cookie.secure, applied to the CSRF cookie
     secure-cookies: ${LTP_SECURE_COOKIES:true}
   worker:
-    registration-token: ${LTP_WORKER_REGISTRATION_TOKEN:change-me}
+    # Shared secret of the workers (deploy/.env). Required: no default, an empty value stops the start
+    registration-token: ${LTP_WORKER_REGISTRATION_TOKEN:}
     heartbeat-timeout: 15s
   runs:
     # Until target verification exists (US-21), runs may only load these hosts (comma-separated,

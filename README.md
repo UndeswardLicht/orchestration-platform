@@ -15,7 +15,25 @@ SSE, run history, baseline comparison and a quality-gate REST API for CI.
 | `web/` | React + TypeScript + Vite + Mantine UI |
 | `experiments/` | Python experiment runner and analysis notebooks |
 | `deploy/` | Docker Compose stack, Caddyfile, `.env.example` |
+| `database/` | Database documentation: data dictionary, logical schema, integrity, indexes |
 | `.github/workflows/` | CI, CD and a sample performance-gate pipeline |
+
+## Database
+
+PostgreSQL 18. The schema is created only by Flyway migrations in
+[`control-service/src/main/resources/db/migration`](control-service/src/main/resources/db/migration),
+which the Control Service applies when it starts. Everything about the database is in
+[`database/`](database/README.md):
+
+| Document | Contents |
+|---|---|
+| [Overview](database/README.md) | Why PostgreSQL, schema areas, data layers, how the schema is versioned, how to connect with `psql` |
+| [Logical schema](database/logical-schema.md) | Colour-coded diagram of all tables and relationships |
+| [Data dictionary](database/data-dictionary.md) | Tables, columns, types, keys, constraints, data quality expectations |
+| [Integrity and transactions](database/integrity-and-transactions.md) | Constraints, triggers, transactions and locking |
+| [Indexes](database/indexes.md) | Every index and why it exists |
+| [Roles and access](database/roles-and-access.md) | Database roles (none a superuser), privileges per table, passwords |
+| [Test data](database/test-data.md) | Reference data, and a demo data script with edge cases ([`database/seed/`](database/seed/demo-data.sql)) |
 
 ## Build and test
 
@@ -30,12 +48,20 @@ npm run e2e                   # Playwright at 360/768/1280 px + axe (needs `npx 
 ## Run locally
 
 ```sh
-cp deploy/.env.example deploy/.env   # then change the secrets
+cp deploy/.env.example deploy/.env   # then set every secret marked REQUIRED
 docker compose -f deploy/docker-compose.yml up -d                   # caddy + control + postgres
 docker compose -f deploy/docker-compose.yml --profile demo up -d    # + 2 workers + Demo Target
 ```
 
 UI: https://localhost · API docs: https://localhost/swagger-ui.html
+
+The repository holds no passwords or tokens, not even defaults: they come only from `deploy/.env`, which
+is not in Git. Without them the services refuse to start (postgres on its first start, the Control Service,
+the workers). Sign in with `LTP_ADMIN_LOGIN` and `LTP_ADMIN_PASSWORD` from that file.
+
+The database container creates its roles on the first start (`deploy/postgres/initdb/`). A database
+volume from before migration V10 needs them created once by hand; see
+[Roles and access](database/roles-and-access.md#setting-up-and-changing).
 
 For development, run the Control Service from the IDE (PostgreSQL on `localhost:5432`) and
 `cd web && npm run dev`; Vite proxies `/api` to `localhost:8080`.

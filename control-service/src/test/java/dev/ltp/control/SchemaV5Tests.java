@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @IntegrationTest
 @Transactional
+@AsDatabaseOwner
 class SchemaV5Tests {
 
     static final String HASH = "{bcrypt}$2a$10$abcdefghijklmnopqrstuv";

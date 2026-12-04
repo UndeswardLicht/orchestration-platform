@@ -23,7 +23,8 @@ import org.springframework.context.annotation.Import;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
             "ltp.admin.login=" + IntegrationTest.ADMIN_LOGIN,
-            "ltp.admin.password=" + IntegrationTest.ADMIN_PASSWORD
+            "ltp.admin.password=" + IntegrationTest.ADMIN_PASSWORD,
+            "ltp.worker.registration-token=" + IntegrationTest.REGISTRATION_TOKEN
         })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -31,4 +32,5 @@ public @interface IntegrationTest {
 
     String ADMIN_LOGIN = "admin";
     String ADMIN_PASSWORD = "integration-test-password";
+    String REGISTRATION_TOKEN = "integration-test-registration-token";
 }

@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @IntegrationTest
 @Transactional
+@AsDatabaseOwner
 class SchemaV7Tests {
 
     @Autowired
