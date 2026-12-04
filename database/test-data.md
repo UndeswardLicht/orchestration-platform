@@ -1,0 +1,122 @@
+# Test data
+
+Two kinds of data fill a new database:
+
+| Data | Tables | Where | When |
+|---|---|---|---|
+| **Reference data** | `settings` (the limits: maximum request rate and duration, k6 container CPUs and memory, warm-up) | Migration [`V1__init.sql`](../control-service/src/main/resources/db/migration/V1__init.sql) | Always: Flyway inserts it when it creates the schema, so every database has it. Its values are range-checked (`settings_limits_ck`, see the [data dictionary](data-dictionary.md#settings)) |
+| **Demo and test data** | Every other table | [`seed/demo-data.sql`](seed/demo-data.sql) | On request, into a database the Control Service has already migrated |
+
+`settings` is the only reference table: the other fixed value sets (roles, statuses, load profiles) are
+`CHECK` constraints, not lookup tables ([conventions](data-dictionary.md#conventions)).
+
+## Load the demo data
+
+1. Start the stack and let the Control Service start once, so that the schema exists
+   ([main README](../README.md#run-locally)).
+2. Load the script into the database container, in one transaction:
+
+   ```sh
+   docker compose -f deploy/docker-compose.yml exec -T postgres \
+     sh -c 'psql -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < database/seed/demo-data.sql
+   ```
+
+   PowerShell has no `<`; pipe the file instead:
+
+   ```powershell
+   Get-Content -Raw database/seed/demo-data.sql | docker compose -f deploy/docker-compose.yml exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+   ```
+
+3. Sign in with the admin login from `deploy/.env` and open the run history. Nobody can sign in as a demo
+   user (see below).
+
+**Rules the script keeps**
+
+- **It writes as the application.** Its first statement is `SET LOCAL ROLE ltp_app_write`, so every row
+  passes the same privileges, constraints and triggers as the application's own writes
+  ([Roles and access](roles-and-access.md)). The superuser only opens the connection.
+- **It loads once.** A second load stops at the first row (`users_login_uq`) and, being one transaction,
+  changes nothing.
+- **It is repeatable.** Times are fixed (18 November to 3 December 2026) and the "random" response times
+  come from hashes of each request's position, so every load produces the same rows and the same numbers.
+  Every name starts with `demo-` or `Demo:`.
+- **It holds no secret.** All demo users share the bcrypt hash of a random password that was thrown away;
+  each demo worker's secret hash is the SHA-256 of a random value nobody keeps.
+- **Plain SQL.** No psql commands or `DO` blocks, so the tests run the same file (below).
+
+**Removing it.** The application's role may not delete history (runs, versions, metrics, audit entries), so
+there is no "unload" script. For a database without demo data, start from a new database volume.
+
+## What it contains
+
+| Table | Rows | |
+|---|--:|---|
+| `users` | 6 | `demo-admin`, `demo-developer`, `Demo-Viewer`, `demo-former-developer` (deleted), `demo-reused` twice (one deleted) |
+| `scenarios` | 3 | Demo: Product catalogue, Demo: Checkout, Demo: Smoke test |
+| `scenario_versions` | 6 | Catalogue v1–v3, Checkout v1, Smoke test v1–v2 |
+| `workers` | 4 | `demo-worker-1` … `demo-worker-4` |
+| `runs` | 8 | One per row of the table below |
+| `run_segments` | 13 | One per worker of each run |
+| `run_segment_attempts` | 1 | The attempt that a lost worker left behind |
+| `metric_points` | 242 | Raw layer: one per segment attempt and second |
+| `run_metrics` | 145 | Aggregated layer: one per run and second |
+| `run_summary` | 6 | Mart layer: one per run with metrics |
+| `audit_log` | 23 | Sign-ins that failed, users created, limits changed, runs started, refused, cancelled and reassigned, a purge |
+
+### The runs
+
+| Started | Scenario | Load | Workers | Outcome | What it shows |
+|---|---|---|--:|---|---|
+| 25 Nov 16:00 | Catalogue v1 | 10 VUs, 60 s | 1 | COMPLETED | A run from before the limits (V3, V4, V6) and metrics (V5) existed: `rps_limit`, `k6_cpus`, `k6_mem_mb`, `warmup_sec` are NULL; no metrics, no audit entry |
+| 1 Dec 09:00 | Catalogue v2 | 20 VUs, 30 s, warm-up 5 s | 2 | COMPLETED | A normal run from the UI: 1 000 requests in the steady window, p95 ≈ 76 ms |
+| 1 Dec 10:15 | Catalogue v3 | 50 requests/s (arrival rate, 10–40 VUs), 20 s | 2 | COMPLETED | The other load profile; started through the API (CI) |
+| 1 Dec 11:00 | Checkout v1 | 10 VUs, 60 s | 2 | FAILED | Failed before it started: no `started_at`, no metrics; one worker never started k6. Started by a user who was deleted later |
+| 2 Dec 09:30 | Smoke test v1 | 5 VUs, 60 s, warm-up 10 s | 1 | FAILED | Script error (exit code 107) after 6 s, still in warm-up: the summary uses all seconds (`warmup_left_out = false`) and is `partial`; the last second has no requests (empty digest, NULL percentiles); smaller k6 containers (0.50 CPU, 256 MB) |
+| 2 Dec 14:00 | Catalogue v2 | 40 VUs, 60 s | 2 | CANCELLED | Cancelled by another user after 12 s; one worker did not confirm the stop; request limit 2 000/s that afternoon; `partial` summary |
+| 3 Dec 10:00 | Smoke test v2 | 8 VUs, 40 s | 2 | COMPLETED | `demo-worker-3` was lost; its segment moved to `demo-worker-4` (attempt 2, the first attempt is in `run_segment_attempts`). The 5 seconds with one worker are left out of the summary (`gap_seconds = 5`) |
+| 3 Dec 15:00 | Checkout v1 | 4 VUs, 60 s, warm-up 10 s | 1 | COMPLETED | Its only worker was lost 8 s before the end: too late to move, the segment ended LOST. Error rate 4.4 % |
+
+### Other edge cases
+
+| Case | Where |
+|---|---|
+| A user of every role; logins unique ignoring case (`Demo-Viewer` in mixed case) | `users` |
+| E-mail is optional | `Demo-Viewer` has none |
+| A deleted user keeps the scenario and runs they made (soft delete) | `demo-former-developer` |
+| A deleted user's login is used again | Two `demo-reused` rows, one deleted |
+| A scenario without description | Demo: Checkout |
+| A new version with the same script as an older one (same `sha256`, new number) | Catalogue v3 = v1 |
+| Workers in final states, one with fractional CPUs, two software versions | `demo-worker-3` LOST with 1.5 CPUs; `demo-worker-4` on 0.1.1 |
+| Audit entries by users, by the system and by anonymous callers; an IPv6 address; refused runs, which leave no row in `runs` | `audit_log` |
+
+## How the metrics are made
+
+The script writes all three metrics layers in one statement, from a small plan per segment attempt (which
+seconds, how many requests per second, median response time, error rate):
+
+1. It generates every request: log-normal response times in whole milliseconds, with 2 % of requests five
+   times slower (like the Demo Target), and failures at the planned rate.
+2. **`metric_points`**: per segment attempt and second, the counts and a t-digest of the requests.
+3. **`run_metrics`**: per run and second, all workers together, with exact percentiles (`percentile_cont`)
+   and mean.
+4. **`run_summary`**: per run, over the steady window by the application's own rules: from all workers
+   started plus warm-up to the first start plus the duration; all seconds if none is steady; seconds with
+   fewer workers than the run had are gaps, left out.
+
+A t-digest is written in t-digest 3.3's own binary format (`MergingDigest.asSmallBytes`). Each distinct
+response time is one centroid, and the fastest and the slowest request are centroids of their own, as the
+library requires. The digests are therefore exact, and the application can merge them like any digest a
+worker sends.
+
+## How it is verified
+
+`DemoDataTests` (control-service, runs in `mvn verify`) loads the script on the test database, which has the
+same roles as production, each test in a transaction that is rolled back:
+
+| Test | Checks |
+|---|---|
+| `loadsWithTheApplicationsPrivilegesAndFillsEveryTable` | The rows per table above; every table except `settings` gets rows; the script works as `ltp_app_write` |
+| `loadsOnlyOnce` | A second load fails on `users_login_uq` and changes nothing |
+| `coversTheEdgeCases` | Each edge case listed on this page is present |
+| `everyDigestHoldsItsRequests` | Every digest decodes with the application's codec; its weight equals the row's request count; its first and last centroids hold one request; the summary's `max` is the digest's |
+| `theMetricsAreWhatTheApplicationComputesFromTheRawRows` | Deletes the seeded `run_metrics` and `run_summary`, lets the application's aggregator (`ClusterService`) rebuild them from `metric_points`, and compares. Counts, windows, gap seconds, request rate, error rate, mean, max, `partial` and `points` are equal. Percentiles: the application estimates them from t-digests, the script computes them exactly, so the application's value must lie within two requests of the exact one (by rank) |

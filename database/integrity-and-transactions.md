@@ -1,0 +1,105 @@
+# Data integrity and transactions
+
+The database is the last line of defence: every rule that can be stated on the data is a constraint or
+a trigger, so it holds for any writer (the application, a migration, someone in `psql`). The application
+checks the same rules first to give friendly error messages, and turns the rare violation that slips
+through a race into an HTTP 409.
+
+## Means used
+
+| Means | Where | Example |
+|---|---|---|
+| Primary keys | every table | identity `id`, or composite natural keys such as `(run_segment_id, attempt, second)` |
+| Foreign keys | 15, see [logical schema](logical-schema.md#relationships) | `runs.scenario_version_id → scenario_versions` |
+| `NOT NULL` | every column that must have a value | all keys and statuses |
+| `UNIQUE`, including expression and partial unique indexes | names, version numbers, positions, active segments | `lower(login) WHERE deleted_at IS NULL` |
+| `CHECK` on one column | value sets, ranges, formats | `status IN (…)`, `sha256 ~ '^[0-9a-f]{64}$'` |
+| `CHECK` across columns | rules that tie columns to a status | a FAILED run always has a reason |
+| Defaults | creation times, counters | `created_at DEFAULT now()`, `attempt DEFAULT 1` |
+| Triggers | rules no constraint can express | immutable scenario versions, append-only audit log |
+| Transactions and row locks | every write | see [Transactions](#transactions) |
+| Privileges | every table | the application's role cannot delete history, change immutable rows or alter the schema ([Roles and access](roles-and-access.md)) |
+
+**No cascading deletes.** All foreign keys use the default `NO ACTION`. The application deletes nothing
+except old audit entries (which nothing references), users are soft-deleted, and a run's history must
+outlive any change elsewhere. A delete that would leave an orphan is refused by the database.
+
+## Rules enforced by the database
+
+| Rule | How |
+|---|---|
+| Scenario versions never change (US-02) | Triggers reject `UPDATE`, `DELETE` and `TRUNCATE` on `scenario_versions`; `ltp_app_write` has no `UPDATE` or `DELETE` on it |
+| One version number per scenario | `UNIQUE (scenario_id, version)` |
+| Script size 1 B – 1 MB, counted in bytes | `CHECK (script <> '' AND octet_length(script) <= 1048576)` |
+| Scenario names unique ignoring case | Unique index on `lower(name)` |
+| Logins unique ignoring case, reusable after deletion | Partial unique index on `lower(login) WHERE deleted_at IS NULL` |
+| Only salted password hashes, never plain text | `CHECK (password_hash ~ '^\{(bcrypt\|argon2[^}]*)\}.+')` |
+| Only known roles, statuses, sources, profile types | `CHECK (… IN (…))` |
+| Limits are numbers in range, whoever writes them | `settings_limits_ck` (one branch per key) |
+| Each load profile has exactly its own fields | `runs_profile_fields_ck` |
+| Status and times agree: a FAILED run has a reason; ended runs have `finished_at`; started runs have `started_at` | `runs_failure_reason_ck`, `runs_finished_ck`, `runs_started_ck` |
+| Who cancelled and when are set together, exactly for CANCELLING / CANCELLED | `runs_cancel_ck` |
+| A run has both k6 resources or neither | `runs_k6_limits_ck` |
+| Each worker gets at least 1 request/s of the run's limit | `runs_rps_limit_ck` |
+| **A worker runs at most one segment at a time** | Partial unique index `run_segments_one_active_per_worker_uq` on `worker_id WHERE status IN ('ASSIGNED','RUNNING')` |
+| One segment per position of a run | `UNIQUE (run_id, idx)` |
+| An ended segment has an end time | `run_segments_finished_ck` |
+| Earlier attempts say why they ended; their times are in order | `CHECK` on `ended_because`, `run_segment_attempts_order_ck` |
+| One raw row per segment attempt and second; a resent second is ignored | Primary key `(run_segment_id, attempt, second)` + `ON CONFLICT DO NOTHING` |
+| Seconds are whole UTC seconds; digests have a sane size; counts are not negative | `CHECK` on `metric_points`, `run_metrics`, `run_summary` |
+| One cluster row per run and second, one summary per run | Primary keys of `run_metrics`, `run_summary` |
+| Error rate between 0 and 1 | `CHECK (error_rate BETWEEN 0 AND 1)` |
+| Audit entries are never changed; only the retention job deletes old ones | Triggers on `audit_log`, see below; `ltp_app_write` has no `UPDATE` on it |
+| Every audit entry names its actor, except the system's; actions are `area.verb`; details are a JSON object | `audit_log_actor_ck`, `CHECK` on `action` and `details` |
+
+## Triggers and functions
+
+| Function | Trigger | Business rule |
+|---|---|---|
+| `reject_scenario_version_change()` (V1) | `scenario_versions_immutable` `BEFORE UPDATE OR DELETE … FOR EACH ROW`; `scenario_versions_no_truncate` `BEFORE TRUNCATE` | A saved version is the exact script that runs used; changing it would make their results meaningless. Raises `restrict_violation` |
+| `reject_audit_log_change()` (V7) | `audit_log_append_only` `BEFORE UPDATE OR DELETE … FOR EACH ROW`; `audit_log_no_truncate` `BEFORE TRUNCATE` | The audit log is append-only. A `DELETE` passes only in a transaction that has set `ltp.audit_purge = 'on'` (`SET LOCAL`), which only the retention job does |
+
+## Transactions
+
+PostgreSQL runs at its default isolation level, **READ COMMITTED**. Where that alone would allow a race,
+the code takes an explicit row lock or relies on a unique constraint, as listed below.
+
+**Boundaries.** Each service method that changes data is one transaction (Spring `@Transactional`):
+the change and its audit entry commit together or not at all. Reads use read-only transactions.
+Scheduled jobs (heartbeat monitor, run watchdog, cluster aggregator) work in short transactions of their
+own; the aggregator uses one transaction per run, so one broken run cannot hold up the others.
+
+**Migrations** are transactional too: PostgreSQL supports transactional DDL, and Flyway applies each
+migration in its own transaction, so a failing migration leaves no half-changed schema.
+
+### Concurrency cases
+
+| Situation | What could go wrong | How it is prevented |
+|---|---|---|
+| Two users start runs at the same moment | Both book the same free worker | Free workers are selected with `SELECT … FOR UPDATE OF w SKIP LOCKED`: the second start skips workers the first has locked instead of waiting. The partial unique index on active segments is the safety net; its violation becomes "Another run took one of the free workers" (409). Tested by `RunConcurrencyTests` |
+| Two editors save a new version of one scenario | Both get the same version number, or one overwrites the other's change | The scenario row is locked (`PESSIMISTIC_WRITE`) before the next number is computed; the editor must name the version they started from, otherwise 409. `UNIQUE (scenario_id, version)` is the safety net. Tested by `ScenarioVersionConcurrencyTests` |
+| Heartbeats, finish reports, cancel and the watchdog change one run at once | Decisions made on stale state, e.g. completing a run that was just cancelled | Every change locks the run row first (`SELECT … FOR UPDATE`) and reads its segments only after that. `runs.version` (JPA `@Version`, optimistic locking) is a second guard |
+| Two admins demote each other | No admin left | The active admin rows are locked (`PESSIMISTIC_WRITE`) while counting them; the last admin keeps the role |
+| Two requests create the same login or scenario name | Duplicates | Unique (expression) indexes; the violation becomes a 409 |
+| A worker resends a metrics batch after a timeout | Seconds counted twice | `INSERT … ON CONFLICT (run_segment_id, attempt, second) DO NOTHING`: the operation is idempotent |
+| A worker's second arrives after the cluster second was written | Stale cluster values | `run_metrics` and `run_summary` are written with `INSERT … ON CONFLICT DO UPDATE`; a second whose raw rows changed is merged again |
+| A heartbeat arrives while the monitor marks silent workers LOST | A live worker marked LOST | One conditional `UPDATE … WHERE status IN ('ONLINE','BUSY') AND last_heartbeat_at < :cutoff` re-checks the condition at write time |
+
+### Audit entries and rollbacks
+
+- A successful action writes its audit entry **in the same transaction** as the change: if the change
+  rolls back, so does the entry.
+- A refused action (a run over the limit, a failed sign-in) writes its entry in a **separate
+  transaction** (`REQUIRES_NEW`), so the entry survives the rollback that the refusal causes.
+- The retention job deletes old entries in one transaction that sets `ltp.audit_purge = 'on'` with
+  `SET LOCAL`; the setting ends with that transaction.
+
+## How this is verified
+
+- `SchemaV1Tests` … `SchemaV9Tests` insert valid and invalid rows directly with SQL on a real PostgreSQL
+  (Testcontainers) and check that each constraint and trigger accepts or refuses them.
+- `RunConcurrencyTests` and `ScenarioVersionConcurrencyTests` start the competing operations in parallel
+  threads and check that exactly one wins and the other gets a 409.
+- `EntityMappingTests` and `ddl-auto: validate` check that the JPA entities match the schema.
+- All integration tests run as `ltp_app`, so they also prove that its privileges are enough;
+  `SchemaV10Tests` checks that they are not more ([Roles and access](roles-and-access.md#tests)).

@@ -1,0 +1,326 @@
+package dev.ltp.control;
+
+import static java.util.Map.entry;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.tdunning.math.stats.Centroid;
+import com.tdunning.math.stats.TDigest;
+import dev.ltp.common.digest.DigestCodec;
+import dev.ltp.control.metrics.ClusterService;
+import java.nio.ByteBuffer;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.Savepoint;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+import javax.sql.DataSource;
+import org.assertj.core.api.SoftAssertions;
+import org.assertj.core.data.Percentage;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceUtils;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The demo and test data (database/seed/demo-data.sql, database/test-data.md): it loads with the application's
+ * privileges, covers the edge cases it promises, and its metrics are what the application itself computes
+ * from the raw rows. Each test loads it in its own transaction, which is rolled back.
+ */
+@IntegrationTest
+@Transactional
+class DemoDataTests {
+
+    static final Path SEED = Path.of("..", "database", "seed", "demo-data.sql");
+
+    /** Rows the script adds, table by table. {@code settings} is reference data that migrations fill. */
+    static final Map<String, Integer> ROWS = Map.ofEntries(
+            entry("users", 6),
+            entry("scenarios", 3),
+            entry("scenario_versions", 6),
+            entry("workers", 4),
+            entry("runs", 8),
+            entry("run_segments", 13),
+            entry("run_segment_attempts", 1),
+            entry("metric_points", 242),
+            entry("run_metrics", 145),
+            entry("run_summary", 6),
+            entry("audit_log", 23));
+
+    /** After every demo run ended, so the application closes all their seconds. */
+    static final Instant LATER = Instant.parse("2026-12-04T00:00:00Z");
+
+    /**
+     * How far the application's percentiles may be from the script's, in samples. The script computes exact
+     * percentiles (percentile_cont); the application estimates them from t-digests, which interpolate
+     * differently between samples. Where samples are sparse, as in a slow tail, neighbouring samples can be far
+     * apart in milliseconds, so the estimate is checked by rank: it must lie between the samples this many
+     * places below and above the exact percentile.
+     */
+    static final int NEIGHBOURS = 2;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    DataSource dataSource;
+
+    @Autowired
+    ClusterService cluster;
+
+    @Test
+    void loadsWithTheApplicationsPrivilegesAndFillsEveryTable() {
+        Map<String, Integer> before = counts();
+
+        load();
+
+        Map<String, Integer> added = new LinkedHashMap<>();
+        counts().forEach((table, count) -> added.put(table, count - before.get(table)));
+        assertThat(added).containsExactlyInAnyOrderEntriesOf(ROWS);
+        List<String> tables = jdbc.queryForList("""
+                select table_name from information_schema.tables
+                where table_schema = 'public' and table_type = 'BASE TABLE'
+                  and table_name not in ('flyway_schema_history', 'settings')""", String.class);
+        assertThat(ROWS.keySet()).as("every table gets rows").containsExactlyInAnyOrderElementsOf(tables);
+    }
+
+    @Test
+    void loadsOnlyOnce() throws Exception {
+        load();
+        Map<String, Integer> loaded = counts();
+        Connection connection = DataSourceUtils.getConnection(dataSource);
+        Savepoint savepoint = connection.setSavepoint();
+
+        assertThatThrownBy(() -> ScriptUtils.executeSqlScript(connection, new FileSystemResource(SEED)))
+                .hasStackTraceContaining("users_login_uq");
+
+        connection.rollback(savepoint);
+        assertThat(counts()).isEqualTo(loaded);
+    }
+
+    @Test
+    void coversTheEdgeCases() {
+        load();
+        Map<String, String> cases = new LinkedHashMap<>();
+        cases.put("users of every role", """
+                select count(distinct role) = 3 from users where lower(login) like 'demo-%'""");
+        cases.put("a user without e-mail, login in mixed case", """
+                select exists (select from users where login = 'Demo-Viewer' and email is null)""");
+        cases.put("a deleted user who wrote a scenario and started runs", """
+                select exists (select from users u where login = 'demo-former-developer' and deleted_at is not null
+                    and exists (select from scenarios s where s.created_by = u.id)
+                    and exists (select from runs r where r.started_by = u.id))""");
+        cases.put("a login used again after its account was deleted", """
+                select count(*) = 2 and count(deleted_at) = 1 from users where login = 'demo-reused'""");
+        cases.put("a scenario without description", """
+                select exists (select from scenarios where name like 'Demo:%' and description is null)""");
+        cases.put("a later version with the same script as an earlier one", """
+                select exists (select from scenario_versions a join scenario_versions b
+                    on b.scenario_id = a.scenario_id and b.sha256 = a.sha256 and b.version > a.version + 1
+                    join scenarios s on s.id = a.scenario_id where s.name like 'Demo:%')""");
+        cases.put("workers OFFLINE and LOST", """
+                select count(distinct status) = 2 from workers where name like 'demo-worker-%'""");
+        cases.put("runs COMPLETED, FAILED and CANCELLED", """
+                select count(distinct r.status) = 3 from runs r join users u on u.id = r.started_by
+                where u.login like 'demo-%'""");
+        cases.put("both load profiles and both sources", """
+                select count(distinct r.profile_type) = 2 and count(distinct r.source) = 2
+                from runs r join users u on u.id = r.started_by where u.login like 'demo-%'""");
+        cases.put("a run that failed before it started, without metrics", """
+                select exists (select from runs r join users u on u.id = r.started_by where u.login like 'demo-%'
+                    and r.status = 'FAILED' and r.started_at is null
+                    and not exists (select from metric_points m where m.run_id = r.id))""");
+        cases.put("a run cancelled by another user", """
+                select exists (select from runs r join users u on u.id = r.started_by where u.login like 'demo-%'
+                    and r.status = 'CANCELLED' and r.cancelled_by <> r.started_by)""");
+        cases.put("a run whose segment moved to another worker", """
+                select exists (select from run_segment_attempts a join run_segments s on s.id = a.run_segment_id
+                    join workers w on w.id = a.worker_id
+                    where w.name like 'demo-worker-%' and a.ended_because = 'LOST' and s.attempt = 2
+                    and s.worker_id <> a.worker_id)""");
+        cases.put("a run whose only segment ended LOST", """
+                select exists (select from run_segments s join workers w on w.id = s.worker_id
+                    join runs r on r.id = s.run_id
+                    where w.name like 'demo-worker-%' and s.status = 'LOST' and r.status = 'COMPLETED')""");
+        cases.put("a run from before the limits existed", """
+                select exists (select from runs r join users u on u.id = r.started_by where u.login like 'demo-%'
+                    and r.rps_limit is null and r.k6_cpus is null and r.warmup_sec is null)""");
+        cases.put("a second without requests", """
+                select exists (select from run_metrics m join runs r on r.id = m.run_id
+                    join users u on u.id = r.started_by where u.login like 'demo-%' and m.reqs = 0 and m.p50 is null)""");
+        cases.put("summaries without warm-up left out, with gaps, and partial", """
+                select bool_or(not s.warmup_left_out) and bool_or(s.gap_seconds > 0) and bool_or(s.partial)
+                from run_summary s join runs r on r.id = s.run_id join users u on u.id = r.started_by
+                where u.login like 'demo-%'""");
+        cases.put("audit entries by users, the system and anonymous callers", """
+                select count(distinct actor_kind) = 3 from audit_log
+                where actor like 'demo-%' or actor_kind = 'SYSTEM' or actor = 'Demo-Viewer'""");
+        cases.put("a refused run, a cancelled one, and reassignments in the audit log", """
+                select count(distinct action) = 3 from audit_log
+                where action in ('run.refused', 'run.cancelled', 'run.reassigned')""");
+
+        SoftAssertions softly = new SoftAssertions();
+        cases.forEach((name, sql) -> softly.assertThat(jdbc.queryForObject(sql, Boolean.class)).as(name).isTrue());
+        softly.assertAll();
+    }
+
+    @Test
+    void everyDigestHoldsItsRequests() {
+        load();
+        String runs = demoRunList();
+        SoftAssertions softly = new SoftAssertions();
+        for (String table : List.of("metric_points", "run_metrics", "run_summary")) {
+            jdbc.query("select digest, reqs from " + table + " where run_id in (" + runs + ")", rs -> {
+                TDigest digest = DigestCodec.fromBytes(rs.getBytes("digest"));
+                softly.assertThat(digest.size()).as(table + " digest weight").isEqualTo(rs.getLong("reqs"));
+                if (digest.size() > 0) {
+                    // t-digest keeps the smallest and the largest sample alone; merging relies on it
+                    List<Centroid> centroids = new ArrayList<>(digest.centroids());
+                    softly.assertThat(centroids.getFirst().count()).as(table + " first centroid").isEqualTo(1);
+                    softly.assertThat(centroids.getLast().count()).as(table + " last centroid").isEqualTo(1);
+                }
+            });
+        }
+        jdbc.query("select digest, max from run_summary where run_id in (" + runs + ")", rs -> {
+            softly.assertThat(DigestCodec.fromBytes(rs.getBytes("digest")).getMax()).as("summary max").isEqualTo(rs.getDouble("max"));
+        });
+        softly.assertAll();
+    }
+
+    @Test
+    void theMetricsAreWhatTheApplicationComputesFromTheRawRows() {
+        load();
+        String runs = demoRunList();
+        String seconds = """
+                select run_id, second, workers, reqs, failed, vus, p50, p95, p99, mean, digest
+                from run_metrics where run_id in (%s) order by run_id, second""".formatted(runs);
+        String summaries = """
+                select run_id, window_from, window_to, seconds, warmup_left_out, gap_seconds, reqs, failed, rps, error_rate,
+                       p50, p95, p99, mean, max, partial, points, digest
+                from run_summary where run_id in (%s) order by run_id""".formatted(runs);
+        List<Map<String, Object>> seededSeconds = jdbc.queryForList(seconds);
+        List<Map<String, Object>> seededSummaries = jdbc.queryForList(summaries);
+
+        // Only the raw layer stays; the application rebuilds the other two from it
+        jdbc.execute("set local role ltp_owner");
+        jdbc.update("delete from run_summary where run_id in (" + runs + ")");
+        jdbc.update("delete from run_metrics where run_id in (" + runs + ")");
+        jdbc.execute("reset role");
+        for (long run : demoRuns()) {
+            cluster.aggregate(run, LATER);
+        }
+
+        SoftAssertions softly = new SoftAssertions();
+        compare(softly, "second", seededSeconds, jdbc.queryForList(seconds));
+        compare(softly, "summary", seededSummaries, jdbc.queryForList(summaries));
+        softly.assertAll();
+    }
+
+    /**
+     * Same rows, and in each every column equal; except fractions (equal up to rounding) and percentiles
+     * (within {@link #NEIGHBOURS} samples of the exact one). Digests are compared by what they give.
+     */
+    private static void compare(SoftAssertions softly, String what, List<Map<String, Object>> seeded,
+            List<Map<String, Object>> computed) {
+        softly.assertThat(computed).as(what + " rows").hasSameSizeAs(seeded);
+        for (int i = 0; i < Math.min(seeded.size(), computed.size()); i++) {
+            Map<String, Object> application = computed.get(i);
+            Map<String, Object> seed = seeded.get(i);
+            String row = what + " of run " + application.get("run_id")
+                    + (application.containsKey("second") ? " at " + application.get("second") : "");
+            double[] samples = samples((byte[]) seed.get("digest"));
+            for (String column : new TreeSet<>(application.keySet())) {
+                Object expected = application.get(column);
+                Object actual = seed.get(column);
+                String label = row + ": " + column;
+                if (column.equals("digest")) {
+                    continue;
+                }
+                // A second without requests has no percentiles and no mean, on both sides
+                if (expected == null || actual == null) {
+                    softly.assertThat(actual).as(label).isEqualTo(expected);
+                    continue;
+                }
+                switch (column) {
+                    case "p50", "p95", "p99" -> {
+                        double q = Integer.parseInt(column.substring(1)) / 100.0;
+                        softly.assertThat(((Number) expected).doubleValue())
+                                .as(label + " of the application, seeded " + actual)
+                                .isBetween(neighbour(samples, q, -NEIGHBOURS), neighbour(samples, q, NEIGHBOURS));
+                    }
+                    case "mean", "rps", "error_rate" -> softly.assertThat(((Number) actual).doubleValue()).as(label)
+                            .isCloseTo(((Number) expected).doubleValue(), Percentage.withPercentage(1e-6));
+                    default -> softly.assertThat(actual).as(label).isEqualTo(expected);
+                }
+            }
+        }
+    }
+
+    /**
+     * Every request a seeded digest holds, by response time. The script writes each response time as a
+     * centroid of its own, so the digest's bytes (t-digest small encoding) are the exact samples.
+     */
+    private static double[] samples(byte[] digest) {
+        ByteBuffer bytes = ByteBuffer.wrap(digest);
+        assertThat(bytes.getInt()).as("small encoding").isEqualTo(2);
+        bytes.position(4 + 8 + 8 + 4 + 2 + 2); // min, max, compression, array sizes
+        List<Double> samples = new ArrayList<>();
+        for (int centroids = bytes.getShort(), i = 0; i < centroids; i++) {
+            float weight = bytes.getFloat();
+            float mean = bytes.getFloat();
+            for (int n = 0; n < weight; n++) {
+                samples.add((double) mean);
+            }
+        }
+        return samples.stream().mapToDouble(Double::doubleValue).toArray();
+    }
+
+    /**
+     * The sample {@code places} below (negative) or above the exact {@code q} percentile (placed as percentile_cont
+     * places it), then on to the next different response time. Many requests share a response time, and t-digest
+     * interpolates between the means of merged centroids, so its estimate may fall between two response times.
+     */
+    private static double neighbour(double[] samples, double q, int places) {
+        double position = q * (samples.length - 1);
+        int step = places < 0 ? -1 : 1;
+        int index = Math.clamp((places < 0 ? (int) Math.floor(position) : (int) Math.ceil(position)) + places,
+                0, samples.length - 1);
+        double value = samples[index];
+        while (index + step >= 0 && index + step < samples.length && samples[index] == value) {
+            index += step;
+        }
+        return samples[index];
+    }
+
+    private void load() {
+        ScriptUtils.executeSqlScript(DataSourceUtils.getConnection(dataSource), new FileSystemResource(SEED));
+        assertThat(jdbc.queryForObject("select current_user", String.class)).as("the script writes as").isEqualTo("ltp_app_write");
+        jdbc.execute("reset role");
+    }
+
+    private Map<String, Integer> counts() {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (String table : ROWS.keySet()) {
+            counts.put(table, jdbc.queryForObject("select count(*) from " + table, Integer.class));
+        }
+        return counts;
+    }
+
+    private List<Long> demoRuns() {
+        return new ArrayList<>(jdbc.queryForList("""
+                select r.id from runs r join users u on u.id = r.started_by
+                where u.login like 'demo-%' order by r.created_at""", Long.class));
+    }
+
+    private String demoRunList() {
+        return demoRuns().stream().map(String::valueOf).collect(Collectors.joining(","));
+    }
+}

@@ -8,7 +8,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = "ltp.worker.agent.enabled=false")
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.NONE,
+        properties = {"ltp.worker.agent.enabled=false", "ltp.worker.registration-token=test-registration-token"})
 class WorkerServiceApplicationTests {
 
     @Autowired

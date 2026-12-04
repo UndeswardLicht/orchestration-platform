@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import dev.ltp.control.DatabaseOwner;
 import dev.ltp.control.IntegrationTest;
 import java.util.List;
 import org.hamcrest.Matchers;
@@ -53,9 +54,13 @@ class UserManagementTests {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    DatabaseOwner owner;
+
     @AfterEach
     void deleteTestUsers() {
-        jdbc.update("delete from users where login like ?", TEST_LOGIN_PREFIX + "%");
+        // The application never deletes users (soft delete), so its database role may not
+        owner.update("delete from users where login like ?", TEST_LOGIN_PREFIX + "%");
     }
 
     // --- US-23 acceptance criterion on a real endpoint ---------------------------------------------

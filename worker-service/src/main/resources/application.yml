@@ -18,7 +18,8 @@ management:
 ltp:
   worker:
     control-url: ${LTP_CONTROL_URL:http://localhost:8080}
-    registration-token: ${LTP_WORKER_REGISTRATION_TOKEN:change-me}
+    # Same value as the Control Service's (deploy/.env). Required: no default, an empty value stops the start
+    registration-token: ${LTP_WORKER_REGISTRATION_TOKEN:}
     name: ${LTP_WORKER_NAME:${HOSTNAME:worker-local}}
     version: ${LTP_VERSION:@project.version@}
     # Filtered from the parent POM property k6.image

@@ -2,6 +2,7 @@ package dev.ltp.control.run;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.ltp.control.DatabaseOwner;
 import dev.ltp.control.IntegrationTest;
 import dev.ltp.control.auth.UserRepository;
 import dev.ltp.control.config.ApiException;
@@ -49,6 +50,9 @@ class RunConcurrencyTests {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    DatabaseOwner owner;
+
     @Test
     void twoStartsAtTheSameMomentNeverBookTheSameWorker() throws Exception {
         long adminId = users.findActiveByLogin(IntegrationTest.ADMIN_LOGIN).orElseThrow().getId();
@@ -94,11 +98,11 @@ class RunConcurrencyTests {
         } finally {
             for (Object result : results) {
                 if (result instanceof RunStarted started) {
-                    jdbc.update("delete from run_segments where run_id = ?", started.runId());
-                    jdbc.update("delete from runs where id = ?", started.runId());
+                    owner.update("delete from run_segments where run_id = ?", started.runId());
+                    owner.update("delete from runs where id = ?", started.runId());
                 }
             }
-            names.forEach(name -> jdbc.update("delete from workers where name = ?", name));
+            names.forEach(name -> owner.update("delete from workers where name = ?", name));
         }
     }
 }

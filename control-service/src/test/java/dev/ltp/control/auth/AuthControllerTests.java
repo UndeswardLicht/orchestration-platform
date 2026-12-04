@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import dev.ltp.control.BrowserCsrf;
+import dev.ltp.control.DatabaseOwner;
 import dev.ltp.control.IntegrationTest;
 import dev.ltp.control.config.SecurityConfig;
 import jakarta.servlet.http.Cookie;
@@ -41,9 +42,13 @@ class AuthControllerTests {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    DatabaseOwner owner;
+
     @AfterEach
     void deleteTestUsers() {
-        jdbc.update("delete from users where login like ?", TEST_LOGIN_PREFIX + "%");
+        // The application never deletes users (soft delete), so its database role may not
+        owner.update("delete from users where login like ?", TEST_LOGIN_PREFIX + "%");
     }
 
     @Test

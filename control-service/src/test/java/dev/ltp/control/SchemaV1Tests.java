@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @IntegrationTest
 @Transactional
+@AsDatabaseOwner
 class SchemaV1Tests {
 
     static final String SHA = "a".repeat(64);

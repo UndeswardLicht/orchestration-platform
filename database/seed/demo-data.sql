@@ -1,0 +1,507 @@
+-- LTP demo and test data (database/test-data.md).
+--
+-- Fills every table with a small, consistent history that shows the application working and covers the
+-- edge cases of the schema: users of every role (one deleted, one login reused), scenarios with several
+-- versions (one going back to an earlier script), workers in every final state, and runs that completed,
+-- failed before and during the test, were cancelled, lost a worker and got it replaced, or come from before
+-- the limits existed. The metrics of each run are filled in all three layers.
+--
+-- Load it into a database the Control Service has already migrated, in ONE transaction (from PowerShell: see database/test-data.md):
+--   docker compose -f deploy/docker-compose.yml exec -T postgres \
+--     sh -c 'psql -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < database/seed/demo-data.sql
+--
+-- * It writes with the application's privileges (SET LOCAL ROLE ltp_app_write), so the rows pass through the
+--   same grants, constraints and triggers as the application's own.
+-- * It loads once: a second load stops at the first row (unique login) and, as one transaction, changes
+--   nothing.
+-- * Every name starts with "demo-" or "Demo:". Times are fixed (18 November to 3 December 2026), so every load is the same.
+-- * Nobody can sign in as a demo user: they share the bcrypt hash of a random password that was thrown away.
+--   Sign in as the admin from deploy/.env to see the data. Demo workers likewise have no usable secret.
+-- * Plain SQL only (no psql commands, no DO blocks), so the tests can run it too (DemoDataTests).
+
+SET LOCAL ROLE ltp_app_write;
+
+-- Users ----------------------------------------------------------------------------------------------------
+
+INSERT INTO users (login, email, password_hash, role, created_at, deleted_at)
+SELECT v.login, v.email, '{bcrypt}$2a$10$vBc8xoOD10n6LTsNXVGsT.gP9usZCDkUC.89h01/Fg/QMFgcYxSVO', v.role,
+       v.created_at::timestamptz, v.deleted_at::timestamptz
+FROM (VALUES
+    ('demo-admin',            'demo-admin@example.com',     'ADMIN',     '2026-11-18 08:00:00+00', NULL),
+    ('demo-developer',        'demo.developer@example.com', 'DEVELOPER', '2026-11-18 08:05:00+00', NULL),
+    -- Mixed case and no e-mail: logins are unique ignoring case; e-mail is optional
+    ('Demo-Viewer',           NULL,                         'VIEWER',    '2026-11-18 08:10:00+00', NULL),
+    -- Deleted after writing a scenario and starting runs, which keep their reference (soft delete)
+    ('demo-former-developer', 'former.developer@example.com', 'DEVELOPER', '2026-11-19 09:00:00+00', '2026-12-03 18:00:00+00'),
+    -- The same login twice: a deleted account's login may be used again
+    ('demo-reused',           'reused.old@example.com',     'DEVELOPER', '2026-11-19 09:30:00+00', '2026-11-28 12:00:00+00'),
+    ('demo-reused',           'reused@example.com',         'VIEWER',    '2026-11-29 10:00:00+00', NULL)
+) AS v(login, email, role, created_at, deleted_at);
+
+-- Scenarios and their immutable versions -------------------------------------------------------------------
+
+INSERT INTO scenarios (name, description, created_by, created_at)
+SELECT v.name, v.description, u.id, v.created_at::timestamptz
+FROM (VALUES
+    ('Demo: Product catalogue', 'Browse the catalogue: the product list, then one product page', 'demo-developer', '2026-11-20 10:00:00+00'),
+    -- No description; written by the user who was deleted later
+    ('Demo: Checkout',          NULL,                                                           'demo-former-developer', '2026-11-21 11:00:00+00'),
+    ('Demo: Smoke test',        'One request per iteration, for a quick check',                 'demo-developer', '2026-11-26 09:00:00+00')
+) AS v(name, description, author, created_at)
+JOIN users u ON u.login = v.author;
+
+-- sha256 is computed here exactly as the application does (hex SHA-256 of the UTF-8 script)
+INSERT INTO scenario_versions (scenario_id, version, script, sha256, created_by, created_at)
+SELECT s.id, v.version, v.script, encode(sha256(convert_to(v.script, 'UTF8')), 'hex'), u.id, v.created_at::timestamptz
+FROM (VALUES
+    ('Demo: Product catalogue', 1, 'import http from "k6/http";
+
+export default function () {
+  http.get(__ENV.BASE_URL + "/products");
+  http.get(__ENV.BASE_URL + "/products/" + (1 + Math.floor(Math.random() * 20)));
+}
+', 'demo-developer', '2026-11-20 10:00:00+00'),
+    ('Demo: Product catalogue', 2, 'import http from "k6/http";
+import { sleep } from "k6";
+
+export default function () {
+  http.get(__ENV.BASE_URL + "/products");
+  http.get(__ENV.BASE_URL + "/products/" + (1 + Math.floor(Math.random() * 20)));
+  sleep(0.5);
+}
+', 'demo-developer', '2026-11-22 15:30:00+00'),
+    -- Back to the script of version 1: a new version with the same sha256 (allowed, not unique)
+    ('Demo: Product catalogue', 3, 'import http from "k6/http";
+
+export default function () {
+  http.get(__ENV.BASE_URL + "/products");
+  http.get(__ENV.BASE_URL + "/products/" + (1 + Math.floor(Math.random() * 20)));
+}
+', 'demo-admin', '2026-11-24 09:15:00+00'),
+    ('Demo: Checkout', 1, 'import http from "k6/http";
+
+export default function () {
+  const body = JSON.stringify({ items: [{ productId: 3, quantity: 2 }] });
+  http.post(__ENV.BASE_URL + "/checkout", body, { headers: { "Content-Type": "application/json" } });
+}
+', 'demo-former-developer', '2026-11-21 11:00:00+00'),
+    -- Version 1 has a typo (http.gett): the run of 2 December fails with a script error
+    ('Demo: Smoke test', 1, 'import http from "k6/http";
+
+export default function () {
+  http.gett(__ENV.BASE_URL + "/");
+}
+', 'demo-developer', '2026-11-26 09:00:00+00'),
+    ('Demo: Smoke test', 2, 'import http from "k6/http";
+
+export default function () {
+  http.get(__ENV.BASE_URL + "/");
+}
+', 'demo-developer', '2026-12-03 09:00:00+00')
+) AS v(scenario, version, script, author, created_at)
+JOIN scenarios s ON s.name = v.scenario
+JOIN users u ON u.login = v.author;
+
+-- Workers: only final states, so the heartbeat monitor and new runs leave them alone ----------------------
+
+INSERT INTO workers (name, status, cpus, mem_mb, version, secret_hash, last_heartbeat_at, registered_at)
+SELECT v.name, v.status, v.cpus, v.mem_mb, v.version,
+       -- SHA-256 of a random value nobody keeps: these workers cannot authenticate
+       encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'),
+       v.last_heartbeat_at::timestamptz, v.registered_at::timestamptz
+FROM (VALUES
+    ('demo-worker-1', 'OFFLINE', 2.0, 4096, '0.1.0', '2026-12-03 16:00:00+00', '2026-11-20 08:00:00+00'),
+    ('demo-worker-2', 'OFFLINE', 2.0, 4096, '0.1.0', '2026-12-03 16:00:00+00', '2026-11-20 08:00:00+00'),
+    -- Lost twice on 3 December and never came back; fractional CPUs
+    ('demo-worker-3', 'LOST',    1.5, 2048, '0.1.0', '2026-12-03 15:00:40+00', '2026-11-27 12:00:00+00'),
+    -- Newer software version; took over the segment of demo-worker-3
+    ('demo-worker-4', 'OFFLINE', 4.0, 8192, '0.1.1', '2026-12-03 16:00:00+00', '2026-12-02 08:00:00+00')
+) AS v(name, status, cpus, mem_mb, version, last_heartbeat_at, registered_at);
+
+-- Runs: each one is identified below by its created_at -----------------------------------------------------
+
+INSERT INTO runs (scenario_version_id, target_url, target_host, profile_type, vus, rate, pre_allocated_vus, max_vus,
+                  duration_sec, worker_count, rps_limit, k6_cpus, k6_mem_mb, warmup_sec, status, failure_reason,
+                  started_by, source, created_at, started_at, finished_at, cancelled_by, cancel_requested_at, reassigned)
+SELECT sv.id, 'http://demo-target:8090', 'demo-target', v.profile_type, v.vus::integer, v.rate::integer,
+       v.pre_allocated_vus::integer, v.max_vus::integer, v.duration_sec, v.worker_count, v.rps_limit::integer,
+       v.k6_cpus::numeric, v.k6_mem_mb::integer, v.warmup_sec::integer, v.status, v.failure_reason, starter.id, v.source,
+       v.created_at::timestamptz, v.started_at::timestamptz, v.finished_at::timestamptz, canceller.id,
+       v.cancel_requested_at::timestamptz, v.reassigned
+FROM (VALUES
+    -- R1 Completed: constant VUs on two workers
+    ('2026-12-01 09:00:00+00', 'Demo: Product catalogue', 2, 'constant-vus', '20', NULL, NULL, NULL, 30, 2, '1000', '1.00', '512', '5',
+     'COMPLETED', NULL, 'demo-developer', 'UI', '2026-12-01 09:00:04+00', '2026-12-01 09:00:36+00', NULL, NULL, false),
+    -- R2 Completed: arrival-rate profile, started through the API (CI)
+    ('2026-12-01 10:15:00+00', 'Demo: Product catalogue', 3, 'constant-arrival-rate', NULL, '50', '10', '40', 20, 2, '1000', '1.00', '512', '5',
+     'COMPLETED', NULL, 'demo-admin', 'API', '2026-12-01 10:15:03+00', '2026-12-01 10:15:25+00', NULL, NULL, false),
+    -- R3 Failed before it started: no started_at, no metrics
+    ('2026-12-01 11:00:00+00', 'Demo: Checkout', 1, 'constant-vus', '10', NULL, NULL, NULL, 60, 2, '1000', '1.00', '512', '10',
+     'FAILED', 'Not every worker started k6 within 30 s: ''demo-worker-2'' (segment 2 of 2)',
+     'demo-former-developer', 'UI', NULL, '2026-12-01 11:00:31+00', NULL, NULL, false),
+    -- R4 Failed during its warm-up (script error); smaller k6 containers that morning; its last second has no request
+    ('2026-12-02 09:30:00+00', 'Demo: Smoke test', 1, 'constant-vus', '5', NULL, NULL, NULL, 60, 1, '1000', '0.50', '256', '10',
+     'FAILED', 'k6 on worker ''demo-worker-1'' (segment 1 of 1) ended with exit code 107: the script threw an error',
+     'demo-developer', 'UI', '2026-12-02 09:30:03+00', '2026-12-02 09:30:10+00', NULL, NULL, false),
+    -- R5 Cancelled; one worker did not confirm the stop in time; higher request limit that afternoon
+    ('2026-12-02 14:00:00+00', 'Demo: Product catalogue', 2, 'constant-vus', '40', NULL, NULL, NULL, 60, 2, '2000', '1.00', '512', '5',
+     'CANCELLED', 'Worker ''demo-worker-2'' did not confirm within 10 s that its k6 container stopped',
+     'demo-developer', 'UI', '2026-12-02 14:00:04+00', '2026-12-02 14:00:27+00', 'demo-admin', '2026-12-02 14:00:16+00', false),
+    -- R6 Completed after losing a worker: its segment moved to another worker (5 seconds with one worker)
+    ('2026-12-03 10:00:00+00', 'Demo: Smoke test', 2, 'constant-vus', '8', NULL, NULL, NULL, 40, 2, '1000', '1.00', '512', '5',
+     'COMPLETED', NULL, 'demo-developer', 'API', '2026-12-03 10:00:04+00', '2026-12-03 10:00:46+00', NULL, NULL, true),
+    -- R7 Completed although its only worker was lost 8 s before the end: too late to move, the segment ended LOST
+    ('2026-12-03 15:00:00+00', 'Demo: Checkout', 1, 'constant-vus', '4', NULL, NULL, NULL, 60, 1, '1000', '1.00', '512', '10',
+     'COMPLETED', NULL, 'demo-former-developer', 'UI', '2026-12-03 15:00:03+00', '2026-12-03 15:00:55+00', NULL, NULL, true),
+    -- R8 From before the limits (V3, V4, V6) and the metrics (V5) existed: those columns are NULL, no metrics
+    ('2026-11-25 16:00:00+00', 'Demo: Product catalogue', 1, 'constant-vus', '10', NULL, NULL, NULL, 60, 1, NULL, NULL, NULL, NULL,
+     'COMPLETED', NULL, 'demo-developer', 'UI', '2026-11-25 16:00:03+00', '2026-11-25 16:01:05+00', NULL, NULL, false)
+) AS v(created_at, scenario, version, profile_type, vus, rate, pre_allocated_vus, max_vus, duration_sec, worker_count, rps_limit,
+       k6_cpus, k6_mem_mb, warmup_sec, status, failure_reason, started_by, source, started_at, finished_at,
+       cancelled_by, cancel_requested_at, reassigned)
+JOIN scenarios s ON s.name = v.scenario
+JOIN scenario_versions sv ON sv.scenario_id = s.id AND sv.version = v.version
+JOIN users starter ON starter.login = v.started_by
+LEFT JOIN users canceller ON canceller.login = v.cancelled_by;
+
+-- Segments: one per worker of a run -------------------------------------------------------------------------
+
+INSERT INTO run_segments (run_id, idx, segment, sequence, worker_id, attempt, status, assigned_at, started_at, finished_at, exit_code)
+SELECT r.id, v.idx, v.segment, v.sequence, w.id, v.attempt, v.status, v.assigned_at::timestamptz, v.started_at::timestamptz,
+       v.finished_at::timestamptz, v.exit_code::integer
+FROM (VALUES
+    ('2026-12-01 09:00:00+00', 0, '0:1/2', '0,1/2,1', 'demo-worker-1', 1, 'FINISHED', '2026-12-01 09:00:00+00', '2026-12-01 09:00:04+00', '2026-12-01 09:00:35+00', '0'),
+    ('2026-12-01 09:00:00+00', 1, '1/2:1', '0,1/2,1', 'demo-worker-2', 1, 'FINISHED', '2026-12-01 09:00:00+00', '2026-12-01 09:00:04+00', '2026-12-01 09:00:36+00', '0'),
+    ('2026-12-01 10:15:00+00', 0, '0:1/2', '0,1/2,1', 'demo-worker-1', 1, 'FINISHED', '2026-12-01 10:15:00+00', '2026-12-01 10:15:03+00', '2026-12-01 10:15:24+00', '0'),
+    ('2026-12-01 10:15:00+00', 1, '1/2:1', '0,1/2,1', 'demo-worker-2', 1, 'FINISHED', '2026-12-01 10:15:00+00', '2026-12-01 10:15:03+00', '2026-12-01 10:15:25+00', '0'),
+    -- R3: one worker started k6, the other never did (no start time, no exit code)
+    ('2026-12-01 11:00:00+00', 0, '0:1/2', '0,1/2,1', 'demo-worker-1', 1, 'FAILED',   '2026-12-01 11:00:00+00', '2026-12-01 11:00:02+00', '2026-12-01 11:00:31+00', NULL),
+    ('2026-12-01 11:00:00+00', 1, '1/2:1', '0,1/2,1', 'demo-worker-2', 1, 'FAILED',   '2026-12-01 11:00:00+00', NULL,                     '2026-12-01 11:00:31+00', NULL),
+    ('2026-12-02 09:30:00+00', 0, '0:1',   '0,1',     'demo-worker-1', 1, 'FAILED',   '2026-12-02 09:30:00+00', '2026-12-02 09:30:03+00', '2026-12-02 09:30:09+00', '107'),
+    ('2026-12-02 14:00:00+00', 0, '0:1/2', '0,1/2,1', 'demo-worker-1', 1, 'CANCELLED', '2026-12-02 14:00:00+00', '2026-12-02 14:00:04+00', '2026-12-02 14:00:17+00', NULL),
+    ('2026-12-02 14:00:00+00', 1, '1/2:1', '0,1/2,1', 'demo-worker-2', 1, 'CANCELLED', '2026-12-02 14:00:00+00', '2026-12-02 14:00:04+00', '2026-12-02 14:00:27+00', NULL),
+    ('2026-12-03 10:00:00+00', 0, '0:1/2', '0,1/2,1', 'demo-worker-1', 1, 'FINISHED', '2026-12-03 10:00:00+00', '2026-12-03 10:00:04+00', '2026-12-03 10:00:45+00', '0'),
+    -- R6: the second attempt of segment 2, on demo-worker-4 (attempt 1 is in run_segment_attempts)
+    ('2026-12-03 10:00:00+00', 1, '1/2:1', '0,1/2,1', 'demo-worker-4', 2, 'FINISHED', '2026-12-03 10:00:23+00', '2026-12-03 10:00:24+00', '2026-12-03 10:00:45+00', '0'),
+    ('2026-12-03 15:00:00+00', 0, '0:1',   '0,1',     'demo-worker-3', 1, 'LOST',     '2026-12-03 15:00:00+00', '2026-12-03 15:00:03+00', '2026-12-03 15:00:55+00', NULL),
+    ('2026-11-25 16:00:00+00', 0, '0:1',   '0,1',     'demo-worker-1', 1, 'FINISHED', '2026-11-25 16:00:00+00', '2026-11-25 16:00:03+00', '2026-11-25 16:01:04+00', '0')
+) AS v(run_created_at, idx, segment, sequence, worker, attempt, status, assigned_at, started_at, finished_at, exit_code)
+JOIN runs r ON r.created_at = v.run_created_at::timestamptz
+JOIN users starter ON starter.id = r.started_by AND starter.login LIKE 'demo-%'
+JOIN workers w ON w.name = v.worker;
+
+-- R6: attempt 1 of segment 2, taken from demo-worker-3 when it was lost
+INSERT INTO run_segment_attempts (run_segment_id, attempt, worker_id, assigned_at, started_at, ended_at, ended_because)
+SELECT s.id, 1, w.id, '2026-12-03 10:00:00+00', '2026-12-03 10:00:04+00', '2026-12-03 10:00:23+00', 'LOST'
+FROM runs r
+JOIN users starter ON starter.id = r.started_by AND starter.login LIKE 'demo-%'
+JOIN run_segments s ON s.run_id = r.id AND s.idx = 1
+JOIN workers w ON w.name = 'demo-worker-3'
+WHERE r.created_at = '2026-12-03 10:00:00+00';
+
+-- Metrics: all three layers in one statement ----------------------------------------------------------------
+--
+-- What the workers measured is generated from a fixed plan: per segment attempt, which seconds after the run's
+-- start it reported, how many requests per second, their median response time and the share that failed.
+-- Response times are log-normal with a slow tail (like the Demo Target), from pseudo-random numbers derived
+-- from each request's position, so every load gives the same values. Times are whole milliseconds.
+--
+-- From these requests the statement writes
+--   metric_points  one row per segment attempt and second, with a t-digest of its requests;
+--   run_metrics    one row per run and second: all workers merged;
+--   run_summary    one row per run over its steady seconds, by the application's rules (ClusterMath):
+--                  from all workers started + warm-up to the first start + duration; all seconds if none of
+--                  them is steady (warmup_left_out = false); for a run that lost a worker, seconds with
+--                  fewer workers are left out (gap_seconds).
+-- A t-digest is stored in its "small" encoding (t-digest 3.3, MergingDigest.asSmallBytes): code 2, min, max,
+-- compression 200, array sizes, centroid count, then weight and mean of each centroid as floats. Here each
+-- distinct response time is one centroid, weighted by its number of requests, so the digest is exact. As
+-- t-digest requires, the smallest and the largest request are centroids of their own (weight 1).
+-- Percentiles are exact (percentile_cont); the application's t-digest estimates agree within a few percent.
+
+WITH plan (run_created_at, idx, attempt, first_second, last_second, requests, median_ms, error_rate, vus, quiet_from) AS (
+    VALUES
+        ('2026-12-01 09:00:00+00', 0, 1, 0, 29, 20,  40, 0.005, 10, NULL),
+        ('2026-12-01 09:00:00+00', 1, 1, 0, 29, 20,  40, 0.005, 10, NULL),
+        ('2026-12-01 10:15:00+00', 0, 1, 0, 19, 25,  45, 0.010,  6, NULL),
+        ('2026-12-01 10:15:00+00', 1, 1, 0, 19, 25,  45, 0.010,  6, NULL),
+        -- R4: the script errors out; no request ends in its last second (empty digest, NULL percentiles)
+        ('2026-12-02 09:30:00+00', 0, 1, 0,  5, 10,  25, 0.000,  5,    5),
+        ('2026-12-02 14:00:00+00', 0, 1, 0, 11, 20,  60, 0.020, 20, NULL),
+        ('2026-12-02 14:00:00+00', 1, 1, 0, 11, 20,  60, 0.020, 20, NULL),
+        ('2026-12-03 10:00:00+00', 0, 1, 0, 39, 16,  15, 0.000,  4, NULL),
+        -- R6: segment 2 on demo-worker-3 until it was lost, then on demo-worker-4 from second 20
+        ('2026-12-03 10:00:00+00', 1, 1, 0, 14, 16,  15, 0.000,  4, NULL),
+        ('2026-12-03 10:00:00+00', 1, 2, 20, 39, 16, 15, 0.000,  4, NULL),
+        ('2026-12-03 15:00:00+00', 0, 1, 0, 36, 10, 120, 0.030,  4, NULL)
+),
+worker_seconds AS (
+    SELECT r.id AS run_id, s.id AS run_segment_id, p.attempt, p.run_created_at, p.idx, o AS offset_s,
+           r.started_at + make_interval(secs => o) AS second,
+           CASE WHEN o >= coalesce(p.quiet_from, 2147483647) THEN 0 ELSE p.requests END AS requests,
+           p.median_ms, p.error_rate, p.vus
+    FROM plan p
+    JOIN runs r ON r.created_at = p.run_created_at::timestamptz
+    JOIN users starter ON starter.id = r.started_by AND starter.login LIKE 'demo-%'
+    JOIN run_segments s ON s.run_id = r.id AND s.idx = p.idx
+    CROSS JOIN generate_series(p.first_second, p.last_second) AS o
+),
+random AS (
+    SELECT ws.*, k,
+           md5(concat_ws(':', ws.run_created_at, ws.idx, ws.attempt, ws.offset_s, k)) AS h1,
+           md5(concat_ws(':', ws.run_created_at, ws.idx, ws.attempt, ws.offset_s, k, 'b')) AS h2
+    FROM worker_seconds ws
+    CROSS JOIN generate_series(1, ws.requests) AS k
+),
+uniform AS (
+    SELECT r.*,
+           ('x' || lpad(substr(h1, 1, 8), 16, '0'))::bit(64)::bigint / 4294967296.0 AS u1,
+           ('x' || lpad(substr(h1, 9, 8), 16, '0'))::bit(64)::bigint / 4294967296.0 AS u2,
+           ('x' || lpad(substr(h1, 17, 8), 16, '0'))::bit(64)::bigint / 4294967296.0 AS u3,
+           ('x' || lpad(substr(h1, 25, 8), 16, '0'))::bit(64)::bigint / 4294967296.0 AS u4,
+           ('x' || lpad(substr(h2, 1, 8), 16, '0'))::bit(64)::bigint / 4294967296.0 AS u5,
+           ('x' || lpad(substr(h2, 9, 8), 16, '0'))::bit(64)::bigint / 4294967296.0 AS u6
+    FROM random r
+),
+requests AS (
+    -- z: about standard normal (sum of four uniforms); 2 % of requests are 5 times slower
+    SELECT run_id, run_segment_id, attempt, second, k,
+           greatest(1, round(median_ms * exp(0.35 * (u1 + u2 + u3 + u4 - 2) * sqrt(3.0))
+                                       * CASE WHEN u5 < 0.02 THEN 5 ELSE 1 END))::double precision AS ms,
+           u6 < error_rate AS failed
+    FROM uniform
+),
+
+-- Raw layer: metric_points
+-- Centroids: requests of equal response time, in pieces: 0 is the fastest request alone, 2 the slowest alone
+worker_centroids AS (
+    SELECT run_segment_id, attempt, second, ms, piece, count(*) AS weight
+    FROM (SELECT rq.*,
+                 CASE WHEN row_number() OVER (PARTITION BY run_segment_id, attempt, second ORDER BY ms, k) = 1 THEN 0
+                      WHEN row_number() OVER (PARTITION BY run_segment_id, attempt, second ORDER BY ms DESC, k DESC) = 1 THEN 2
+                      ELSE 1 END AS piece
+          FROM requests rq) pieces
+    GROUP BY run_segment_id, attempt, second, ms, piece
+),
+worker_digests AS (
+    SELECT run_segment_id, attempt, second,
+           int4send(2) || float8send(min(ms)) || float8send(max(ms)) || float4send(200::real)
+               || int2send(greatest(410, count(*))::smallint) || int2send(2050::smallint) || int2send(count(*)::smallint)
+               || string_agg(float4send(weight::real) || float4send(ms::real), ''::bytea ORDER BY ms, piece) AS digest
+    FROM worker_centroids GROUP BY run_segment_id, attempt, second
+),
+worker_counts AS (
+    SELECT run_segment_id, attempt, second, count(*) AS reqs, count(*) FILTER (WHERE failed) AS failed
+    FROM requests GROUP BY run_segment_id, attempt, second
+),
+raw_layer AS (
+    INSERT INTO metric_points (run_segment_id, attempt, second, run_id, digest, reqs, failed, vus, received_at)
+    SELECT ws.run_segment_id, ws.attempt, ws.second, ws.run_id,
+           -- An empty t-digest (min +Infinity, max -Infinity, no centroids), as the worker sends it
+           coalesce(d.digest, '\x000000027ff0000000000000fff000000000000043480000019a08020000'::bytea),
+           coalesce(c.reqs, 0), coalesce(c.failed, 0), ws.vus, ws.second + interval '2 seconds'
+    FROM worker_seconds ws
+    LEFT JOIN worker_digests d USING (run_segment_id, attempt, second)
+    LEFT JOIN worker_counts c USING (run_segment_id, attempt, second)
+    RETURNING run_id
+),
+
+-- Aggregated layer: run_metrics
+cluster_seconds AS (
+    SELECT run_id, second, count(*) AS workers, sum(vus) AS vus FROM worker_seconds GROUP BY run_id, second
+),
+cluster_stats AS (
+    SELECT run_id, second, count(*) AS reqs, count(*) FILTER (WHERE failed) AS failed,
+           percentile_cont(0.50) WITHIN GROUP (ORDER BY ms) AS p50,
+           percentile_cont(0.95) WITHIN GROUP (ORDER BY ms) AS p95,
+           percentile_cont(0.99) WITHIN GROUP (ORDER BY ms) AS p99,
+           avg(ms) AS mean
+    FROM requests GROUP BY run_id, second
+),
+cluster_centroids AS (
+    SELECT run_id, second, ms, piece, count(*) AS weight
+    FROM (SELECT rq.*,
+                 CASE WHEN row_number() OVER (PARTITION BY run_id, second ORDER BY ms, run_segment_id, attempt, k) = 1 THEN 0
+                      WHEN row_number() OVER (PARTITION BY run_id, second
+                                              ORDER BY ms DESC, run_segment_id DESC, attempt DESC, k DESC) = 1 THEN 2
+                      ELSE 1 END AS piece
+          FROM requests rq) pieces
+    GROUP BY run_id, second, ms, piece
+),
+cluster_digests AS (
+    SELECT run_id, second,
+           int4send(2) || float8send(min(ms)) || float8send(max(ms)) || float4send(200::real)
+               || int2send(greatest(410, count(*))::smallint) || int2send(2050::smallint) || int2send(count(*)::smallint)
+               || string_agg(float4send(weight::real) || float4send(ms::real), ''::bytea ORDER BY ms, piece) AS digest
+    FROM cluster_centroids GROUP BY run_id, second
+),
+aggregated_layer AS (
+    INSERT INTO run_metrics (run_id, second, workers, reqs, failed, vus, p50, p95, p99, mean, digest, updated_at)
+    SELECT cs.run_id, cs.second, cs.workers, coalesce(st.reqs, 0), coalesce(st.failed, 0), cs.vus,
+           st.p50, st.p95, st.p99, st.mean,
+           coalesce(d.digest, '\x000000027ff0000000000000fff000000000000043480000019a08020000'::bytea),
+           cs.second + interval '3 seconds'
+    FROM cluster_seconds cs
+    LEFT JOIN cluster_stats st USING (run_id, second)
+    LEFT JOIN cluster_digests d USING (run_id, second)
+    RETURNING run_id
+),
+
+-- Mart layer: run_summary
+facts AS (
+    SELECT r.id AS run_id, r.status, r.finished_at,
+           r.started_at + make_interval(secs => coalesce(r.warmup_sec, 0)) AS window_from,
+           least((SELECT min(s.started_at) FROM run_segments s WHERE s.run_id = r.id),
+                 (SELECT min(a.started_at) FROM run_segment_attempts a
+                  JOIN run_segments s ON s.id = a.run_segment_id WHERE s.run_id = r.id))
+               + make_interval(secs => r.duration_sec - 1) AS window_to,
+           CASE WHEN r.reassigned THEN r.worker_count ELSE 0 END AS full_workers,
+           (SELECT count(*) FROM worker_seconds ws WHERE ws.run_id = r.id) AS points
+    FROM runs r
+    WHERE r.id IN (SELECT run_id FROM worker_seconds)
+),
+in_window AS (
+    SELECT cs.run_id, cs.second, cs.workers, f.full_workers,
+           cs.second BETWEEN f.window_from AND f.window_to AS steady
+    FROM cluster_seconds cs JOIN facts f USING (run_id)
+),
+used AS (
+    -- The steady seconds; all seconds if there are none
+    SELECT w.*, bool_or(w.steady) OVER (PARTITION BY w.run_id) AS warmup_left_out
+    FROM in_window w
+),
+used_only AS (
+    SELECT u.*,
+           bool_or(u.workers >= u.full_workers) OVER (PARTITION BY u.run_id) AS any_full,
+           bool_and(u.workers >= u.full_workers) OVER (PARTITION BY u.run_id) AS all_full
+    FROM used u
+    WHERE u.steady OR NOT u.warmup_left_out
+),
+kept AS (
+    -- Seconds with fewer workers than the run had are gaps, unless no second has them all
+    SELECT run_id, second, warmup_left_out,
+           any_full AND NOT all_full AND workers < full_workers AS gap
+    FROM used_only
+),
+covered AS (
+    SELECT run_id, bool_or(warmup_left_out) AS warmup_left_out,
+           min(second) FILTER (WHERE NOT gap) AS window_from, max(second) FILTER (WHERE NOT gap) AS window_to,
+           count(*) FILTER (WHERE NOT gap) AS seconds, count(*) FILTER (WHERE gap) AS gap_seconds
+    FROM kept GROUP BY run_id
+),
+span AS (
+    SELECT c.*,
+           extract(epoch FROM c.window_to - c.window_from)::integer + 1
+               - (SELECT count(*) FROM kept k WHERE k.run_id = c.run_id AND k.gap
+                  AND k.second BETWEEN c.window_from AND c.window_to) AS span_seconds
+    FROM covered c
+),
+summary_requests AS (
+    SELECT rq.* FROM requests rq JOIN kept k ON k.run_id = rq.run_id AND k.second = rq.second AND NOT k.gap
+),
+summary_stats AS (
+    SELECT run_id, count(*) AS reqs, count(*) FILTER (WHERE failed) AS failed,
+           percentile_cont(0.50) WITHIN GROUP (ORDER BY ms) AS p50,
+           percentile_cont(0.95) WITHIN GROUP (ORDER BY ms) AS p95,
+           percentile_cont(0.99) WITHIN GROUP (ORDER BY ms) AS p99,
+           avg(ms) AS mean, max(ms) AS max
+    FROM summary_requests GROUP BY run_id
+),
+summary_centroids AS (
+    SELECT run_id, ms, piece, count(*) AS weight
+    FROM (SELECT sr.*,
+                 CASE WHEN row_number() OVER (PARTITION BY run_id ORDER BY ms, run_segment_id, attempt, second, k) = 1 THEN 0
+                      WHEN row_number() OVER (PARTITION BY run_id
+                                              ORDER BY ms DESC, run_segment_id DESC, attempt DESC, second DESC, k DESC) = 1 THEN 2
+                      ELSE 1 END AS piece
+          FROM summary_requests sr) pieces
+    GROUP BY run_id, ms, piece
+),
+summary_digests AS (
+    SELECT run_id,
+           int4send(2) || float8send(min(ms)) || float8send(max(ms)) || float4send(200::real)
+               || int2send(greatest(410, count(*))::smallint) || int2send(2050::smallint) || int2send(count(*)::smallint)
+               || string_agg(float4send(weight::real) || float4send(ms::real), ''::bytea ORDER BY ms, piece) AS digest
+    FROM summary_centroids GROUP BY run_id
+)
+INSERT INTO run_summary (run_id, window_from, window_to, seconds, warmup_left_out, gap_seconds, reqs, failed, rps,
+                         error_rate, p50, p95, p99, mean, max, digest, partial, points, computed_at)
+SELECT f.run_id, sp.window_from, sp.window_to, sp.seconds, sp.warmup_left_out, sp.gap_seconds, st.reqs, st.failed,
+       st.reqs::double precision / sp.span_seconds,
+       CASE WHEN st.reqs = 0 THEN 0 ELSE st.failed::double precision / st.reqs END,
+       st.p50, st.p95, st.p99, st.mean, st.max, d.digest,
+       f.status <> 'COMPLETED', f.points, f.finished_at + interval '2 seconds'
+FROM facts f
+JOIN span sp USING (run_id)
+JOIN summary_stats st USING (run_id)
+JOIN summary_digests d USING (run_id);
+
+-- Audit log: what the application would have recorded ------------------------------------------------------
+
+INSERT INTO audit_log (at, action, actor_kind, actor, ip, details)
+SELECT v.at::timestamptz, v.action, v.actor_kind, v.actor, v.ip, v.details::json
+FROM (VALUES
+    ('2026-11-18 08:00:00+00', 'user.created', 'SYSTEM', NULL, NULL,
+     '{"login": "demo-admin", "role": "ADMIN"}'),
+    ('2026-11-18 08:05:00+00', 'user.created', 'USER', 'demo-admin', '192.0.2.10',
+     '{"login": "demo-developer", "role": "DEVELOPER"}'),
+    ('2026-11-18 08:10:00+00', 'user.created', 'USER', 'demo-admin', '192.0.2.10',
+     '{"login": "Demo-Viewer", "role": "DEVELOPER"}'),
+    ('2026-11-19 07:55:00+00', 'user.role_changed', 'USER', 'demo-admin', '192.0.2.10',
+     '{"login": "Demo-Viewer", "role": "DEVELOPER->VIEWER"}'),
+    -- A login that does not exist, from an IPv6 address (the longest form the column holds is 45 characters)
+    ('2026-11-30 22:14:09+00', 'auth.sign_in_failed', 'ANONYMOUS', 'demo-admln', '2001:db8:85a3::8a2e:370:7334',
+     '{"reason": "bad_credentials"}'),
+    ('2026-12-01 08:58:30+00', 'auth.sign_in_failed', 'ANONYMOUS', 'Demo-Viewer', '198.51.100.23',
+     '{"reason": "bad_credentials"}'),
+    -- Refused runs leave no row in runs, only these entries
+    ('2026-12-01 09:58:00+00', 'run.refused', 'USER', 'demo-developer', '192.0.2.20',
+     '{"reason": "max_rps", "limit": 1000, "requested": 2000}'),
+    ('2026-12-01 10:02:00+00', 'run.refused', 'USER', 'demo-developer', '192.0.2.20',
+     '{"reason": "host_not_allowed", "host": "example.com"}'),
+    ('2026-12-02 09:00:00+00', 'limits.changed', 'USER', 'demo-admin', '192.0.2.10',
+     '{"maxRps": "1000->1000", "maxDurationSec": "1800->1800", "k6Cpus": "1.0->0.50", "k6MemoryMb": "512->256", "warmupSec": "10->10"}'),
+    ('2026-12-02 09:45:00+00', 'limits.changed', 'USER', 'demo-admin', '192.0.2.10',
+     '{"maxRps": "1000->1000", "maxDurationSec": "1800->1800", "k6Cpus": "0.50->1.0", "k6MemoryMb": "256->512", "warmupSec": "10->10"}'),
+    ('2026-12-02 13:00:00+00', 'limits.changed', 'USER', 'demo-admin', '192.0.2.10',
+     '{"maxRps": "1000->2000", "maxDurationSec": "1800->1800", "k6Cpus": "1.0->1.0", "k6MemoryMb": "512->512", "warmupSec": "10->10"}'),
+    ('2026-12-02 17:00:00+00', 'limits.changed', 'USER', 'demo-admin', '192.0.2.10',
+     '{"maxRps": "2000->1000", "maxDurationSec": "1800->1800", "k6Cpus": "1.0->1.0", "k6MemoryMb": "512->512", "warmupSec": "10->10"}'),
+    ('2026-12-03 06:00:00+00', 'audit.purged', 'SYSTEM', NULL, NULL,
+     '{"deleted": 3, "olderThan": "2026-09-04T06:00:00Z", "retentionDays": 90}')
+) AS v(at, action, actor_kind, actor, ip, details);
+
+-- One run.started entry per run since the audit log exists (R8 is older), with the facts the application writes
+INSERT INTO audit_log (at, action, actor_kind, actor, ip, details)
+SELECT r.created_at, 'run.started', 'USER', starter.login, CASE r.source WHEN 'UI' THEN '192.0.2.20' ELSE '203.0.113.5' END,
+       json_strip_nulls(json_build_object(
+           'run', r.id, 'scenario', sv.scenario_id, 'version', sv.version, 'host', r.target_host,
+           'profile', r.profile_type, 'rate', r.rate, 'durationSec', r.duration_sec, 'workers', r.worker_count,
+           'rpsLimit', r.rps_limit, 'k6Cpus', r.k6_cpus::text, 'k6MemoryMb', r.k6_mem_mb, 'warmupSec', r.warmup_sec,
+           'source', r.source))
+FROM runs r
+JOIN users starter ON starter.id = r.started_by AND starter.login LIKE 'demo-%'
+JOIN scenario_versions sv ON sv.id = r.scenario_version_id
+WHERE r.rps_limit IS NOT NULL;
+
+INSERT INTO audit_log (at, action, actor_kind, actor, ip, details)
+SELECT r.cancel_requested_at, 'run.cancelled', 'USER', canceller.login, '192.0.2.10',
+       json_build_object('run', r.id, 'status', 'RUNNING', 'host', r.target_host)
+FROM runs r
+JOIN users canceller ON canceller.id = r.cancelled_by AND canceller.login LIKE 'demo-%';
+
+-- The system's own entries when a worker was lost (R6: moved to another worker; R7: too late, ended LOST)
+INSERT INTO audit_log (at, action, actor_kind, actor, ip, details)
+SELECT v.at::timestamptz, 'run.reassigned', 'SYSTEM', NULL, NULL,
+       CASE WHEN v.outcome IS NULL
+            THEN json_build_object('run', r.id, 'segment', v.segment, 'from', 'demo-worker-3', 'because', 'LOST',
+                                   'to', 'demo-worker-4', 'attempt', 2)
+            ELSE json_build_object('run', r.id, 'segment', v.segment, 'from', 'demo-worker-3', 'because', 'LOST',
+                                   'outcome', v.outcome, 'secondsLeft', 8)
+       END
+FROM (VALUES
+    ('2026-12-03 10:00:00+00', '2026-12-03 10:00:23+00', 2, NULL),
+    ('2026-12-03 15:00:00+00', '2026-12-03 15:00:55+00', 1, 'LOST')
+) AS v(run_created_at, at, segment, outcome)
+JOIN runs r ON r.created_at = v.run_created_at::timestamptz
+JOIN users starter ON starter.id = r.started_by AND starter.login LIKE 'demo-%';
