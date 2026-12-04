@@ -6,7 +6,7 @@ import { useCurrentUser } from '../auth/session.ts'
 import { formatDateTime } from '../format.ts'
 import { RUN_STATUSES, RUNS_PAGE_SIZE, useRuns, type RunStatus, type RunSummary } from '../runs/api.ts'
 import { describeProfile, formatDuration } from '../runs/describe.ts'
-import { RunStatusBadge } from '../runs/StatusBadge.tsx'
+import { ReassignedBadge, RunStatusBadge } from '../runs/StatusBadge.tsx'
 
 /** Mantine's `md` breakpoint: the table from here up, cards below (US-25), as on the workers page. */
 const WIDE = '(min-width: 62em)'
@@ -128,7 +128,10 @@ function RunTable({ runs }: { runs: RunSummary[] }) {
               <RunLink run={run} />
             </Table.Td>
             <Table.Td>
-              <RunStatusBadge status={run.status} />
+              <Group gap={4} wrap="wrap">
+                <RunStatusBadge status={run.status} />
+                {run.reassigned && <ReassignedBadge />}
+              </Group>
             </Table.Td>
             <Table.Td style={{ overflowWrap: 'anywhere' }}>
               {run.scenarioName} v{run.scenarioVersion}
@@ -153,7 +156,10 @@ function RunCards({ runs }: { runs: RunSummary[] }) {
           <Stack gap={4}>
             <Group justify="space-between" wrap="nowrap" gap="xs">
               <RunLink run={run} />
-              <RunStatusBadge status={run.status} />
+              <Group gap={4} wrap="wrap" justify="flex-end">
+                <RunStatusBadge status={run.status} />
+                {run.reassigned && <ReassignedBadge />}
+              </Group>
             </Group>
             <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
               {run.scenarioName} v{run.scenarioVersion}

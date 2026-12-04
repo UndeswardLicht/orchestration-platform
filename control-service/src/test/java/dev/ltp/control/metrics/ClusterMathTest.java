@@ -177,6 +177,45 @@ class ClusterMathTest {
         assertThat(ClusterMath.summarize(List.of(), new Window(T0, T0 + 1))).isNull();
     }
 
+    /**
+     * US-07, D8: a worker was lost and its replacement started 3 s later. Those seconds hold one worker
+     * instead of two and are left out, so they do not show as lower load; the requests per second are over
+     * the seconds that are left.
+     */
+    @Test
+    void secondsWithAMissingWorkerAreLeftOutOfTheSummary() {
+        List<ClusterSecond> seconds = new ArrayList<>();
+        for (int s = 0; s < 10; s++) {
+            WorkerSecond one = new WorkerSecond(digestOf(40), 50, 0, 5);
+            WorkerSecond two = new WorkerSecond(digestOf(900), 50, 0, 5);
+            // the gap: seconds 4, 5 and 6 have worker one only
+            seconds.add(ClusterMath.second(T0 + s, s >= 4 && s <= 6 ? List.of(one) : List.of(one, two)));
+        }
+
+        Summary summary = ClusterMath.summarize(seconds, new Window(T0 + 1, T0 + 8), 2);
+        Summary kept = ClusterMath.summarize(seconds, new Window(T0 + 1, T0 + 8));
+
+        assertThat(summary.gapSeconds()).isEqualTo(3);
+        assertThat(summary.seconds()).isEqualTo(5);
+        assertThat(summary.window()).isEqualTo(new Window(T0 + 1, T0 + 8));
+        assertThat(summary.reqs()).isEqualTo(500);
+        assertThat(summary.rps()).as("full load, not lowered by the gap").isEqualTo(100.0);
+        assertThat(kept.gapSeconds()).isZero();
+        assertThat(kept.rps()).isEqualTo(650 / 8.0);
+    }
+
+    @Test
+    void ifEverySecondMissesAWorkerNoneIsLeftOut() {
+        List<ClusterSecond> seconds = List.of(
+                ClusterMath.second(T0, List.of(new WorkerSecond(digestOf(40), 10, 0, 1))),
+                ClusterMath.second(T0 + 1, List.of(new WorkerSecond(digestOf(40), 10, 0, 1))));
+
+        Summary summary = ClusterMath.summarize(seconds, new Window(T0, T0 + 1), 2);
+
+        assertThat(summary.gapSeconds()).isZero();
+        assertThat(summary.seconds()).isEqualTo(2);
+    }
+
     // --- Synthetic data (KPI-2 simulation) -----------------------------------------------------------
 
     /** samples[worker][second] in ms. */

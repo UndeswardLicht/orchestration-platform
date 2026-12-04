@@ -121,6 +121,29 @@ public class RunSegment {
         finishedAt = now;
     }
 
+    /**
+     * Reissue (US-07): the segment starts over on {@code to} as the next attempt, ASSIGNED; the times and
+     * exit code of the attempt it leaves behind are cleared (the caller keeps them in {@link
+     * SegmentAttempt}).
+     */
+    void reissue(Worker to, Instant now) {
+        RunTransitions.check(status, SegmentStatus.ASSIGNED);
+        worker = Objects.requireNonNull(to);
+        attempt++;
+        status = SegmentStatus.ASSIGNED;
+        assignedAt = Objects.requireNonNull(now);
+        startedAt = null;
+        finishedAt = null;
+        exitCode = null;
+    }
+
+    /** The worker was lost too close to the run's planned end to reissue the segment (US-07): → LOST. */
+    void lose(Instant now) {
+        RunTransitions.check(status, SegmentStatus.LOST);
+        status = SegmentStatus.LOST;
+        finishedAt = now;
+    }
+
     /** The segment stops counting as running (worker lost, timeout, run failed): → FAILED. */
     void fail(Instant now) {
         RunTransitions.check(status, SegmentStatus.FAILED);

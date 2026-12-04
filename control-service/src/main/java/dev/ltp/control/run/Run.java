@@ -114,6 +114,10 @@ public class Run {
     @Column(name = "cancel_requested_at")
     private Instant cancelRequestedAt;
 
+    /** A worker was lost during the run and a segment was reissued or ended LOST (US-07). */
+    @Column(nullable = false)
+    private boolean reassigned;
+
     @Version
     private long version;
 
@@ -187,6 +191,16 @@ public class Run {
         status = RunStatus.CANCELLED;
         failureReason = note == null ? null : cut(note);
         finishedAt = now;
+    }
+
+    /** A segment of the run was reissued to another worker or ended LOST (US-07). */
+    void markReassigned() {
+        reassigned = true;
+    }
+
+    /** When the run is planned to end: its start plus its duration; null before it is RUNNING. */
+    public Instant plannedEnd() {
+        return startedAt == null ? null : startedAt.plusSeconds(durationSec);
     }
 
     private static String cut(String reason) {
@@ -305,5 +319,9 @@ public class Run {
 
     public Instant getCancelRequestedAt() {
         return cancelRequestedAt;
+    }
+
+    public boolean isReassigned() {
+        return reassigned;
     }
 }

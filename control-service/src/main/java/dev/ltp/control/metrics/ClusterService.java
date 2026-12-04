@@ -27,7 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li><b>Cluster second</b> ({@code run_metrics}): written once every segment of the run has reported
  *       that second or a later one, or has ended, or at the latest {@link #CLOSE_AFTER} after the second's
  *       end. If a worker's row for it arrives later, the second is merged again (rows are only ever added,
- *       so a stored second whose worker count or requests no longer match is out of date).
+ *       so a stored second whose worker count or requests no longer match is out of date). The seconds of
+ *       every attempt of a segment count (US-07): a lost worker's seconds are kept, and its replacement
+ *       continues after them.
  *   <li><b>Summary</b> ({@code run_summary}): once the run has ended, over its steady seconds
  *       ({@link ClusterMath#steadyWindow}); {@code partial} if it did not COMPLETE. Recomputed if more
  *       worker-seconds arrive afterwards. While the run is going, {@link #summary} computes it from the
@@ -47,7 +49,7 @@ public class ClusterService {
 
     /**
      * Facts of a run the aggregation needs; {@code firstSegmentStart} is when the first of its workers
-     * started k6 ({@code startedAt}: the last).
+     * started k6 ({@code startedAt}: the last), earlier attempts of reissued segments included (US-07).
      */
     public record RunFacts(
             long id,
@@ -56,7 +58,9 @@ public class ClusterService {
             Instant firstSegmentStart,
             Instant finishedAt,
             int durationSec,
-            Integer warmupSec) {
+            Integer warmupSec,
+            int workerCount,
+            boolean reassigned) {
 
         boolean active() {
             // A CANCELLING run's workers still send their last seconds (US-04)
@@ -70,6 +74,14 @@ public class ClusterService {
             }
             Instant first = firstSegmentStart == null ? startedAt : firstSegmentStart;
             return ClusterMath.steadyWindow(startedAt, first, warmupSec == null ? 0 : warmupSec, durationSec);
+        }
+
+        /**
+         * Seconds with fewer workers are left out of the summary: only for a run that lost a worker
+         * (US-07, D8), where they are the gap until the replacement reported.
+         */
+        int fullWorkers() {
+            return reassigned ? workerCount : 0;
         }
     }
 
@@ -150,7 +162,7 @@ public class ClusterService {
                 return Optional.of(stored.getFirst());
             }
         }
-        Summary summary = ClusterMath.summarize(clusterSeconds(runId), run.window());
+        Summary summary = ClusterMath.summarize(clusterSeconds(runId), run.window(), run.fullWorkers());
         return Optional.ofNullable(summary).map(s -> new SummaryView(s, run.warmupSec(), partial, false));
     }
 
@@ -158,8 +170,12 @@ public class ClusterService {
 
     private Optional<RunFacts> facts(long runId) {
         return jdbc.query("""
-                        select r.id, r.status, r.started_at, r.finished_at, r.duration_sec, r.warmup_sec,
-                               (select min(s.started_at) from run_segments s where s.run_id = r.id) as first_segment_start
+                        select r.id, r.status, r.started_at, r.finished_at, r.duration_sec, r.warmup_sec, r.worker_count,
+                               r.reassigned,
+                               least((select min(s.started_at) from run_segments s where s.run_id = r.id),
+                                     (select min(a.started_at) from run_segment_attempts a
+                                      join run_segments s on s.id = a.run_segment_id where s.run_id = r.id))
+                                   as first_segment_start
                         from runs r where r.id = ?""",
                 (rs, n) -> new RunFacts(
                         rs.getLong("id"),
@@ -168,7 +184,9 @@ public class ClusterService {
                         instant(rs, "first_segment_start"),
                         instant(rs, "finished_at"),
                         rs.getInt("duration_sec"),
-                        (Integer) rs.getObject("warmup_sec")),
+                        (Integer) rs.getObject("warmup_sec"),
+                        rs.getInt("worker_count"),
+                        rs.getBoolean("reassigned")),
                 runId).stream().findFirst();
     }
 
@@ -187,7 +205,6 @@ public class ClusterService {
         return jdbc.query("""
                         select m.second
                         from metric_points m
-                        join run_segments s on s.id = m.run_segment_id and s.attempt = m.attempt
                         left join run_metrics r on r.run_id = m.run_id and r.second = m.second
                         where m.run_id = ?
                         group by m.second, r.workers, r.reqs
@@ -209,7 +226,6 @@ public class ClusterService {
         List<WorkerSecond> rows = jdbc.query("""
                         select m.digest, m.reqs, m.failed, m.vus
                         from metric_points m
-                        join run_segments s on s.id = m.run_segment_id and s.attempt = m.attempt
                         where m.run_id = ? and m.second = ?""",
                 (rs, n) -> new WorkerSecond(rs.getBytes("digest"), rs.getLong("reqs"), rs.getLong("failed"), rs.getInt("vus")),
                 runId, Timestamp.from(second));
@@ -241,38 +257,37 @@ public class ClusterService {
 
     private void summarizeIfOutdated(RunFacts run, Instant now) {
         Integer points = jdbc.queryForObject("""
-                        select count(*) from metric_points m
-                        join run_segments s on s.id = m.run_segment_id and s.attempt = m.attempt
-                        where m.run_id = ?""",
+                        select count(*) from metric_points m where m.run_id = ?""",
                 Integer.class, run.id());
         List<Integer> stored = jdbc.queryForList("select points from run_summary where run_id = ?", Integer.class, run.id());
         if (points == null || points == 0 || (!stored.isEmpty() && stored.getFirst().equals(points))) {
             return;
         }
-        Summary summary = ClusterMath.summarize(clusterSeconds(run.id()), run.window());
+        Summary summary = ClusterMath.summarize(clusterSeconds(run.id()), run.window(), run.fullWorkers());
         if (summary == null) {
             return;
         }
         boolean partial = !run.status().equals("COMPLETED");
         jdbc.update("""
-                        insert into run_summary (run_id, window_from, window_to, seconds, warmup_left_out, reqs, failed, rps,
-                                                 error_rate, p50, p95, p99, mean, max, digest, partial, points, computed_at)
-                        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        insert into run_summary (run_id, window_from, window_to, seconds, warmup_left_out, gap_seconds, reqs, failed,
+                                                 rps, error_rate, p50, p95, p99, mean, max, digest, partial, points, computed_at)
+                        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         on conflict (run_id) do update set
                             window_from = excluded.window_from, window_to = excluded.window_to, seconds = excluded.seconds,
-                            warmup_left_out = excluded.warmup_left_out, reqs = excluded.reqs, failed = excluded.failed,
+                            warmup_left_out = excluded.warmup_left_out, gap_seconds = excluded.gap_seconds, reqs = excluded.reqs, failed = excluded.failed,
                             rps = excluded.rps, error_rate = excluded.error_rate, p50 = excluded.p50, p95 = excluded.p95,
                             p99 = excluded.p99, mean = excluded.mean, max = excluded.max, digest = excluded.digest,
                             partial = excluded.partial, points = excluded.points, computed_at = excluded.computed_at""",
                 run.id(),
                 Timestamp.from(Instant.ofEpochSecond(summary.window().from())),
                 Timestamp.from(Instant.ofEpochSecond(summary.window().to())),
-                summary.seconds(), summary.warmupLeftOut(), summary.reqs(), summary.failed(), summary.rps(), summary.errorRate(),
+                summary.seconds(), summary.warmupLeftOut(), summary.gapSeconds(), summary.reqs(), summary.failed(), summary.rps(), summary.errorRate(),
                 summary.p50(), summary.p95(), summary.p99(), summary.mean(), summary.max(),
                 DigestCodec.toBytes(summary.digest()), partial, points, Timestamp.from(now));
-        log.info("Run {} summary ({} s from {}{}): p95 {} ms, p99 {} ms, {} requests/s, error rate {}",
+        log.info("Run {} summary ({} s from {}{}{}): p95 {} ms, p99 {} ms, {} requests/s, error rate {}",
                 run.id(), summary.seconds(), Instant.ofEpochSecond(summary.window().from()),
-                summary.warmupLeftOut() ? "" : ", warm-up not left out", round(summary.p95()), round(summary.p99()),
+                summary.warmupLeftOut() ? "" : ", warm-up not left out",
+                summary.gapSeconds() == 0 ? "" : ", " + summary.gapSeconds() + " s with a missing worker left out", round(summary.p95()), round(summary.p99()),
                 round(summary.rps()), round(summary.errorRate()));
     }
 
@@ -282,6 +297,7 @@ public class ClusterService {
                         rs.getTimestamp("window_to").toInstant().getEpochSecond()),
                 rs.getInt("seconds"),
                 rs.getBoolean("warmup_left_out"),
+                rs.getInt("gap_seconds"),
                 rs.getLong("reqs"),
                 rs.getLong("failed"),
                 rs.getDouble("rps"),

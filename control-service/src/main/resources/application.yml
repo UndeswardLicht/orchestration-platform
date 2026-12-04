@@ -86,3 +86,12 @@ ltp:
     # US-04: a cancelled run is CANCELLED this long after Cancel even if a worker has not confirmed
     # that its k6 container is gone (it is lost or hangs); the run names those workers
     cancel-timeout: 10s
+    # US-07: the segment of a lost worker is reissued to a free worker. If none is free, the run waits
+    # this long after the loss (NFR-04: reissue within 30 s), then FAILED
+    reissue-wait: 30s
+    # ...unless less than this is left until the run's planned end: the segment then ends LOST and the
+    # run completes without it
+    reissue-min-left: 10s
+    # A segment is reissued at most this often; the next loss fails the run (a script that crashes
+    # its workers would otherwise move from worker to worker)
+    max-reissues: 2

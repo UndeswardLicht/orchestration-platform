@@ -79,6 +79,13 @@ final class FakeWorker {
         return commands;
     }
 
+    /** Clean shutdown: the worker is OFFLINE at once (US-06). */
+    void deregister() throws Exception {
+        mvc.perform(post(WorkerProtocol.BASE_PATH + "/workers/" + id + "/deregister")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + secret))
+                .andExpect(status().is2xxSuccessful());
+    }
+
     /** The single ASSIGN command of an idle heartbeat. */
     JsonNode takeAssignment() throws Exception {
         List<JsonNode> commands = idle();

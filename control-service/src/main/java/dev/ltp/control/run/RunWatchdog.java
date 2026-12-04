@@ -10,8 +10,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Every second, fails runs that cannot end well (US-03): workers that did not start k6 within the start
- * timeout, a worker that became LOST or OFFLINE during the run (until US-07 reissues its segment), and
- * runs whose end was never reported. Also ends cancelled runs whose workers did not all confirm the
+ * timeout, and runs whose end was never reported. Reissues the segments of workers that became LOST or
+ * OFFLINE during a run, or fails the run if that is not possible (US-07). Also ends cancelled runs whose workers did not all confirm the
  * stop in time (US-04). Each run is checked in its own transaction under its row lock, so
  * one broken run does not hold up the others.
  */
@@ -51,7 +51,7 @@ class RunWatchdog {
             guarded(runId, () -> coordinator.failIfNotStarted(runId, now));
         }
         for (long runId : segments.findActiveRunIdsOnGoneWorkers()) {
-            guarded(runId, () -> coordinator.failIfWorkerGone(runId, now));
+            guarded(runId, () -> coordinator.reassignIfWorkerGone(runId, now));
         }
         for (long runId : runs.findCancellingRequestedBefore(now.minus(properties.cancelTimeout()))) {
             guarded(runId, () -> coordinator.cancelIfUnconfirmed(runId, now));

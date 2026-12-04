@@ -37,6 +37,12 @@ public final class RunResults {
                                     + "never had every worker started): then all its seconds are summed up",
                             requiredMode = Schema.RequiredMode.REQUIRED)
                     boolean warmupLeftOut,
+            @Schema(
+                            example = "0",
+                            description = "Seconds of the window left out because a worker was missing in them: the gap between "
+                                    + "a lost worker and its replacement (US-07)",
+                            requiredMode = Schema.RequiredMode.REQUIRED)
+                    int gapSeconds,
             @Schema(example = "false", description = "The run did not COMPLETE", requiredMode = Schema.RequiredMode.REQUIRED)
                     boolean partial,
             @Schema(
@@ -50,7 +56,7 @@ public final class RunResults {
             return new Summary(
                     s.p50(), s.p95(), s.p99(), s.mean(), s.max(), s.rps(), s.errorRate(), s.reqs(), s.failed(), s.seconds(),
                     Instant.ofEpochSecond(s.window().from()), Instant.ofEpochSecond(s.window().to()), view.warmupSec(),
-                    s.warmupLeftOut(), view.partial(), view.stored());
+                    s.warmupLeftOut(), s.gapSeconds(), view.partial(), view.stored());
         }
     }
 

@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Marks workers LOST that sent no heartbeat for longer than {@code ltp.worker.heartbeat-timeout}
  * (US-06; NFR-04: timeout 15 s, checked every second, so a lost worker shows within about 16 s of its
- * last heartbeat). Reissuing a lost worker's segment follows in US-07.
+ * last heartbeat). {@code RunWatchdog} then reissues its segment (US-07).
  */
 @Component
 public class HeartbeatMonitor {

@@ -52,7 +52,7 @@ class RunController {
              "durationSec": 120, "workers": 4, "rpsLimit": 1000, "k6Cpus": 1.0, "k6MemoryMb": 512, "warmupSec": 10,
              "status": "RUNNING", "failureReason": null, "startedBy": "dana",
              "source": "UI", "createdAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:03Z", "finishedAt": null,
-             "cancelledBy": null, "cancelRequestedAt": null}""";
+             "cancelledBy": null, "cancelRequestedAt": null, "reassigned": false}""";
 
     private static final String CANCELLING_EXAMPLE = """
             {"id": 481, "scenarioId": 12, "scenarioName": "Checkout API", "scenarioVersion": 3, "scenarioVersionId": 31,
@@ -60,29 +60,43 @@ class RunController {
              "durationSec": 120, "workers": 4, "rpsLimit": 1000, "k6Cpus": 1.0, "k6MemoryMb": 512, "warmupSec": 10,
              "status": "CANCELLING", "failureReason": null, "startedBy": "dana",
              "source": "UI", "createdAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:03Z", "finishedAt": null,
-             "cancelledBy": "vera", "cancelRequestedAt": "2026-11-30T10:01:10Z"}""";
+             "cancelledBy": "vera", "cancelRequestedAt": "2026-11-30T10:01:10Z", "reassigned": false}""";
 
-    private static final String DETAILS_EXAMPLE = "{\"run\": " + SUMMARY_EXAMPLE + """
+    private static final String REASSIGNED_EXAMPLE = """
+            {"id": 481, "scenarioId": 12, "scenarioName": "Checkout API", "scenarioVersion": 3, "scenarioVersionId": 31,
+             "targetUrl": "http://demo-target:8090", "profile": {"type": "constant-vus", "vus": 200},
+             "durationSec": 120, "workers": 4, "rpsLimit": 1000, "k6Cpus": 1.0, "k6MemoryMb": 512, "warmupSec": 10,
+             "status": "RUNNING", "failureReason": null, "startedBy": "dana",
+             "source": "UI", "createdAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:03Z", "finishedAt": null,
+             "cancelledBy": null, "cancelRequestedAt": null, "reassigned": true}""";
+
+    // Segment 2 was reissued: worker-2 was lost, and worker-5 runs the rest of its load (US-07)
+    private static final String DETAILS_EXAMPLE = "{\"run\": " + REASSIGNED_EXAMPLE + """
             , "segments": [
               {"index": 0, "segment": "0:1/4", "workerId": 3, "workerName": "worker-1", "attempt": 1, "status": "RUNNING",
                "assignedAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:02Z", "finishedAt": null, "exitCode": null,
                "load": {"type": "constant-vus", "vus": 50}, "rpsLimit": 250,
-               "metrics": {"seconds": 57, "requests": 2871, "failed": 0, "peakVus": 50, "lastSecond": "2026-11-30T10:00:59Z"}},
-              {"index": 1, "segment": "1/4:2/4", "workerId": 4, "workerName": "worker-2", "attempt": 1, "status": "RUNNING",
-               "assignedAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:02Z", "finishedAt": null, "exitCode": null,
+               "metrics": {"seconds": 57, "requests": 2871, "failed": 0, "peakVus": 50, "lastSecond": "2026-11-30T10:00:59Z"},
+               "previousAttempts": []},
+              {"index": 1, "segment": "1/4:2/4", "workerId": 7, "workerName": "worker-5", "attempt": 2, "status": "RUNNING",
+               "assignedAt": "2026-11-30T10:00:48Z", "startedAt": "2026-11-30T10:00:51Z", "finishedAt": null, "exitCode": null,
                "load": {"type": "constant-vus", "vus": 50}, "rpsLimit": 250,
-               "metrics": {"seconds": 57, "requests": 2871, "failed": 0, "peakVus": 50, "lastSecond": "2026-11-30T10:00:59Z"}},
+               "metrics": {"seconds": 38, "requests": 1903, "failed": 0, "peakVus": 50, "lastSecond": "2026-11-30T10:00:59Z"},
+               "previousAttempts": [{"attempt": 1, "workerId": 4, "workerName": "worker-2", "assignedAt": "2026-11-30T10:00:00Z",
+                 "startedAt": "2026-11-30T10:00:02Z", "endedAt": "2026-11-30T10:00:48Z", "endedBecause": "LOST"}]},
               {"index": 2, "segment": "2/4:3/4", "workerId": 5, "workerName": "worker-3", "attempt": 1, "status": "RUNNING",
                "assignedAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:02Z", "finishedAt": null, "exitCode": null,
                "load": {"type": "constant-vus", "vus": 50}, "rpsLimit": 250,
-               "metrics": {"seconds": 57, "requests": 2871, "failed": 0, "peakVus": 50, "lastSecond": "2026-11-30T10:00:59Z"}},
+               "metrics": {"seconds": 57, "requests": 2871, "failed": 0, "peakVus": 50, "lastSecond": "2026-11-30T10:00:59Z"},
+               "previousAttempts": []},
               {"index": 3, "segment": "3/4:1", "workerId": 6, "workerName": "worker-4", "attempt": 1, "status": "RUNNING",
                "assignedAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:03Z", "finishedAt": null, "exitCode": null,
                "load": {"type": "constant-vus", "vus": 50}, "rpsLimit": 250,
-               "metrics": {"seconds": 57, "requests": 2871, "failed": 0, "peakVus": 50, "lastSecond": "2026-11-30T10:00:59Z"}}],
+               "metrics": {"seconds": 57, "requests": 2871, "failed": 0, "peakVus": 50, "lastSecond": "2026-11-30T10:00:59Z"},
+               "previousAttempts": []}],
              "summary": {"p50": 38.2, "p95": 77.4, "p99": 301.9, "mean": 47.1, "max": 1210.5, "rps": 398.6, "errorRate": 0.002,
               "requests": 19930, "failed": 40, "seconds": 50, "from": "2026-11-30T10:00:13Z", "to": "2026-11-30T10:01:02Z",
-              "warmupSec": 10, "warmupLeftOut": true, "partial": false, "done": false}}""";
+              "warmupSec": 10, "warmupLeftOut": true, "gapSeconds": 0, "partial": false, "done": false}}""";
 
     private static final String SECONDS_EXAMPLE = """
             [{"second": "2026-11-30T10:00:15Z", "workers": 4, "requests": 401, "failed": 1, "vus": 400,

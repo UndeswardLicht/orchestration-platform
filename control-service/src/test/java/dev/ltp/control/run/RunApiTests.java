@@ -22,9 +22,7 @@ import dev.ltp.control.auth.Role;
 import dev.ltp.control.auth.UserRepository;
 import dev.ltp.control.auth.UserService;
 import dev.ltp.control.scenario.ScenarioService;
-import dev.ltp.control.worker.HeartbeatMonitor;
 import dev.ltp.control.worker.WorkerProperties;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -90,9 +88,6 @@ class RunApiTests {
 
     @Autowired
     WorkerProperties workerProperties;
-
-    @Autowired
-    HeartbeatMonitor heartbeatMonitor;
 
     @Autowired
     RunWatchdog watchdog;
@@ -631,36 +626,7 @@ class RunApiTests {
         assertThat(late.idle()).as("the late worker gets nothing more to do").isEmpty();
     }
 
-    @Test
-    void aLostWorkerFailsTheRunWithTheReason() throws Exception {
-        long scenarioId = scenario();
-        FakeWorker one = worker();
-        FakeWorker two = worker();
-        long runId = idOf(start(developer, body(scenarioId, 2)).andExpect(status().isAccepted()));
-        startK6(one);
-        startK6(two);
-
-        heartbeatMonitor.markLost(Instant.now().plus(Duration.ofMinutes(1)));
-        watchdog.check(Instant.now());
-
-        JsonNode run = details(runId).path("run");
-        assertThat(run.path("status").asString()).isEqualTo("FAILED");
-        assertThat(run.path("failureReason").asString()).contains("was lost (no heartbeat)");
-    }
-
-    @Test
-    void aWorkerThatIsFreeAgainWithoutReportingTheEndFailsTheRun() throws Exception {
-        long scenarioId = scenario();
-        FakeWorker one = worker();
-        long runId = idOf(start(developer, body(scenarioId, 1)).andExpect(status().isAccepted()));
-        startK6(one);
-
-        one.idle();
-
-        JsonNode run = details(runId).path("run");
-        assertThat(run.path("status").asString()).isEqualTo("FAILED");
-        assertThat(run.path("failureReason").asString()).contains("'" + one.name + "' stopped running segment 1 of 1");
-    }
+    // A lost, shut down or restarted worker: RunReassignApiTests (US-07)
 
     @Test
     void aRunWhoseEndIsNeverReportedFailsAfterDurationPlusGrace() throws Exception {

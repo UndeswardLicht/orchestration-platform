@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import type { RunDetails } from '../runs/api.ts'
 import { DEVELOPER, VIEWER, json, problem, signedInAs } from '../test/fakeApi.ts'
 import { renderRoute } from '../test/render.tsx'
-import { RUN, RUN_DETAILS, SECONDS } from '../test/runs.ts'
+import { formatTime } from '../format.ts'
+import { REASSIGNED_DETAILS, RUN, RUN_DETAILS, SECONDS } from '../test/runs.ts'
 
 describe('RunPage', () => {
   it('shows every parameter of the run and which worker runs which segment', async () => {
@@ -300,6 +301,48 @@ describe('RunPage', () => {
     expect(await screen.findByText('Not every worker confirmed that k6 stopped')).toBeInTheDocument()
     expect(screen.getByText(note)).toBeInTheDocument()
     expect(screen.getByText(/^Cancelled by vera/)).toBeInTheDocument()
+  })
+
+  // US-07: a lost worker's segment was given to another worker
+  it('says which worker took over and that the gap is left out of the results', async () => {
+    signedInAs(DEVELOPER, { 'GET /api/v1/runs/481': () => json(200, REASSIGNED_DETAILS) })
+    renderRoute('/runs/481')
+
+    expect(await screen.findByText('A worker was replaced during this run')).toBeInTheDocument()
+    // The badge's hint is on its root, around the label
+    expect(screen.getByText('Reassigned').closest('[title]')).toHaveAttribute(
+      'title',
+      expect.stringContaining('given to another worker'),
+    )
+    const lostAt = formatTime('2026-11-30T10:00:48Z')
+    expect(
+      screen.getByText(`Segment 2: worker-2 was lost (no heartbeat) at ${lostAt}; worker-5 took over for the time left.`),
+    ).toBeInTheDocument()
+
+    const [first, second] = within(screen.getByRole('list', { name: 'Segments' })).getAllByRole('listitem')
+    expect(within(second!).getByText('Worker worker-5')).toBeInTheDocument()
+    expect(within(second!).getByText(`Attempt 2. Before: worker-2, lost (no heartbeat) at ${lostAt}`)).toBeInTheDocument()
+    expect(within(first!).queryByText(/^Attempt/)).not.toBeInTheDocument()
+
+    const results = screen.getByRole('region', { name: 'Results' })
+    expect(within(results).getByText(/5 s in which a lost worker had not been replaced yet are left out too\./)).toBeInTheDocument()
+  })
+
+  it('shows a segment that ended early because its worker was lost near the end', async () => {
+    const details: RunDetails = {
+      ...RUN_DETAILS,
+      run: { ...RUN, status: 'COMPLETED', reassigned: true, finishedAt: '2026-11-30T10:02:04Z' },
+      segments: [
+        { ...RUN_DETAILS.segments[0]!, status: 'FINISHED', finishedAt: '2026-11-30T10:02:04Z' },
+        { ...RUN_DETAILS.segments[1]!, status: 'LOST', finishedAt: '2026-11-30T10:01:55Z' },
+      ],
+    }
+    signedInAs(DEVELOPER, { 'GET /api/v1/runs/481': () => json(200, details) })
+    renderRoute('/runs/481')
+
+    expect(await screen.findByText(/^Segment 2: worker-2 was lost at .*, so this part ended early\.$/)).toBeInTheDocument()
+    expect(screen.getByText('LOST').closest('[title]')).toHaveAttribute('title', expect.stringContaining('ended early'))
+    expect(screen.getByText('Reassigned')).toBeInTheDocument()
   })
 
   it('says when there is no such run', async () => {

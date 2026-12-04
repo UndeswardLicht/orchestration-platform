@@ -79,9 +79,15 @@ function Window({ summary }: { summary: MetricsSummary }) {
       ? ` The first ${formatDuration(summary.warmupSec)} after every worker had started (warm-up) and the seconds after the planned duration are left out.`
       : ' The seconds after the planned duration are left out.'
     : ' The run ended before its warm-up was over, so all its seconds are counted.'
+  // US-07: the seconds between a lost worker and its replacement would show as lower load
+  const gap =
+    summary.gapSeconds > 0
+      ? ` ${formatDuration(summary.gapSeconds)} in which a lost worker had not been replaced yet ${summary.gapSeconds === 1 ? 'is' : 'are'} left out too.`
+      : ''
   return (
     <Text size="xs" c="dimmed">
-      Over {span}.{why} Percentiles come from all workers' merged measurements, not from averaging per worker.
+      Over {span}.{why}
+      {gap} Percentiles come from all workers' merged measurements, not from averaging per worker.
     </Text>
   )
 }

@@ -1,10 +1,11 @@
 package dev.ltp.control.run;
 
+import dev.ltp.control.metrics.MetricsService;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
-import dev.ltp.control.metrics.MetricsService;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * A run with every parameter and its segments (US-03, KPI-5: the run can be repeated exactly), and what it
@@ -23,7 +24,8 @@ public record RunDetails(
                     String segment,
             @Schema(example = "3", requiredMode = Schema.RequiredMode.REQUIRED) long workerId,
             @Schema(example = "worker-1", requiredMode = Schema.RequiredMode.REQUIRED) String workerName,
-            @Schema(example = "1", requiredMode = Schema.RequiredMode.REQUIRED) int attempt,
+            @Schema(example = "1", description = "Above 1 once the segment was reissued (US-07)", requiredMode = Schema.RequiredMode.REQUIRED)
+                    int attempt,
             @Schema(example = "RUNNING", requiredMode = Schema.RequiredMode.REQUIRED) SegmentStatus status,
             @Schema(example = "2026-11-30T10:00:00Z", requiredMode = Schema.RequiredMode.REQUIRED) Instant assignedAt,
             @Schema(example = "2026-11-30T10:00:02Z", nullable = true) Instant startedAt,
@@ -37,10 +39,13 @@ public record RunDetails(
                             description = "k6 --rps of this worker: its share of the run's request rate cap (US-22); "
                                     + "null for runs from before the cap")
                     Integer rpsLimit,
-            @Schema(description = "What the worker reported so far (T-05)", requiredMode = Schema.RequiredMode.REQUIRED)
-                    ReportedMetrics metrics) {
+            @Schema(description = "What its workers reported so far, over all attempts (T-05)", requiredMode = Schema.RequiredMode.REQUIRED)
+                    ReportedMetrics metrics,
+            @Schema(description = "Earlier attempts on workers that were lost, oldest first; empty if never reissued (US-07)",
+                            requiredMode = Schema.RequiredMode.REQUIRED)
+                    List<Attempt> previousAttempts) {
 
-        static Segment of(RunSegment segment, Run run, MetricsService.SegmentMetrics metrics) {
+        static Segment of(RunSegment segment, Run run, MetricsService.SegmentMetrics metrics, List<SegmentAttempt> earlier) {
             return new Segment(
                     segment.getIdx(),
                     segment.getSegment(),
@@ -54,7 +59,36 @@ public record RunDetails(
                     segment.getExitCode(),
                     run.loadShare(segment.getIdx()),
                     run.rpsShare(segment.getIdx()).stream().boxed().findFirst().orElse(null),
-                    ReportedMetrics.of(metrics));
+                    ReportedMetrics.of(metrics),
+                    earlier.stream().map(Attempt::of).toList());
+        }
+    }
+
+    @Schema(name = "SegmentAttempt", description = "An earlier attempt of a segment, taken away from its worker (US-07)")
+    public record Attempt(
+            @Schema(example = "1", requiredMode = Schema.RequiredMode.REQUIRED) int attempt,
+            @Schema(example = "2", requiredMode = Schema.RequiredMode.REQUIRED) long workerId,
+            @Schema(example = "worker-2", requiredMode = Schema.RequiredMode.REQUIRED) String workerName,
+            @Schema(example = "2026-11-30T10:00:00Z", requiredMode = Schema.RequiredMode.REQUIRED) Instant assignedAt,
+            @Schema(example = "2026-11-30T10:00:02Z", nullable = true) Instant startedAt,
+            @Schema(example = "2026-11-30T10:00:48Z", description = "When it was reissued", requiredMode = Schema.RequiredMode.REQUIRED)
+                    Instant endedAt,
+            @Schema(
+                            example = "LOST",
+                            description = "LOST: no heartbeat for the timeout; OFFLINE: the worker shut down; RESTARTED: the "
+                                    + "worker came back idle without reporting the end",
+                            requiredMode = Schema.RequiredMode.REQUIRED)
+                    SegmentAttempt.EndedBecause endedBecause) {
+
+        static Attempt of(SegmentAttempt attempt) {
+            return new Attempt(
+                    attempt.getAttempt(),
+                    attempt.getWorker().getId(),
+                    attempt.getWorker().getName(),
+                    attempt.getAssignedAt(),
+                    attempt.getStartedAt(),
+                    attempt.getEndedAt(),
+                    attempt.getEndedBecause());
         }
     }
 
@@ -80,12 +114,21 @@ public record RunDetails(
     }
 
     static RunDetails of(
-            Run run, List<RunSegment> segments, Map<Long, MetricsService.SegmentMetrics> metrics, RunResults.Summary summary) {
+            Run run,
+            List<RunSegment> segments,
+            List<SegmentAttempt> attempts,
+            Map<Long, MetricsService.SegmentMetrics> metrics,
+            RunResults.Summary summary) {
+        Map<Long, List<SegmentAttempt>> earlier =
+                attempts.stream().collect(Collectors.groupingBy(SegmentAttempt::getRunSegmentId));
         return new RunDetails(
                 RunSummary.of(run),
                 segments.stream()
                         .map(segment -> Segment.of(
-                                segment, run, metrics.getOrDefault(segment.getId(), MetricsService.SegmentMetrics.NONE)))
+                                segment,
+                                run,
+                                metrics.getOrDefault(segment.getId(), MetricsService.SegmentMetrics.NONE),
+                                earlier.getOrDefault(segment.getId(), List.of())))
                         .toList(),
                 summary);
     }

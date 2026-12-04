@@ -23,6 +23,7 @@ export const RUN: RunSummary = {
   createdAt: '2026-11-30T10:00:00Z',
   startedAt: '2026-11-30T10:00:03Z',
   finishedAt: null,
+  reassigned: false,
 }
 
 export const RUN_DETAILS: RunDetails = {
@@ -42,6 +43,7 @@ export const RUN_DETAILS: RunDetails = {
       load: { type: 'constant-vus', vus: 100 },
       rpsLimit: 500,
       metrics: { seconds: 58, requests: 5812, failed: 3, peakVus: 100, lastSecond: '2026-11-30T10:01:00Z' },
+      previousAttempts: [],
     },
     {
       index: 1,
@@ -57,6 +59,7 @@ export const RUN_DETAILS: RunDetails = {
       load: { type: 'constant-vus', vus: 100 },
       rpsLimit: 500,
       metrics: { seconds: 0, requests: 0, failed: 0, peakVus: 0, lastSecond: null },
+      previousAttempts: [],
     },
   ],
   summary: {
@@ -74,9 +77,41 @@ export const RUN_DETAILS: RunDetails = {
     to: '2026-11-30T10:01:02Z',
     warmupSec: 10,
     warmupLeftOut: true,
+    gapSeconds: 0,
     partial: false,
     done: false,
   },
+}
+
+/**
+ * US-07: RUN_DETAILS after worker-2 was lost 45 s in: worker-5 runs segment 2 as attempt 2, and the 5 s until it
+ * reported are left out of the results.
+ */
+export const REASSIGNED_DETAILS: RunDetails = {
+  run: { ...RUN, reassigned: true },
+  segments: [
+    RUN_DETAILS.segments[0]!,
+    {
+      ...RUN_DETAILS.segments[1]!,
+      workerId: 7,
+      workerName: 'worker-5',
+      attempt: 2,
+      assignedAt: '2026-11-30T10:00:48Z',
+      startedAt: '2026-11-30T10:00:51Z',
+      previousAttempts: [
+        {
+          attempt: 1,
+          workerId: 4,
+          workerName: 'worker-2',
+          assignedAt: '2026-11-30T10:00:00Z',
+          startedAt: '2026-11-30T10:00:03Z',
+          endedAt: '2026-11-30T10:00:48Z',
+          endedBecause: 'LOST',
+        },
+      ],
+    },
+  ],
+  summary: { ...RUN_DETAILS.summary!, gapSeconds: 5 },
 }
 
 /** The defaults of the Control Service (NFR-06), changed once by the admin. */

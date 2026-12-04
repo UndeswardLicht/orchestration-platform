@@ -7,7 +7,7 @@ import java.util.EnumSet;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/** US-03, US-04: the explicit transition tables of runs and segments, checked cell by cell. */
+/** US-03, US-04, US-07: the explicit transition tables of runs and segments, checked cell by cell. */
 class RunTransitionsTest {
 
     @Test
@@ -23,13 +23,17 @@ class RunTransitionsTest {
 
     @Test
     void segmentTransitions() {
+        // -> ASSIGNED: reissued to another worker as the next attempt (US-07); -> LOST: not reissued
         assertSegmentAllowedExactly(SegmentStatus.ASSIGNED, EnumSet.of(
-                SegmentStatus.RUNNING, SegmentStatus.FINISHED, SegmentStatus.FAILED, SegmentStatus.CANCELLED));
-        assertSegmentAllowedExactly(
-                SegmentStatus.RUNNING, EnumSet.of(SegmentStatus.FINISHED, SegmentStatus.FAILED, SegmentStatus.CANCELLED));
+                SegmentStatus.ASSIGNED, SegmentStatus.RUNNING, SegmentStatus.FINISHED, SegmentStatus.FAILED,
+                SegmentStatus.CANCELLED, SegmentStatus.LOST));
+        assertSegmentAllowedExactly(SegmentStatus.RUNNING, EnumSet.of(
+                SegmentStatus.ASSIGNED, SegmentStatus.FINISHED, SegmentStatus.FAILED, SegmentStatus.CANCELLED,
+                SegmentStatus.LOST));
         assertSegmentAllowedExactly(SegmentStatus.FINISHED, EnumSet.noneOf(SegmentStatus.class));
         assertSegmentAllowedExactly(SegmentStatus.FAILED, EnumSet.noneOf(SegmentStatus.class));
         assertSegmentAllowedExactly(SegmentStatus.CANCELLED, EnumSet.noneOf(SegmentStatus.class));
+        assertSegmentAllowedExactly(SegmentStatus.LOST, EnumSet.noneOf(SegmentStatus.class));
     }
 
     @Test

@@ -4,15 +4,23 @@ import dev.ltp.common.protocol.WorkerProtocol.Assign;
 import dev.ltp.common.protocol.WorkerProtocol.Cancel;
 import dev.ltp.common.protocol.WorkerProtocol.Command;
 import dev.ltp.common.protocol.WorkerProtocol.FinishRequest;
+import dev.ltp.control.audit.Audit;
 import dev.ltp.control.config.ApiException;
+import dev.ltp.control.run.SegmentAttempt.EndedBecause;
 import dev.ltp.control.scenario.ScenarioVersionRepository;
+import dev.ltp.control.worker.Worker;
 import dev.ltp.control.worker.WorkerCommands;
+import dev.ltp.control.worker.WorkerProperties;
 import dev.ltp.control.worker.WorkerStatus;
+import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -48,6 +56,13 @@ import org.springframework.transaction.annotation.Transactional;
  * not confirm within {@link RunProperties#cancelTimeout} are named on the run by the watchdog
  * ({@link #cancelIfUnconfirmed}).
  *
+ * <p>Reassignment (US-07): the active segment of a worker that is lost, shut down or restarted is reissued
+ * as its next attempt, with the time left until the run's planned end, to a free worker
+ * ({@link #reassignIfWorkerGone}); a restarted worker takes its own segment back. If no worker is free,
+ * the segment waits up to {@link RunProperties#reissueWait} after the loss, then the run fails. With less
+ * than {@link RunProperties#reissueMinLeft} left the segment ends LOST instead, and a segment is reissued
+ * at most {@link RunProperties#maxReissues} times.
+ *
  * <p>Every change locks the run row first ({@link RunRepository#lockById}), and segments are loaded only
  * after that lock, so concurrent heartbeats, finish reports and the watchdog never work on stale state.
  */
@@ -68,20 +83,32 @@ public class RunCoordinator implements WorkerCommands {
 
     private final RunRepository runs;
     private final RunSegmentRepository segments;
+    private final SegmentAttemptRepository attempts;
+    private final FreeWorkers freeWorkers;
     private final ScenarioVersionRepository versions;
     private final RunProperties properties;
+    private final WorkerProperties workerProperties;
+    private final Audit audit;
     private final Clock clock;
 
     RunCoordinator(
             RunRepository runs,
             RunSegmentRepository segments,
+            SegmentAttemptRepository attempts,
+            FreeWorkers freeWorkers,
             ScenarioVersionRepository versions,
             RunProperties properties,
+            WorkerProperties workerProperties,
+            Audit audit,
             Clock clock) {
         this.runs = runs;
         this.segments = segments;
+        this.attempts = attempts;
+        this.freeWorkers = freeWorkers;
         this.versions = versions;
         this.properties = properties;
+        this.workerProperties = workerProperties;
+        this.audit = audit;
         this.clock = clock;
     }
 
@@ -111,6 +138,7 @@ public class RunCoordinator implements WorkerCommands {
                 }
                 if (running.getStatus() == SegmentStatus.FAILED
                         || running.getStatus() == SegmentStatus.CANCELLED
+                        || running.getStatus() == SegmentStatus.LOST
                         || running.getRun().getStatus() == RunStatus.CANCELLING) {
                     commands.add(new Cancel(activeSegment));
                 }
@@ -133,14 +161,21 @@ public class RunCoordinator implements WorkerCommands {
                         commands.add(new Cancel(segment.getId()));
                     }
                 } else if (segment.getStatus() == SegmentStatus.ASSIGNED) {
-                    commands.add(assign(run, segment));
+                    commands.add(assign(run, segment, now));
                 } else if (segment.getStatus() == SegmentStatus.RUNNING && reported == WorkerStatus.ONLINE && cancelling) {
                     // Idle again: k6 is stopped and its container removed, even if the report got lost
                     cancelSegment(run, segment, null, "is idle again", now);
                 } else if (segment.getStatus() == SegmentStatus.RUNNING && reported == WorkerStatus.ONLINE) {
                     // The worker is free and runs nothing, but never reported the end: it restarted, or k6 vanished
-                    failRun(run, all, "Worker '" + segment.getWorker().getName() + "' stopped running " + describe(segment, run)
-                            + " without reporting its end (was it restarted?)", now);
+                    if (run.getStatus() == RunStatus.RUNNING) {
+                        if (!endedInstead(run, all, segment, EndedBecause.RESTARTED, now)) {
+                            // It is free again, so it takes its own segment back (US-07)
+                            reissue(run, segment, segment.getWorker(), EndedBecause.RESTARTED, now);
+                            commands.add(assign(run, segment, now));
+                        }
+                    } else {
+                        failRun(run, all, gone(segment, run, EndedBecause.RESTARTED) + ", before every worker had started k6", now);
+                    }
                 }
             }
             advance(run, all, now);
@@ -157,7 +192,8 @@ public class RunCoordinator implements WorkerCommands {
                 .orElseThrow(() -> ApiException.notFound("No segment with id " + segmentId));
         Run run = lock(List.of(runId)).getFirst();
         RunSegment segment = segments.findById(segmentId).orElseThrow();
-        if (segment.getWorker().getId() != workerId) {
+        // A worker whose attempt was reissued gets 409 like any outdated attempt, not 403 (US-07)
+        if (segment.getWorker().getId() != workerId && !attempts.ranBefore(segmentId, report.attempt(), workerId)) {
             throw ApiException.forbidden("Segment " + segmentId + " belongs to another worker");
         }
         if (report.attempt() != segment.getAttempt()) {
@@ -218,26 +254,63 @@ public class RunCoordinator implements WorkerCommands {
     }
 
     /**
-     * Fails a run that has an active segment on a LOST or OFFLINE worker (reassignment follows in US-07).
-     * A CANCELLING run is left to {@link #cancelIfUnconfirmed}: a lost worker cannot confirm anyway.
+     * A run with an active segment on a LOST or OFFLINE worker (US-07). A RUNNING run gets each such
+     * segment reissued to a free worker, or waits for one up to {@link RunProperties#reissueWait} after
+     * the loss, then fails; with too little time left the segment ends LOST instead. A QUEUED run fails:
+     * it has no planned end yet that a replacement could run to. A CANCELLING run is left to {@link
+     * #cancelIfUnconfirmed}: a lost worker cannot confirm anyway.
      */
     @Transactional
-    public void failIfWorkerGone(long runId, Instant now) {
+    public void reassignIfWorkerGone(long runId, Instant now) {
         Run run = lock(List.of(runId)).getFirst();
-        if (run.getStatus() == RunStatus.CANCELLING) {
+        if (run.getStatus() != RunStatus.QUEUED && run.getStatus() != RunStatus.RUNNING) {
             return;
         }
         List<RunSegment> all = segments.findByRunId(runId);
-        all.stream()
+        List<RunSegment> orphans = new ArrayList<>(all.stream()
                 .filter(segment -> segment.getStatus().isActive())
-                .filter(segment -> segment.getWorker().getStatus() == WorkerStatus.LOST
-                        || segment.getWorker().getStatus() == WorkerStatus.OFFLINE)
-                .findFirst()
-                .ifPresent(segment -> failRun(run, all, "Worker '" + segment.getWorker().getName() + "' "
-                        + (segment.getWorker().getStatus() == WorkerStatus.LOST
-                                ? "was lost (no heartbeat)"
-                                : "was shut down")
-                        + " while running " + describe(segment, run), now));
+                .filter(segment -> isGone(segment.getWorker()))
+                .toList());
+        if (orphans.isEmpty()) {
+            return;
+        }
+        if (run.getStatus() == RunStatus.QUEUED) {
+            RunSegment first = orphans.getFirst();
+            failLost(run, all, gone(first, run, endedBecause(first.getWorker())) + ", before every worker had started k6", now);
+            return;
+        }
+        // The longest-waiting segment gets the first free worker
+        orphans.sort(Comparator.comparing(segment -> goneAt(segment.getWorker())));
+        List<RunSegment> toReissue = new ArrayList<>();
+        for (RunSegment segment : orphans) {
+            if (endedInstead(run, all, segment, endedBecause(segment.getWorker()), now)) {
+                if (run.getStatus() == RunStatus.FAILED) {
+                    return;
+                }
+            } else {
+                toReissue.add(segment);
+            }
+        }
+        if (!toReissue.isEmpty()) {
+            List<Worker> free = freeWorkers.lock(
+                    toReissue.size(),
+                    run.getK6Cpus() == null ? BigDecimal.ZERO : run.getK6Cpus(),
+                    run.getK6MemoryMb() == null ? 0 : run.getK6MemoryMb());
+            if (free.size() < toReissue.size()) {
+                RunSegment waiting = toReissue.get(free.size());
+                if (!now.isBefore(goneAt(waiting.getWorker()).plus(properties.reissueWait()))) {
+                    failLost(run, all, gone(waiting, run, endedBecause(waiting.getWorker()))
+                            + ", and no free worker took it over within " + properties.reissueWait().toSeconds() + " s", now);
+                    return;
+                }
+                log.debug("Run {}: {} segment(s) wait for a free worker", runId, toReissue.size() - free.size());
+            }
+            for (int i = 0; i < free.size(); i++) {
+                RunSegment segment = toReissue.get(i);
+                reissue(run, segment, free.get(i), endedBecause(segment.getWorker()), now);
+            }
+        }
+        advance(run, all, now);
     }
 
     /** Fails a RUNNING run whose end was not reported in time after its planned end. */
@@ -308,9 +381,11 @@ public class RunCoordinator implements WorkerCommands {
             run.markRunning(now);
             log.info("Run {} RUNNING: all {} workers started k6", run.getId(), all.size());
         }
-        if (run.getStatus() == RunStatus.RUNNING && all.stream().allMatch(s -> s.getStatus() == SegmentStatus.FINISHED)) {
+        // A LOST segment (US-07) ended early but did not fail: the run completes without its last seconds
+        if (run.getStatus() == RunStatus.RUNNING && all.stream()
+                .allMatch(s -> s.getStatus() == SegmentStatus.FINISHED || s.getStatus() == SegmentStatus.LOST)) {
             run.complete(now);
-            log.info("Run {} COMPLETED", run.getId());
+            log.info("Run {} COMPLETED{}", run.getId(), run.isReassigned() ? " (a worker was replaced)" : "");
         }
     }
 
@@ -324,13 +399,118 @@ public class RunCoordinator implements WorkerCommands {
         log.warn("Run {} FAILED: {}", run.getId(), reason);
     }
 
+    /**
+     * Ends an orphaned segment without a reissue, if it must: the run fails if the segment was already
+     * reissued {@link RunProperties#maxReissues} times; the segment ends LOST if less than {@link
+     * RunProperties#reissueMinLeft} is left until the planned end. Returns whether it did either.
+     */
+    private boolean endedInstead(Run run, List<RunSegment> all, RunSegment segment, EndedBecause why, Instant now) {
+        int reissues = segment.getAttempt() - 1;
+        if (reissues >= properties.maxReissues()) {
+            failLost(run, all, gone(segment, run, why) + "; it was already reissued " + reissues
+                    + (reissues == 1 ? " time" : " times") + ", so it is not reissued again", now);
+            return true;
+        }
+        Duration left = Duration.between(now, run.plannedEnd());
+        if (left.compareTo(properties.reissueMinLeft()) < 0) {
+            String from = segment.getWorker().getName();
+            segment.lose(now);
+            run.markReassigned();
+            long seconds = Math.max(0, left.toSeconds());
+            log.warn("Run {} {} LOST: {}; only {} s were left, so it is not reissued",
+                    run.getId(), describe(segment, run), gone(segment, run, why), seconds);
+            Map<String, Object> details = reassignDetails(run, segment, from, why);
+            details.put("outcome", "LOST");
+            details.put("secondsLeft", seconds);
+            audit.recordSystem("run.reassigned", details);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Moves the segment on to {@code to} as its next attempt (US-07); the attempt it leaves behind is kept.
+     * {@code to} gets ASSIGN with the time left until the run's planned end at its next heartbeat.
+     */
+    private void reissue(Run run, RunSegment segment, Worker to, EndedBecause why, Instant now) {
+        String from = segment.getWorker().getName();
+        attempts.save(new SegmentAttempt(segment, why, now));
+        segment.reissue(to, now);
+        run.markReassigned();
+        log.warn("Run {} {} reissued as attempt {}: worker '{}' {}, now on worker '{}'",
+                run.getId(), describe(segment, run), segment.getAttempt(), from, how(why), to.getName());
+        Map<String, Object> details = reassignDetails(run, segment, from, why);
+        details.put("to", to.getName());
+        details.put("attempt", segment.getAttempt());
+        audit.recordSystem("run.reassigned", details);
+    }
+
+    /** Fails the run because of a lost worker, and records it in the audit log (US-07). */
+    private void failLost(Run run, List<RunSegment> all, String reason, Instant now) {
+        failRun(run, all, reason, now);
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("run", run.getId());
+        details.put("reason", run.getFailureReason());
+        audit.recordSystem("run.failed", details);
+    }
+
+    private static Map<String, Object> reassignDetails(Run run, RunSegment segment, String from, EndedBecause why) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("run", run.getId());
+        details.put("segment", segment.getIdx() + 1);
+        details.put("from", from);
+        details.put("because", why.name());
+        return details;
+    }
+
+    private boolean isGone(Worker worker) {
+        return worker.getStatus() == WorkerStatus.LOST || worker.getStatus() == WorkerStatus.OFFLINE;
+    }
+
+    private static EndedBecause endedBecause(Worker worker) {
+        return worker.getStatus() == WorkerStatus.OFFLINE ? EndedBecause.OFFLINE : EndedBecause.LOST;
+    }
+
+    /** When the worker was given up: its last heartbeat, plus the heartbeat timeout if it is LOST. */
+    private Instant goneAt(Worker worker) {
+        return worker.getStatus() == WorkerStatus.LOST
+                ? worker.getLastHeartbeatAt().plus(workerProperties.heartbeatTimeout())
+                : worker.getLastHeartbeatAt();
+    }
+
+    private static String how(EndedBecause why) {
+        return switch (why) {
+            case LOST -> "was lost (no heartbeat)";
+            case OFFLINE -> "was shut down";
+            case RESTARTED -> "stopped running it without reporting its end (was it restarted?)";
+        };
+    }
+
+    private static String gone(RunSegment segment, Run run, EndedBecause why) {
+        String worker = "Worker '" + segment.getWorker().getName() + "'";
+        return why == EndedBecause.RESTARTED
+                ? worker + " stopped running " + describe(segment, run) + " without reporting its end (was it restarted?)"
+                : worker + " " + how(why) + " while running " + describe(segment, run);
+    }
+
     /** A segment of a CANCELLING run is confirmed stopped (US-04). */
     private static void cancelSegment(Run run, RunSegment segment, Integer exitCode, String how, Instant now) {
         segment.cancel(exitCode, now);
         log.info("Run {} segment {} CANCELLED: worker '{}' {}", run.getId(), segment.getIdx(), segment.getWorker().getName(), how);
     }
 
-    private Assign assign(Run run, RunSegment segment) {
+    /**
+     * The ASSIGN command of the segment's current attempt. A reissued attempt (US-07) runs only the time
+     * left until the run's planned end, and its hard stop (US-22) is the planned end plus the grace, so
+     * the replacement ends with the others.
+     */
+    private Assign assign(Run run, RunSegment segment, Instant now) {
+        int durationSec = run.getDurationSec();
+        int stopAfterSec = Math.toIntExact(run.getDurationSec() + properties.stopGrace().toSeconds());
+        if (segment.getAttempt() > 1 && run.plannedEnd() != null) {
+            durationSec = Math.max(1, secondsUntil(now, run.plannedEnd()));
+            stopAfterSec = Math.max(1, secondsUntil(now, run.plannedEnd().plus(properties.stopGrace())));
+        }
         List<String> k6Args = new ArrayList<>();
         run.rpsShare(segment.getIdx()).ifPresent(share -> {
             k6Args.add("--rps");
@@ -345,8 +525,8 @@ public class RunCoordinator implements WorkerCommands {
                 segment.getSequence(),
                 k6Args,
                 Map.of("BASE_URL", run.getTargetUrl()),
-                K6Entry.generate(run.getProfile(), run.getDurationSec()),
-                Math.toIntExact(run.getDurationSec() + properties.stopGrace().toSeconds()),
+                K6Entry.generate(run.getProfile(), durationSec),
+                stopAfterSec,
                 // Runs from before V4 have none: the worker then uses its own defaults
                 run.getK6Cpus() == null ? 0 : run.getK6Cpus().doubleValue(),
                 run.getK6MemoryMb() == null ? 0 : run.getK6MemoryMb());
@@ -364,6 +544,12 @@ public class RunCoordinator implements WorkerCommands {
         String meaning = K6_EXIT_CODES.get(report.exitCode());
         return "k6 on worker " + worker + " (" + describe(segment, run) + ") ended with exit code " + report.exitCode()
                 + (meaning == null ? "" : ": " + meaning);
+    }
+
+    /** Whole seconds from {@code now} to {@code end}, rounded up. */
+    static int secondsUntil(Instant now, Instant end) {
+        long millis = Duration.between(now, end).toMillis();
+        return Math.toIntExact(Math.ceilDiv(millis, 1000));
     }
 
     private static String describe(RunSegment segment, Run run) {

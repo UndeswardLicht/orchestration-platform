@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { formatTime } from '../format.ts'
+import { REASSIGNED_DETAILS, RUN_DETAILS } from '../test/runs.ts'
+import type { RunSegment } from './api.ts'
 import {
+  describePreviousAttempts,
   describeProfile,
+  describeReassignment,
   describeReported,
   describeSegmentLoad,
   formatDuration,
@@ -110,5 +115,60 @@ describe('describeSegmentLoad', () => {
     expect(describeSegmentLoad({ type: 'constant-arrival-rate', rate: 1250, preAllocatedVus: 1, maxVus: 1 })).toBe(
       '1 250 iterations/s (1 VU)',
     )
+  })
+})
+
+// US-07
+describe('describeReassignment', () => {
+  const [first, moved] = REASSIGNED_DETAILS.segments as [RunSegment, RunSegment]
+
+  it('says which worker took over a segment, also after several losses', () => {
+    const twice: RunSegment = {
+      ...moved,
+      workerName: 'worker-6',
+      attempt: 3,
+      previousAttempts: [
+        moved.previousAttempts[0]!,
+        { ...moved.previousAttempts[0]!, attempt: 2, workerName: 'worker-5', endedAt: '2026-11-30T10:01:10Z', endedBecause: 'OFFLINE' },
+      ],
+    }
+
+    expect(describeReassignment([first, twice])).toEqual([
+      `Segment 2: worker-2 was lost (no heartbeat) at ${formatTime('2026-11-30T10:00:48Z')}; worker-5 took over for the time left.`,
+      `Segment 2: worker-5 shut down at ${formatTime('2026-11-30T10:01:10Z')}; worker-6 took over for the time left.`,
+    ])
+  })
+
+  it('says when a restarted worker took its own segment back', () => {
+    const restarted: RunSegment = {
+      ...first,
+      attempt: 2,
+      previousAttempts: [{ ...moved.previousAttempts[0]!, workerName: 'worker-1', endedBecause: 'RESTARTED' }],
+    }
+
+    expect(describeReassignment([restarted])).toEqual([
+      `Segment 1: worker-1 restarted at ${formatTime('2026-11-30T10:00:48Z')}; it took its segment back for the time left.`,
+    ])
+  })
+
+  it('says which part ended early because too little time was left', () => {
+    const lost: RunSegment = { ...RUN_DETAILS.segments[1]!, status: 'LOST', finishedAt: '2026-11-30T10:01:55Z' }
+
+    expect(describeReassignment([first, lost])).toEqual([
+      `Segment 2: worker-2 was lost at ${formatTime('2026-11-30T10:01:55Z')}, too close to the planned end to hand its load to another worker, so this part ended early.`,
+    ])
+  })
+
+  it('says nothing for a run without lost workers', () => {
+    expect(describeReassignment(RUN_DETAILS.segments)).toEqual([])
+  })
+})
+
+describe('describePreviousAttempts', () => {
+  it('names the workers that ran the segment before', () => {
+    expect(describePreviousAttempts(REASSIGNED_DETAILS.segments[1]!)).toBe(
+      `Before: worker-2, lost (no heartbeat) at ${formatTime('2026-11-30T10:00:48Z')}`,
+    )
+    expect(describePreviousAttempts(REASSIGNED_DETAILS.segments[0]!)).toBeNull()
   })
 })

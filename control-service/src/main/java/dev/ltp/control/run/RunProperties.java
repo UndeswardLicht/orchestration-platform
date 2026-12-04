@@ -1,6 +1,7 @@
 package dev.ltp.control.run;
 
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
@@ -21,6 +22,11 @@ import org.springframework.validation.annotation.Validated;
  *     longer
  * @param cancelTimeout a CANCELLING run becomes CANCELLED this long after Cancel was pressed even if not
  *     every worker confirmed that k6 stopped (US-04); the run then names those workers
+ * @param reissueWait how long after a worker was lost its segment may wait for a free worker before the
+ *     run fails (US-07, NFR-04: 30 s)
+ * @param reissueMinLeft a segment whose worker was lost with less than this left until the run's planned
+ *     end is not reissued: it ends LOST and the run completes without it (US-07, D6b)
+ * @param maxReissues how often one segment may be reissued; the next loss fails the run
  */
 @Validated
 @ConfigurationProperties("ltp.runs")
@@ -29,7 +35,10 @@ public record RunProperties(
         @NotNull Duration startTimeout,
         @NotNull Duration stopGrace,
         @NotNull Duration finishGrace,
-        @NotNull Duration cancelTimeout) {
+        @NotNull Duration cancelTimeout,
+        @NotNull Duration reissueWait,
+        @NotNull Duration reissueMinLeft,
+        @PositiveOrZero int maxReissues) {
 
     public RunProperties {
         if (stopGrace != null && finishGrace != null && finishGrace.compareTo(stopGrace.plusSeconds(10)) < 0) {

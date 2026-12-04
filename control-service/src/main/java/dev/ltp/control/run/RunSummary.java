@@ -60,7 +60,13 @@ public record RunSummary(
         @Schema(example = "dana", nullable = true, description = "Login of the user who cancelled the run (US-04)")
                 String cancelledBy,
         @Schema(example = "2026-11-30T10:01:10Z", nullable = true, description = "When Cancel was pressed (US-04)")
-                Instant cancelRequestedAt) {
+                Instant cancelRequestedAt,
+        @Schema(
+                        example = "false",
+                        description = "A worker was lost during the run: a segment was reissued to another worker, or ended "
+                                + "LOST shortly before the planned end (US-07)",
+                        requiredMode = Schema.RequiredMode.REQUIRED)
+                boolean reassigned) {
 
     static RunSummary of(Run run) {
         var version = run.getScenarioVersion();
@@ -86,6 +92,7 @@ public record RunSummary(
                 run.getStartedAt(),
                 run.getFinishedAt(),
                 run.getCancelledBy() == null ? null : run.getCancelledBy().getLogin(),
-                run.getCancelRequestedAt());
+                run.getCancelRequestedAt(),
+                run.isReassigned());
     }
 }
