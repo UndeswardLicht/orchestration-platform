@@ -44,6 +44,20 @@ docker compose $F run --rm smoke           # end-to-end smoke test; its exit cod
 docker compose $F down -v                  # remove everything, data included
 ```
 
+`docker-compose.test.yml` is an override: without `-f deploy/docker-compose.yml` before it, Compose stops
+with *service "postgres" has neither an image nor a build context specified*.
+
+**Smoke test of a stack that is already running** (started from `docker-compose.yml` alone, e.g. project
+`ltp`): give its project name and `--no-deps`. Only the smoke container is created; the running containers
+are not changed, and the test leaves one scenario and one finished run in that stack's database.
+
+```sh
+docker compose -p ltp -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml --profile demo run --rm --no-deps smoke
+```
+
+Without `--no-deps`, Compose would apply the test settings to that stack (database in memory, HTTPS on
+port 18443) and recreate its containers.
+
 | Changed | Why |
 |---|---|
 | Project name `ltp-test`, k6 network `ltp-test-k6`, volume `ltp-test-k6-io` | Runs next to a dev or demo stack on the same machine without sharing anything |
