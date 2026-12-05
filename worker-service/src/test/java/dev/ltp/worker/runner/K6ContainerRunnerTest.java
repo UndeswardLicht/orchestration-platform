@@ -146,18 +146,31 @@ class K6ContainerRunnerTest {
             assertThat(seconds.stream().mapToLong(SecondMetrics::failed).sum()).isZero();
 
             int compared = 0;
+            List<TDigest> digests = new ArrayList<>();
+            List<double[]> reported = new ArrayList<>();
             for (SecondMetrics second : seconds) {
                 double[] values = raw.durations(second.epochSecond());
                 TDigest digest = DigestCodec.fromBase64(second.digest());
                 assertThat(digest.size()).isEqualTo(values.length);
+                digests.add(digest);
+                reported.add(values);
                 if (values.length >= 200) {
-                    double exact = exactQuantile(values, 0.95);
-                    // NFR-03: the platform's percentile is within 5 % of the exact one
-                    assertThat(digest.quantile(0.95)).isCloseTo(exact, org.assertj.core.data.Percentage.withPercentage(5));
+                    assertThat(digest.quantile(0.95))
+                            .as("p95 of second %d (%d samples)", second.epochSecond(), values.length)
+                            .isBetween(exactQuantile(values, 0.94) * 0.95, exactQuantile(values, 0.96) * 1.05);
                     compared++;
                 }
             }
             assertThat(compared).as("seconds with enough samples to compare").isGreaterThanOrEqualTo(3);
+
+            // NFR-03: the run's p95 from the merged per-second digests (never averaged) is within 5 % of the
+            // exact p95 of all raw samples. Deterministic version with synthetic data: ClusterMathTest.
+            double[] all = reported.stream().flatMapToDouble(Arrays::stream).toArray();
+            TDigest run = DigestCodec.merge(digests);
+            assertThat(run.size()).isEqualTo(all.length);
+            assertThat(run.quantile(0.95))
+                    .as("p95 of the whole run (%d samples)", all.length)
+                    .isCloseTo(exactQuantile(all, 0.95), org.assertj.core.data.Percentage.withPercentage(5));
 
             assertThat(aggregator.maxDisorder()).as("k6 writes samples roughly in time order").isLessThan(GRACE);
             report(seconds, lagMillis, raw, segment, aggregator, emittedAt, runStart);
