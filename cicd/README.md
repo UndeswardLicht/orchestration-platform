@@ -81,7 +81,7 @@ never cut off halfway.
 | **1 · Checks · web** | `prettier --check`, `oxlint --deny-warnings`, `tsc -b` | Style and obvious mistakes are found in seconds, before the long jobs start; reviews do not discuss formatting | A file is not formatted, any lint warning or error, a type error |
 | **2 · Build · backend** | `mvn package -DskipTests` for all modules; uploads the three service jars | Compile errors in any module stop the run early; the jars are the backend's build output | Compilation or packaging fails |
 | **2 · Build · web** | `npm run build` (tsc + Vite); uploads `dist/` | The production UI bundle, as it goes into the web image | Build fails |
-| **3 · Tests · backend** | `mvn verify`: unit tests and integration tests against real PostgreSQL and k6 (Testcontainers); JaCoCo coverage | The main safety net: the API, the database migrations, the worker protocol and the metrics maths | Any test fails |
+| **3 · Tests · backend** | `mvn verify`: unit tests and integration tests against real PostgreSQL and k6 (Testcontainers); JaCoCo coverage with a gate of 70 % of lines per module | The main safety net: the API, the database migrations, the worker protocol and the metrics maths | Any test fails, or a module's tests cover less than 70 % of its lines |
 | **3 · Tests · web unit** | Vitest: components and pages in jsdom | UI logic and forms | Any test fails |
 | **3 · Tests · web e2e** | Playwright in Chromium at 360, 768 and 1280 px, with axe accessibility checks (NFR-08) | The UI must work on phone, tablet and desktop widths | Any test or accessibility check fails |
 | **3 · Security · dependencies** | `npm audit` on the web dependencies; Trivy on the Java libraries inside the built jars | Known vulnerabilities in third-party code are found before release | A high or critical vulnerability (Trivy: one with a fix available) |
@@ -101,13 +101,13 @@ The **Summary** page of a run collects the reports the scripts write
 | Format check · Prettier | ✅ or the list of unformatted files |
 | Lint · oxlint | Files and rules checked, errors, warnings, and each finding with file, line and rule |
 | Backend tests · JUnit, Web unit tests · Vitest, Web e2e tests · Playwright | Number of tests, passed, failed, skipped, time; failed tests by name with their message; per-suite table |
-| Backend coverage · JaCoCo | Line and branch coverage per module and in total |
+| Backend coverage · JaCoCo | Line and branch coverage per module and in total; ✅ or ❌ per module against the 70 % gate |
 | Dependency audit · npm audit, Dependency scan · Trivy, Image scan · Trivy | Findings per severity; each finding with package, installed and fixed version |
 | Docker images | Every pushed image with tag and digest |
 | Test environment | Containers with image and status, smoke test results |
 
 Failed tests, lint findings and unformatted files also appear as **annotations** on the run page and on
-the changed lines of a pull request. Each log step has a plain name ("Run all tests (mvn verify)",
+the changed lines of a pull request. Each log step has a plain name ("Run all tests and the coverage gate (mvn verify)",
 "Start the stack and wait until every container is healthy"), and Maven runs with
 `--no-transfer-progress`, so the logs show the build, not download progress.
 
@@ -257,6 +257,7 @@ Examples of runs, for the review:
 | Successful run on `main` | All stages green, reports in the summary, images, test deploy with smoke test | _add link_ |
 | Failed pull request: failing test | Stage 3 red, failed test named in the summary and as annotation; packaging and deploy skipped; merge blocked | _add link_ |
 | Failed pull request: lint and format | Stage 1 red with the findings; everything after it skipped | _add link_ |
+| Failed pull request: coverage below the gate (optional) | Stage 3 backend red: "Rule violated for bundle …" in the log, ❌ in the coverage report | _add link_ |
 | Release `v…` | GitHub Release with jars and web zip, `v…` image tags | _add link_ |
 
 Screenshots of the same runs are in [`screenshots/`](screenshots/).
@@ -303,6 +304,7 @@ Criterion → where it is implemented → how to verify it. Paths are relative t
 | Criterion | Where | How to verify |
 |---|---|---|
 | Fails on build or test errors | `needs:` chain; `shell: bash` (`-eo pipefail`) | Failed run in [Pipeline runs](#pipeline-runs): later stages "skipped" |
+| Fails when test coverage drops | JaCoCo `check` (execution `coverage-gate` in `pom.xml`): at least 70 % of lines in every backend module | Locally `./mvnw verify -Djacoco.minLineCoverage=0.95`: "Rule violated for bundle worker-service", BUILD FAILURE |
 | Clear, readable stage logs | Named jobs and steps, `mvn -ntp` | Open any job log |
 | Reports: number of tests | `ci_summary.py junit` in the three test jobs | Run page → Summary: Tests / Passed / Failed / Skipped |
 | Reports: linter results | `ci_summary.py lint` and `format`; oxlint `-f github` annotations | Run page → Summary and annotations |
@@ -338,4 +340,4 @@ Criterion → where it is implemented → how to verify it. Paths are relative t
 | 3 · Observability: notifications about pipeline status | ✅ (e-mail) | Job `notify`, [`notify_email.py`](../.github/scripts/notify_email.py) | [Notifications](#notifications); the e-mail of a run |
 | 1 · Advanced CD: automatic database migration | ✅ | Flyway applies migrations when the Control Service starts, in every deployment | Job 5 log: control becomes healthy only after migrations |
 | 4 · Quality gates: successful pipeline required for PRs | ✅ | [Branch rules](#branch-rules) | Screenshot of the ruleset; blocked pull request |
-| 4 · Quality gates: test coverage > 70 % | ◐ measured, not enforced | JaCoCo report in each run (backend 93.7 % of lines on 2026-12-05) | Run page → "Backend coverage · JaCoCo" |
+| 4 · Quality gates: test coverage > 70 % | ✅ | JaCoCo `check` in `pom.xml` (`jacoco.minLineCoverage` = 0.70, every module); `mvn verify` and so stage 3 fail below it. On 2026-12-05: 94.4 % of lines in total, lowest module Worker Service 88.5 % | Run page → "Backend coverage · JaCoCo" (Gate column); the check is a required status check |

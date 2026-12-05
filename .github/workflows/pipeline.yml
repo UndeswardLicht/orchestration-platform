@@ -152,8 +152,9 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
       # Unit tests and integration tests against real PostgreSQL and k6 (Testcontainers on the runner's
-      # Docker engine); JaCoCo measures coverage
-      - name: Run all tests (mvn verify)
+      # Docker engine); JaCoCo measures coverage and fails the build if a module's tests cover less than
+      # jacoco.minLineCoverage (70 %) of its lines
+      - name: Run all tests and the coverage gate (mvn verify)
         run: sh ./mvnw -B -ntp verify
       - name: Report to the run summary
         if: always()

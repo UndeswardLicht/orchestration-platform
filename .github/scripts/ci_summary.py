@@ -9,7 +9,7 @@ the one that fails the job.
   ci_summary.py junit "Backend tests" "**/target/surefire-reports/TEST-*.xml"
   ci_summary.py lint  "Web lint (oxlint)" web/reports/lint.txt
   ci_summary.py format "Web format (Prettier)" web/reports/format.txt
-  ci_summary.py coverage "Backend coverage (JaCoCo)" "**/target/site/jacoco/jacoco.csv"
+  ci_summary.py coverage "Backend coverage (JaCoCo)" "**/target/site/jacoco/jacoco.csv"   (run in the repository root)
   ci_summary.py trivy "Dependency scan (Trivy)" reports/trivy-jars.json
 """
 
@@ -144,8 +144,18 @@ def format_check(title: str, path: str) -> None:
     out("\n".join(lines) + "\n")
 
 
+def min_line_coverage() -> float | None:
+    """The gate's minimum from pom.xml (jacoco.minLineCoverage, e.g. 0.70), so it is written down once."""
+    try:
+        pom = open("pom.xml", encoding="utf-8").read()
+    except OSError:
+        return None
+    m = re.search(r"<jacoco\.minLineCoverage>\s*([0-9.]+)\s*<", pom)
+    return float(m.group(1)) if m else None
+
+
 def coverage(title: str, patterns: list[str]) -> None:
-    """JaCoCo CSV reports (one per Maven module): line and branch coverage."""
+    """JaCoCo CSV reports (one per Maven module): line and branch coverage against the gate's minimum."""
     rows = []
     for path in sorted({f for p in patterns for f in glob.glob(p, recursive=True)}):
         with open(path, encoding="utf-8") as f:
@@ -153,20 +163,34 @@ def coverage(title: str, patterns: list[str]) -> None:
         sums = {k: sum(int(r[k]) for r in data) for k in ("LINE_MISSED", "LINE_COVERED", "BRANCH_MISSED", "BRANCH_COVERED")}
         rows.append((data[0]["GROUP"] if data else path, sums))
 
-    def pct(covered: int, missed: int) -> str:
-        return f"{100 * covered / (covered + missed):.1f} %" if covered + missed else "—"
+    def ratio(covered: int, missed: int) -> float | None:
+        return covered / (covered + missed) if covered + missed else None
 
-    lines = [f"### 📊 {title}", ""]
+    def pct(value: float | None) -> str:
+        return f"{100 * value:.1f} %" if value is not None else "—"
+
+    minimum = min_line_coverage()
+    below = [name for name, s in rows
+             if minimum is not None and (ratio(s["LINE_COVERED"], s["LINE_MISSED"]) or 0) < minimum]
+    icon = "❌" if below else ("⚠️" if not rows else "✅")
+    lines = [f"### {icon} {title}", ""]
+    if minimum is not None:
+        lines += [f"Gate: every module's tests must cover at least **{pct(minimum)}** of its lines "
+                  "(`jacoco.minLineCoverage` in `pom.xml`; `mvn verify` fails below it).", ""]
     if not rows:
         lines.append(f"No coverage reports found ({', '.join(patterns)}).")
     else:
-        lines += ["| Module | Lines | Branches |", "|---|---:|---:|"]
+        lines += ["| Module | Lines | Branches | Gate |", "|---|---:|---:|:---:|"]
         total = {k: 0 for k in rows[0][1]}
         for name, s in rows:
-            lines.append(f"| {name} | {pct(s['LINE_COVERED'], s['LINE_MISSED'])} | {pct(s['BRANCH_COVERED'], s['BRANCH_MISSED'])} |")
+            gate = "—" if minimum is None else ("❌" if name in below else "✅")
+            lines.append(f"| {name} | {pct(ratio(s['LINE_COVERED'], s['LINE_MISSED']))} | "
+                         f"{pct(ratio(s['BRANCH_COVERED'], s['BRANCH_MISSED']))} | {gate} |")
             total = {k: total[k] + s[k] for k in total}
-        lines.append(f"| **All** | **{pct(total['LINE_COVERED'], total['LINE_MISSED'])}** | "
-                     f"**{pct(total['BRANCH_COVERED'], total['BRANCH_MISSED'])}** |")
+        lines.append(f"| **All** | **{pct(ratio(total['LINE_COVERED'], total['LINE_MISSED']))}** | "
+                     f"**{pct(ratio(total['BRANCH_COVERED'], total['BRANCH_MISSED']))}** | |")
+    for name in below:
+        annotate("error", f"{title}: {name}", f"Line coverage is below the minimum of {pct(minimum)}")
     out("\n".join(lines) + "\n")
 
 
