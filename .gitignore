@@ -1,7 +1,5 @@
 /docs
 /CLAUDE.md
-/REPORT.md
-/answers.md
 # Default ignored files
 /shelf/
 /workspace.xml
@@ -25,6 +23,8 @@ web/dist/
 deploy/.env
 .env
 *.pem
+deploy/secrets/*
+!deploy/secrets/README.md
 
 # Experiments: large raw data stays local
 experiments/data/raw/*

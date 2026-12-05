@@ -1,10 +1,32 @@
+# Build context of every image is the repository root (the Maven reactor needs the parent POM). The
+# Dockerfiles COPY only named paths; this file also keeps the context small and free of secrets.
+
+# Secrets and local settings
+deploy/.env
+deploy/secrets/
+**/.env
+**/.env.*
+!**/.env.example
+
+# Build output and dependencies (rebuilt inside the image)
 **/target/
 **/node_modules/
 web/dist/
+web/coverage/
 web/playwright-report/
 web/test-results/
-experiments/
+
+# Version control, IDE, CI
 .git/
+.github/
 .idea/
+.vscode/
 **/*.iml
-deploy/.env
+**/*.log
+
+# Not part of any image
+docs/
+database/
+experiments/
+containerization/
+*.md

@@ -7,11 +7,23 @@
 #     deploy/.env (recreate the container first, so it sees the new values):
 #       docker compose -f deploy/docker-compose.yml exec postgres sh /docker-entrypoint-initdb.d/10-ltp-roles.sh
 #
-# Safe to run any number of times. The passwords come from the environment (deploy/.env), never from Git;
+# Safe to run any number of times. The passwords come from Docker secrets (values in deploy/.env), never from Git;
 # PostgreSQL stores them as SCRAM-SHA-256 verifiers. Which table each role may use is decided by the Flyway
 # migrations (V10__roles_and_privileges.sql), not here.
 #
 # The postgres image sources this file when it is not executable, so it must not call `exit` or `set -u`.
+
+# Each password comes from the file named in <NAME>_FILE (a Docker secret, as in deploy/docker-compose.yml)
+# or else from the variable <NAME> itself.
+ltp_read_secret() {
+    eval "ltp_secret_file=\${${1}_FILE:-}"
+    if [ -n "$ltp_secret_file" ]; then
+        eval "${1}=\$(cat \"\$ltp_secret_file\")"
+    fi
+}
+ltp_read_secret LTP_DB_MIGRATOR_PASSWORD
+ltp_read_secret LTP_DB_APP_PASSWORD
+ltp_read_secret LTP_DB_READONLY_PASSWORD
 
 : "${LTP_DB_MIGRATOR_PASSWORD:?is not set (deploy/.env)}"
 : "${LTP_DB_APP_PASSWORD:?is not set (deploy/.env)}"

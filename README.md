@@ -14,7 +14,10 @@ SSE, run history, baseline comparison and a quality-gate REST API for CI.
 | `demo-target/` | System under test with latency / error / regression knobs |
 | `web/` | React + TypeScript + Vite + Mantine UI |
 | `experiments/` | Python experiment runner and analysis notebooks |
-| `deploy/` | Docker Compose stack, Caddyfile, `.env.example` |
+| `deploy/` | Docker Compose stack with dev/test/prod override files, Caddyfile, `.env.example`, image build script, smoke test |
+| `docker/java-base/` | Custom base image of the three Java services (Alpine JRE, non-root user) |
+| `*/Dockerfile` | One image per service: `control-service/`, `worker-service/`, `demo-target/`, `web/` |
+| `containerization/` | Container documentation: images, containers, environments, variables, architecture, resources, security, metrics |
 | `database/` | Database documentation: data dictionary, logical schema, integrity, indexes |
 | `.github/workflows/` | CI, CD and a sample performance-gate pipeline |
 
@@ -34,6 +37,26 @@ which the Control Service applies when it starts. Everything about the database 
 | [Indexes](database/indexes.md) | Every index and why it exists |
 | [Roles and access](database/roles-and-access.md) | Database roles (none a superuser), privileges per table, passwords |
 | [Test data](database/test-data.md) | Reference data, and a demo data script with edge cases ([`database/seed/`](database/seed/demo-data.sql)) |
+
+## Containers
+
+Every component runs in Docker; one Compose command starts the whole stack. Our four services have one
+multi-stage Dockerfile each, the Java ones on a custom Alpine base image, and run as non-root users;
+PostgreSQL, the Docker socket proxy and k6 use
+pinned upstream images. Everything about it is in [`containerization/`](containerization/README.md):
+
+| Document | Contents |
+|---|---|
+| [Overview](containerization/README.md) | Files, how to run, profiles, upgrading an older stack |
+| [Architecture](containerization/architecture.md) | Container and network diagram, start-up order, build and delivery pipeline |
+| [Images](containerization/images.md) | Each image: purpose, base image and why, size, optimizations; layer caching strategy |
+| [Containers](containerization/containers.md) | Each container: role, ports, volumes, variables, health check, limits, shutdown |
+| [Environment variables](containerization/environment.md) | Every variable, default, required or not |
+| [Resources](containerization/resources.md) | Minimum CPU/RAM, measured usage, cold start, image sizes |
+| [Security](containerization/security.md) | Users, Docker secrets, network isolation, vulnerability scan |
+| [Environments](containerization/environments.md) | Development (debugger), test (smoke test) and production override files |
+| [Metrics](containerization/metrics.md) | Build time, image sizes before and after optimization, cold start, runtime usage |
+| [Criteria](containerization/criteria.md) | Every review criterion → where it is implemented → how to verify it |
 
 ## Build and test
 

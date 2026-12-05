@@ -1,0 +1,68 @@
+# Production override (containerization/environments.md). Adds to docker-compose.yml:
+#   - images only from the registry (no build on the server): LTP_IMAGE_PREFIX=ghcr.io/<owner>/ltp and
+#     LTP_VERSION=sha-<commit> or v1.2.3 in deploy/.env (CD sets LTP_VERSION itself)
+#   - secrets from files in deploy/secrets/ (one file per secret, readable only by the deploy user), not
+#     from deploy/.env: see deploy/secrets/README.md
+#   - log rotation: at most 5 × 10 MB of logs per container
+#   - cookies only over HTTPS, whatever .env says
+# Run on the server (CD does this):
+#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml pull
+#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml up -d --no-build
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  postgres:
+    logging: *logging
+
+  control:
+    build: !reset null
+    pull_policy: missing
+    environment:
+      LTP_SECURE_COOKIES: "true"
+    logging: *logging
+
+  caddy:
+    build: !reset null
+    pull_policy: missing
+    logging: *logging
+
+  socket-proxy:
+    logging: *logging
+
+  worker:
+    build: !reset null
+    pull_policy: missing
+    logging: *logging
+
+  demo-target:
+    build: !reset null
+    pull_policy: missing
+    logging: *logging
+
+secrets:
+  postgres_password:
+    environment: !reset null
+    file: ./secrets/postgres_password
+  db_migrator_password:
+    environment: !reset null
+    file: ./secrets/db_migrator_password
+  db_app_password:
+    environment: !reset null
+    file: ./secrets/db_app_password
+  db_readonly_password:
+    environment: !reset null
+    file: ./secrets/db_readonly_password
+  worker_registration_token:
+    environment: !reset null
+    file: ./secrets/worker_registration_token
+  admin_password:
+    environment: !reset null
+    file: ./secrets/admin_password
+  demo_admin_token:
+    environment: !reset null
+    file: ./secrets/demo_admin_token

@@ -1,0 +1,41 @@
+# syntax=docker/dockerfile:1
+# Control Service: REST API, SSE, scheduler, aggregation, Flyway migrations (containerization/images.md).
+# Build from the repository root, because the Maven reactor needs the parent POM and common/:
+#   docker build -f control-service/Dockerfile -t ltp/control:dev .
+
+# Runtime base, built from docker/java-base (Compose builds it first; see that Dockerfile)
+ARG JAVA_BASE=ltp/java-base:25.0.5-1
+
+# ---- Stage 1: build (JDK + Maven, discarded) ----------------------------------------------------------
+FROM maven:3.9.16-eclipse-temurin-25-noble AS build
+WORKDIR /src
+# POMs first: they change rarely. Maven reads every module's POM, even with -pl.
+COPY pom.xml .
+COPY common/pom.xml common/
+COPY control-service/pom.xml control-service/
+COPY worker-service/pom.xml worker-service/
+COPY demo-target/pom.xml demo-target/
+# Sources last: they change most often. Only the modules this image needs.
+COPY common/src common/src
+COPY control-service/src control-service/src
+# The BuildKit cache keeps ~/.m2 between builds, so a code change does not download dependencies again.
+# The fat jar is split into Spring Boot layers, from least to most often changed.
+RUN --mount=type=cache,target=/root/.m2 \
+    mvn -B -q -pl control-service -am package -DskipTests \
+    && java -Djarmode=tools -jar control-service/target/control-service.jar \
+        extract --layers --launcher --destination /layers
+
+# ---- Stage 2: runtime (ltp/java-base: JRE, non-root user ltp, JVM options, start command) -------------
+FROM ${JAVA_BASE}
+LABEL org.opencontainers.image.title="ltp-control" \
+      org.opencontainers.image.description="LTP Control Service" \
+      org.opencontainers.image.licenses="GPL-3.0-or-later" \
+      org.opencontainers.image.source="https://github.com/UndeswardLicht/orchestration-platform"
+# One image layer per Spring Boot layer, least often changed first: a code change replaces only the last,
+# small one. Files stay owned by root, so the service user cannot change its own code.
+COPY --from=build /layers/dependencies/ ./
+COPY --from=build /layers/spring-boot-loader/ ./
+COPY --from=build /layers/snapshot-dependencies/ ./
+COPY --from=build /layers/application/ ./
+EXPOSE 8080
+# User, working directory /app, JAVA_OPTS and the start command (exec java ... JarLauncher) come from the base

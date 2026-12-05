@@ -1,6 +1,11 @@
 spring:
   application:
     name: control-service
+  # Docker secrets: every file in /run/secrets is a setting named like the file (LTP_DB_PASSWORD, …), so
+  # the ${...} placeholders below find them. An environment variable of the same name wins. Optional: the
+  # folder does not exist outside Compose (IDE, tests).
+  config:
+    import: optional:configtree:${LTP_SECRETS_DIR:/run/secrets/}
   threads:
     virtual:
       enabled: true

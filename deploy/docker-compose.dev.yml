@@ -1,0 +1,51 @@
+# Development override (containerization/environments.md). Adds to docker-compose.yml:
+#   - debug mode: every Java service listens for a debugger (JDWP) on a localhost-only port
+#       control 5005 · worker 5006 · demo-target 5007   (IntelliJ: Remote JVM Debug → localhost:<port>)
+#     LTP_DEBUG_SUSPEND=y makes a service wait for the debugger before it starts
+#   - PostgreSQL on localhost:5432 (LTP_DEV_DB_PORT), for psql or the IDE's database tool
+#   - Demo Target on localhost:8090, plain-text logs, DEBUG logging of LTP's own code
+#   - one worker (one debug port)
+# Run:
+#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml --profile demo up -d --build
+# Every published port is bound to 127.0.0.1, so nothing becomes reachable from the network.
+
+x-debug-java: &debug-java "-XX:MaxRAMPercentage=75 -agentlib:jdwp=transport=dt_socket,server=y,suspend=${LTP_DEBUG_SUSPEND:-n},address=*:5005"
+
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:${LTP_DEV_DB_PORT:-5432}:5432"
+    # A port cannot be published from an internal network: add one the host can reach
+    networks: [backend, dev-host]
+
+  control:
+    environment:
+      JAVA_OPTS: *debug-java
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ""
+      LOGGING_LEVEL_DEV_LTP: DEBUG
+    ports:
+      - "127.0.0.1:5005:5005"
+    # A paused debugger must not get the container restarted by a failing health check
+    healthcheck:
+      retries: 60
+
+  worker:
+    deploy:
+      replicas: 1
+    environment:
+      JAVA_OPTS: *debug-java
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ""
+      LOGGING_LEVEL_DEV_LTP: DEBUG
+    ports:
+      - "127.0.0.1:5006:5005"
+
+  demo-target:
+    environment:
+      JAVA_OPTS: *debug-java
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ""
+    ports:
+      - "127.0.0.1:5007:5005"
+      - "127.0.0.1:8090:8090"
+
+networks:
+  dev-host:

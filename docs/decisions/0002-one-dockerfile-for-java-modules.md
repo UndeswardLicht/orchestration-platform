@@ -1,6 +1,7 @@
 # ADR-0002: One Dockerfile for all Java modules
 
-- Status: Accepted
+- Status: Superseded on 2026-12-04: one Dockerfile per service, see
+  [containerization/images.md](../../containerization/images.md)
 - Date: 2026-11-21
 - Related: T-01, T-08, NFR-09
 
