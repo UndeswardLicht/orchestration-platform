@@ -50,7 +50,7 @@ if [ "$EXPECTED_WORKERS" -gt 0 ]; then
     done
     [ "$online" -ge "$EXPECTED_WORKERS" ] && pass "$online workers ONLINE" || fail "only $online of $EXPECTED_WORKERS workers ONLINE"
 
-    echo "== Load test (10 s, 2 workers, Demo Target)"
+    echo "== Load test (10 s, $EXPECTED_WORKERS workers, Demo Target)"
     scenario=$(json -d "{\"name\":\"Smoke $(date +%s)\",\"script\":\"import http from 'k6/http';\\nexport default function () {\\n  http.get(__ENV.BASE_URL + '/products');\\n}\\n\"}" \
         "$BASE/api/v1/scenarios" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
     [ -n "$scenario" ] && pass "Scenario $scenario created" || fail "Scenario not created"

@@ -42,4 +42,5 @@ public record WorkerProperties(
         @Positive double k6Cpus,
         @Positive long k6MemoryMb,
         @NotNull Duration heartbeatInterval,
-        @NotNull Duration metricsGrace) {}
+        @NotNull Duration metricsGrace,
+        String rawArchiveDir) {}

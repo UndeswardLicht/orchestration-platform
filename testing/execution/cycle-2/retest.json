@@ -1,0 +1,28 @@
+{
+ "executedAt": "2026-12-05T17:22:28.643Z",
+ "DEF-04": {
+  "url": "https://localhost:18543/runs/new?scenario=abc",
+  "scenarioError": [
+   "Choose a scenario."
+  ],
+  "shot": "DEF-04-retest.png"
+ },
+ "DEF-08": {
+  "runId": 81,
+  "status": "COMPLETED",
+  "requests": 8990,
+  "errorRate": 1,
+  "p95": 0,
+  "alerts": [
+   "100 % of the requests failed\n8 990 of 8 990 requests failed. The response times below include the failed ones, so they say little about the system. Check that the target answers and that the script calls the right addresses."
+  ],
+  "shot": "DEF-08-retest.png"
+ },
+ "HE-10": {
+  "text": "admin",
+  "heightPx": 89.890625,
+  "lineHeightPx": 21.7,
+  "whiteSpace": "normal",
+  "shot": "HE-10-retest.png"
+ }
+}

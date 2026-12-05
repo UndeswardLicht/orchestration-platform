@@ -111,6 +111,61 @@ describe('LaunchRunPage', () => {
     expect(api.callsTo('POST /api/v1/runs')).toHaveLength(0)
   })
 
+  // Defects of test cycle 1 (testing/execution/defects.md)
+  it('DEF-02: keeps a duration of 0 and refuses it, instead of changing it to 1 s and starting', async () => {
+    const api = launchApi()
+    renderRoute('/runs/new?scenario=12')
+    const user = userEvent.setup()
+    await screen.findByDisplayValue('Checkout API')
+
+    await setNumber(/^Duration/, '0')
+    await user.click(screen.getByRole('textbox', { name: /Target URL/ }))
+    expect(screen.getByRole('textbox', { name: /^Duration/ })).toHaveValue('0')
+    await user.click(screen.getByRole('button', { name: 'Start run' }))
+
+    expect(screen.getByText('At least 1 second.')).toBeInTheDocument()
+    expect(api.callsTo('POST /api/v1/runs')).toHaveLength(0)
+  })
+
+  it('DEF-03: warns in the preview when there are fewer VUs than workers', async () => {
+    launchApi()
+    renderRoute('/runs/new?scenario=12')
+    await screen.findByDisplayValue('Checkout API')
+
+    await setNumber(/^Workers/, '4')
+    await setNumber(/^Virtual users/, '3')
+
+    expect(
+      screen.getByText('Every worker needs at least one VU: use at least 4 VUs, or fewer workers.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/^Each worker runs/)).not.toBeInTheDocument()
+    await setNumber(/^Virtual users/, '4')
+    expect(screen.queryByText(/^Every worker needs/)).not.toBeInTheDocument()
+  })
+
+  it('DEF-04: treats a scenario parameter that is not a number as no scenario chosen', async () => {
+    const api = launchApi()
+    renderRoute('/runs/new?scenario=abc')
+    const user = userEvent.setup()
+    await screen.findByText('2 free now')
+
+    await user.click(screen.getByRole('button', { name: 'Start run' }))
+
+    expect(screen.getByText('Choose a scenario.')).toBeInTheDocument()
+    expect(api.callsTo('POST /api/v1/runs')).toHaveLength(0)
+  })
+
+  it('DEF-05: says "1 VU", not "1 VUs"', async () => {
+    launchApi()
+    renderRoute('/runs/new?scenario=12')
+    await screen.findByDisplayValue('Checkout API')
+
+    await setNumber(/^Workers/, '2')
+    await setNumber(/^Virtual users/, '2')
+
+    expect(screen.getByText(/^Each worker runs 1 VU for 1 min\./)).toBeInTheDocument()
+  })
+
   // US-22: the limits are shown before the start, and the form refuses what the server would refuse
   it('shows the limits per run and the request rate cap of each worker', async () => {
     launchApi({}, [onlineWorker(3), onlineWorker(4), onlineWorker(5)])

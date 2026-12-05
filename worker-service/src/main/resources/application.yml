@@ -38,3 +38,6 @@ ltp:
     k6-memory-mb: ${LTP_K6_MEMORY_MB:512}
     heartbeat-interval: 2s
     metrics-grace: ${LTP_METRICS_GRACE:500ms}
+    # Experiment mode (T-09, testing/experiments.md): keep each segment's k6 JSON output gzipped in this
+    # folder. Empty = off; never set it in production (about 2 KB per request)
+    raw-archive-dir: ${LTP_RAW_ARCHIVE_DIR:}

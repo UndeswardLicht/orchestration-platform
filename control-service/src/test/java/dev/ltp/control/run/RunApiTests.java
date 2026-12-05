@@ -31,6 +31,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -840,6 +842,33 @@ class RunApiTests {
         start(developer, body).andExpect(status().isBadRequest());
 
         assertThat(output.getOut()).containsPattern("action=run\\.refused user=\\S+ reason=host_not_allowed host=example\\.com");
+    }
+
+    // DEF-09: KPI-6 found that URLs refused before the host check (user info, fragment, scheme) left no audit entry
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            http://demo-target@evil-%s.test     | must not contain a user name or password
+            http://evil-%s.test#@demo-target    | must not contain a fragment (#...)
+            ftp://demo-target/%s                | must start with http:// or https://
+            demo-target:8090/%s                 | must start with http:// or https://
+            """)
+    void aTargetUrlThatCannotBeUsedIsRefusedAndWrittenToTheAuditLog(String pattern, String error) throws Exception {
+        long scenarioId = scenario();
+        String url = pattern.formatted(System.nanoTime());
+        Map<String, Object> body = body(scenarioId, 1);
+        body.put("targetUrl", url);
+
+        start(developer, body)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("targetUrl"))
+                .andExpect(jsonPath("$.errors[0].message").value(error));
+
+        Map<String, Object> entry = jdbc.queryForMap(
+                "select actor, details::text as details from audit_log"
+                        + " where action = 'run.refused' and details->>'targetUrl' = ?",
+                url);
+        assertThat((String) entry.get("actor")).startsWith(TEST_LOGIN_PREFIX + "developer-");
+        assertThat((String) entry.get("details")).contains("\"reason\":\"invalid_target\"").contains(error);
     }
 
     @Test

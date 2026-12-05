@@ -97,6 +97,30 @@ describe('AuditPage', () => {
     expect(rows[1]!.textContent).toMatch(/Run refuseddana203\.0\.113\.7reasonmax_rpsrequested2000limit1000$/)
   })
 
+  it('shows only the limits that changed, and does not break a login (HE-09, HE-10)', async () => {
+    wideScreen()
+    const changed: AuditEntry = {
+      id: 813,
+      at: '2026-12-03T10:16:00Z',
+      action: 'limits.changed',
+      actorKind: 'USER',
+      actor: 'admin',
+      ip: '203.0.113.7',
+      details: { maxRps: '1000->500', maxDurationSec: '1800->1800', k6Cpus: '1->1' },
+    }
+    signedInAs(ADMIN, {
+      'GET /api/v1/admin/audit': () => page([changed]),
+      'GET /api/v1/admin/audit/actions': actions,
+    })
+    renderRoute('/audit')
+
+    const table = await screen.findByRole('table', { name: 'Audit entries' })
+    const row = within(table).getAllByRole('row')[1]!
+    expect(row.textContent).toMatch(/maxRps1000->500$/)
+    expect(within(row).queryByText('maxDurationSec')).not.toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: 'admin' }).closest('td')).toHaveStyle({ minWidth: '12ch' })
+  })
+
   it('filters by action, and the filter is in the address', async () => {
     const api = signedInAs(ADMIN, {
       'GET /api/v1/admin/audit': () => page([]),

@@ -1,0 +1,31 @@
+# QA environment (testing/README.md#environment): the test stack (database in memory, smoke test) as its
+# own Compose project "ltp-qa", so it runs next to a dev or test stack without touching either, plus the
+# experiment mode of the workers (k6 output kept for the exact percentile reference, KPI-2).
+# Use it through testing/qa-env.sh, which also creates the secrets:
+#   sh testing/qa-env.sh up | down | password
+# The same by hand (file order matters; the first one is the full stack):
+#   docker compose --env-file testing/.qa.env -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml \
+#     -f testing/docker-compose.qa.yml --profile demo up -d --build --wait
+
+name: ltp-qa
+
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:${LTP_QA_HTTPS_PORT:-18543}:443"
+
+  worker:
+    environment:
+      LTP_K6_IO_VOLUME: ltp-qa-k6-io
+      LTP_K6_NETWORK: ltp-qa-k6
+      # Experiment mode: each segment's k6 JSON output is kept gzipped (about 2 KB per request), inside the
+      # k6-io volume that the worker can write to; qa-env.sh raw copies it out
+      LTP_RAW_ARCHIVE_DIR: /k6-io/raw
+
+networks:
+  k6:
+    name: ltp-qa-k6
+
+volumes:
+  k6-io:
+    name: ltp-qa-k6-io

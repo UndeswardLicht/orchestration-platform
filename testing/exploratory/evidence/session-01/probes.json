@@ -1,0 +1,171 @@
+{
+  "P1": {
+    "at": "2026-12-05T15:45:37.372Z",
+    "ms": 3521,
+    "observed": {
+      "runsCreated": 1,
+      "runs": [
+        14
+      ]
+    }
+  },
+  "P2": {
+    "at": "2026-12-05T15:45:40.895Z",
+    "ms": 333,
+    "observed": {
+      "http://demo-target@example.com": {
+        "status": 400,
+        "message": "Validation failed"
+      },
+      "http://example.com#@demo-target": {
+        "status": 400,
+        "message": "Validation failed"
+      },
+      "http://demo-target.example.com": {
+        "status": 400,
+        "message": "Validation failed"
+      },
+      "http://example.com/?x=demo-target": {
+        "status": 400,
+        "message": "Validation failed"
+      },
+      "http://127.0.0.1:8080": {
+        "status": 400,
+        "message": "Validation failed"
+      },
+      "http://localhost:8080": {
+        "status": 400,
+        "message": "Validation failed"
+      },
+      "http://[::1]:8080": {
+        "status": 400,
+        "message": "Validation failed"
+      },
+      "http://169.254.169.254/latest/meta-data": {
+        "status": 400,
+        "message": "Validation failed"
+      },
+      "http://control:8080": {
+        "status": 400,
+        "message": "Validation failed"
+      },
+      "http://demo-target:8090/../../etc": {
+        "status": 202,
+        "message": "run 15"
+      },
+      " http://demo-target:8090 ": {
+        "status": 202,
+        "message": "run 16"
+      },
+      "HTTP://demo-target:8090": {
+        "status": 202,
+        "message": "run 17"
+      }
+    }
+  },
+  "P3": {
+    "at": "2026-12-05T15:45:41.230Z",
+    "ms": 15839,
+    "observed": {
+      "start": 202,
+      "runId": 18,
+      "status": "COMPLETED",
+      "requests": 541,
+      "errorRate": 1,
+      "shot": "P3-other-host.png"
+    }
+  },
+  "P4": {
+    "at": "2026-12-05T15:47:05.133Z",
+    "ms": 5828,
+    "observed": {
+      "def01": [
+        23
+      ],
+      "saved": 201,
+      "runId": 24,
+      "status": "FAILED",
+      "failureReason": "k6 on worker '4cddda36941e' (segment 1 of 1) ended with exit code 107: the script threw an error",
+      "segments": [
+        [
+          "FAILED",
+          107
+        ]
+      ],
+      "shot": "P4-syntax-error.png"
+    }
+  },
+  "P5": {
+    "at": "2026-12-05T15:47:10.962Z",
+    "ms": 671,
+    "observed": {
+      "a": [
+        201,
+        2
+      ],
+      "b": [
+        409,
+        "Your changes are based on version 1, but version 2 is the latest. Load it and apply your changes again."
+      ],
+      "latest": 2
+    }
+  },
+  "P6": {
+    "at": "2026-12-05T15:46:00.914Z",
+    "ms": 5072,
+    "observed": {
+      "markup": {
+        "status": 201,
+        "titleAfter": "LTP",
+        "dialog": false
+      },
+      "name300": {
+        "status": 400,
+        "message": "size must be between 0 and 200"
+      },
+      "name200": 201,
+      "overflowAt360": 0,
+      "shots": [
+        "P6-names.png",
+        "P6-names-360.png"
+      ]
+    }
+  },
+  "P7": {
+    "at": "2026-12-05T15:46:05.987Z",
+    "ms": 7105,
+    "observed": {
+      "runId": 20,
+      "answers": [
+        202,
+        202
+      ],
+      "final": "CANCELLED"
+    }
+  },
+  "P8": {
+    "at": "2026-12-05T15:46:13.096Z",
+    "ms": 1727,
+    "observed": {
+      "text": "← All runs\nRun #7\nFAILED\n\nStopped Dec 5, 2026, 4:26 PM.\n\nThe run failed\n\nWorker '4cddda36941e' could not run segment 1 of 2: Cannot start k6: org.apache.hc.core5.http.NoHttpResponseException: socket-proxy:2375 failed to respond\n\nResults\n\nNo worker reported any seconds, so there are no results.\n\nScenario\nManual TC-07 mxakdsjo v2\nTarget\nhttp://demo-target:8090\nLoad\n4 VUs\nWorkers\n2 (2 VUs each)\nDuration\n1 s\nRequest rate cap\n500 requests/s (250 per worker)\nk6 container\n1 CPU and 512 MB on each worker\nWarm-up\n10 s, left out of the results\nStarted by\nqa-dev-mxakdsjo (web app) on Dec 5, 2026, 4:26 PM",
+      "shot": "P8-failed-run.png"
+    }
+  },
+  "P9": {
+    "at": "2026-12-05T15:47:11.634Z",
+    "ms": 7227,
+    "observed": {
+      "def01": [],
+      "first": [
+        202,
+        "RUNNING"
+      ],
+      "second": [
+        409,
+        "1 worker was requested, but only 0 are free (ONLINE and not running another test). Start more workers or ask for fewer."
+      ],
+      "hint": "0 free now",
+      "shot": "P9-no-free-workers.png"
+    }
+  }
+}

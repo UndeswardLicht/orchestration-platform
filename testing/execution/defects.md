@@ -1,0 +1,346 @@
+# Defects
+
+Defects found while testing. Each defect is also a GitHub issue with the label `defect` and a
+severity label (`severity:high`, `severity:medium`, `severity:low`). The issue text is in
+[Issue drafts](#issue-drafts) below.
+
+**Severity** means how much harm the defect does:
+- *Critical*: data loss or a security hole.
+- *High*: a main function fails.
+- *Medium*: a function works wrongly and there is a workaround.
+- *Low*: wording, layout or test tooling.
+
+**Priority** means how soon we fix it (P1 = in this sprint, before the next cycle).
+
+**Life cycle:** Open → Fixed (code changed, with a test) → Retested (in the next cycle, the
+failing case passes) → Closed. If the retest fails, the defect goes back to Open (DEF-01 did, once).
+
+| ID | Title | Severity | Priority | Found by | Found in | Status | Retest | Issue |
+|---|---|---|---|---|---|---|---|---|
+| [DEF-01](#def-01) | A run sometimes fails with "Cannot start k6: NoHttpResponseException" | High | P1 | TC-17, TC-21 (state transition) | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
+| [DEF-02](#def-02) | Duration 0 is silently changed to 1 s and the run starts | Medium | P2 | TC-17 (BVA) | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
+| [DEF-03](#def-03) | Fewer VUs than workers: the preview says "0–1 VUs" instead of warning | Low | P3 | TC-14 (BVA) | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
+| [DEF-04](#def-04) | "Must not be null." under *Scenario* after a broken link | Low | P3 | TC-21 (first try), exploratory ES-01 | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
+| [DEF-05](#def-05) | "1 VUs" in the split preview | Low | P4 | TC-20 | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
+| [DEF-06](#def-06) | Smoke test always prints "2 workers" | Low | P4 | Code review of test tooling | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
+| [DEF-07](#def-07) | A script can send load to any host; only *Target URL* is checked | High | P2 | Exploratory ES-01 (P3) | cycle 1 | **Deferred** (Sprint 3, US-21) | — | _#_ |
+| [DEF-08](#def-08) | A run in which every request failed looks like a good run | Medium | P2 | Exploratory ES-01 (P3) | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
+| [DEF-09](#def-09) | A start refused for an unusable target URL is not in the audit log | Medium | P2 | KPI-6 experiment (EP) | cycle 2 | **Closed** | cycle 2 (KPI-6 repeated): PASS | _#_ |
+| [DEF-10](#def-10) | A status or version badge is cut ("CANCE…") when a long cell squeezes its column | Low | P3 | TC-23 (evidence compared with cycle 1) | cycle 2 | **Closed** | cycle 2 (TC-23 repeated): PASS | _#_ |
+
+Write the issue number in the *Issue* column once the issue exists. Retest results: [cycle 2](cycle-2.md).
+DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt service.
+
+---
+
+## DEF-01
+**A run sometimes fails with "Cannot start k6: NoHttpResponseException"** · High · P1
+
+- **Environment:** QA stack (cycle 1, commit `4996212`), 4 workers, Docker Engine 29.9.3.
+- **Found by:** TC-17 step 2 (run #7) and the first try of TC-21 (run #10). Exploratory session ES-01
+  then hit it 3 more times (runs #19, #21, #23). In all, **5 of 24 runs (21 %)** on this build failed this
+  way, on 2 different workers, each time after the worker had been idle.
+- **Steps:**
+  1. Leave a worker idle for more than 10 s after its last Docker call.
+  2. Start a run that uses this worker.
+- **Expected:** the run turns RUNNING.
+- **Actual:** the run is FAILED at once with this reason:
+  `Worker '4cddda36941e' could not run segment 1 of 2: Cannot start k6: org.apache.hc.core5.http.NoHttpResponseException: socket-proxy:2375 failed to respond`
+- **Root cause:** the worker talks to Docker through the socket proxy (HAProxy). HAProxy closes idle
+  keep-alive connections after 10 s (`timeout http-keep-alive 10s`). docker-java keeps the closed
+  connection in its pool and does not check it before reuse (`validateAfterInactivity` is fixed at −1 s
+  in docker-java 3.7.1). So the next call gets no answer. The HTTP client retries only GET, and only once,
+  but the pool can hold several dead connections.
+- **First fix (failed its retest):** `K6ContainerRunner` sent *create*, *start* and *stop* once more when
+  the cause was `NoHttpResponseException`. The first KPI runs on that build (2026-12-05) showed it was
+  not enough: **4 of 9 runs** still failed, some in the image check *before* create (a GET that the HTTP
+  client had already retried once on a second dead connection), one with "Broken pipe" instead of
+  `NoHttpResponseException`. The defect went back to **Open**.
+- **Fix:** the retry moved from the runner into the transport. `StaleConnectionRetryingHttpClient` wraps
+  docker-java's HTTP client, so it covers *every* Docker call (image check, create, start, stop, the
+  orphan sweeper). It sends a request up to 4 times when the connection was closed before an answer
+  (`NoHttpResponseException`, "Broken pipe", "Connection reset"). The body is read into memory first,
+  so every attempt sends the same bytes. Timeouts and HTTP errors are not retried. If a request reached
+  Docker after all, the runner already handles the answer of a second call: a "name in use" conflict on
+  create (it takes the existing container) and "not modified" on start and stop.
+  Unit tests: `StaleConnectionRetryingHttpClientTest` (6 cases: same body again, several dead connections,
+  gives up after 4, no retry on a timeout, no retry for attach, cause detection).
+- **Retest:** cycle 2, TC-15/17/21/22 and all KPI runs (25 + 45 + checks): no run may fail for this reason.
+- **Evidence:** runs #7, #10, #19, #21, #23 in the cycle-1 stack. The reason is shown on the run page
+  ([P8-failed-run.png](../exploratory/evidence/session-01/P8-failed-run.png)) and in `GET /api/v1/runs/7`.
+  The failed retest of the first fix: [def-01-first-fix-retest.log](cycle-2/def-01-first-fix-retest.log).
+
+## DEF-02
+**Duration 0 is silently changed to 1 s and the run starts** · Medium · P2
+
+- **Found by:** TC-17 step 2, boundary value analysis. The valid range is 1–1 800 s. 0 is the invalid
+  value just below it.
+- **Steps:** *Start a run*, enter duration `0`, press *Start run*.
+- **Expected:** refused with a message at the field (at least 1 s). Nothing starts.
+- **Actual:** the field changes 0 to 1 when it loses focus (Mantine NumberInput `min` clamps), and a
+  1-second run starts (run #7). The user is not told that the value was changed.
+- **Fix:** the number fields no longer clamp (`clampBehavior="none"`). A 0 stays visible and *Start run*
+  shows "At least 1 second." The API refused 0 already (Postman folder 6), so only the form changed.
+  Test: `LaunchRunPage.test.tsx` "DEF-02 …".
+- **Evidence:** [TC-17-0.png](../manual/evidence/cycle-1/TC-17-0.png).
+
+## DEF-03
+**Fewer VUs than workers: the preview says "0–1 VUs" instead of warning** · Low · P3
+
+- **Found by:** TC-14 step 1, BVA on "VUs = workers − 1".
+- **Steps:** *Start a run*, VUs `3`, workers `4`. Look at the line under the fields.
+- **Expected:** a warning as soon as the values are entered: every worker needs at least one VU.
+- **Actual:** the preview says "Each worker runs 0–1 VUs" and gives no warning. The start is still safe:
+  pressing *Start run* shows "At least 4, one per worker." and the API refuses it as well (checked
+  again on 2026-12-05). So this is a misleading preview, not a wrong run.
+- **Fix:** while VUs (or prepared VUs) < workers, the preview line says "Every worker needs at least one
+  VU: use at least 4 VUs, or fewer workers." instead of a split. Test: `LaunchRunPage.test.tsx` "DEF-03 …".
+- **Evidence:** [TC-14-3-vus.png](../manual/evidence/cycle-1/TC-14-3-vus.png).
+
+## DEF-04
+**"Must not be null." under *Scenario* after a broken link** · Low · P3
+
+- **Found by:** the first try of TC-21. The tooling opened the launch page with a wrong `?scenario=`
+  value. Then error guessing to find the rule.
+- **Steps:** open `/runs/new?scenario=abc`, press *Start run*.
+- **Expected:** "Choose a scenario." (the message shown when no scenario is chosen).
+- **Actual:** "Must not be null." The form takes `abc` as a chosen scenario and sends `scenarioId: null`.
+  The API's Bean Validation text is then shown as is. (With `?scenario=99999` the page shows
+  "No scenario with id 99999", which is fine.)
+- **Fix:** the form takes the `scenario` parameter only if it is a whole number; anything else counts
+  as "no scenario chosen". Test: `LaunchRunPage.test.tsx` "DEF-04 …".
+- **Evidence:** [DEF-04-must-not-be-null.png](../manual/evidence/cycle-1/DEF-04-must-not-be-null.png).
+
+## DEF-05
+**"1 VUs" in the split preview** · Low · P4
+
+- **Found by:** TC-20, the preview with 4 workers and 4 VUs: "Each worker runs 1 VUs for 10 s."
+- **Expected:** "1 VU".
+- **Fix:** one helper (`vusPerWorker`) writes "1 VU" / "2 VUs" for the launch preview and the run page
+  ("1 (1 VU each)"). Test: `LaunchRunPage.test.tsx` "DEF-05 …".
+
+## DEF-06
+**Smoke test always prints "2 workers"** · Low · P4 (test tooling)
+
+- **Found by:** reading `deploy/smoke/smoke.sh` while preparing the QA environment with 4 workers.
+- **Actual:** the heading "== Load test (10 s, 2 workers, Demo Target)" is a fixed text. The run itself uses
+  `SMOKE_WORKERS` workers (4 in the QA stack), so the log said 2 while 4 worked.
+- **Fix:** the heading prints `$EXPECTED_WORKERS`.
+
+## DEF-07
+**A script can send load to any host; only *Target URL* is checked** · High · P2 · Deferred
+
+- **Found by:** exploratory session ES-01, probe P3.
+- **Steps:** create a scenario whose script calls `https://host.docker.internal:18543/actuator/health`
+  instead of `__ENV.BASE_URL`. Start it with the allowed target `http://demo-target:8090`.
+- **Expected (NFR-06):** no load reaches a host that is not allowed.
+- **Actual:** the run is accepted and COMPLETED. k6 sent 745 requests to the other host. They failed only
+  because that port listens on 127.0.0.1. The k6 network is not `internal`, so a script can reach any host.
+- **Why deferred:** the requirements already name this gap (project overview §10.2) and leave the design to
+  Sprint 3, with target verification (US-21). The options are an egress proxy with an allow-list, or
+  checking the hosts in k6's output and aborting the run. Until then only signed-in developers can start
+  runs, every start is audited, and the rate and duration limits apply. The risk is accepted in
+  [strategy.md §5](../strategy.md#5-risk-analysis-and-priorities) (R4).
+- **Evidence:** [P3-other-host.png](../exploratory/evidence/session-01/P3-other-host.png), run #18, its k6
+  output (`sh testing/qa-env.sh raw DIR`, file `run-18-*.json.gz`: 745 requests with status 0).
+
+## DEF-08
+**A run in which every request failed looks like a good run** · Medium · P2
+
+- **Found by:** exploratory session ES-01, the page of run #18 (probe P3).
+- **Steps:** start a run whose requests all fail (for example a target that does not answer). Open the run page.
+- **Expected:** at a glance it is clear that the run did not measure the system: the requests failed.
+- **Actual:** a green COMPLETED badge and p95 / p99 / median of **0 ms**. Only the "Error rate 100 %"
+  tile tells the truth. k6 counts failed connections with a duration of 0, so the percentiles look excellent.
+- **Fix:** when 10 % or more of the counted requests failed, the run page shows a warning above the
+  numbers. It says how many requests failed and that the response times include the failed requests.
+  Test (`RunPage.test.tsx`, BVA on the 10 % threshold): 0 %, 9.9 %, 10 % and 100 %.
+- **Evidence:** [P3-other-host.png](../exploratory/evidence/session-01/P3-other-host.png).
+
+## DEF-09
+**A start refused for an unusable target URL is not in the audit log** · Medium · P2
+
+- **Found by:** experiment KPI-6 in cycle 2 (equivalence classes of target URLs). The script compares the
+  refused starts with the `run.refused` entries of the audit log: 23 starts were refused, 19 were audited.
+- **Steps:** start a run with the target `http://demo-target@evil.test`, `http://evil.test#@demo-target`,
+  `ftp://demo-target` or `demo-target:8090`. Open the audit log, action *Run refused*.
+- **Expected (US-22 notes, NFR-06):** "Every rejection goes to the audit log". These four URLs are typical
+  attempts to get round the host check, so the operator must see them.
+- **Actual:** 400 with the right message, but no audit entry. Refusals for a host that is not allowed and for
+  the limits were audited.
+- **Root cause:** `RunService.start` audits in its host and limit checks, but the URL is parsed before them
+  (`TargetUrl.parse`), and a parse error went straight to the client.
+- **Fix:** a URL that cannot be used is audited as `run.refused` with reason `invalid_target`, the URL (at most
+  200 characters) and the error, then refused as before. Test: `RunApiTests`
+  "aTargetUrlThatCannotBeUsedIsRefusedAndWrittenToTheAuditLog" (the 4 URLs above).
+- **Retest:** KPI-6 repeated on the rebuilt Control Service: 23 refused, 23 audited. PASS.
+- **Evidence:** [kpi6-before-def-09-fix.csv](cycle-2/kpi6-before-def-09-fix.csv) and the script's output "22 of 45
+  accepted; 19 refusals in the audit log"; after the fix [kpi6.csv](../experiments/results/kpi6.csv), "42 refusals"
+  (19 earlier + 23 new).
+
+## DEF-10
+**A status or version badge is cut ("CANCE…") when a long cell squeezes its column** · Low · P3
+
+- **Found by:** TC-23 in cycle 2. The run list filtered by CANCELLED showed "CANCE…" in every row; in cycle 1
+  the same page showed "CANCELLED". The difference: the KPI-6 runs of cycle 2 have long target URLs
+  (`…/products?page=9`), which take the width of the table.
+- **Steps:** have a run with a long target URL; open *Runs* at 1 280 px.
+- **Expected:** the status is readable in full in every row.
+- **Actual:** "CANCE…" ([DEF-10-cut-status.png](cycle-2/DEF-10-cut-status.png)). A new e2e check (below) found the
+  same in three more places: the version badge "v3" in the scenario list at 360 px (7 of 18 px shown), "LOST" on
+  the workers page at 360 and 768 px, and "FINISHED" in the segment table at 1 280 px.
+- **Root cause:** a Mantine badge hides what does not fit (`overflow: hidden`, ellipsis), so a table may shrink it
+  below the width of its text.
+- **Fix:** one rule in the theme (`web/src/theme.ts`): a badge is never narrower than its text; the other cells
+  wrap instead. Test: the e2e test "shows the text of every badge" (every page × 3 widths) now also fails if any
+  badge label is cut. It failed 4 times before the fix and passes after it.
+- **Retest:** TC-23 repeated on the rebuilt UI: "CANCELLED" in full
+  ([TC-23-cancelled.png](../manual/evidence/cycle-2/TC-23-cancelled.png)). PASS.
+- **Why the automation missed it:** the e2e check looked at the badge colours only, not at their width. A
+  layout problem that depends on the data is found by looking at real pages with real data; the check now
+  covers it.
+
+---
+
+## Issue drafts
+
+Copy each block into a new issue at https://github.com/UndeswardLicht/orchestration-platform/issues/new.
+Add the labels `defect` and the severity label. Then write the issue number in the table above.
+
+<details><summary>DEF-01 · labels: defect, severity:high</summary>
+
+```
+Title: DEF-01 A run sometimes fails with "Cannot start k6: NoHttpResponseException"
+
+Found in test cycle 1 (testing/execution/cycle-1.md), TC-17 and TC-21: 2 of 13 runs.
+
+Steps
+1. Leave a worker idle for more than 10 s.
+2. Start a run that uses this worker.
+
+Expected: the run becomes RUNNING.
+Actual: FAILED — "Cannot start k6: org.apache.hc.core5.http.NoHttpResponseException: socket-proxy:2375 failed to respond".
+
+Cause: HAProxy in the socket proxy closes idle keep-alive connections after 10 s. docker-java reuses the
+closed pooled connection without checking it; the HTTP client retries only GET and only once, and the
+pool can hold several dead connections.
+Fix: StaleConnectionRetryingHttpClient wraps the Docker HTTP client and sends a request up to 4 times
+when the connection was closed before an answer (StaleConnectionRetryingHttpClientTest).
+A first fix (one retry of create/start/stop in K6ContainerRunner) failed its retest: 4 of 9 KPI runs.
+Details: testing/execution/defects.md#def-01
+```
+</details>
+
+<details><summary>DEF-02 · labels: defect, severity:medium</summary>
+
+```
+Title: DEF-02 Duration 0 is silently changed to 1 s and the run starts
+
+Found in test cycle 1, TC-17 (boundary value analysis, 0 is just below the valid range 1–1800 s).
+Steps: Start a run, duration 0, Start run.
+Expected: refused with a message at the field.
+Actual: the field changes 0 to 1 when it loses focus, and a 1-second run starts.
+Details: testing/execution/defects.md#def-02
+```
+</details>
+
+<details><summary>DEF-03 · labels: defect, severity:low</summary>
+
+```
+Title: DEF-03 Fewer VUs than workers: the preview says "0–1 VUs" instead of warning
+
+Found in test cycle 1, TC-14 (boundary value analysis, VUs = workers − 1).
+Steps: Start a run, 3 VUs, 4 workers; read the preview line.
+Expected: a warning that every worker needs at least one VU.
+Actual: "Each worker runs 0–1 VUs". (Start run is refused correctly with "At least 4, one per worker.")
+Details: testing/execution/defects.md#def-03
+```
+</details>
+
+<details><summary>DEF-04 · labels: defect, severity:low</summary>
+
+```
+Title: DEF-04 "Must not be null." under Scenario after a broken link
+
+Found in test cycle 1 (TC-21, first try).
+Steps: open /runs/new?scenario=abc, Start run.
+Expected: "Choose a scenario."
+Actual: "Must not be null." (the API's validation text).
+Details: testing/execution/defects.md#def-04
+```
+</details>
+
+<details><summary>DEF-05 · labels: defect, severity:low</summary>
+
+```
+Title: DEF-05 "1 VUs" in the split preview
+
+Found in test cycle 1, TC-20. With 4 VUs on 4 workers the preview says "Each worker runs 1 VUs".
+Expected: "1 VU".
+```
+</details>
+
+<details><summary>DEF-07 · labels: defect, severity:high, security</summary>
+
+```
+Title: DEF-07 A script can send load to any host; only Target URL is checked
+
+Found in exploratory session ES-01 (testing/exploratory/session-01.md, probe P3).
+Steps: a scenario whose script calls https://host.docker.internal:18543/... instead of __ENV.BASE_URL;
+start it with the allowed target http://demo-target:8090.
+Expected (NFR-06): no load reaches a host that is not allowed.
+Actual: the run is accepted; k6 sent 745 requests to the other host. The k6 network is not internal.
+Deferred to Sprint 3 with US-21 (project overview §10.2: egress proxy or host check of k6 output).
+Details: testing/execution/defects.md#def-07
+```
+</details>
+
+<details><summary>DEF-08 · labels: defect, severity:medium</summary>
+
+```
+Title: DEF-08 A run in which every request failed looks like a good run
+
+Found in exploratory session ES-01. A run whose requests all failed shows a green COMPLETED badge and
+p95 0 ms; only the error-rate tile shows 100 %.
+Expected: a clear warning that the requests failed and that the response times include them.
+Details: testing/execution/defects.md#def-08
+```
+</details>
+
+<details><summary>DEF-09 · labels: defect, severity:medium</summary>
+
+```
+Title: DEF-09 A start refused for an unusable target URL is not in the audit log
+
+Found in test cycle 2 by experiment KPI-6: 23 starts refused, only 19 audited.
+Steps: start a run with target http://demo-target@evil.test (or http://evil.test#@demo-target,
+ftp://demo-target, demo-target:8090); open the audit log, action "Run refused".
+Expected: every rejection is audited (US-22, NFR-06).
+Actual: 400 with the right message, but no audit entry.
+Fix: RunService audits a target URL that cannot be parsed as run.refused (reason invalid_target).
+Details: testing/execution/defects.md#def-09
+```
+</details>
+
+<details><summary>DEF-10 · labels: defect, severity:low</summary>
+
+```
+Title: DEF-10 A status or version badge is cut ("CANCE...") when a long cell squeezes its column
+
+Found in test cycle 2, TC-23: the run list shows "CANCE..." when rows have long target URLs.
+Also "v3" (scenario list, 360 px), "LOST" (workers, 360/768 px), "FINISHED" (segments, 1280 px).
+Expected: the badge text is readable in full.
+Fix: badges are never narrower than their text (theme); e2e "shows the text of every badge" checks it.
+Details: testing/execution/defects.md#def-10
+```
+</details>
+
+<details><summary>DEF-06 · labels: defect, severity:low</summary>
+
+```
+Title: DEF-06 Smoke test always prints "2 workers"
+
+deploy/smoke/smoke.sh prints the fixed heading "Load test (10 s, 2 workers …)" although the run uses
+SMOKE_WORKERS workers (4 in the QA stack).
+```
+</details>

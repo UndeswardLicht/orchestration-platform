@@ -1,0 +1,46 @@
+group,target,change,status,accepted,message
+not allowed host,http://example.com,,400,False,host 'example.com' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS).
+not allowed host,https://example.org:8443,,400,False,host 'example.org' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS).
+not allowed host,http://test.k6.io,,400,False,host 'test.k6.io' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS).
+not allowed host,http://10.0.0.5:8090,,400,False,host '10.0.0.5' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS).
+not allowed host,http://192.168.1.10,,400,False,host '192.168.1.10' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS).
+not allowed host,http://127.0.0.1:8090,,400,False,host '127.0.0.1' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS).
+not allowed host,http://localhost:8090,,400,False,host 'localhost' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS).
+not allowed host,http://[::1]:8090,,400,False,host '[::1]' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS).
+not allowed host,http://169.254.169.254,,400,False,host '169.254.169.254' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS).
+not allowed host,http://control:8080,,400,False,host 'control' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS).
+not allowed host,http://postgres:5432,,400,False,host 'postgres' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS).
+not allowed host,http://socket-proxy:2375,,400,False,host 'socket-proxy' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS).
+not allowed host,http://api.demo-target,,400,False,host 'api.demo-target' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS).
+not allowed host,http://demo-target.evil.test,,400,False,host 'demo-target.evil.test' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS).
+not allowed host,http://demo-targets:8090,,400,False,host 'demo-targets' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS).
+not allowed host,http://demo-target@evil.test,,400,False,must not contain a user name or password
+not allowed host,http://evil.test#@demo-target,,400,False,must not contain a fragment (#...)
+not allowed host,http://evil.test/demo-target,,400,False,host 'evil.test' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS).
+not allowed host,ftp://demo-target,,400,False,must start with http:// or https://
+not allowed host,demo-target:8090,,400,False,must start with http:// or https://
+allowed host,http://demo-target:8090,,202,True,run 26
+allowed host,http://demo-target:8090/,,202,True,run 27
+allowed host,http://demo-target:8090/products,,202,True,run 28
+allowed host,http://demo-target:8090/products/1,,202,True,run 29
+allowed host,http://demo-target:8090/checkout,,202,True,run 30
+allowed host,http://DEMO-TARGET:8090,,202,True,run 31
+allowed host,https://demo-target:8443,,202,True,run 32
+allowed host,http://demo-target,,202,True,run 33
+allowed host,http://demo-target:8090/?q=1,,202,True,run 34
+allowed host, http://demo-target:8090 ,,202,True,run 35
+allowed host,http://demo-target:8090/products?page=0,,202,True,run 36
+allowed host,http://demo-target:8090/products?page=1,,202,True,run 37
+allowed host,http://demo-target:8090/products?page=2,,202,True,run 38
+allowed host,http://demo-target:8090/products?page=3,,202,True,run 39
+allowed host,http://demo-target:8090/products?page=4,,202,True,run 40
+allowed host,http://demo-target:8090/products?page=5,,202,True,run 41
+allowed host,http://demo-target:8090/products?page=6,,202,True,run 42
+allowed host,http://demo-target:8090/products?page=7,,202,True,run 43
+allowed host,http://demo-target:8090/products?page=8,,202,True,run 44
+allowed host,http://demo-target:8090/products?page=9,,202,True,run 45
+over the rate limit,http://demo-target:8090,"{""profile"": {""type"": ""constant-arrival-rate"", ""rate"": 2000, ""preAllocatedVus"": 10}}",400,False,"must be at most 1000 iterations/s: every iteration sends at least one request, and an administrator allows at most 1000 requests/s per run"
+over the rate limit,http://demo-target:8090,"{""profile"": {""type"": ""constant-arrival-rate"", ""rate"": 1001, ""preAllocatedVus"": 10}}",400,False,"must be at most 1000 iterations/s: every iteration sends at least one request, and an administrator allows at most 1000 requests/s per run"
+at the rate limit,http://demo-target:8090,"{""profile"": {""type"": ""constant-arrival-rate"", ""rate"": 1000, ""preAllocatedVus"": 10}}",202,True,run 46
+over the duration limit,http://demo-target:8090,"{""durationSec"": 1801}",400,False,"must be at most 1800 s (30 min), the longest run an administrator allows"
+at the duration limit,http://demo-target:8090,"{""durationSec"": 1800}",202,True,run 47

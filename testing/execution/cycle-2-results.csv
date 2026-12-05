@@ -1,0 +1,29 @@
+id,priority,suite,first_attempt,verdict,defects,evidence,note
+TC-01,P1,Smoke,PASS,PASS,,TC-01-signed-in.png,
+TC-02,P1,Regression,PASS,PASS,,TC-02-wrong-password.png;TC-02-no-session.png,same message for both
+TC-03,P1,Regression,PASS,PASS,,TC-03-viewer-scenarios.png;TC-03-viewer-scenario.png;TC-03-viewer-launch.png,
+TC-04,P2,Regression,PASS,PASS,,TC-04-developer-settings.png,limits shown as text
+TC-05,P2,Regression,PASS,PASS,,TC-05-after-sign-in.png,
+TC-06,P2,Regression,PASS,PASS,,TC-06-after-back.png,
+TC-07,P1,Smoke,PASS,PASS,,TC-07-list.png;TC-07-opened.png,
+TC-08,P2,Regression,PASS,PASS,,TC-08-blank-name.png;TC-08-duplicate.png,
+TC-09,P1,Regression,PASS,PASS,,TC-09-version-2.png;TC-09-version-1.png,
+TC-10,P3,Regression,PASS,PASS,,TC-10-unchanged.png,Save disabled without changes
+TC-11,P3,Regression,PASS,PASS,,TC-11-guard.png,
+TC-12,P1,Smoke,PASS,PASS,,TC-12-workers.png,
+TC-13,P2,Regression,PASS,PASS,,TC-13-stopped.png;TC-13-back.png,OFFLINE after 0.1 s (graceful stop); ONLINE again after 14.2 s; same entry
+TC-14,P1,Regression,PASS,PASS,,TC-14-3-vus.png;TC-14-400-vus.png,"retest DEF-03: 3 VUs on 4 workers shows ""Every worker needs at least one VU""; 400 VUs: 100 VUs each"
+TC-15,P1,Smoke,PASS,PASS,,TC-15-running.png;TC-15-completed.png;TC-15-list.png,RUNNING after 2.3 s; COMPLETED after 34.8 s
+TC-16,P1,Regression,PASS,PASS,,TC-16-results.png,p50 16.8 <= p95 27.2 <= p99 31.9 ms; 4 segments FINISHED exit 0
+TC-17,P1,Regression,PASS,PASS,,TC-17-1801.png;TC-17-0.png;TC-17-1800.png,"retest DEF-02: 0 refused with ""At least 1 second.""; retest DEF-01: run 71 started"
+TC-18,P1,Regression,PASS,PASS,,TC-18-2000.png;TC-18-1001.png;TC-18-1000.png,
+TC-19,P1,Regression,PASS,PASS,,TC-19-1.png;TC-19-2.png;TC-19-3.png;TC-19-4.png,
+TC-20,P2,Regression,PASS,PASS,,TC-20-5-workers.png,"retest DEF-05: preview ""1 VU"""
+TC-21,P1,Regression,PASS,PASS,,TC-21-running.png;TC-21-cancelled.png,retest DEF-01: run 74 CANCELLED 4.2 s after the click at the first attempt
+TC-22,P1,Regression,PASS,PASS,,TC-22-reassigned.png;TC-22-completed.png,LOST after 14.7 s; attempt 2 after 15.8 s; COMPLETED
+TC-23,P3,Regression,FAIL,PASS,DEF-10,TC-23-cancelled.png,"first attempt: badges cut to ""CANCE..."" (DEF-10); after the fix ""CANCELLED"" in full"
+TC-24,P2,Regression,PASS,PASS,,TC-24-saved.png;TC-24-600.png,
+TC-25,P3,Regression,PASS,PASS,,TC-25-rps-0.png;TC-25-rps-1.png;TC-25-rps-100000.png;TC-25-rps-100001.png;TC-25-duration-9.png,
+TC-26,P3,Regression,PASS,PASS,,TC-26-run.refused.png;TC-26-limits.changed.png,only the changed limit is listed (HE-09)
+TC-27,P3,Regression,PASS,PASS,,TC-27-menu.png;TC-27-launch.png;TC-27-run.png,no horizontal overflow
+TC-28,P4,Regression,PASS,PASS,,TC-28-unknown.png;TC-28-run.png,

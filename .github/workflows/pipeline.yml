@@ -3,7 +3,9 @@
 #   1 Checks  ──►  2 Build  ──►  3 Tests + Security  ──►  4 Package  ──►  5 Deploy  ──►  6 Release
 #   format, lint,   jars,         unit, integration,       Docker images    test stack on     GitHub Release
 #   types           web dist      e2e, dependency scan     → GHCR, scan     the runner +      (tags v* only)
-#                                                                           smoke test
+#                                                                           smoke test,
+#                                                                           API tests (Newman)
+#   Report: test metrics dashboard from the reports of stages 3 and 5 (testing/metrics/README.md).
 #   Notify: e-mail with the result of every stage (Gmail SMTP, secrets in GitHub Secrets).
 #
 # Pull requests run stages 1–3. Pushes to main, release tags and manual runs go on to 4–6. Every stage
@@ -420,10 +422,10 @@ jobs:
 
   # ====================================================================================== 5 · Deploy
   deploy-test:
-    name: 5 · Deploy · test environment (Compose on the runner)
+    name: 5 · Deploy · test environment (Compose on the runner) + API tests
     needs: images
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     permissions:
       contents: read
       packages: read
@@ -434,6 +436,8 @@ jobs:
       # Shell variables override deploy/.env: run exactly the images stage 4 pushed
       LTP_IMAGE_PREFIX: ${{ needs.images.outputs.prefix }}
       LTP_VERSION: ${{ needs.images.outputs.version }}
+      # The API tests (testing/api) start a run on 4 workers; the smoke test checks the same number
+      LTP_WORKER_REPLICAS: "4"
     steps:
       - uses: actions/checkout@v7
       - uses: docker/login-action@v4
@@ -462,6 +466,22 @@ jobs:
         run: |
           mkdir -p reports
           $COMPOSE run --rm --no-deps smoke 2>&1 | tee reports/smoke.txt
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: testing/api/package-lock.json
+      - name: Install Newman (npm ci)
+        working-directory: testing/api
+        run: npm ci --no-audit --no-fund
+      # The Postman collection (testing/api) against the deployed stack, through Caddy like a browser.
+      # The admin password comes from the deploy/.env made above and is masked in the log.
+      - name: API tests (Postman collection, Newman)
+        working-directory: testing/api
+        run: |
+          ADMIN_PASSWORD="$(sed -n 's/^LTP_ADMIN_PASSWORD=//p' ../../deploy/.env)"
+          echo "::add-mask::$ADMIN_PASSWORD"
+          npm test --silent -- --env-var "baseUrl=https://localhost:${LTP_TEST_HTTPS_PORT:-18443}" --env-var "adminPassword=$ADMIN_PASSWORD"
       - name: Container status and logs (only on failure)
         if: failure()
         run: |
@@ -485,6 +505,16 @@ jobs:
             grep -E '^(==|PASS|FAIL|All|[0-9]+ of)' reports/smoke.txt 2>/dev/null || echo "not run"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          $SUMMARY junit "API tests · Postman/Newman" testing/api/reports/newman-junit.xml
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: report-api-tests
+          path: |
+            reports/smoke.txt
+            testing/api/reports/
+          retention-days: 14
+          if-no-files-found: ignore
       - name: Remove the test environment
         if: always()
         run: $COMPOSE down -v --remove-orphans
@@ -549,10 +579,47 @@ jobs:
           gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
             --notes "Docker images: ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ltp/<control|worker|demo-target|web>:$GITHUB_REF_NAME"
 
+  # ============================================================================= Report · test metrics
+  # Collects the test reports of this run (stage 3 and, on main, the API tests of stage 5) with the
+  # manual cycles, defects and KPI results in testing/ into one dashboard (testing/metrics/README.md).
+  # Runs also when a test job failed: the dashboard then shows the failures.
+  test-metrics:
+    name: Report · test metrics dashboard
+    needs: [test-backend, test-web, test-e2e, deploy-test]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: report-*
+          path: ci-reports
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: testing/metrics/requirements.txt
+      - name: Install the chart libraries
+        run: pip install --quiet -r testing/metrics/requirements.txt
+      - name: Build metrics.json, charts and dashboard.md
+        run: python3 testing/metrics/collect.py --reports ci-reports --out metrics-out
+      - name: Report to the run summary
+        if: always()
+        # The charts are in the test-metrics artifact; a run summary cannot show images from artifacts
+        run: grep -v '^!\[' metrics-out/dashboard.md >> "$GITHUB_STEP_SUMMARY" || echo "No dashboard." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-metrics
+          path: metrics-out/
+          retention-days: 30
+          if-no-files-found: ignore
+
   # ===================================================================================== Notification
   notify:
     name: Notify · e-mail
-    needs: [checks-web, build-backend, build-web, test-backend, test-web, test-e2e, security, images, deploy-test, deploy-production, release]
+    needs: [checks-web, build-backend, build-web, test-backend, test-web, test-e2e, security, images, deploy-test, deploy-production, release, test-metrics]
     # Every run of main, tags and manual runs; pull requests only when something failed
     if: always() && (github.event_name != 'pull_request' || contains(needs.*.result, 'failure'))
     runs-on: ubuntu-latest

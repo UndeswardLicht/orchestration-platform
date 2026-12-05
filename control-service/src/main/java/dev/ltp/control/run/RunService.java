@@ -99,7 +99,7 @@ public class RunService {
         User user = users.findById(userId)
                 .orElseThrow(() -> ApiException.unauthorized("Your account no longer exists. Sign in again."));
         ScenarioVersion version = version(request.scenarioId(), request.scenarioVersion());
-        TargetUrl target = TargetUrl.parse(request.targetUrl());
+        TargetUrl target = parseTarget(request.targetUrl(), user);
         if (!properties.isAllowed(target.host())) {
             refused(user, "host_not_allowed", Map.of("host", target.host()));
             throw ApiException.badRequest(
@@ -309,6 +309,26 @@ public class RunService {
     static String cpus(BigDecimal cpus) {
         return cpus.toPlainString() + (cpus.compareTo(BigDecimal.ONE) == 0 ? " CPU" : " CPUs");
     }
+
+    /**
+     * A target URL that cannot be used (user info, fragment, another scheme, no host) is refused like a host
+     * that is not allowed, and audited the same way: such URLs are typical attempts to get round the host
+     * check (DEF-09, testing/execution/defects.md; NFR-06 "audit log of every start/rejection").
+     */
+    private TargetUrl parseTarget(String raw, User user) {
+        try {
+            return TargetUrl.parse(raw);
+        } catch (ApiException e) {
+            String url = raw == null ? "" : raw.strip();
+            refused(user, "invalid_target", Map.of(
+                    "targetUrl", url.length() > MAX_AUDITED_URL ? url.substring(0, MAX_AUDITED_URL) + "..." : url,
+                    "error", e.fieldErrors().getOrDefault(TargetUrl.FIELD, e.getMessage())));
+            throw e;
+        }
+    }
+
+    /** Longest target URL kept in an audit entry (a request may send up to 2 048 characters). */
+    static final int MAX_AUDITED_URL = 200;
 
     private void refused(User user, String reason, Map<String, ?> facts) {
         Map<String, Object> details = new LinkedHashMap<>();

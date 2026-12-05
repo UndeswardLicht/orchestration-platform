@@ -1,0 +1,529 @@
+
+> test
+> newman run ltp.postman_collection.json -e qa.postman_environment.json --insecure --reporters cli,junit,json --reporter-junit-export reports/newman-junit.xml --reporter-json-export reports/newman.json --env-var adminPassword=<redacted>
+
+(node:17632) [DEP0176] DeprecationWarning: fs.F_OK is deprecated, use fs.constants.F_OK instead
+(Use `node --trace-deprecation ...` to show where the warning was created)
+newman
+
+LTP API tests
+
+□ 1 · Security without sign-in (NFR-05)
+└ Health check is public
+  GET https://localhost:18543/actuator/health [200 OK, 567B, 79ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  UP
+
+└ OpenAPI document lists the API (US-17)
+  GET https://localhost:18543/v3/api-docs [200 OK, 75.7kB, 20ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  OpenAPI 3
+  √  Documents runs and scenarios
+
+└ API refuses anonymous calls
+  GET https://localhost:18543/api/v1/scenarios [401 Unauthorized, 539B, 10ms]
+  √  Answers within 2 s
+  √  Status 401
+  √  Problem details with the status
+
+└ Worker protocol is not reachable from outside
+  GET https://localhost:18543/internal/v1/workers [404 Not Found, 129B, 5ms]
+  √  Answers within 2 s
+  √  Status 404
+
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 347B, 6ms]
+  √  Answers within 2 s
+  √  Status 204
+  √  XSRF-TOKEN cookie set
+
+└ Sign-in without the CSRF header is refused
+  POST https://localhost:18543/api/v1/auth/login [403 Forbidden, 611B, 19ms]
+  √  Answers within 2 s
+  √  Status 403
+
+└ Wrong password is refused
+  POST https://localhost:18543/api/v1/auth/login [401 Unauthorized, 491B, 84ms]
+  √  Answers within 2 s
+  √  Status 401
+  √  Problem details with the status
+  √  Does not say which part was wrong
+
+□ 2 · Admin signs in (US-23)
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 347B, 6ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Admin signs in
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 713B, 97ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role ADMIN
+
+└ Current user
+  GET https://localhost:18543/api/v1/auth/me [200 OK, 430B, 9ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Is the admin
+
+□ 3 · Users (US-23): boundaries of the password and the login
+└ Create a developer
+  POST https://localhost:18543/api/v1/users [201 Created, 539B, 98ms]
+  √  Answers within 2 s
+  √  Status 201
+  √  Role DEVELOPER
+
+└ Create a viewer
+  POST https://localhost:18543/api/v1/users [201 Created, 539B, 106ms]
+  √  Answers within 2 s
+  √  Status 201
+
+└ Password of 11 characters is refused (below the minimum)
+  POST https://localhost:18543/api/v1/users [400 Bad Request, 556B, 43ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field password
+
+└ Password of 12 characters is accepted (the minimum)
+  POST https://localhost:18543/api/v1/users [201 Created, 536B, 105ms]
+  √  Answers within 2 s
+  √  Status 201
+
+└ Password of 72 characters is accepted (the maximum)
+  POST https://localhost:18543/api/v1/users [201 Created, 536B, 92ms]
+  √  Answers within 2 s
+  √  Status 201
+
+└ Password of 73 characters is refused (above the maximum)
+  POST https://localhost:18543/api/v1/users [400 Bad Request, 556B, 11ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field password
+
+└ Login with a space and ! is refused
+  POST https://localhost:18543/api/v1/users [400 Bad Request, 567B, 9ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field login
+
+└ Same login in other letter case is refused
+  POST https://localhost:18543/api/v1/users [409 Conflict, 509B, 23ms]
+  √  Answers within 2 s
+  √  Status 409
+  √  Problem details with the status
+
+□ 4 · Scenarios and immutable versions (US-01, US-02)
+└ Create a scenario
+  POST https://localhost:18543/api/v1/scenarios [201 Created, 643B, 14ms]
+  √  Answers within 2 s
+  √  Status 201
+  √  Version 1
+  √  Location header
+
+└ Same name in capitals is refused
+  POST https://localhost:18543/api/v1/scenarios [409 Conflict, 509B, 12ms]
+  √  Answers within 2 s
+  √  Status 409
+  √  Problem details with the status
+
+└ Empty name is refused
+  POST https://localhost:18543/api/v1/scenarios [400 Bad Request, 539B, 9ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field name
+
+└ Script of 1 MB + 1 byte is refused
+  POST https://localhost:18543/api/v1/scenarios [400 Bad Request, 569B, 45ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field script
+
+└ Script of exactly 1 MB is accepted
+  POST https://localhost:18543/api/v1/scenarios [201 Created, 623B, 57ms]
+  √  Answers within 2 s
+  √  Status 201
+
+└ Open the scenario
+  GET https://localhost:18543/api/v1/scenarios/9 [200 OK, 827B, 14ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Latest version is 1
+  √  Script stored exactly as sent
+
+└ Save a changed script: version 2
+  POST https://localhost:18543/api/v1/scenarios/9/versions [201 Created, 754B, 19ms]
+  √  Answers within 2 s
+  √  Status 201
+  √  A new version 2 was created
+
+└ Save the same script again: no new version
+  POST https://localhost:18543/api/v1/scenarios/9/versions [200 OK, 705B, 13ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Nothing created, still version 2 (same SHA-256)
+
+└ Save based on an old version is refused (409)
+  POST https://localhost:18543/api/v1/scenarios/9/versions [409 Conflict, 561B, 20ms]
+  √  Answers within 2 s
+  √  Status 409
+  √  Problem details with the status
+
+└ Both versions are listed
+  GET https://localhost:18543/api/v1/scenarios/9/versions [200 OK, 713B, 14ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Versions 2 and 1
+
+└ Version 1 is unchanged
+  GET https://localhost:18543/api/v1/scenarios/9/versions/1 [200 OK, 668B, 15ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Still the first script
+
+□ 5 · Run limits (US-22): boundary values of max requests/s
+└ Read the limits
+  GET https://localhost:18543/api/v1/settings/limits [200 OK, 534B, 51ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Defaults of NFR-06 or set by an admin
+
+└ max RPS 0 is refused
+  PUT https://localhost:18543/api/v1/settings/limits [400 Bad Request, 558B, 13ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field maxRps
+
+└ max RPS 1 is accepted
+  PUT https://localhost:18543/api/v1/settings/limits [200 OK, 531B, 21ms]
+  √  Answers within 2 s
+  √  Status 200
+
+└ max RPS 100 000 is accepted
+  PUT https://localhost:18543/api/v1/settings/limits [200 OK, 536B, 32ms]
+  √  Answers within 2 s
+  √  Status 200
+
+└ max RPS 100 001 is refused
+  PUT https://localhost:18543/api/v1/settings/limits [400 Bad Request, 560B, 14ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field maxRps
+
+└ Restore the limits
+  PUT https://localhost:18543/api/v1/settings/limits [200 OK, 534B, 24ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Restored
+
+□ 6 · Runs (US-03, US-04, US-05, US-10, US-22)
+└ Host that is not allowed is refused
+  POST https://localhost:18543/api/v1/runs [400 Bad Request, 655B, 15ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field targetUrl
+  √  Names the host
+
+└ Scheme other than http/https is refused
+  POST https://localhost:18543/api/v1/runs [400 Bad Request, 562B, 14ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field targetUrl
+
+└ Duration 0 s is refused
+  POST https://localhost:18543/api/v1/runs [400 Bad Request, 563B, 14ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field durationSec
+
+└ Duration one second over the limit is refused naming the limit
+  POST https://localhost:18543/api/v1/runs [400 Bad Request, 725B, 25ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field durationSec
+  √  limit max_duration_sec
+
+└ Rate one above max RPS is refused naming the limit (NFR-06)
+  POST https://localhost:18543/api/v1/runs [400 Bad Request, 813B, 29ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field profile.rate
+  √  limit max_rps with the requested value
+
+└ Fewer VUs than workers is refused
+  POST https://localhost:18543/api/v1/runs [400 Bad Request, 598B, 13ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field profile.vus
+
+└ More workers than are free is refused (409)
+  POST https://localhost:18543/api/v1/runs [409 Conflict, 581B, 30ms]
+  √  Answers within 2 s
+  √  Status 409
+  √  Problem details with the status
+  √  Says how many are free
+
+└ Start a run: 40 VUs on 4 workers for 10 s
+  POST https://localhost:18543/api/v1/runs [202 Accepted, 462B, 27ms]
+  √  Answers within 2 s
+  √  Status 202
+  √  Run id returned
+
+└ Each worker got 10 VUs and its own segment (US-05)
+  GET https://localhost:18543/api/v1/runs/78 [200 OK, 2.38kB, 15ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Four segments
+  √  10 VUs each
+  √  Adjacent segments 0:1/4 … 3/4:1
+  √  RPS limit split exactly
+  √  Not finished yet
+
+└ Wait until the run is COMPLETED
+  GET https://localhost:18543/api/v1/runs/78 [200 OK, 2.38kB, 42ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until the run is COMPLETED
+
+└ Wait until the run is COMPLETED
+  GET https://localhost:18543/api/v1/runs/78 [200 OK, 2.52kB, 13ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until the run is COMPLETED
+
+└ Wait until the run is COMPLETED
+  GET https://localhost:18543/api/v1/runs/78 [200 OK, 2.91kB, 14ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until the run is COMPLETED
+
+└ Wait until the run is COMPLETED
+  GET https://localhost:18543/api/v1/runs/78 [200 OK, 2.92kB, 18ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until the run is COMPLETED
+
+└ Wait until the run is COMPLETED
+  GET https://localhost:18543/api/v1/runs/78 [200 OK, 2.93kB, 20ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until the run is COMPLETED
+
+└ Wait until the run is COMPLETED
+  GET https://localhost:18543/api/v1/runs/78 [200 OK, 2.95kB, 13ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until the run is COMPLETED
+
+└ Wait until the run is COMPLETED
+  GET https://localhost:18543/api/v1/runs/78 [200 OK, 3.05kB, 31ms]
+  √  Answers within 2 s
+  √  Run reaches COMPLETED|FAILED|CANCELLED
+  √  COMPLETED
+
+└ Cluster results are consistent (US-10)
+  GET https://localhost:18543/api/v1/runs/78 [200 OK, 3.05kB, 18ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Requests counted
+  √  Sum of the workers equals the cluster
+  √  p50 ≤ p95 ≤ p99 ≤ max
+  √  No errors against the Demo Target
+
+└ Per-second cluster metrics
+  GET https://localhost:18543/api/v1/runs/78/metrics [200 OK, 2.77kB, 16ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  About one entry per second of the run
+  √  Every second has p95 ≥ p50
+
+└ Start a 60 s run to cancel
+  POST https://localhost:18543/api/v1/runs [202 Accepted, 462B, 34ms]
+  √  Answers within 2 s
+  √  Status 202
+
+└ Wait until it is RUNNING
+  GET https://localhost:18543/api/v1/runs/79 [200 OK, 1.67kB, 23ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until it is RUNNING
+
+└ Wait until it is RUNNING
+  GET https://localhost:18543/api/v1/runs/79 [200 OK, 1.74kB, 19ms]
+  √  Answers within 2 s
+  √  Run reaches RUNNING|FAILED|COMPLETED
+
+└ Cancel the run (US-04)
+  POST https://localhost:18543/api/v1/runs/79/cancel [202 Accepted, 995B, 34ms]
+  √  Answers within 2 s
+  √  Status 202
+  √  CANCELLING or CANCELLED
+
+└ Cancelled within 10 s
+  GET https://localhost:18543/api/v1/runs/79 [200 OK, 1.78kB, 16ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Cancelled within 10 s
+
+└ Cancelled within 10 s
+  GET https://localhost:18543/api/v1/runs/79 [200 OK, 2.22kB, 13ms]
+  √  Answers within 2 s
+  √  Run reaches CANCELLED|FAILED|COMPLETED
+  √  CANCELLED
+  √  Containers stopped within 10 s (took 2118 ms)
+
+└ Cancelling an ended run is refused (409)
+  POST https://localhost:18543/api/v1/runs/79/cancel [409 Conflict, 542B, 17ms]
+  √  Answers within 2 s
+  √  Status 409
+  √  Problem details with the status
+
+□ 7 · Roles (US-23): decision table who may do what
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 536B, 13ms]
+  √  Answers within 2 s
+  √  Signed out
+
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 438B, 9ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the viewer
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 724B, 101ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role VIEWER
+
+└ Viewer reads scenarios
+  GET https://localhost:18543/api/v1/scenarios [200 OK, 2.28kB, 12ms]
+  √  Answers within 2 s
+  √  Status 200
+
+└ Viewer cannot create a scenario
+  POST https://localhost:18543/api/v1/scenarios [403 Forbidden, 556B, 10ms]
+  √  Answers within 2 s
+  √  Status 403
+  √  Problem details with the status
+
+└ Viewer cannot start a run, and no run is created
+  POST https://localhost:18543/api/v1/runs [403 Forbidden, 551B, 10ms]
+  √  Answers within 2 s
+  √  Status 403
+  √  Problem details with the status
+
+└ Viewer cannot cancel a run
+  POST https://localhost:18543/api/v1/runs/78/cancel [403 Forbidden, 561B, 10ms]
+  √  Answers within 2 s
+  √  Status 403
+  √  Problem details with the status
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 536B, 16ms]
+  √  Answers within 2 s
+  √  Signed out
+
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 438B, 8ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the developer
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 724B, 86ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role DEVELOPER
+
+└ Developer reads the limits
+  GET https://localhost:18543/api/v1/settings/limits [200 OK, 534B, 15ms]
+  √  Answers within 2 s
+  √  Status 200
+
+└ Developer cannot change the limits
+  PUT https://localhost:18543/api/v1/settings/limits [403 Forbidden, 562B, 15ms]
+  √  Answers within 2 s
+  √  Status 403
+  √  Problem details with the status
+
+└ Developer cannot read the audit log
+  GET https://localhost:18543/api/v1/admin/audit [403 Forbidden, 558B, 11ms]
+  √  Answers within 2 s
+  √  Status 403
+  √  Problem details with the status
+
+└ Developer cannot create users
+  POST https://localhost:18543/api/v1/users [403 Forbidden, 552B, 10ms]
+  √  Answers within 2 s
+  √  Status 403
+  √  Problem details with the status
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 536B, 13ms]
+  √  Answers within 2 s
+  √  Signed out
+
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 438B, 10ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the admin
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 713B, 97ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role ADMIN
+
+□ 8 · Audit log (NFR-06)
+└ Refused starts are in the audit log
+  GET https://localhost:18543/api/v1/admin/audit?action=run.refused&size=50 [200 OK, 9.39kB, 15ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  At least the two limit refusals of this run of the suite
+  √  Each names a reason
+
+└ Started runs are in the audit log with their parameters
+  GET https://localhost:18543/api/v1/admin/audit?action=run.started&size=50 [200 OK, 16.5kB, 21ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Entry for the run of this suite
+  √  With workers and profile
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 536B, 7ms]
+  √  Answers within 2 s
+  √  Signed out
+
+┌─────────────────────────┬───────────────────┬──────────────────┐
+│                         │          executed │           failed │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              iterations │                 1 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│                requests │                80 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│            test-scripts │               160 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│      prerequest-scripts │                86 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              assertions │               236 │                0 │
+├─────────────────────────┴───────────────────┴──────────────────┤
+│ total run duration: 30.3s                                      │
+├────────────────────────────────────────────────────────────────┤
+│ total data received: 139.42kB (approx)                         │
+├────────────────────────────────────────────────────────────────┤
+│ average response time: 27ms [min: 5ms, max: 106ms, s.d.: 27ms] │
+└────────────────────────────────────────────────────────────────┘

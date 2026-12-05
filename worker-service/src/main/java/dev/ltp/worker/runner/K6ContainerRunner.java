@@ -2,6 +2,7 @@ package dev.ltp.worker.runner;
 
 import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.api.command.InspectContainerResponse;
+import com.github.dockerjava.api.exception.ConflictException;
 import com.github.dockerjava.api.exception.NotFoundException;
 import com.github.dockerjava.api.exception.NotModifiedException;
 import com.github.dockerjava.api.model.Capability;
@@ -12,6 +13,7 @@ import com.github.dockerjava.api.model.MountType;
 import dev.ltp.common.protocol.WorkerProtocol.Assign;
 import dev.ltp.worker.config.WorkerProperties;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,6 +28,7 @@ import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import java.util.zip.GZIPOutputStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -87,6 +90,8 @@ public class K6ContainerRunner implements SegmentRunner {
     private final String network;
     private final long nanoCpus;
     private final long memoryBytes;
+    /** Experiment mode (T-09): where k6 outputs are kept gzipped; {@code null} = off. */
+    private final Path rawArchiveDir;
 
     public K6ContainerRunner(DockerClient docker, WorkerProperties properties) {
         this(
@@ -97,7 +102,10 @@ public class K6ContainerRunner implements SegmentRunner {
                 Path.of(properties.ioDir()),
                 properties.k6Network(),
                 properties.k6Cpus(),
-                properties.k6MemoryMb());
+                properties.k6MemoryMb(),
+                properties.rawArchiveDir() == null || properties.rawArchiveDir().isBlank()
+                        ? null
+                        : Path.of(properties.rawArchiveDir()));
     }
 
     public K6ContainerRunner(
@@ -109,6 +117,19 @@ public class K6ContainerRunner implements SegmentRunner {
             String network,
             double cpus,
             long memoryMb) {
+        this(docker, workerName, image, ioSource, ioDir, network, cpus, memoryMb, null);
+    }
+
+    public K6ContainerRunner(
+            DockerClient docker,
+            String workerName,
+            String image,
+            String ioSource,
+            Path ioDir,
+            String network,
+            double cpus,
+            long memoryMb,
+            Path rawArchiveDir) {
         this.docker = docker;
         this.workerName = workerName;
         this.image = image;
@@ -117,6 +138,7 @@ public class K6ContainerRunner implements SegmentRunner {
         this.network = network;
         this.nanoCpus = Math.round(cpus * 1_000_000_000L);
         this.memoryBytes = memoryMb * 1024 * 1024;
+        this.rawArchiveDir = rawArchiveDir;
     }
 
     /**
@@ -153,9 +175,10 @@ public class K6ContainerRunner implements SegmentRunner {
                             .withNetworkMode(network)
                             .withMounts(List.of(mount()));
 
+            String name = "ltp-k6-r%d-s%d-a%d".formatted(assign.runId(), assign.segmentId(), assign.attempt());
             var create =
                     docker.createContainerCmd(image)
-                            .withName("ltp-k6-r%d-s%d-a%d".formatted(assign.runId(), assign.segmentId(), assign.attempt()))
+                            .withName(name)
                             .withCmd(command(assign, containerDir))
                             .withEnv(assign.env().entrySet().stream().map(e -> e.getKey() + "=" + e.getValue()).sorted().toList())
                             .withLabels(
@@ -168,8 +191,18 @@ public class K6ContainerRunner implements SegmentRunner {
                                             LABEL_DEADLINE, Long.toString(deadline)))
                             .withHostConfig(hostConfig);
             ownerOf(dir).ifPresent(create::withUser);
-            String containerId = create.exec().getId();
-            docker.startContainerCmd(containerId).exec();
+            String containerId;
+            try {
+                containerId = create.exec().getId();
+            } catch (ConflictException e) {
+                // The name is this attempt's own: a create sent again after a lost answer already made it (DEF-01)
+                containerId = docker.inspectContainerCmd(name).exec().getId();
+            }
+            try {
+                docker.startContainerCmd(containerId).exec();
+            } catch (NotModifiedException e) {
+                // already started by a start sent again after a lost answer (DEF-01)
+            }
             log.info("Started k6 container {} for run {} segment {} ({}) with {} CPUs and {} MB",
                     containerId, assign.runId(), assign.segmentId(), assign.segment(), cpus / 1e9, memory / (1024 * 1024));
             return new K6Segment(assign.runId(), assign.segmentId(), assign.attempt(), containerId, dir, dir.resolve("out.json"));
@@ -235,7 +268,10 @@ public class K6ContainerRunner implements SegmentRunner {
         }
     }
 
-    /** Removes the container and the attempt directory. Safe to call more than once. */
+    /**
+     * Removes the container and the attempt directory; in experiment mode keeps the k6 output first. Safe
+     * to call more than once.
+     */
     @Override
     public void remove(K6Segment segment) {
         try {
@@ -243,7 +279,34 @@ public class K6ContainerRunner implements SegmentRunner {
         } catch (NotFoundException e) {
             // already removed
         }
+        if (rawArchiveDir != null) {
+            archiveRawOutput(segment, rawArchiveDir);
+        }
         deleteAttemptDir(segment.dir());
+    }
+
+    /**
+     * Experiment mode (T-09, KPI-2): copies the segment's k6 JSON output gzipped to
+     * {@code run-<run>-seg-<segment>-a<attempt>.json.gz} in {@code archiveDir}, the exact reference for
+     * percentile checks. Does nothing if there is no output (k6 never started, or already removed); a
+     * failure is logged and never stops the clean-up.
+     */
+    static void archiveRawOutput(K6Segment segment, Path archiveDir) {
+        Path output = segment.outputFile();
+        if (!Files.isRegularFile(output)) {
+            return;
+        }
+        Path target = archiveDir.resolve("run-%d-seg-%d-a%d.json.gz"
+                .formatted(segment.runId(), segment.segmentId(), segment.attempt()));
+        try {
+            Files.createDirectories(archiveDir);
+            try (OutputStream out = new GZIPOutputStream(Files.newOutputStream(target))) {
+                Files.copy(output, out);
+            }
+            log.info("Kept the k6 output of segment {} as {}", segment.segmentId(), target);
+        } catch (IOException e) {
+            log.warn("Could not keep the k6 output of segment {} in {}: {}", segment.segmentId(), archiveDir, e.toString());
+        }
     }
 
     /**
