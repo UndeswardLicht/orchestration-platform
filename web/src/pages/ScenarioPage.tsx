@@ -148,7 +148,8 @@ function ScenarioView({ id }: { id: number }) {
           if (error instanceof ApiError && error.status === 409) {
             setConflict(error.message)
           } else {
-            const field = error instanceof ApiError ? error.problem?.errors?.find((e) => e.field === 'script') : undefined
+            const field =
+              error instanceof ApiError ? error.problem?.errors?.find((e) => e.field === 'script') : undefined
             setScriptError(field ? `Script ${field.message}.` : error.message)
           }
         },
@@ -275,9 +276,7 @@ function ScenarioView({ id }: { id: number }) {
           <Title order={2} style={{ overflowWrap: 'anywhere' }}>
             {name}
           </Title>
-          <Badge variant="light">
-            v{latestVersion.version}
-          </Badge>
+          <Badge variant="light">v{latestVersion.version}</Badge>
         </Group>
         {mayEdit && (
           <Button component={Link} to={`/runs/new?scenario=${id}`} variant="light">

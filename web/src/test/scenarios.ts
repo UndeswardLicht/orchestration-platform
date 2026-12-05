@@ -11,7 +11,8 @@ export const CHECKOUT: ScenarioSummary = {
   updatedAt: '2026-11-26T09:30:00Z',
 }
 
-export const CHECKOUT_SCRIPT = "import http from 'k6/http';\nexport default function () {\n  http.get(__ENV.BASE_URL + '/checkout');\n}\n"
+export const CHECKOUT_SCRIPT =
+  "import http from 'k6/http';\nexport default function () {\n  http.get(__ENV.BASE_URL + '/checkout');\n}\n"
 
 export const CHECKOUT_DETAILS: ScenarioDetails = {
   id: 12,
@@ -50,7 +51,9 @@ export const CHECKOUT_V2: ScenarioVersion = {
 /** Checkout with two versions: the scenario, its version list and each version's own answer. */
 export const CHECKOUT_WITH_V2 = {
   details: { ...CHECKOUT_DETAILS, latestVersion: CHECKOUT_V2 } satisfies ScenarioDetails,
-  versions: [CHECKOUT_V2, CHECKOUT_V1].map(({ script: _script, ...summary }) => summary) satisfies ScenarioVersionSummary[],
+  versions: [CHECKOUT_V2, CHECKOUT_V1].map(
+    ({ script: _script, ...summary }) => summary,
+  ) satisfies ScenarioVersionSummary[],
 }
 
 /** Replaces the text of a CodeMirror editor the way typing would (jsdom cannot type into it). */

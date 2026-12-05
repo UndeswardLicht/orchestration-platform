@@ -29,3 +29,6 @@ playwright-report
 test-results
 blob-report
 playwright/.cache
+
+# CI reports (lint, format, JUnit)
+reports

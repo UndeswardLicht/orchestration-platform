@@ -57,10 +57,10 @@ export function SettingsPage() {
           </Title>
           <Text size="sm">
             Every run must stay within these limits, so that one run cannot overload the system under test or the
-            cluster. A run that asks for more is refused; k6 caps the request rate while the run is going and is
-            stopped if it runs past its duration. Each worker runs k6 in its own container with the CPU and memory
-            below, so a test cannot overload the worker's machine. The results of a run leave out its warm-up: the
-            first seconds after every worker started, while the system under test settles.
+            cluster. A run that asks for more is refused; k6 caps the request rate while the run is going and is stopped
+            if it runs past its duration. Each worker runs k6 in its own container with the CPU and memory below, so a
+            test cannot overload the worker's machine. The results of a run leave out its warm-up: the first seconds
+            after every worker started, while the system under test settles.
           </Text>
           {limits.isPending && <Loader size="sm" aria-label="Loading the limits" />}
           {limits.error && (
@@ -206,7 +206,9 @@ function LimitsForm({ limits }: { limits: RunLimits }) {
           <NumberInput
             label="Max duration (seconds)"
             description={
-              typeof duration === 'number' && Number.isInteger(duration) && duration > 0 ? formatDuration(duration) : ' '
+              typeof duration === 'number' && Number.isInteger(duration) && duration > 0
+                ? formatDuration(duration)
+                : ' '
             }
             value={form.maxDurationSec}
             onChange={(value) => update('maxDurationSec', value)}

@@ -12,7 +12,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  // CI: annotations on the run page, an HTML report to download, JUnit XML for the test summary
+  reporter: process.env.CI
+    ? [['github'], ['html', { open: 'never' }], ['junit', { outputFile: 'reports/e2e-junit.xml' }]]
+    : 'list',
   use: {
     baseURL: process.env.LTP_WEB_URL ?? 'http://localhost:5173',
     trace: 'on-first-retry',

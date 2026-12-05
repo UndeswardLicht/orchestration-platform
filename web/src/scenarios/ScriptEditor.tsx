@@ -27,7 +27,15 @@ interface ScriptEditorProps {
  * k6 script editor (CodeMirror 6 with JavaScript highlighting). The editable area is named by the
  * label and points at the error, like a normal form field, so screen readers announce both (NFR-08).
  */
-export function ScriptEditor({ label, value, onChange, readOnly = false, description, error, height = '320px' }: ScriptEditorProps) {
+export function ScriptEditor({
+  label,
+  value,
+  onChange,
+  readOnly = false,
+  description,
+  error,
+  height = '320px',
+}: ScriptEditorProps) {
   const id = useId()
   const colorScheme = useComputedColorScheme('light')
   const labelId = `${id}-label`

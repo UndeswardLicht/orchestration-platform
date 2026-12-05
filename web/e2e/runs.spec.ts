@@ -53,7 +53,9 @@ test('cancels a running run and follows it until it is cancelled', async ({ page
   await fakeApi(page, baseURL!, {
     signedIn: true,
     scenarios: [{ name: 'Checkout API', scripts: [SAMPLE_SCENARIO_SCRIPT] }],
-    runs: [{ scenarioId: 1, status: 'RUNNING', profile: { type: 'constant-vus', vus: 40 }, workers: 2, durationSec: 120 }],
+    runs: [
+      { scenarioId: 1, status: 'RUNNING', profile: { type: 'constant-vus', vus: 40 }, workers: 2, durationSec: 120 },
+    ],
   })
 
   await page.goto('/runs/100')
@@ -79,7 +81,14 @@ test('shows which worker took over the segment of a lost worker', async ({ page,
     signedIn: true,
     scenarios: [{ name: 'Checkout API', scripts: [SAMPLE_SCENARIO_SCRIPT] }],
     runs: [
-      { scenarioId: 1, status: 'COMPLETED', profile: { type: 'constant-vus', vus: 40 }, workers: 2, durationSec: 120, reassigned: true },
+      {
+        scenarioId: 1,
+        status: 'COMPLETED',
+        profile: { type: 'constant-vus', vus: 40 },
+        workers: 2,
+        durationSec: 120,
+        reassigned: true,
+      },
     ],
   })
 
@@ -88,7 +97,9 @@ test('shows which worker took over the segment of a lost worker', async ({ page,
 
   await page.getByRole('link', { name: 'Run #100' }).first().click()
   await expect(page.getByText('A worker was replaced during this run')).toBeVisible()
-  await expect(page.getByText(/^Segment 2: worker-2 was lost \(no heartbeat\) at .*; worker-3 took over for the time left\.$/)).toBeVisible()
+  await expect(
+    page.getByText(/^Segment 2: worker-2 was lost \(no heartbeat\) at .*; worker-3 took over for the time left\.$/),
+  ).toBeVisible()
   await expect(page.getByText(/^Attempt 2\. Before: worker-2, lost \(no heartbeat\) at /).first()).toBeVisible()
   await expect(page.getByText(/5 s in which a lost worker had not been replaced yet are left out too\./)).toBeVisible()
 })

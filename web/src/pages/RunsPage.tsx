@@ -1,4 +1,18 @@
-import { Alert, Anchor, Button, Center, Group, Loader, Pagination, Paper, Select, Stack, Table, Text, Title } from '@mantine/core'
+import {
+  Alert,
+  Anchor,
+  Button,
+  Center,
+  Group,
+  Loader,
+  Pagination,
+  Paper,
+  Select,
+  Stack,
+  Table,
+  Text,
+  Title,
+} from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { Link, useSearchParams } from 'react-router'
 import { canChange } from '../auth/roles.ts'

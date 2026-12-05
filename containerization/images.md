@@ -214,7 +214,7 @@ LTP_VERSION=1.2.0 sh deploy/images.sh build   # a versioned build
 
 `prune` only touches images with the label `org.opencontainers.image.source` of this repository, never
 other images on the machine, and keeps any version a container still uses. In CD the same clean-up runs
-on the server after each deploy ([`cd.yml`](../.github/workflows/cd.yml)).
+on the server after each deploy ([`pipeline.yml`](../.github/workflows/pipeline.yml), job `deploy-production`).
 
 Plain Compose builds the same images: `docker compose -f deploy/docker-compose.yml --profile demo build`.
 

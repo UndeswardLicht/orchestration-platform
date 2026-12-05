@@ -93,11 +93,15 @@ describe('formatMs and formatPercent', () => {
 describe('describeReported', () => {
   // T-05: what a worker reported so far
   it('sums up the reported seconds, or says nothing arrived', () => {
-    expect(describeReported({ seconds: 58, requests: 5812, failed: 3, peakVus: 100, lastSecond: '2026-11-30T10:01:00Z' })).toEqual({
+    expect(
+      describeReported({ seconds: 58, requests: 5812, failed: 3, peakVus: 100, lastSecond: '2026-11-30T10:01:00Z' }),
+    ).toEqual({
       main: '58 s · peak 100 VUs',
       counts: '5 812 requests, 3 failed',
     })
-    expect(describeReported({ seconds: 1, requests: 1, failed: 0, peakVus: 1, lastSecond: '2026-11-30T10:01:00Z' })).toEqual({
+    expect(
+      describeReported({ seconds: 1, requests: 1, failed: 0, peakVus: 1, lastSecond: '2026-11-30T10:01:00Z' }),
+    ).toEqual({
       main: '1 s · peak 1 VU',
       counts: '1 request, 0 failed',
     })
@@ -129,7 +133,13 @@ describe('describeReassignment', () => {
       attempt: 3,
       previousAttempts: [
         moved.previousAttempts[0]!,
-        { ...moved.previousAttempts[0]!, attempt: 2, workerName: 'worker-5', endedAt: '2026-11-30T10:01:10Z', endedBecause: 'OFFLINE' },
+        {
+          ...moved.previousAttempts[0]!,
+          attempt: 2,
+          workerName: 'worker-5',
+          endedAt: '2026-11-30T10:01:10Z',
+          endedBecause: 'OFFLINE',
+        },
       ],
     }
 

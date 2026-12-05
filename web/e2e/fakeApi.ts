@@ -111,7 +111,11 @@ export function fakeWorker(id: number, name: string, status: FakeWorker['status'
 const CREATED_AT = '2026-11-26T09:30:00Z'
 
 /** Not a real SHA-256; the UI only shows it. */
-const fakeHash = (script: string) => [...script].reduce((hash, c) => (hash * 31 + c.charCodeAt(0)) >>> 0, 7).toString(16).padStart(64, '0')
+const fakeHash = (script: string) =>
+  [...script]
+    .reduce((hash, c) => (hash * 31 + c.charCodeAt(0)) >>> 0, 7)
+    .toString(16)
+    .padStart(64, '0')
 
 const fraction = (n: number, d: number) => (n === 0 ? '0' : n === d ? '1' : `${n}/${d}`)
 
@@ -294,7 +298,10 @@ export async function fakeApi(
                 seconds: 12,
                 requests: 1200,
                 failed: 0,
-                peakVus: 'rate' in run.profile ? share(run.profile.preAllocatedVus, index, run.workers) : share(run.profile.vus, index, run.workers),
+                peakVus:
+                  'rate' in run.profile
+                    ? share(run.profile.preAllocatedVus, index, run.workers)
+                    : share(run.profile.vus, index, run.workers),
                 lastSecond: CREATED_AT,
               },
         previousAttempts: moved
@@ -315,188 +322,201 @@ export async function fakeApi(
   })
 
   // Only the Control Service paths: a glob like **/api/** would also catch Vite's /src/api/*.ts modules
-  await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
-    const request = route.request()
-    const path = new URL(request.url()).pathname
-    const key = `${request.method()} ${path}`
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    async (route) => {
+      const request = route.request()
+      const path = new URL(request.url()).pathname
+      const key = `${request.method()} ${path}`
 
-    const match = /^(GET|POST) \/api\/v1\/scenarios\/(\d+)(\/versions(?:\/(\d+))?)?$/.exec(key)
-    if (match) {
-      const [, method, id, versionsPath, versionNumber] = match
-      const scenario = saved.find((candidate) => candidate.id === Number(id))
-      if (!scenario) return route.fulfill(problem(404, `No scenario with id ${id}`))
-      if (method === 'GET' && !versionsPath) return route.fulfill({ json: details(scenario) })
-      if (method === 'GET' && versionNumber === undefined) {
-        return route.fulfill({
-          json: [...scenario.versions].reverse().map((v) => {
-            const { script: _script, ...rest } = version(scenario, v)
-            return rest
-          }),
-        })
-      }
-      if (method === 'GET') {
-        const found = scenario.versions.find((v) => v.version === Number(versionNumber))
-        return route.fulfill(
-          found ? { json: version(scenario, found) } : problem(404, `Scenario ${id} has no version ${versionNumber}`),
-        )
-      }
-      if (method === 'POST' && versionNumber === undefined) {
-        const body = request.postDataJSON() as { script: string; basedOnVersion: number }
-        const latest = latestOf(scenario)
-        if (body.script === latest.script) return route.fulfill({ json: { created: false, version: version(scenario, latest) } })
-        if (body.basedOnVersion !== latest.version) {
-          return route.fulfill(
-            problem(409, `Your changes are based on version ${body.basedOnVersion}, but version ${latest.version} is the latest. Load it and apply your changes again.`),
-          )
-        }
-        const next = { version: latest.version + 1, script: body.script }
-        scenario.versions.push(next)
-        return route.fulfill({ status: 201, json: { created: true, version: version(scenario, next) } })
-      }
-    }
-
-    const secondsMatch = /^GET \/api\/v1\/runs\/(\d+)\/metrics$/.exec(key)
-    if (secondsMatch) {
-      const run = storedRuns.find((candidate) => candidate.id === Number(secondsMatch[1]))
-      if (!run) return route.fulfill(problem(404, `No run with id ${secondsMatch[1]}`))
-      return route.fulfill({ json: run.status === 'QUEUED' ? [] : clusterSeconds(run) })
-    }
-
-    const runMatch = /^GET \/api\/v1\/runs\/(\d+)$/.exec(key)
-    if (runMatch) {
-      const run = storedRuns.find((candidate) => candidate.id === Number(runMatch[1]))
-      if (!run) return route.fulfill(problem(404, `No run with id ${runMatch[1]}`))
-      run.reads += 1
-      if (run.status === 'QUEUED' && run.reads >= 2) {
-        run.status = 'RUNNING'
-        run.startedAt = new Date().toISOString()
-      }
-      if (run.status === 'CANCELLING' && run.reads >= 2) run.status = 'CANCELLED'
-      return route.fulfill({ json: runDetails(run) })
-    }
-
-    // US-04: QUEUED or RUNNING → CANCELLING; repeated → unchanged; ended → 409
-    const cancelMatch = /^POST \/api\/v1\/runs\/(\d+)\/cancel$/.exec(key)
-    if (cancelMatch) {
-      const run = storedRuns.find((candidate) => candidate.id === Number(cancelMatch[1]))
-      if (!run) return route.fulfill(problem(404, `No run with id ${cancelMatch[1]}`))
-      if (run.status === 'QUEUED' || run.status === 'RUNNING') {
-        run.status = 'CANCELLING'
-        run.cancelledBy = ADMIN.login
-        run.cancelRequestedAt = new Date().toISOString()
-        run.reads = 0
-      } else if (run.status !== 'CANCELLING') {
-        return route.fulfill(
-          problem(409, `Run ${run.id} has already ended (${run.status}); only a QUEUED or RUNNING run can be cancelled.`),
-        )
-      }
-      return route.fulfill({ status: 202, json: runSummary(run) })
-    }
-
-    switch (key) {
-      case 'GET /api/v1/runs': {
-        const status = new URL(request.url()).searchParams.get('status')
-        const items = [...storedRuns].reverse().filter((run) => !status || run.status === status).map(runSummary)
-        return route.fulfill({ json: { items, page: 0, size: 20, total: items.length } })
-      }
-      case 'POST /api/v1/runs': {
-        const body = request.postDataJSON() as {
-          scenarioId: number
-          scenarioVersion: number | null
-          targetUrl: string
-          profile: FakeProfile
-          durationSec: number
-          workers: number
-        }
-        const scenario = saved.find((candidate) => candidate.id === body.scenarioId)
-        if (!scenario) return route.fulfill(problem(404, `No scenario with id ${body.scenarioId}`))
-        if (body.durationSec > limits.maxDurationSec) {
+      const match = /^(GET|POST) \/api\/v1\/scenarios\/(\d+)(\/versions(?:\/(\d+))?)?$/.exec(key)
+      if (match) {
+        const [, method, id, versionsPath, versionNumber] = match
+        const scenario = saved.find((candidate) => candidate.id === Number(id))
+        if (!scenario) return route.fulfill(problem(404, `No scenario with id ${id}`))
+        if (method === 'GET' && !versionsPath) return route.fulfill({ json: details(scenario) })
+        if (method === 'GET' && versionNumber === undefined) {
           return route.fulfill({
-            status: 400,
-            contentType: 'application/problem+json',
-            body: JSON.stringify({
-              status: 400,
-              detail: 'The run is longer than the limit per run set by an administrator.',
-              errors: [{ field: 'durationSec', message: `must be at most ${limits.maxDurationSec} s` }],
-              limit: { name: 'max_duration_sec', value: limits.maxDurationSec, requested: body.durationSec },
+            json: [...scenario.versions].reverse().map((v) => {
+              const { script: _script, ...rest } = version(scenario, v)
+              return rest
             }),
           })
         }
-        const run: FakeRun = {
-          ...body,
-          status: 'QUEUED',
-          id: 100 + storedRuns.length,
-          scenarioVersion: body.scenarioVersion ?? latestOf(scenario).version,
-          createdAt: new Date().toISOString(),
-          startedAt: null,
-          reads: 0,
+        if (method === 'GET') {
+          const found = scenario.versions.find((v) => v.version === Number(versionNumber))
+          return route.fulfill(
+            found ? { json: version(scenario, found) } : problem(404, `Scenario ${id} has no version ${versionNumber}`),
+          )
         }
-        storedRuns.push(run)
-        return route.fulfill({ status: 202, json: { runId: run.id, status: run.status } })
-      }
-      case 'GET /api/v1/auth/csrf':
-        return route.fulfill({ status: 204 })
-      case 'GET /api/v1/auth/me':
-        return route.fulfill(user ? { json: user } : problem(401, 'Sign in first.'))
-      case 'POST /api/v1/auth/login': {
-        const body = request.postDataJSON() as { login?: string; password?: string }
-        if (body.login !== ADMIN.login || body.password !== FAKE_PASSWORD) {
-          return route.fulfill(problem(401, 'Invalid login or password'))
+        if (method === 'POST' && versionNumber === undefined) {
+          const body = request.postDataJSON() as { script: string; basedOnVersion: number }
+          const latest = latestOf(scenario)
+          if (body.script === latest.script)
+            return route.fulfill({ json: { created: false, version: version(scenario, latest) } })
+          if (body.basedOnVersion !== latest.version) {
+            return route.fulfill(
+              problem(
+                409,
+                `Your changes are based on version ${body.basedOnVersion}, but version ${latest.version} is the latest. Load it and apply your changes again.`,
+              ),
+            )
+          }
+          const next = { version: latest.version + 1, script: body.script }
+          scenario.versions.push(next)
+          return route.fulfill({ status: 201, json: { created: true, version: version(scenario, next) } })
         }
-        user = ADMIN
-        return route.fulfill({ json: ADMIN })
       }
-      case 'POST /api/v1/auth/logout':
-        user = null
-        return route.fulfill({ status: 204 })
-      case 'GET /api/v1/settings/limits':
-        return route.fulfill({ json: limits })
-      case 'PUT /api/v1/settings/limits': {
-        const body = request.postDataJSON() as {
-          maxRps: number
-          maxDurationSec: number
-          k6Cpus: number
-          k6MemoryMb: number
-          warmupSec: number
+
+      const secondsMatch = /^GET \/api\/v1\/runs\/(\d+)\/metrics$/.exec(key)
+      if (secondsMatch) {
+        const run = storedRuns.find((candidate) => candidate.id === Number(secondsMatch[1]))
+        if (!run) return route.fulfill(problem(404, `No run with id ${secondsMatch[1]}`))
+        return route.fulfill({ json: run.status === 'QUEUED' ? [] : clusterSeconds(run) })
+      }
+
+      const runMatch = /^GET \/api\/v1\/runs\/(\d+)$/.exec(key)
+      if (runMatch) {
+        const run = storedRuns.find((candidate) => candidate.id === Number(runMatch[1]))
+        if (!run) return route.fulfill(problem(404, `No run with id ${runMatch[1]}`))
+        run.reads += 1
+        if (run.status === 'QUEUED' && run.reads >= 2) {
+          run.status = 'RUNNING'
+          run.startedAt = new Date().toISOString()
         }
-        limits = { ...body, updatedAt: new Date().toISOString(), updatedBy: ADMIN.login }
-        return route.fulfill({ json: limits })
+        if (run.status === 'CANCELLING' && run.reads >= 2) run.status = 'CANCELLED'
+        return route.fulfill({ json: runDetails(run) })
       }
-      case 'GET /api/v1/workers':
-        return route.fulfill({ json: typeof workers === 'function' ? workers() : workers })
-      case 'GET /api/v1/admin/audit': {
-        const query = new URL(request.url()).searchParams
-        const action = query.get('action')
-        const actor = query.get('actor')?.toLowerCase()
-        const size = Number(query.get('size') ?? 50)
-        const number = Number(query.get('page') ?? 0)
-        const items = audit.filter(
-          (entry) => (!action || entry.action === action) && (!actor || entry.actor?.toLowerCase() === actor),
-        )
-        return route.fulfill({
-          json: { items: items.slice(number * size, (number + 1) * size), page: number, size, total: items.length },
-        })
-      }
-      case 'GET /api/v1/admin/audit/actions':
-        return route.fulfill({ json: [...new Set(audit.map((entry) => entry.action))].sort() })
-      case 'GET /api/v1/scenarios':
-        return route.fulfill({ json: [...saved].sort((a, b) => a.name.localeCompare(b.name)).map(summary) })
-      case 'POST /api/v1/scenarios': {
-        const body = request.postDataJSON() as { name: string; description?: string; script: string }
-        if (saved.some((scenario) => scenario.name.toLowerCase() === body.name.toLowerCase())) {
-          return route.fulfill(problem(409, `A scenario named '${body.name}' already exists`))
+
+      // US-04: QUEUED or RUNNING → CANCELLING; repeated → unchanged; ended → 409
+      const cancelMatch = /^POST \/api\/v1\/runs\/(\d+)\/cancel$/.exec(key)
+      if (cancelMatch) {
+        const run = storedRuns.find((candidate) => candidate.id === Number(cancelMatch[1]))
+        if (!run) return route.fulfill(problem(404, `No run with id ${cancelMatch[1]}`))
+        if (run.status === 'QUEUED' || run.status === 'RUNNING') {
+          run.status = 'CANCELLING'
+          run.cancelledBy = ADMIN.login
+          run.cancelRequestedAt = new Date().toISOString()
+          run.reads = 0
+        } else if (run.status !== 'CANCELLING') {
+          return route.fulfill(
+            problem(
+              409,
+              `Run ${run.id} has already ended (${run.status}); only a QUEUED or RUNNING run can be cancelled.`,
+            ),
+          )
         }
-        const created: FakeScenario = {
-          id: saved.length + 1,
-          name: body.name,
-          description: body.description,
-          versions: [{ version: 1, script: body.script }],
-        }
-        saved.push(created)
-        return route.fulfill({ status: 201, json: summary(created) })
+        return route.fulfill({ status: 202, json: runSummary(run) })
       }
-      default:
-        return route.fulfill(problem(404, `No fake answer for ${key}`))
-    }
-  })
+
+      switch (key) {
+        case 'GET /api/v1/runs': {
+          const status = new URL(request.url()).searchParams.get('status')
+          const items = [...storedRuns]
+            .reverse()
+            .filter((run) => !status || run.status === status)
+            .map(runSummary)
+          return route.fulfill({ json: { items, page: 0, size: 20, total: items.length } })
+        }
+        case 'POST /api/v1/runs': {
+          const body = request.postDataJSON() as {
+            scenarioId: number
+            scenarioVersion: number | null
+            targetUrl: string
+            profile: FakeProfile
+            durationSec: number
+            workers: number
+          }
+          const scenario = saved.find((candidate) => candidate.id === body.scenarioId)
+          if (!scenario) return route.fulfill(problem(404, `No scenario with id ${body.scenarioId}`))
+          if (body.durationSec > limits.maxDurationSec) {
+            return route.fulfill({
+              status: 400,
+              contentType: 'application/problem+json',
+              body: JSON.stringify({
+                status: 400,
+                detail: 'The run is longer than the limit per run set by an administrator.',
+                errors: [{ field: 'durationSec', message: `must be at most ${limits.maxDurationSec} s` }],
+                limit: { name: 'max_duration_sec', value: limits.maxDurationSec, requested: body.durationSec },
+              }),
+            })
+          }
+          const run: FakeRun = {
+            ...body,
+            status: 'QUEUED',
+            id: 100 + storedRuns.length,
+            scenarioVersion: body.scenarioVersion ?? latestOf(scenario).version,
+            createdAt: new Date().toISOString(),
+            startedAt: null,
+            reads: 0,
+          }
+          storedRuns.push(run)
+          return route.fulfill({ status: 202, json: { runId: run.id, status: run.status } })
+        }
+        case 'GET /api/v1/auth/csrf':
+          return route.fulfill({ status: 204 })
+        case 'GET /api/v1/auth/me':
+          return route.fulfill(user ? { json: user } : problem(401, 'Sign in first.'))
+        case 'POST /api/v1/auth/login': {
+          const body = request.postDataJSON() as { login?: string; password?: string }
+          if (body.login !== ADMIN.login || body.password !== FAKE_PASSWORD) {
+            return route.fulfill(problem(401, 'Invalid login or password'))
+          }
+          user = ADMIN
+          return route.fulfill({ json: ADMIN })
+        }
+        case 'POST /api/v1/auth/logout':
+          user = null
+          return route.fulfill({ status: 204 })
+        case 'GET /api/v1/settings/limits':
+          return route.fulfill({ json: limits })
+        case 'PUT /api/v1/settings/limits': {
+          const body = request.postDataJSON() as {
+            maxRps: number
+            maxDurationSec: number
+            k6Cpus: number
+            k6MemoryMb: number
+            warmupSec: number
+          }
+          limits = { ...body, updatedAt: new Date().toISOString(), updatedBy: ADMIN.login }
+          return route.fulfill({ json: limits })
+        }
+        case 'GET /api/v1/workers':
+          return route.fulfill({ json: typeof workers === 'function' ? workers() : workers })
+        case 'GET /api/v1/admin/audit': {
+          const query = new URL(request.url()).searchParams
+          const action = query.get('action')
+          const actor = query.get('actor')?.toLowerCase()
+          const size = Number(query.get('size') ?? 50)
+          const number = Number(query.get('page') ?? 0)
+          const items = audit.filter(
+            (entry) => (!action || entry.action === action) && (!actor || entry.actor?.toLowerCase() === actor),
+          )
+          return route.fulfill({
+            json: { items: items.slice(number * size, (number + 1) * size), page: number, size, total: items.length },
+          })
+        }
+        case 'GET /api/v1/admin/audit/actions':
+          return route.fulfill({ json: [...new Set(audit.map((entry) => entry.action))].sort() })
+        case 'GET /api/v1/scenarios':
+          return route.fulfill({ json: [...saved].sort((a, b) => a.name.localeCompare(b.name)).map(summary) })
+        case 'POST /api/v1/scenarios': {
+          const body = request.postDataJSON() as { name: string; description?: string; script: string }
+          if (saved.some((scenario) => scenario.name.toLowerCase() === body.name.toLowerCase())) {
+            return route.fulfill(problem(409, `A scenario named '${body.name}' already exists`))
+          }
+          const created: FakeScenario = {
+            id: saved.length + 1,
+            name: body.name,
+            description: body.description,
+            versions: [{ version: 1, script: body.script }],
+          }
+          saved.push(created)
+          return route.fulfill({ status: 201, json: summary(created) })
+        }
+        default:
+          return route.fulfill(problem(404, `No fake answer for ${key}`))
+      }
+    },
+  )
 }

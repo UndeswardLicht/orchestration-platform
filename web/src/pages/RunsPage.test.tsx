@@ -62,7 +62,9 @@ describe('RunsPage', () => {
     const table = await screen.findByRole('table', { name: 'Runs' })
     const rows = within(table).getAllByRole('row')
     expect(rows[0]!.textContent).toBe('RunStatusScenarioLoadTargetStarted')
-    expect(rows[1]!.textContent).toMatch(/^Run #481RUNNINGCheckout API v1200 VUs on 2 workers, 2 minhttp:\/\/demo-target:8090.* by dana$/)
+    expect(rows[1]!.textContent).toMatch(
+      /^Run #481RUNNINGCheckout API v1200 VUs on 2 workers, 2 minhttp:\/\/demo-target:8090.* by dana$/,
+    )
   })
 
   it('filters by status', async () => {

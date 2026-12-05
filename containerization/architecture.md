@@ -96,16 +96,18 @@ flowchart LR
         src["Repository<br/>(build context = root,<br/>filtered by .dockerignore)"]
         cb["deploy/images.sh build<br/>or docker compose build<br/>(java-base first)"]
     end
-    subgraph ci["GitHub Actions"]
-        civ["CI: mvn verify,<br/>npm test, e2e"]
-        cd["CD: build 4 images<br/>(Buildx, GHA layer cache)"]
+    subgraph ci["GitHub Actions (pipeline.yml)"]
+        civ["Checks, build, tests,<br/>dependency scan"]
+        cd["Package: java-base first,<br/>then 4 images (Buildx,<br/>GHA layer cache), Trivy"]
+        dt["Deploy test stack on the runner<br/>pull + up --wait + smoke test"]
     end
     reg[("GHCR<br/>ghcr.io/&lt;owner&gt;/ltp/*<br/>tags sha-xxxxxxx, v1.2.3")]
-    vm["Server<br/>compose pull + up -d,<br/>prune old LTP images"]
+    vm["Server (prepared)<br/>compose pull + up --wait,<br/>prune old LTP images"]
 
     src --> cb --> local["Local images<br/>ltp/*:dev"] --> prune["images.sh prune<br/>(keep newest N)"]
     src -- "push / PR" --> civ
-    src -- "push to main, tag v*" --> cd --> reg --> vm
+    civ -- "push to main, tag v*" --> cd --> reg --> dt
+    reg -.-> vm
 ```
 
 Each service image build has the same two stages; the Java ones start their runtime stage from the
@@ -122,8 +124,10 @@ flowchart LR
     d --> f
 ```
 
-- CD pushes only immutable tags: `sha-<commit>` and release tags `v*`. The deploy step runs exactly the
-  `sha-` tag it built, then removes LTP images that no container uses any more
-  ([`cd.yml`](../.github/workflows/cd.yml)).
+- CD pushes only immutable tags: `sha-<commit>` and release tags `v*`. The deploy steps run exactly the
+  `sha-` tag the pipeline built; the server deploy then removes LTP images that no container uses any more
+  ([`pipeline.yml`](../.github/workflows/pipeline.yml), [CI/CD](../cicd/README.md)).
+- In CD the Java images get the base image as a build argument (`JAVA_BASE=ghcr.io/…/java-base:sha-…`),
+  pushed one step earlier; locally Compose builds `ltp/java-base` first.
 - The build cache of each image is kept in GitHub Actions (`cache-to: type=gha`), so CD rebuilds only the
   layers whose inputs changed.

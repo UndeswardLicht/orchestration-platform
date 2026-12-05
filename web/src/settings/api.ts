@@ -24,7 +24,10 @@ export function describeK6Resources(cpus: number, memoryMb: number): string {
 }
 
 /** Whether a worker's host can give k6 these resources; the Control Service only books workers that can. */
-export function fitsK6(worker: { cpus: number; memMb: number }, limits: Pick<RunLimits, 'k6Cpus' | 'k6MemoryMb'>): boolean {
+export function fitsK6(
+  worker: { cpus: number; memMb: number },
+  limits: Pick<RunLimits, 'k6Cpus' | 'k6MemoryMb'>,
+): boolean {
   return worker.cpus >= limits.k6Cpus && worker.memMb >= limits.k6MemoryMb
 }
 

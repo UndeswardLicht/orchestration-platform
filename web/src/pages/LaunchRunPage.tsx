@@ -32,15 +32,7 @@ const LATEST = 'latest'
 
 type ProfileType = 'constant-vus' | 'constant-arrival-rate'
 type Field =
-  | 'scenario'
-  | 'version'
-  | 'targetUrl'
-  | 'vus'
-  | 'rate'
-  | 'preAllocatedVus'
-  | 'maxVus'
-  | 'durationSec'
-  | 'workers'
+  'scenario' | 'version' | 'targetUrl' | 'vus' | 'rate' | 'preAllocatedVus' | 'maxVus' | 'durationSec' | 'workers'
 type FieldErrors = Partial<Record<Field, string>>
 
 /** Request fields of the Control Service → form fields. */
@@ -379,7 +371,8 @@ function LaunchForm() {
             label="Duration (seconds)"
             description={
               isWhole(form.durationSec)
-                ? formatDuration(duration) + (limits.data ? ` · at most ${formatDuration(limits.data.maxDurationSec)}` : '')
+                ? formatDuration(duration) +
+                  (limits.data ? ` · at most ${formatDuration(limits.data.maxDurationSec)}` : '')
                 : ' '
             }
             value={form.durationSec}
@@ -432,8 +425,8 @@ function LaunchForm() {
           </Button>
         </Group>
         <Text size="xs" c="dimmed">
-          The run is QUEUED until every worker has started k6, then RUNNING. If a worker does not start within 30 s,
-          or k6 still runs 60 s after the duration, the run fails with the reason.
+          The run is QUEUED until every worker has started k6, then RUNNING. If a worker does not start within 30 s, or
+          k6 still runs 60 s after the duration, the run fails with the reason.
         </Text>
       </Stack>
     </form>

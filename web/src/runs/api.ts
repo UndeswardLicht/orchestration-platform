@@ -58,8 +58,7 @@ export function useRuns(status: RunStatus | undefined, page: number) {
       return data
     },
     placeholderData: keepPreviousData,
-    refetchInterval: (query) =>
-      query.state.data?.items.some((run) => isActive(run.status)) ? RUNS_REFRESH_MS : false,
+    refetchInterval: (query) => (query.state.data?.items.some((run) => isActive(run.status)) ? RUNS_REFRESH_MS : false),
     retry: retryOnce,
   })
 }
