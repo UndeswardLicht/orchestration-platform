@@ -2,6 +2,12 @@
 {$LTP_DOMAIN:localhost} {
 	encode zstd gzip
 
+	# Access log: one JSON line per request on stdout (docker compose logs caddy), like the other services
+	log {
+		output stdout
+		format json
+	}
+
 	@control path /api/* /v3/api-docs* /swagger-ui* /actuator/health*
 	handle @control {
 		# flush_interval -1: no buffering, so SSE events reach the browser immediately (NFR-01)

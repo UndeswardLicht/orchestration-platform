@@ -3,6 +3,7 @@
 
 # Secrets and local settings
 deploy/.env
+deploy/secrets/
 **/.env
 **/.env.*
 !**/.env.example

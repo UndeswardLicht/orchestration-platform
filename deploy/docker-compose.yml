@@ -5,13 +5,17 @@
 # Images are built locally from the repo (tag LTP_VERSION, default "dev"); CD pushes ghcr.io/<owner>/ltp/*
 # tagged with the commit (sha-xxxxxxx) or release (v1.2.3), and a production host sets LTP_IMAGE_PREFIX
 # and LTP_VERSION to one of those. Never "latest".
-# Secrets have no defaults here: they come from deploy/.env (copy .env.example). A service that needs one
-# refuses to start without it (postgres on its first start, control, worker), so no host runs with a
-# well-known password. Empty rather than ${VAR:?}: Compose reads the whole file, and a worker-only host
-# must not need the control host's secrets.
+# Passwords and tokens are Docker secrets (bottom of this file): each container sees only its own, as a
+# file in /run/secrets, never as an environment variable (so not in "docker inspect" either). Their values
+# come from deploy/.env (copy .env.example); docker-compose.prod.yml reads them from files instead. They have
+# no defaults: a service that needs one refuses to start without it (postgres on its first start, control,
+# worker), so no host runs with a well-known password.
+# Environments: this file alone = the reference stack; add docker-compose.dev.yml (debugger, database port),
+# docker-compose.test.yml (throwaway data, smoke test) or docker-compose.prod.yml (registry images, secret
+# files, log rotation) with a second -f (containerization/environments.md).
 name: ltp
 
-# Health check timing shared by the Spring Boot services (actuator health over curl)
+# Health check timing shared by the Spring Boot services (actuator health over BusyBox wget)
 x-java-healthcheck: &java-healthcheck
   interval: 10s
   timeout: 3s
@@ -19,6 +23,15 @@ x-java-healthcheck: &java-healthcheck
   start_period: 30s
 
 services:
+  # ---- Shared Java runtime base (own image: docker/java-base/Dockerfile) -----------------------------
+  # Not a running service: Compose builds it before the Java services, whose Dockerfiles start FROM it
+  # (additional_contexts below). The profile keeps "up" from starting it.
+  java-base:
+    image: ltp/java-base:25.0.5-1
+    build:
+      context: ../docker/java-base
+    profiles: [build-only]
+
   # ---- Database (official image) ---------------------------------------------------------------------
   postgres:
     image: postgres:18.7-alpine
@@ -26,13 +39,22 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-ltp}
       POSTGRES_USER: ${POSTGRES_USER:-ltp}
-      # Superuser, for administration only; the image refuses to create the database without it
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      # Superuser password, for administration only; the image refuses to create the database without it
+      POSTGRES_PASSWORD_FILE: /run/secrets/POSTGRES_PASSWORD
       # Login roles created by initdb/10-ltp-roles.sh on the first start (database/roles-and-access.md);
       # required: the script stops the first start without them
-      LTP_DB_MIGRATOR_PASSWORD: ${LTP_DB_MIGRATOR_PASSWORD:-}
-      LTP_DB_APP_PASSWORD: ${LTP_DB_APP_PASSWORD:-}
-      LTP_DB_READONLY_PASSWORD: ${LTP_DB_READONLY_PASSWORD:-}
+      LTP_DB_MIGRATOR_PASSWORD_FILE: /run/secrets/LTP_DB_MIGRATOR_PASSWORD
+      LTP_DB_APP_PASSWORD_FILE: /run/secrets/LTP_DB_APP_PASSWORD
+      LTP_DB_READONLY_PASSWORD_FILE: /run/secrets/LTP_DB_READONLY_PASSWORD
+    secrets:
+      - source: postgres_password
+        target: POSTGRES_PASSWORD
+      - source: db_migrator_password
+        target: LTP_DB_MIGRATOR_PASSWORD
+      - source: db_app_password
+        target: LTP_DB_APP_PASSWORD
+      - source: db_readonly_password
+        target: LTP_DB_READONLY_PASSWORD
     volumes:
       # All data: survives "down" and image upgrades; removed only by "down -v"
       - pgdata:/var/lib/postgresql
@@ -59,22 +81,19 @@ services:
     build:
       context: ..
       dockerfile: control-service/Dockerfile
+      additional_contexts:
+        # FROM ${JAVA_BASE} uses the java-base service's image, so Compose builds that one first
+        ltp/java-base:25.0.5-1: service:java-base
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
     environment:
       LTP_DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-ltp}
-      # Not the superuser: data as ltp_app, migrations as ltp_migrator
+      # Not the superuser: data as ltp_app, migrations as ltp_migrator (passwords: secrets below)
       LTP_DB_USER: ltp_app
-      LTP_DB_PASSWORD: ${LTP_DB_APP_PASSWORD:-}
       LTP_DB_MIGRATOR_USER: ltp_migrator
-      LTP_DB_MIGRATOR_PASSWORD: ${LTP_DB_MIGRATOR_PASSWORD:-}
-      # Required: the Control Service does not start without them (the admin password only until an
-      # admin exists)
-      LTP_WORKER_REGISTRATION_TOKEN: ${LTP_WORKER_REGISTRATION_TOKEN:-}
       LTP_ADMIN_LOGIN: ${LTP_ADMIN_LOGIN:-admin}
-      LTP_ADMIN_PASSWORD: ${LTP_ADMIN_PASSWORD:-}
       LTP_SESSION_TIMEOUT: ${LTP_SESSION_TIMEOUT:-8h}
       LTP_SECURE_COOKIES: ${LTP_SECURE_COOKIES:-true}
       LTP_RUN_ALLOWED_HOSTS: ${LTP_RUN_ALLOWED_HOSTS:-demo-target}
@@ -82,9 +101,20 @@ services:
       LTP_VERSION: ${LTP_VERSION:-dev}
       # Logs as JSON lines (Elastic Common Schema) on stdout
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+    # Spring reads /run/secrets/<NAME> as the setting <NAME> (spring.config.import: configtree). Required:
+    # the Control Service does not start without them (the admin password only until an admin exists)
+    secrets:
+      - source: db_app_password
+        target: LTP_DB_PASSWORD
+      - source: db_migrator_password
+        target: LTP_DB_MIGRATOR_PASSWORD
+      - source: worker_registration_token
+        target: LTP_WORKER_REGISTRATION_TOKEN
+      - source: admin_password
+        target: LTP_ADMIN_PASSWORD
     healthcheck:
       <<: *java-healthcheck
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health/readiness"]
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/actuator/health/readiness"]
     # Spring finishes open requests for up to 30 s after SIGTERM; Docker kills only after this
     stop_grace_period: 40s
     deploy:
@@ -169,6 +199,9 @@ services:
     build:
       context: ..
       dockerfile: worker-service/Dockerfile
+      additional_contexts:
+        # FROM ${JAVA_BASE} uses the java-base service's image, so Compose builds that one first
+        ltp/java-base:25.0.5-1: service:java-base
     profiles: [demo, worker]
     restart: unless-stopped
     depends_on:
@@ -176,20 +209,22 @@ services:
         condition: service_healthy
     environment:
       LTP_CONTROL_URL: ${LTP_CONTROL_URL:-http://control:8080}
-      # Required: the worker does not start without it
-      LTP_WORKER_REGISTRATION_TOKEN: ${LTP_WORKER_REGISTRATION_TOKEN:-}
       LTP_VERSION: ${LTP_VERSION:-dev}
       DOCKER_HOST: tcp://socket-proxy:2375
       LTP_K6_IO_VOLUME: ltp-k6-io
       LTP_K6_IO_DIR: /k6-io
       LTP_K6_NETWORK: ltp-k6
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+    # Required: the worker does not start without it
+    secrets:
+      - source: worker_registration_token
+        target: LTP_WORKER_REGISTRATION_TOKEN
     volumes:
       # Same named volume is mounted into every k6 container (host paths differ inside containers)
       - k6-io:/k6-io
     healthcheck:
       <<: *java-healthcheck
-      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8081/actuator/health"]
     # On SIGTERM the worker stops its k6 containers (about 3 s) and deregisters
     stop_grace_period: 40s
     deploy:
@@ -207,18 +242,24 @@ services:
     build:
       context: ..
       dockerfile: demo-target/Dockerfile
+      additional_contexts:
+        # FROM ${JAVA_BASE} uses the java-base service's image, so Compose builds that one first
+        ltp/java-base:25.0.5-1: service:java-base
     profiles: [demo]
     restart: unless-stopped
     # k6 containers reach it as http://demo-target:8090; no port on the host. Admin calls by hand:
     #   docker compose -f deploy/docker-compose.yml exec demo-target curl -X POST -H "X-Admin-Token: <token>" "localhost:8090/admin/latency?factor=1.2"
     environment:
-      DEMO_ADMIN_TOKEN: ${DEMO_ADMIN_TOKEN:-}
       DEMO_LATENCY_FACTOR: ${DEMO_LATENCY_FACTOR:-1.0}
       DEMO_ERROR_RATE: ${DEMO_ERROR_RATE:-0.0}
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+    # Token of the admin endpoints; empty switches them off
+    secrets:
+      - source: demo_admin_token
+        target: DEMO_ADMIN_TOKEN
     healthcheck:
       <<: *java-healthcheck
-      test: ["CMD", "curl", "-fsS", "http://localhost:8090/actuator/health"]
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8090/actuator/health"]
     stop_grace_period: 40s
     deploy:
       resources:
@@ -253,3 +294,22 @@ volumes:
   # Scripts and results exchanged between a worker and its k6 containers (temporary files)
   k6-io:
     name: ltp-k6-io
+
+# Docker secrets. Compose writes each value into a file that only the services listing the secret get, at
+# /run/secrets/<target>. Here the values come from variables in deploy/.env; docker-compose.prod.yml takes
+# them from files in deploy/secrets/ instead, so a server needs no secret in .env.
+secrets:
+  postgres_password:
+    environment: POSTGRES_PASSWORD
+  db_migrator_password:
+    environment: LTP_DB_MIGRATOR_PASSWORD
+  db_app_password:
+    environment: LTP_DB_APP_PASSWORD
+  db_readonly_password:
+    environment: LTP_DB_READONLY_PASSWORD
+  worker_registration_token:
+    environment: LTP_WORKER_REGISTRATION_TOKEN
+  admin_password:
+    environment: LTP_ADMIN_PASSWORD
+  demo_admin_token:
+    environment: DEMO_ADMIN_TOKEN
