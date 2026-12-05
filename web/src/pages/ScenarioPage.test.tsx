@@ -29,7 +29,9 @@ afterEach(() => {
 const ONE_VERSION: FakeRoutes = {
   'GET /api/v1/scenarios/12': () => json(200, CHECKOUT_DETAILS),
   'GET /api/v1/scenarios/12/versions': () =>
-    json(200, [{ id: 31, version: 1, sha256: CHECKOUT_V1.sha256, createdBy: 'dana', createdAt: CHECKOUT_V1.createdAt }]),
+    json(200, [
+      { id: 31, version: 1, sha256: CHECKOUT_V1.sha256, createdBy: 'dana', createdAt: CHECKOUT_V1.createdAt },
+    ]),
 }
 
 /** Checkout with versions 1 and 2. */
@@ -111,7 +113,10 @@ describe('ScenarioPage', () => {
   })
 
   it('says so when the linked version does not exist', async () => {
-    signedInAs(VIEWER, { ...ONE_VERSION, 'GET /api/v1/scenarios/12/versions/9': () => problem(404, 'Scenario 12 has no version 9') })
+    signedInAs(VIEWER, {
+      ...ONE_VERSION,
+      'GET /api/v1/scenarios/12/versions/9': () => problem(404, 'Scenario 12 has no version 9'),
+    })
     renderRoute('/scenarios/12?version=9')
 
     expect(await screen.findByText('Version 9 cannot be shown')).toBeInTheDocument()
@@ -177,7 +182,8 @@ describe('ScenarioPage', () => {
   })
 
   it('explains a conflict when a colleague saved a newer version meanwhile', async () => {
-    const detail = 'Your changes are based on version 1, but version 2 is the latest. Load it and apply your changes again.'
+    const detail =
+      'Your changes are based on version 1, but version 2 is the latest. Load it and apply your changes again.'
     let latest = CHECKOUT_DETAILS
     signedInAs(DEVELOPER, {
       'GET /api/v1/scenarios/12': () => json(200, latest),

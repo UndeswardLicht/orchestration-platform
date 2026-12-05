@@ -79,9 +79,9 @@ function useNow() {
 
 /** "2 ONLINE · 1 LOST": the capacity at a glance (the story's "so that I know the available capacity"). */
 function Capacity({ workers }: { workers: WorkerSummary[] }) {
-  const counts = STATUS_ORDER.map((status) => [status, workers.filter((w) => w.status === status).length] as const).filter(
-    ([, count]) => count > 0,
-  )
+  const counts = STATUS_ORDER.map(
+    (status) => [status, workers.filter((w) => w.status === status).length] as const,
+  ).filter(([, count]) => count > 0)
   const cpus = workers.filter((w) => w.status === 'ONLINE').reduce((sum, w) => sum + w.cpus, 0)
   return (
     <Text size="sm" aria-live="polite">
@@ -131,36 +131,36 @@ function EmptyState() {
 function WorkerTable({ workers, now }: { workers: WorkerSummary[]; now: number }) {
   return (
     <Table striped verticalSpacing="sm" aria-label="Workers">
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>Name</Table.Th>
-            <Table.Th>Status</Table.Th>
-            <Table.Th>Last heartbeat</Table.Th>
-            <Table.Th>Resources</Table.Th>
-            <Table.Th>Version</Table.Th>
-            <Table.Th>Registered</Table.Th>
+      <Table.Thead>
+        <Table.Tr>
+          <Table.Th>Name</Table.Th>
+          <Table.Th>Status</Table.Th>
+          <Table.Th>Last heartbeat</Table.Th>
+          <Table.Th>Resources</Table.Th>
+          <Table.Th>Version</Table.Th>
+          <Table.Th>Registered</Table.Th>
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {workers.map((worker) => (
+          <Table.Tr key={worker.id}>
+            <Table.Td fw={600} style={{ wordBreak: 'break-all' }}>
+              {worker.name}
+            </Table.Td>
+            <Table.Td>
+              <StatusBadge status={worker.status} />
+            </Table.Td>
+            <Table.Td>
+              <LastHeartbeat worker={worker} now={now} />
+            </Table.Td>
+            <Table.Td>
+              {cpuText(worker.cpus)}, {formatMemory(worker.memMb)}
+            </Table.Td>
+            <Table.Td>{worker.version}</Table.Td>
+            <Table.Td>{formatDateTime(worker.registeredAt)}</Table.Td>
           </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {workers.map((worker) => (
-            <Table.Tr key={worker.id}>
-              <Table.Td fw={600} style={{ wordBreak: 'break-all' }}>
-                {worker.name}
-              </Table.Td>
-              <Table.Td>
-                <StatusBadge status={worker.status} />
-              </Table.Td>
-              <Table.Td>
-                <LastHeartbeat worker={worker} now={now} />
-              </Table.Td>
-              <Table.Td>
-                {cpuText(worker.cpus)}, {formatMemory(worker.memMb)}
-              </Table.Td>
-              <Table.Td>{worker.version}</Table.Td>
-              <Table.Td>{formatDateTime(worker.registeredAt)}</Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
+        ))}
+      </Table.Tbody>
     </Table>
   )
 }

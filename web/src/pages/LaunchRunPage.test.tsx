@@ -44,7 +44,9 @@ describe('LaunchRunPage', () => {
     expect(await screen.findByText('2 free now')).toBeInTheDocument()
     await setNumber(/^Workers/, '2')
     await setNumber(/^Virtual users/, '200')
-    expect(screen.getByText('Each worker runs 100 VUs for 1 min. k6 caps each worker at 500 requests/s.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Each worker runs 100 VUs for 1 min. k6 caps each worker at 500 requests/s.'),
+    ).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Start run' }))
 
@@ -115,13 +117,17 @@ describe('LaunchRunPage', () => {
     renderRoute('/runs/new?scenario=12')
 
     expect(
-      await screen.findByText('Limits per run, set by an administrator: at most 1 000 requests/s and 30 min; k6 gets 1 CPU and 512 MB on each worker.'),
+      await screen.findByText(
+        'Limits per run, set by an administrator: at most 1 000 requests/s and 30 min; k6 gets 1 CPU and 512 MB on each worker.',
+      ),
     ).toBeInTheDocument()
     expect(screen.getByText('1 min · at most 30 min')).toBeInTheDocument()
     await setNumber(/^Workers/, '3')
     await setNumber(/^Virtual users/, '30')
 
-    expect(screen.getByText('Each worker runs 10 VUs for 1 min. k6 caps each worker at 333–334 requests/s.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Each worker runs 10 VUs for 1 min. k6 caps each worker at 333–334 requests/s.'),
+    ).toBeInTheDocument()
   })
 
   it('refuses a rate or a duration over the limits before sending', async () => {
@@ -151,7 +157,8 @@ describe('LaunchRunPage', () => {
       'POST /api/v1/runs': () =>
         json(400, {
           status: 400,
-          detail: 'The run asks for 2000 requests/s, more than the limit of 1000 requests/s per run set by an administrator.',
+          detail:
+            'The run asks for 2000 requests/s, more than the limit of 1000 requests/s per run set by an administrator.',
           errors: [
             {
               field: 'profile.rate',
@@ -183,7 +190,8 @@ describe('LaunchRunPage', () => {
           errors: [
             {
               field: 'targetUrl',
-              message: "host 'example.com' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS)",
+              message:
+                "host 'example.com' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS)",
             },
           ],
         }),
@@ -201,7 +209,8 @@ describe('LaunchRunPage', () => {
   })
 
   it('shows a worker shortage at the workers field', async () => {
-    const detail = '2 workers were requested, but only 1 is free (ONLINE and not running another test). Start more workers or ask for fewer.'
+    const detail =
+      '2 workers were requested, but only 1 is free (ONLINE and not running another test). Start more workers or ask for fewer.'
     launchApi({ 'POST /api/v1/runs': () => problem(409, detail) })
     renderRoute('/runs/new?scenario=12')
     const user = userEvent.setup()
@@ -223,10 +232,10 @@ describe('LaunchRunPage', () => {
 
   // US-08: the Control Service only books workers whose machine can give k6 its CPUs and memory
   it('does not count workers too small for the k6 resources as free', async () => {
-    launchApi(
-      { 'GET /api/v1/settings/limits': () => json(200, { ...LIMITS, k6Cpus: 4, k6MemoryMb: 8192 }) },
-      [onlineWorker(3), { ...onlineWorker(4), cpus: 8, memMb: 16384 }],
-    )
+    launchApi({ 'GET /api/v1/settings/limits': () => json(200, { ...LIMITS, k6Cpus: 4, k6MemoryMb: 8192 }) }, [
+      onlineWorker(3),
+      { ...onlineWorker(4), cpus: 8, memMb: 16384 },
+    ])
     renderRoute('/runs/new?scenario=12')
 
     expect(await screen.findByText('1 free now (1 more too small for k6)')).toBeInTheDocument()
@@ -260,7 +269,10 @@ describe('LaunchRunPage', () => {
     launchApi({ 'GET /api/v1/scenarios': () => json(200, []) })
     renderRoute('/runs/new')
 
-    expect(await screen.findByRole('link', { name: 'Create your first scenario' })).toHaveAttribute('href', '/scenarios/new')
+    expect(await screen.findByRole('link', { name: 'Create your first scenario' })).toHaveAttribute(
+      'href',
+      '/scenarios/new',
+    )
   })
 
   it('tells a viewer that the role cannot start runs', async () => {

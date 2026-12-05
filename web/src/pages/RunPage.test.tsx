@@ -83,7 +83,9 @@ describe('RunPage', () => {
     expect(within(tile('Error rate')).getByText('0.2 %')).toBeInTheDocument()
     expect(within(tile('Error rate')).getByText('40 failed')).toBeInTheDocument()
     expect(within(tile('Slowest')).getByText('1 211 ms')).toBeInTheDocument()
-    expect(within(results).getByText(/^Over 50 s, .* The first 10 s after every worker had started \(warm-up\)/)).toBeInTheDocument()
+    expect(
+      within(results).getByText(/^Over 50 s, .* The first 10 s after every worker had started \(warm-up\)/),
+    ).toBeInTheDocument()
     expect(within(results).queryByText(/^Partial/)).not.toBeInTheDocument()
   })
 
@@ -99,7 +101,9 @@ describe('RunPage', () => {
     const results = await screen.findByRole('region', { name: 'Results' })
     expect(within(results).getByText('Partial: the run did not complete')).toBeInTheDocument()
     expect(within(results).queryByText('So far')).not.toBeInTheDocument()
-    expect(within(results).getByText(/The run ended before its warm-up was over, so all its seconds are counted\./)).toBeInTheDocument()
+    expect(
+      within(results).getByText(/The run ended before its warm-up was over, so all its seconds are counted\./),
+    ).toBeInTheDocument()
   })
 
   // Found in the Sprint 2 exit demo: the final summary is stored just after the run ends
@@ -121,7 +125,8 @@ describe('RunPage', () => {
 
   it('says why a queued run has no results yet', async () => {
     signedInAs(DEVELOPER, {
-      'GET /api/v1/runs/482': () => json(200, { ...RUN_DETAILS, run: { ...RUN, id: 482, status: 'QUEUED', startedAt: null }, summary: null }),
+      'GET /api/v1/runs/482': () =>
+        json(200, { ...RUN_DETAILS, run: { ...RUN, id: 482, status: 'QUEUED', startedAt: null }, summary: null }),
     })
     renderRoute('/runs/482')
 
@@ -139,9 +144,19 @@ describe('RunPage', () => {
     const user = userEvent.setup()
 
     const section = await screen.findByRole('region', { name: 'Second by second' })
-    expect(within(section).getByRole('img', { name: /^Response times per second: p50, p95 and p99 in ms over 70 seconds; highest p95 140 ms/ })).toBeInTheDocument()
-    expect(within(section).getByRole('img', { name: /^Requests and failed requests per second over 70 seconds; at most 404 requests/ })).toBeInTheDocument()
-    expect(within(section).getByText(/Shaded: the warm-up and the seconds after the planned duration/)).toBeInTheDocument()
+    expect(
+      within(section).getByRole('img', {
+        name: /^Response times per second: p50, p95 and p99 in ms over 70 seconds; highest p95 140 ms/,
+      }),
+    ).toBeInTheDocument()
+    expect(
+      within(section).getByRole('img', {
+        name: /^Requests and failed requests per second over 70 seconds; at most 404 requests/,
+      }),
+    ).toBeInTheDocument()
+    expect(
+      within(section).getByText(/Shaded: the warm-up and the seconds after the planned duration/),
+    ).toBeInTheDocument()
 
     const toggle = within(section).getByRole('button', { name: 'Show every second (70)' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -213,7 +228,12 @@ describe('RunPage', () => {
 
   // US-04 acceptance criterion as the user sees it: Cancel, then CANCELLING, then CANCELLED without reloading
   it('cancels a running run after asking, and follows it until every worker has stopped', async () => {
-    const cancelling = { ...RUN, status: 'CANCELLING' as const, cancelledBy: 'dana', cancelRequestedAt: '2026-11-30T10:01:10Z' }
+    const cancelling = {
+      ...RUN,
+      status: 'CANCELLING' as const,
+      cancelledBy: 'dana',
+      cancelRequestedAt: '2026-11-30T10:01:10Z',
+    }
     const cancelled = { ...cancelling, status: 'CANCELLED' as const, finishedAt: '2026-11-30T10:01:15Z' }
     let state: 'running' | 'cancelling' | 'cancelled' = 'running'
     let reads = 0
@@ -241,7 +261,9 @@ describe('RunPage', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel run' }))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel run' }))
 
-    expect(await screen.findByText(/^Cancelled by dana .*Waiting until every worker has stopped k6/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/^Cancelled by dana .*Waiting until every worker has stopped k6/),
+    ).toBeInTheDocument()
     expect(screen.getAllByText('CANCELLING').length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: 'Cancel run' })).not.toBeInTheDocument()
     expect(api.callsTo('POST /api/v1/runs/481/cancel')).toHaveLength(1)
@@ -316,16 +338,22 @@ describe('RunPage', () => {
     )
     const lostAt = formatTime('2026-11-30T10:00:48Z')
     expect(
-      screen.getByText(`Segment 2: worker-2 was lost (no heartbeat) at ${lostAt}; worker-5 took over for the time left.`),
+      screen.getByText(
+        `Segment 2: worker-2 was lost (no heartbeat) at ${lostAt}; worker-5 took over for the time left.`,
+      ),
     ).toBeInTheDocument()
 
     const [first, second] = within(screen.getByRole('list', { name: 'Segments' })).getAllByRole('listitem')
     expect(within(second!).getByText('Worker worker-5')).toBeInTheDocument()
-    expect(within(second!).getByText(`Attempt 2. Before: worker-2, lost (no heartbeat) at ${lostAt}`)).toBeInTheDocument()
+    expect(
+      within(second!).getByText(`Attempt 2. Before: worker-2, lost (no heartbeat) at ${lostAt}`),
+    ).toBeInTheDocument()
     expect(within(first!).queryByText(/^Attempt/)).not.toBeInTheDocument()
 
     const results = screen.getByRole('region', { name: 'Results' })
-    expect(within(results).getByText(/5 s in which a lost worker had not been replaced yet are left out too\./)).toBeInTheDocument()
+    expect(
+      within(results).getByText(/5 s in which a lost worker had not been replaced yet are left out too\./),
+    ).toBeInTheDocument()
   })
 
   it('shows a segment that ended early because its worker was lost near the end', async () => {
@@ -340,7 +368,9 @@ describe('RunPage', () => {
     signedInAs(DEVELOPER, { 'GET /api/v1/runs/481': () => json(200, details) })
     renderRoute('/runs/481')
 
-    expect(await screen.findByText(/^Segment 2: worker-2 was lost at .*, so this part ended early\.$/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/^Segment 2: worker-2 was lost at .*, so this part ended early\.$/),
+    ).toBeInTheDocument()
     expect(screen.getByText('LOST').closest('[title]')).toHaveAttribute('title', expect.stringContaining('ended early'))
     expect(screen.getByText('Reassigned')).toBeInTheDocument()
   })

@@ -96,7 +96,15 @@ const AUDIT: FakeAuditEntry[] = [
     actorKind: 'USER',
     actor: 'dana',
     ip: '203.0.113.7',
-    details: { run: 101, scenario: 2, version: 1, host: 'demo-target', profile: 'constant-vus', durationSec: 90, workers: 2 },
+    details: {
+      run: 101,
+      scenario: 2,
+      version: 1,
+      host: 'demo-target',
+      profile: 'constant-vus',
+      durationSec: 90,
+      workers: 2,
+    },
   },
   {
     id: 2,
@@ -336,11 +344,13 @@ for (const pageCase of PAGES) {
     // axe reports text in exactly its background's color as "cannot tell", not as a violation
     test('shows the text of every badge', async ({ page, baseURL }) => {
       await open(page, baseURL, pageCase)
-      const hidden = await page.locator('.mantine-Badge-root').evaluateAll((badges) =>
-        badges
-          .filter((badge) => getComputedStyle(badge).color === getComputedStyle(badge).backgroundColor)
-          .map((badge) => badge.textContent),
-      )
+      const hidden = await page
+        .locator('.mantine-Badge-root')
+        .evaluateAll((badges) =>
+          badges
+            .filter((badge) => getComputedStyle(badge).color === getComputedStyle(badge).backgroundColor)
+            .map((badge) => badge.textContent),
+        )
       expect(hidden).toEqual([])
     })
 

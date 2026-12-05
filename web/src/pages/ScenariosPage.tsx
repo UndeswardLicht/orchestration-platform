@@ -46,7 +46,8 @@ export function ScenariosPage() {
 
       {scenarios.data?.length === 0 && <EmptyState mayCreate={mayCreate} />}
 
-      {scenarios.data && scenarios.data.length > 0 &&
+      {scenarios.data &&
+        scenarios.data.length > 0 &&
         (wide ? <ScenarioTable scenarios={scenarios.data} /> : <ScenarioCards scenarios={scenarios.data} />)}
     </Stack>
   )

@@ -49,7 +49,6 @@ repository; PostgreSQL, the Docker socket proxy and k6 use official or upstream 
 | [Security](security.md) | Non-root users, Docker secrets, network isolation, vulnerability scan results |
 | [Environments](environments.md) | Development, test and production override files; debug mode |
 | [Metrics](metrics.md) | Build time, image sizes before and after optimization, cold start, runtime usage |
-| [Criteria](criteria.md) | Every review criterion → where it is implemented → how to verify it |
 
 ## Run it
 

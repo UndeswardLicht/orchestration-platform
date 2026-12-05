@@ -48,10 +48,22 @@ export function PerSecond({
   const shading = (
     <>
       {from !== undefined && from > first && (
-        <ReferenceArea x1={first} x2={from - 0.5} fill="var(--mantine-color-gray-3)" fillOpacity={0.5} ifOverflow="hidden" />
+        <ReferenceArea
+          x1={first}
+          x2={from - 0.5}
+          fill="var(--mantine-color-gray-3)"
+          fillOpacity={0.5}
+          ifOverflow="hidden"
+        />
       )}
       {to !== undefined && to < last && (
-        <ReferenceArea x1={to + 0.5} x2={last} fill="var(--mantine-color-gray-3)" fillOpacity={0.5} ifOverflow="hidden" />
+        <ReferenceArea
+          x1={to + 0.5}
+          x2={last}
+          fill="var(--mantine-color-gray-3)"
+          fillOpacity={0.5}
+          ifOverflow="hidden"
+        />
       )}
     </>
   )
@@ -76,7 +88,10 @@ export function PerSecond({
           Time since every worker had started. All workers' measurements are merged for every second.{window}
         </Text>
 
-        <div role="img" aria-label={`Response times per second: p50, p95 and p99 in ms over ${data.length} seconds; highest p95 ${formatMs(peak('p95'))}. Every value is in the table below.`}>
+        <div
+          role="img"
+          aria-label={`Response times per second: p50, p95 and p99 in ms over ${data.length} seconds; highest p95 ${formatMs(peak('p95'))}. Every value is in the table below.`}
+        >
           <Text size="sm" fw={600} mb={4} aria-hidden>
             Response time (ms)
           </Text>
@@ -101,7 +116,10 @@ export function PerSecond({
           </LineChart>
         </div>
 
-        <div role="img" aria-label={`Requests and failed requests per second over ${data.length} seconds; at most ${formatNumber(peak('requests'))} requests in a second. Every value is in the table below.`}>
+        <div
+          role="img"
+          aria-label={`Requests and failed requests per second over ${data.length} seconds; at most ${formatNumber(peak('requests'))} requests in a second. Every value is in the table below.`}
+        >
           <Text size="sm" fw={600} mb={4} aria-hidden>
             Requests per second
           </Text>
@@ -148,7 +166,13 @@ function EverySecond({ data, seconds }: { data: Point[]; seconds: ClusterSecond[
     <Stack gap="xs">
       <Group>
         {/* default variant: the subtle one's hover background is below 4.5:1 (WCAG 2 AA) */}
-        <Button variant="default" size="compact-sm" onClick={toggle} aria-expanded={opened} aria-controls="every-second">
+        <Button
+          variant="default"
+          size="compact-sm"
+          onClick={toggle}
+          aria-expanded={opened}
+          aria-controls="every-second"
+        >
           {opened ? 'Hide every second' : `Show every second (${formatNumber(seconds.length)})`}
         </Button>
       </Group>
@@ -219,11 +243,12 @@ function SecondsCards({ rows }: { rows: Row[] }) {
       {rows.map(({ second, t }) => (
         <Paper key={second.second} withBorder p="xs" component="li">
           <Text size="sm">
-            <time dateTime={second.second}>{formatOffset(t)}</time>: p95 {formatMs(second.p95)}, p99 {formatMs(second.p99)}
+            <time dateTime={second.second}>{formatOffset(t)}</time>: p95 {formatMs(second.p95)}, p99{' '}
+            {formatMs(second.p99)}
           </Text>
           <Text size="xs" c="dimmed">
-            {formatNumber(second.requests)} requests, {formatNumber(second.failed)} failed, {formatNumber(second.vus)} VUs,{' '}
-            {second.workers} {second.workers === 1 ? 'worker' : 'workers'}
+            {formatNumber(second.requests)} requests, {formatNumber(second.failed)} failed, {formatNumber(second.vus)}{' '}
+            VUs, {second.workers} {second.workers === 1 ? 'worker' : 'workers'}
           </Text>
         </Paper>
       ))}

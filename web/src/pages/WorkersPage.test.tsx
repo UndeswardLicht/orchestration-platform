@@ -36,7 +36,14 @@ const FRESH = /^(just now|\d+ s ago)$/
 
 const ONLINE = worker({})
 const LOST = worker({ id: 4, name: 'worker-2', status: 'LOST', lastHeartbeatAt: secondsAgo(125) })
-const OFFLINE = worker({ id: 5, name: 'worker-3', status: 'OFFLINE', cpus: 1, memMb: 512, lastHeartbeatAt: secondsAgo(3 * 3600) })
+const OFFLINE = worker({
+  id: 5,
+  name: 'worker-3',
+  status: 'OFFLINE',
+  cpus: 1,
+  memMb: 512,
+  lastHeartbeatAt: secondsAgo(3 * 3600),
+})
 
 describe('WorkersPage', () => {
   it('shows each worker with its status, last heartbeat and resources', async () => {

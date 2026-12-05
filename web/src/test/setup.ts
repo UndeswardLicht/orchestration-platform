@@ -36,7 +36,8 @@ class ResizeObserverStub {
 window.ResizeObserver = ResizeObserverStub
 
 // CodeMirror measures text through Range rectangles, which jsdom does not lay out
-const emptyRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList
+const emptyRects = () =>
+  ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList
 Range.prototype.getClientRects = emptyRects
 Range.prototype.getBoundingClientRect = () => new DOMRect()
 

@@ -97,8 +97,8 @@ function AuditLog() {
       <Stack gap={4}>
         <Title order={2}>Audit log</Title>
         <Text size="sm" c="dimmed">
-          Run starts and refusals, changes of limits and users, and failed sign-ins. Entries older than the retention period
-          (90 days unless an administrator changed it) are deleted.
+          Run starts and refusals, changes of limits and users, and failed sign-ins. Entries older than the retention
+          period (90 days unless an administrator changed it) are deleted.
         </Text>
       </Stack>
 

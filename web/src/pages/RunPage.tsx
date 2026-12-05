@@ -186,8 +186,8 @@ function CancelRun({ run }: { run: RunSummary }) {
       >
         <Stack gap="sm">
           <Text size="sm">
-            Every worker stops k6 within 10 s. What was measured until then is kept and marked as partial. A cancelled run
-            cannot be resumed; start it again to repeat it.
+            Every worker stops k6 within 10 s. What was measured until then is kept and marked as partial. A cancelled
+            run cannot be resumed; start it again to repeat it.
           </Text>
           {cancel.isError && (
             <Alert color="red" role="alert">
@@ -198,7 +198,11 @@ function CancelRun({ run }: { run: RunSummary }) {
             <Button variant="default" onClick={close}>
               Keep running
             </Button>
-            <Button color="red.9" loading={cancel.isPending} onClick={() => cancel.mutate(undefined, { onSuccess: close })}>
+            <Button
+              color="red.9"
+              loading={cancel.isPending}
+              onClick={() => cancel.mutate(undefined, { onSuccess: close })}
+            >
               Cancel run
             </Button>
           </Group>
@@ -224,8 +228,8 @@ function Reassignment({ segments }: { segments: RunSegment[] }) {
           </Text>
         ))}
         <Text size="sm">
-          The lost worker's seconds are kept. Seconds in which it was missing are left out of the results, so they do not
-          show as lower load.
+          The lost worker's seconds are kept. Seconds in which it was missing are left out of the results, so they do
+          not show as lower load.
         </Text>
       </Stack>
     </Alert>

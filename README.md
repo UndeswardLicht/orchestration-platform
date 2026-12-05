@@ -19,7 +19,8 @@ SSE, run history, baseline comparison and a quality-gate REST API for CI.
 | `*/Dockerfile` | One image per service: `control-service/`, `worker-service/`, `demo-target/`, `web/` |
 | `containerization/` | Container documentation: images, containers, environments, variables, architecture, resources, security, metrics |
 | `database/` | Database documentation: data dictionary, logical schema, integrity, indexes |
-| `.github/workflows/` | CI, CD and a sample performance-gate pipeline |
+| `.github/workflows/` | CI/CD pipeline (`pipeline.yml`) and a sample performance-gate pipeline; helper scripts in `.github/scripts/` |
+| `cicd/` | CI/CD documentation: pipeline diagram, stages, artifacts, environments, criteria table |
 
 ## Database
 
@@ -56,7 +57,6 @@ pinned upstream images. Everything about it is in [`containerization/`](containe
 | [Security](containerization/security.md) | Users, Docker secrets, network isolation, vulnerability scan |
 | [Environments](containerization/environments.md) | Development (debugger), test (smoke test) and production override files |
 | [Metrics](containerization/metrics.md) | Build time, image sizes before and after optimization, cold start, runtime usage |
-| [Criteria](containerization/criteria.md) | Every review criterion → where it is implemented → how to verify it |
 
 ## Build and test
 
@@ -65,8 +65,12 @@ Requires JDK 25, Node 24 and Docker (Testcontainers).
 ```sh
 ./mvnw verify                 # all Java modules
 cd web && npm ci && npm run test
+npm run format:check          # Prettier (npm run format fixes); npm run lint, npm run typecheck
 npm run e2e                   # Playwright at 360/768/1280 px + axe (needs `npx playwright install chromium`)
 ```
+
+GitHub Actions runs the same checks on every push and pull request, then packages, deploys and smoke-tests
+the stack: see [`cicd/`](cicd/README.md).
 
 ## Run locally
 

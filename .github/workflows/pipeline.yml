@@ -1,0 +1,571 @@
+# CI/CD pipeline of LTP (documentation: cicd/README.md).
+#
+#   1 Checks  ──►  2 Build  ──►  3 Tests + Security  ──►  4 Package  ──►  5 Deploy  ──►  6 Release
+#   format, lint,   jars,         unit, integration,       Docker images    test stack on     GitHub Release
+#   types           web dist      e2e, dependency scan     → GHCR, scan     the runner +      (tags v* only)
+#                                                                           smoke test
+#   Notify: e-mail with the result of every stage (Gmail SMTP, secrets in GitHub Secrets).
+#
+# Pull requests run stages 1–3. Pushes to main, release tags and manual runs go on to 4–6. Every stage
+# needs the one before it, so a failed check, build or test stops the pipeline before anything is
+# packaged or deployed. No secret is stored in this file: GitHub provides GITHUB_TOKEN; the e-mail
+# account and the (later) production server come from GitHub Secrets; the test environment generates
+# random passwords for each run.
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      deliver:
+        description: Also package and deploy (stages 4–6), for any branch
+        type: boolean
+        default: true
+
+concurrency:
+  group: pipeline-${{ github.ref }}
+  # A newer push to the same pull request replaces the old run; runs on main always finish (deploys)
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # Explicit bash = "-eo pipefail": a failing command fails the step even when piped into tee
+    shell: bash
+
+env:
+  JAVA_VERSION: "25"
+  NODE_VERSION: "24"
+  TRIVY_IMAGE: aquasec/trivy:0.76.2
+  SUMMARY: python3 .github/scripts/ci_summary.py
+
+jobs:
+  # ================================================================================== 1 · Code checks
+  checks-web:
+    name: 1 · Checks · web (format, lint, types)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install dependencies (npm ci, npm cache)
+        working-directory: web
+        run: npm ci --no-audit --no-fund
+      - name: Format check (Prettier)
+        working-directory: web
+        run: mkdir -p reports && npx prettier --check . 2>&1 | tee reports/format.txt
+      - name: Lint (oxlint, warnings fail too)
+        # Runs after a failed format check as well, so one run reports every problem
+        if: success() || failure()
+        working-directory: web
+        run: mkdir -p reports && npx oxlint --deny-warnings -f github 2>&1 | tee reports/lint.txt
+      - name: Type check (tsc)
+        if: success() || failure()
+        working-directory: web
+        run: npm run --silent typecheck
+      - name: Report to the run summary
+        if: always()
+        run: |
+          $SUMMARY format "Format check · Prettier" web/reports/format.txt
+          $SUMMARY lint "Lint · oxlint" web/reports/lint.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: report-web-checks
+          path: web/reports/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # ======================================================================================= 2 · Build
+  build-backend:
+    name: 2 · Build · backend (mvn package)
+    needs: checks-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      - name: Compile and package all modules (tests run in stage 3)
+        run: sh ./mvnw -B -ntp package -DskipTests
+      - name: Upload the service jars
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-jars
+          path: |
+            control-service/target/control-service.jar
+            worker-service/target/worker-service.jar
+            demo-target/target/demo-target.jar
+          if-no-files-found: error
+          retention-days: 30
+
+  build-web:
+    name: 2 · Build · web (vite build)
+    needs: checks-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install dependencies (npm ci, npm cache)
+        run: npm ci --no-audit --no-fund
+      - name: Build the UI (tsc + vite)
+        run: npm run build
+      - name: Upload the static files
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-dist
+          path: web/dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  # ============================================================================ 3 · Tests and security
+  test-backend:
+    name: 3 · Tests · backend (unit + integration)
+    needs: build-backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      # Unit tests and integration tests against real PostgreSQL and k6 (Testcontainers on the runner's
+      # Docker engine); JaCoCo measures coverage and fails the build if a module's tests cover less than
+      # jacoco.minLineCoverage (70 %) of its lines
+      - name: Run all tests and the coverage gate (mvn verify)
+        run: sh ./mvnw -B -ntp verify
+      - name: Report to the run summary
+        if: always()
+        run: |
+          $SUMMARY junit "Backend tests · JUnit" "**/target/surefire-reports/TEST-*.xml"
+          $SUMMARY coverage "Backend coverage · JaCoCo" "**/target/site/jacoco/jacoco.csv"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: report-backend-tests
+          path: |
+            **/target/surefire-reports/
+            **/target/site/jacoco/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  test-web:
+    name: 3 · Tests · web unit (Vitest)
+    needs: build-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install dependencies (npm ci, npm cache)
+        working-directory: web
+        run: npm ci --no-audit --no-fund
+      - name: Run unit and component tests
+        working-directory: web
+        run: npx vitest run --reporter=default --reporter=junit --outputFile.junit=reports/unit-junit.xml
+      - name: Report to the run summary
+        if: always()
+        run: $SUMMARY junit "Web unit tests · Vitest" web/reports/unit-junit.xml
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: report-web-unit
+          path: web/reports/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  test-e2e:
+    name: 3 · Tests · web e2e (360/768/1280 px + axe)
+    needs: build-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install dependencies (npm ci, npm cache)
+        working-directory: web
+        run: npm ci --no-audit --no-fund
+      - name: Install the browser (Chromium)
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+      - name: Run end-to-end tests (Playwright)
+        working-directory: web
+        run: npm run e2e
+      - name: Report to the run summary
+        if: always()
+        run: $SUMMARY junit "Web e2e tests · Playwright" web/reports/e2e-junit.xml
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: report-web-e2e
+          path: |
+            web/playwright-report/
+            web/reports/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  security:
+    name: 3 · Security · dependencies (npm audit, Trivy)
+    needs: build-backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: npm audit (web dependencies; high and critical fail)
+        working-directory: web
+        run: |
+          mkdir -p ../reports
+          npm audit --json > ../reports/npm-audit.json || true
+          npm audit --audit-level=high
+      - name: Download the service jars from stage 2
+        if: success() || failure()
+        uses: actions/download-artifact@v8
+        with:
+          name: backend-jars
+          path: scan/jars
+      # The jars contain every Java library that ships (BOOT-INF/lib), with the versions Maven resolved
+      - name: Trivy scan of the Java libraries (high and critical with a fix fail)
+        if: success() || failure()
+        run: |
+          mkdir -p reports
+          T="docker run --rm -v $PWD/scan:/scan -v $PWD/reports:/reports -v $RUNNER_TEMP/trivy:/root/.cache/trivy $TRIVY_IMAGE"
+          $T rootfs --quiet --scanners vuln --format json --output /reports/trivy-jars.json /scan/jars
+          $T rootfs --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /scan/jars
+      - name: Report to the run summary
+        if: always()
+        run: |
+          $SUMMARY npm-audit "Dependency audit · npm audit (web)" reports/npm-audit.json
+          $SUMMARY trivy "Dependency scan · Trivy (Java libraries in the jars)" reports/trivy-jars.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: report-security
+          path: reports/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # ===================================================================================== 4 · Package
+  images:
+    name: 4 · Package · Docker images → GHCR
+    needs: [test-backend, test-web, test-e2e, security]
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deliver)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      prefix: ${{ steps.v.outputs.prefix }}
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Image names and tags
+        id: v
+        run: |
+          prefix="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ltp"      # GHCR needs lower case
+          version="sha-${GITHUB_SHA::7}"                          # immutable: one tag per commit
+          release=""
+          [[ "$GITHUB_REF" == refs/tags/v* ]] && release="$GITHUB_REF_NAME"   # v1.2.3 on release tags
+          { echo "prefix=$prefix"; echo "version=$version"; echo "release=$release"; } >> "$GITHUB_OUTPUT"
+          echo "Images: $prefix/<image>:$version ${release:+and :$release} (never 'latest')"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # The three Java images start from the custom base image, so it is built and pushed first
+      - name: Build and push ltp/java-base
+        id: java-base
+        uses: docker/build-push-action@v7
+        with:
+          context: docker/java-base
+          push: true
+          tags: ${{ steps.v.outputs.prefix }}/java-base:${{ steps.v.outputs.version }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=java-base
+          cache-to: type=gha,mode=max,scope=java-base
+      - name: Build and push ltp/control
+        id: control
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: control-service/Dockerfile
+          build-args: JAVA_BASE=${{ steps.v.outputs.prefix }}/java-base:${{ steps.v.outputs.version }}
+          push: true
+          tags: |
+            ${{ steps.v.outputs.prefix }}/control:${{ steps.v.outputs.version }}
+            ${{ steps.v.outputs.release && format('{0}/control:{1}', steps.v.outputs.prefix, steps.v.outputs.release) || '' }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=control
+          cache-to: type=gha,mode=max,scope=control
+      - name: Build and push ltp/worker
+        id: worker
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: worker-service/Dockerfile
+          build-args: JAVA_BASE=${{ steps.v.outputs.prefix }}/java-base:${{ steps.v.outputs.version }}
+          push: true
+          tags: |
+            ${{ steps.v.outputs.prefix }}/worker:${{ steps.v.outputs.version }}
+            ${{ steps.v.outputs.release && format('{0}/worker:{1}', steps.v.outputs.prefix, steps.v.outputs.release) || '' }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=worker
+          cache-to: type=gha,mode=max,scope=worker
+      - name: Build and push ltp/demo-target
+        id: demo-target
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: demo-target/Dockerfile
+          build-args: JAVA_BASE=${{ steps.v.outputs.prefix }}/java-base:${{ steps.v.outputs.version }}
+          push: true
+          tags: |
+            ${{ steps.v.outputs.prefix }}/demo-target:${{ steps.v.outputs.version }}
+            ${{ steps.v.outputs.release && format('{0}/demo-target:{1}', steps.v.outputs.prefix, steps.v.outputs.release) || '' }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=demo-target
+          cache-to: type=gha,mode=max,scope=demo-target
+      - name: Build and push ltp/web
+        id: web
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: web/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.v.outputs.prefix }}/web:${{ steps.v.outputs.version }}
+            ${{ steps.v.outputs.release && format('{0}/web:{1}', steps.v.outputs.prefix, steps.v.outputs.release) || '' }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      # Images with a critical vulnerability that has a fix are not deployed
+      - name: Trivy scan of the pushed images (critical with a fix fail)
+        env:
+          PREFIX: ${{ steps.v.outputs.prefix }}
+          VERSION: ${{ steps.v.outputs.version }}
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p reports
+          status=0
+          for image in control worker demo-target web; do
+            T="docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD -v $PWD/reports:/reports -v $RUNNER_TEMP/trivy:/root/.cache/trivy $TRIVY_IMAGE"
+            $T image --quiet --scanners vuln --format json --output "/reports/trivy-$image.json" "$PREFIX/$image:$VERSION"
+            $T image --quiet --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 "$PREFIX/$image:$VERSION" || status=1
+          done
+          exit $status
+      - name: Report to the run summary
+        if: always()
+        env:
+          PREFIX: ${{ steps.v.outputs.prefix }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          {
+            echo "### 📦 Docker images (GHCR)"
+            echo ""
+            echo "| Image | Tag | Digest |"
+            echo "|---|---|---|"
+            echo "| \`$PREFIX/java-base\` | \`$VERSION\` | \`${{ steps.java-base.outputs.digest }}\` |"
+            echo "| \`$PREFIX/control\` | \`$VERSION\` | \`${{ steps.control.outputs.digest }}\` |"
+            echo "| \`$PREFIX/worker\` | \`$VERSION\` | \`${{ steps.worker.outputs.digest }}\` |"
+            echo "| \`$PREFIX/demo-target\` | \`$VERSION\` | \`${{ steps.demo-target.outputs.digest }}\` |"
+            echo "| \`$PREFIX/web\` | \`$VERSION\` | \`${{ steps.web.outputs.digest }}\` |"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+          for image in control worker demo-target web; do
+            $SUMMARY trivy "Image scan · Trivy · $image" "reports/trivy-$image.json"
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: report-image-scan
+          path: reports/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # ====================================================================================== 5 · Deploy
+  deploy-test:
+    name: 5 · Deploy · test environment (Compose on the runner)
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    environment:
+      name: test
+    env:
+      COMPOSE: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml --profile demo
+      # Shell variables override deploy/.env: run exactly the images stage 4 pushed
+      LTP_IMAGE_PREFIX: ${{ needs.images.outputs.prefix }}
+      LTP_VERSION: ${{ needs.images.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Create deploy/.env with new random secrets (never printed, gone after the run)
+        run: |
+          umask 077
+          new() { openssl rand -hex 24; }
+          sed -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(new)/" \
+              -e "s/^LTP_DB_MIGRATOR_PASSWORD=.*/LTP_DB_MIGRATOR_PASSWORD=$(new)/" \
+              -e "s/^LTP_DB_APP_PASSWORD=.*/LTP_DB_APP_PASSWORD=$(new)/" \
+              -e "s/^LTP_DB_READONLY_PASSWORD=.*/LTP_DB_READONLY_PASSWORD=$(new)/" \
+              -e "s/^LTP_WORKER_REGISTRATION_TOKEN=.*/LTP_WORKER_REGISTRATION_TOKEN=$(new)/" \
+              -e "s/^LTP_ADMIN_PASSWORD=.*/LTP_ADMIN_PASSWORD=$(new)/" \
+              -e "s/^DEMO_ADMIN_TOKEN=.*/DEMO_ADMIN_TOKEN=$(new)/" \
+              deploy/.env.example > deploy/.env
+      - name: Pull the images built in stage 4
+        run: $COMPOSE pull --quiet
+      - name: Start the stack and wait until every container is healthy
+        run: $COMPOSE up -d --no-build --wait --wait-timeout 300
+      # --no-deps: the stack is already up; without it Compose would also try to build the base image
+      - name: Smoke test (13 checks through Caddy, up to a finished load test)
+        run: |
+          mkdir -p reports
+          $COMPOSE run --rm --no-deps smoke 2>&1 | tee reports/smoke.txt
+      - name: Container status and logs (only on failure)
+        if: failure()
+        run: |
+          $COMPOSE ps -a
+          $COMPOSE logs --no-color --tail 200
+      - name: Report to the run summary
+        if: always()
+        run: |
+          {
+            echo "### 🚀 Test environment"
+            echo ""
+            echo "Images \`$LTP_IMAGE_PREFIX/*:$LTP_VERSION\`, started with \`docker-compose.yml\` + \`docker-compose.test.yml\`."
+            echo ""
+            echo '```'
+            $COMPOSE ps --format 'table {{.Service}}\t{{.Image}}\t{{.Status}}' 2>/dev/null || true
+            echo '```'
+            echo ""
+            echo "**Smoke test**"
+            echo ""
+            echo '```'
+            grep -E '^(==|PASS|FAIL|All|[0-9]+ of)' reports/smoke.txt 2>/dev/null || echo "not run"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove the test environment
+        if: always()
+        run: $COMPOSE down -v --remove-orphans
+
+  # Production server (Azure VM over SSH). Prepared, not active yet: runs only when the repository
+  # variable LTP_DEPLOY_ENABLED is 'true' and the secrets DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY exist.
+  # The VM keeps its own deploy/.env (never committed).
+  deploy-production:
+    name: 5 · Deploy · production (Azure VM)
+    needs: [images, deploy-test]
+    if: vars.LTP_DEPLOY_ENABLED == 'true' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+    steps:
+      - uses: appleboy/ssh-action@v1.2.5
+        env:
+          LTP_IMAGE_PREFIX: ${{ needs.images.outputs.prefix }}
+          LTP_VERSION: ${{ needs.images.outputs.version }}
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          envs: LTP_IMAGE_PREFIX,LTP_VERSION
+          script: |
+            set -euo pipefail
+            cd ~/ltp
+            git fetch --tags origin && git checkout --detach "${{ github.sha }}"
+            # Production override: pulled images only, secrets from files in deploy/secrets/ on the VM
+            F="-f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml"
+            docker compose $F pull
+            docker compose $F up -d --no-build --wait --wait-timeout 300
+            # Old LTP images (earlier versions, no longer used by a container) and dangling layers
+            docker image prune -af --filter "label=org.opencontainers.image.source=https://github.com/UndeswardLicht/orchestration-platform"
+            docker image prune -f
+
+  # ===================================================================================== 6 · Release
+  release:
+    name: 6 · Release · GitHub Release (tags v*)
+    needs: deploy-test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: backend-jars
+          path: release
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: web-dist
+      - name: Create the release with the build artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          (cd web-dist && zip -qr "../release/ltp-web-$GITHUB_REF_NAME.zip" .)
+          (cd release && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .)
+          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --notes "Docker images: ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ltp/<control|worker|demo-target|web>:$GITHUB_REF_NAME"
+
+  # ===================================================================================== Notification
+  notify:
+    name: Notify · e-mail
+    needs: [checks-web, build-backend, build-web, test-backend, test-web, test-e2e, security, images, deploy-test, deploy-production, release]
+    # Every run of main, tags and manual runs; pull requests only when something failed
+    if: always() && (github.event_name != 'pull_request' || contains(needs.*.result, 'failure'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - name: Send the pipeline result by e-mail (Gmail SMTP)
+        env:
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message || github.event.pull_request.title }}
+        run: python3 .github/scripts/notify_email.py
