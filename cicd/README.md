@@ -248,20 +248,6 @@ docker compose $F up -d --build --wait && docker compose $F run --rm --no-deps s
 docker compose $F down -v
 ```
 
-## Pipeline runs
-
-Examples of runs, for the review:
-
-| Run | What it shows | Link |
-|---|---|---|
-| Successful run on `main` | All stages green, reports in the summary, images, test deploy with smoke test | _add link_ |
-| Failed pull request: failing test | Stage 3 red, failed test named in the summary and as annotation; packaging and deploy skipped; merge blocked | _add link_ |
-| Failed pull request: lint and format | Stage 1 red with the findings; everything after it skipped | _add link_ |
-| Failed pull request: coverage below the gate (optional) | Stage 3 backend red: "Rule violated for bundle …" in the log, ❌ in the coverage report | _add link_ |
-| Release `v…` | GitHub Release with jars and web zip, `v…` image tags | _add link_ |
-
-Screenshots of the same runs are in [`screenshots/`](screenshots/).
-
 ## Criteria
 
 Criterion → where it is implemented → how to verify it. Paths are relative to the repository root;
