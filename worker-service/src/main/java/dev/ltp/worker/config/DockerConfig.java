@@ -52,6 +52,7 @@ public class DockerConfig {
                         // Calls are short: the runner polls container state instead of a long "wait"
                         .responseTimeout(Duration.ofMinutes(5))
                         .build();
-        return DockerClientImpl.getInstance(config, http);
+        // DEF-01: send a request again when the socket proxy had closed its pooled connection while idle
+        return DockerClientImpl.getInstance(config, new StaleConnectionRetryingHttpClient(http));
     }
 }

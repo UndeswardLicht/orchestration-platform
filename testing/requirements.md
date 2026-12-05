@@ -1,0 +1,52 @@
+# Requirements breakdown
+
+What there is to test, broken down from epics to stories to testable items (acceptance criteria and rules).
+The source is the requirements of the project (business analysis: 10 epics, 26 user stories, 9 NFRs). Those
+documents are kept outside the repository, so the parts that testing needs are summarised here.
+
+Every testable item has an ID (`US-03.2`), a risk and a priority from [strategy.md §5](strategy.md#5-risk-analysis-and-priorities).
+[traceability.csv](traceability.csv) maps each item to the tests that cover it, at every level: backend,
+web unit, e2e, Postman, manual, experiment.
+
+## Epics → stories → items
+
+| Epic | Story | Status (Sprint 2/3) | Testable items | Priority |
+|---|---|---|---|---|
+| E1 Scenario management | US-01 Create a scenario from a k6 script | done | US-01.1 saved as v1 and listed · .2 empty name/script refused · .3 unique names ignoring case · .4 script ≤ 1 MB · .5 viewer refused | P1–P3 |
+| | US-02 Immutable versions | done | US-02.1 changed script → v2, v1 unchanged · .2 identical script → no version · .3 no update/delete; stale save refused | P1–P2 |
+| E2 Run orchestration | US-03 Configure and start a run | done | US-03.1 QUEUED → RUNNING, in the list · .2 too many workers refused · .3 host not allowed refused · .4 over a limit refused | P1–P2 |
+| | US-04 Cancel a run | done | US-04.1 CANCELLED, containers stopped within 10 s | P1 |
+| | US-05 Even split over the workers | done | US-05.1 400 VUs on 4 → 100 each (±1) · .2 fewer VUs than workers refused | P1–P2 |
+| | US-26 Multi-region | Won't | — | — |
+| E3 Workers | US-06 Register workers, see status | done | US-06.1 ONLINE within 10 s, heartbeat · .2 wrong token 401 · .3 restart reuses the record | P1–P3 |
+| | US-07 Reassign a lost worker's work | done | US-07.1 LOST after 15 s, segment reissued · .2 none free → FAILED with reason | P1–P2 |
+| | US-08 k6 in containers with limits | done | US-08.1 CPU/RAM limits, removed after the run · .2 too-small workers not booked | P1–P2 |
+| E4 Aggregation | US-09 Live metrics (SSE) | **not yet** (the UI polls) | — | — |
+| | US-10 Correct percentiles | done | US-10.1 p95/p99 within 5 % (merged t-digests) · .2 warm-up and tail left out | P1 |
+| E5 Baseline and verdict | US-11–14 | not yet | — | — |
+| E6 CI quality gate | US-15, 16; US-17 OpenAPI | not yet; US-17 partly (the OpenAPI document exists and is checked by Postman folder 1) | — | — |
+| E7 History and comparison | US-18–20 | not yet (a run list with a status filter exists, TC-23) | — | — |
+| E8 Misuse protection | US-21 Target ownership | **not yet**: an allow-list of hosts stands in for it | covered as US-03.3 | P1 |
+| | US-22 Max RPS and duration | done | US-22.1 2 000 RPS refused naming the limit · .2 duration over the limit or 0 refused · .3 admin only, ranges · .4 later starts only | P1–P2 |
+| E9 Access | US-23 Sign-in and roles | done | US-23.1 viewer cannot start (403) · .2 sign-in, same message · .3 decision table of roles · .4 password and login rules · .5 sign-out, deep link | P1–P2 |
+| | US-24 API tokens | not yet | — | — |
+| E10 Adaptive UI | US-25 360/768/1280 px | done for all pages so far | US-25.1 no horizontal scrolling, actions reachable | P3 |
+| NFRs | NFR-03 accuracy · NFR-04 worker loss · NFR-05 security · NFR-06 misuse · NFR-08 adaptivity | checkable on one machine | one item each | P1–P3 |
+| | NFR-01/02 throughput, NFR-07 SUS, NFR-09 deploy time | need several hosts or real users; NFR-09 is checked by the CI/CD criterion | — | — |
+
+## Totals
+
+| | Count |
+|---|---|
+| Stories implemented and in scope | 12 of 26 (US-01–08, 10, 22, 23, 25) |
+| Testable items (stories + NFRs + audit) | 40 |
+| Items with at least one automated test | 40 (100 %) |
+| Items also covered by a manual case | 33 (83 %). The other 7 are checked better by machine: script size, tokens, container limits, password lengths, percentile accuracy |
+| Items whose tests all pass in cycle 2 | 39 of 40; NFR-06 only partly met (DEF-07, deferred). The backend part is confirmed by `mvn verify` ([cycle-2.md](execution/cycle-2.md#exit-criteria)) |
+| Items only partly met | 1: NFR-06, because of DEF-07 (deferred, [strategy.md §5](strategy.md#5-risk-analysis-and-priorities)) |
+
+## Not implemented yet
+US-09, US-11 to US-21, US-24 and US-26 are planned for Sprints 3–5 (US-26 is *Won't*). They are not tested
+because there is nothing to run. Where the platform has a stand-in, the stand-in is tested: polling
+instead of SSE (US-09), and the host allow-list instead of ownership verification (US-21). When a story is
+delivered, its items are added here and to the traceability matrix, and they get cases in the next cycle.

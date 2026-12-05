@@ -89,6 +89,34 @@ describe('RunPage', () => {
     expect(within(results).queryByText(/^Partial/)).not.toBeInTheDocument()
   })
 
+  // DEF-08: a run whose requests all failed looked like a fast, good run (green, p95 0 ms)
+  it.each([
+    [0, false],
+    [0.099, false],
+    [0.1, true],
+    [1, true],
+  ])('warns when a share of %s of the requests failed: %s', async (errorRate, warns) => {
+    const failed = Math.round(errorRate * 1000)
+    const details: RunDetails = {
+      ...RUN_DETAILS,
+      summary: { ...RUN_DETAILS.summary!, errorRate, requests: 1000, failed },
+    }
+    signedInAs(DEVELOPER, { 'GET /api/v1/runs/481': () => json(200, details) })
+    renderRoute('/runs/481')
+
+    const results = await screen.findByRole('region', { name: 'Results' })
+    const warning = within(results).queryByText(/of the requests failed$/)
+    if (warns) {
+      expect(warning).toBeInTheDocument()
+      // the default text matcher turns the no-break space of "1 000" into a plain space
+      expect(
+        within(results).getByText(/ of 1 000 requests failed\. The response times below include/),
+      ).toBeInTheDocument()
+    } else {
+      expect(warning).not.toBeInTheDocument()
+    }
+  })
+
   it('marks the results of a failed run as partial', async () => {
     const failed: RunDetails = {
       ...RUN_DETAILS,

@@ -21,6 +21,7 @@ SSE, run history, baseline comparison and a quality-gate REST API for CI.
 | `database/` | Database documentation: data dictionary, logical schema, integrity, indexes |
 | `.github/workflows/` | CI/CD pipeline (`pipeline.yml`) and a sample performance-gate pipeline; helper scripts in `.github/scripts/` |
 | `cicd/` | CI/CD documentation: pipeline diagram, stages, artifacts, environments, criteria table |
+| `testing/` | Testing: strategy, risk analysis, requirements breakdown, manual cases, Postman/Newman API tests, exploratory and heuristic evaluation, execution cycles and defects, KPI experiments, metrics dashboard, technical report |
 
 ## Database
 
@@ -71,6 +72,10 @@ npm run e2e                   # Playwright at 360/768/1280 px + axe (needs `npx 
 
 GitHub Actions runs the same checks on every push and pull request, then packages, deploys and smoke-tests
 the stack: see [`cicd/`](cicd/README.md).
+
+How the system is tested beyond these suites (manual cases, API tests with Postman/Newman, exploratory
+testing, KPI experiments, metrics per test cycle) is in [`testing/`](testing/README.md); start with the
+[technical report](testing/report.md).
 
 ## Run locally
 

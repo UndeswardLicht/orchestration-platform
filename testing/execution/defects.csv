@@ -1,0 +1,11 @@
+id,title,severity,priority,technique,source,found_cycle,status,retest_cycle,retest_result,fix_attempts
+DEF-01,A run sometimes fails with Cannot start k6: NoHttpResponseException,High,P1,State transition,manual case,cycle-1,Closed,cycle-2,PASS,2
+DEF-02,Duration 0 is silently changed to 1 s and the run starts,Medium,P2,Boundary value analysis,manual case,cycle-1,Closed,cycle-2,PASS,1
+DEF-03,Fewer VUs than workers: the preview says 0–1 VUs instead of warning,Low,P3,Boundary value analysis,manual case,cycle-1,Closed,cycle-2,PASS,1
+DEF-04,Must not be null. under Scenario after a broken link,Low,P3,Error guessing,exploratory,cycle-1,Closed,cycle-2,PASS,1
+DEF-05,1 VUs in the split preview,Low,P4,Use case,manual case,cycle-1,Closed,cycle-2,PASS,1
+DEF-06,Smoke test always prints 2 workers,Low,P4,Review,review,cycle-1,Closed,cycle-2,PASS,1
+DEF-07,A script can send load to any host; only Target URL is checked,High,P2,Error guessing,exploratory,cycle-1,Deferred,,,0
+DEF-08,A run in which every request failed looks like a good run,Medium,P2,Error guessing,exploratory,cycle-1,Closed,cycle-2,PASS,1
+DEF-09,A start refused for an unusable target URL (user info / fragment / scheme) is not in the audit log,Medium,P2,Equivalence partitioning,experiment,cycle-2,Closed,cycle-2,PASS,1
+DEF-10,"A status or version badge is cut (""CANCE..."") when a long cell squeezes its column",Low,P3,Regression (evidence compared),manual case,cycle-2,Closed,cycle-2,PASS,1

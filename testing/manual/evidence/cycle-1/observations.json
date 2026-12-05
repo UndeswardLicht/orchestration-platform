@@ -1,0 +1,746 @@
+{
+  "TC-01": {
+    "executedAt": "2026-12-05T15:11:11.027Z",
+    "durationMs": 950,
+    "observed": {
+      "url": "https://localhost:18543/scenarios",
+      "header": null,
+      "menu": [
+        "Scenarios",
+        "Runs",
+        "Workers",
+        "Settings",
+        "Audit log"
+      ],
+      "shot": "TC-01-signed-in.png"
+    }
+  },
+  "TC-02": {
+    "executedAt": "2026-12-05T15:11:11.980Z",
+    "durationMs": 4211,
+    "observed": {
+      "wrongPassword": [
+        "Invalid login or password"
+      ],
+      "unknownLogin": [
+        "Invalid login or password"
+      ],
+      "urlAfterOpeningRuns": "https://localhost:18543/login",
+      "shots": [
+        "TC-02-wrong-password.png",
+        "TC-02-no-session.png"
+      ]
+    }
+  },
+  "TC-03": {
+    "executedAt": "2026-12-05T15:11:16.194Z",
+    "durationMs": 3361,
+    "observed": {
+      "scenarioButtons": [],
+      "scenarioLinks": [
+        "API test mxajn9gw",
+        "API test mxajoxwr",
+        "Exactly 1 MB mxajn9gw",
+        "Exactly 1 MB mxajoxwr",
+        "Smoke 1796482690"
+      ],
+      "scenarioPage": {
+        "buttons": [
+          "v1\n\nLATEST\nadmin · Dec 5, 2026, 3:58 PM"
+        ],
+        "links": [
+          "← All scenarios"
+        ]
+      },
+      "launchPage": "Start a run\nYour role (VIEWER) can view runs but not start them.\nBack to runs",
+      "shots": [
+        "TC-03-viewer-scenarios.png",
+        "TC-03-viewer-scenario.png",
+        "TC-03-viewer-launch.png"
+      ]
+    }
+  },
+  "TC-04": {
+    "executedAt": "2026-12-05T15:11:19.556Z",
+    "durationMs": 1859,
+    "observed": {
+      "fields": [],
+      "buttons": [],
+      "menu": [
+        "Scenarios",
+        "Runs",
+        "Workers",
+        "Settings"
+      ],
+      "shot": "TC-04-developer-settings.png"
+    }
+  },
+  "TC-05": {
+    "executedAt": "2026-12-05T15:11:21.415Z",
+    "durationMs": 3239,
+    "observed": {
+      "urlWithoutSession": "https://localhost:18543/login",
+      "urlAfterSignIn": "https://localhost:18543/runs/1",
+      "shot": "TC-05-after-sign-in.png"
+    }
+  },
+  "TC-06": {
+    "executedAt": "2026-12-05T15:11:24.657Z",
+    "durationMs": 4046,
+    "observed": {
+      "afterSignOut": "https://localhost:18543/login",
+      "afterBack": "about:blank",
+      "shot": "TC-06-after-back.png"
+    }
+  },
+  "TC-07": {
+    "executedAt": "2026-12-05T15:25:26.683Z",
+    "durationMs": 3177,
+    "observed": {
+      "afterCreate": "/scenarios (list)",
+      "row": "Manual TC-07 mxakdsjo V1 qa-dev-mxakdsjo Dec 5, 2026, 4:25 PM",
+      "scenarioId": 11,
+      "heading": "Manual TC-07 mxakdsjo",
+      "scriptUnchanged": true,
+      "shots": [
+        "TC-07-list.png",
+        "TC-07-opened.png"
+      ]
+    }
+  },
+  "TC-08": {
+    "executedAt": "2026-12-05T15:25:29.868Z",
+    "durationMs": 4660,
+    "observed": {
+      "blank": {
+        "url": "https://localhost:18543/scenarios/new",
+        "messages": [
+          "Enter a name."
+        ]
+      },
+      "duplicate": {
+        "url": "https://localhost:18543/scenarios/new",
+        "messages": [
+          "A scenario named 'MANUAL TC-07 MXAKDSJO' already exists"
+        ]
+      },
+      "shots": [
+        "TC-08-blank-name.png",
+        "TC-08-duplicate.png"
+      ]
+    }
+  },
+  "TC-09": {
+    "executedAt": "2026-12-05T15:25:34.529Z",
+    "durationMs": 3840,
+    "observed": {
+      "saveLabel": "Save as version 2",
+      "v2Shown": true,
+      "v1EqualsOriginal": true,
+      "v1ReadOnly": "true",
+      "shots": [
+        "TC-09-version-2.png",
+        "TC-09-version-1.png"
+      ]
+    }
+  },
+  "TC-10": {
+    "executedAt": "2026-12-05T15:25:38.371Z",
+    "durationMs": 2687,
+    "observed": {
+      "saveEnabledWithoutChange": false,
+      "after": "← All scenarios\nManual TC-07 mxakdsjo\nV2\nStart run\n\nCreated by qa-dev-mxakdsjo on Dec 5, 2026, 4:25 PM. 2 versions; the latest was saved by qa-dev-mxakdsjo on Dec 5, 2026, 4:25 PM.\n\nEditing the script (from version 2)\n\nSaving creates a new version; earlier versions stay as they are.\n\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\nimport http from 'k6/http';\nimport { check, sleep } from 'k6';\n\n\n\n\n// The run's",
+      "shot": "TC-10-unchanged.png"
+    }
+  },
+  "TC-11": {
+    "executedAt": "2026-12-05T15:25:41.058Z",
+    "durationMs": 2182,
+    "observed": {
+      "url": "https://localhost:18543/scenarios/11",
+      "dialog": "Discard your changes?\n\nThe script has changes that are not saved as a version yet.\n\nKeep editing\nDiscard changes",
+      "shot": "TC-11-guard.png"
+    }
+  },
+  "TC-12": {
+    "executedAt": "2026-12-05T15:13:07.204Z",
+    "durationMs": 6915,
+    "observed": {
+      "summary": "4 ONLINE — 4 CPUs free for runs",
+      "first": [
+        "Name\tStatus\tLast heartbeat\tResources\tVersion\tRegistered",
+        "030e86388150\t\nONLINE\n\tjust now\t1 CPU, 512 MB\tqa\tDec 5, 2026, 3:57 PM",
+        "4cddda36941e\t\nONLINE\n\tjust now\t1 CPU, 512 MB\tqa\tDec 5, 2026, 3:57 PM",
+        "61a2c97483e2\t\nONLINE\n\tjust now\t1 CPU, 512 MB\tqa\tDec 5, 2026, 3:57 PM",
+        "a79f18fbbf42\t\nONLINE\n\tjust now\t1 CPU, 512 MB\tqa\tDec 5, 2026, 3:57 PM"
+      ],
+      "later": [
+        "Name\tStatus\tLast heartbeat\tResources\tVersion\tRegistered",
+        "030e86388150\t\nONLINE\n\tjust now\t1 CPU, 512 MB\tqa\tDec 5, 2026, 3:57 PM",
+        "4cddda36941e\t\nONLINE\n\tjust now\t1 CPU, 512 MB\tqa\tDec 5, 2026, 3:57 PM",
+        "61a2c97483e2\t\nONLINE\n\tjust now\t1 CPU, 512 MB\tqa\tDec 5, 2026, 3:57 PM",
+        "a79f18fbbf42\t\nONLINE\n\tjust now\t1 CPU, 512 MB\tqa\tDec 5, 2026, 3:57 PM"
+      ],
+      "shot": "TC-12-workers.png"
+    }
+  },
+  "TC-13": {
+    "executedAt": "2026-12-05T15:13:14.121Z",
+    "durationMs": 20567,
+    "observed": {
+      "worker": "61a2c97483e2",
+      "statusAfterStop": "OFFLINE",
+      "lostAfterMs": 86,
+      "entriesWithThatName": 1,
+      "statusAfterStart": [
+        "ONLINE"
+      ],
+      "onlineAfterMs": 16229,
+      "shots": [
+        "TC-13-stopped.png",
+        "TC-13-back.png"
+      ]
+    }
+  },
+  "TC-14": {
+    "executedAt": "2026-12-05T15:25:43.242Z",
+    "durationMs": 4590,
+    "observed": {
+      "r3": {
+        "vus": 3,
+        "text": "Limits per run, set by an administrator: at most 500 requests/s and 30 min; k6 gets 1 CPU and 512 MB on each worker.",
+        "messages": [],
+        "startEnabled": true
+      },
+      "r4": {
+        "vus": 4,
+        "text": "Limits per run, set by an administrator: at most 500 requests/s and 30 min; k6 gets 1 CPU and 512 MB on each worker.",
+        "messages": [],
+        "startEnabled": true
+      },
+      "r400": {
+        "vus": 400,
+        "text": "Limits per run, set by an administrator: at most 500 requests/s and 30 min; k6 gets 1 CPU and 512 MB on each worker.",
+        "messages": [],
+        "startEnabled": true
+      },
+      "shots": [
+        "TC-14-3-vus.png",
+        "TC-14-400-vus.png"
+      ]
+    }
+  },
+  "TC-15": {
+    "executedAt": "2026-12-05T15:25:47.834Z",
+    "durationMs": 39337,
+    "observed": {
+      "runId": 6,
+      "statusesWithoutReload": [
+        {
+          "status": "QUEUED",
+          "afterMs": 669
+        },
+        {
+          "status": "RUNNING",
+          "afterMs": 4863
+        },
+        {
+          "status": "COMPLETED",
+          "afterMs": 36917
+        }
+      ],
+      "firstRow": "Run #6 COMPLETED Manual TC-07 mxakdsjo v2 40 VUs on 4 workers, 30 s http://demo-target:8090 Dec 5, 2026, 4:25 PM by qa-dev-mxakdsjo",
+      "shots": [
+        "TC-15-running.png",
+        "TC-15-completed.png",
+        "TC-15-list.png"
+      ]
+    }
+  },
+  "TC-16": {
+    "executedAt": "2026-12-05T15:26:27.172Z",
+    "durationMs": 3222,
+    "observed": {
+      "results": "Results p95 28.6 ms 95 % of requests were faster p99 282 ms 99 % of requests were faster Median 16.5 ms Mean 21.7 ms Requests/s 38.72 Error rate 0 % 0 failed Requests 697 Slowest 414 ms Over 18 s, 4:26:03 PM–4:26:20 PM. The first 10 s after every worker had started (warm-up) and the seconds after the planned duration are left out. Percentiles come from all workers' merged measurements, not from averaging per worker.",
+      "segments": [
+        "0:1/4 FINISHED exit=0 requests=299",
+        "1/4:2/4 FINISHED exit=0 requests=299",
+        "2/4:3/4 FINISHED exit=0 requests=297",
+        "3/4:1 FINISHED exit=0 requests=297"
+      ],
+      "sumOfWorkers": 1192,
+      "total": 697,
+      "shot": "TC-16-results.png"
+    }
+  },
+  "TC-17": {
+    "executedAt": "2026-12-05T15:26:30.640Z",
+    "durationMs": 7598,
+    "observed": {
+      "over": {
+        "input": {
+          "vus": 4,
+          "workers": 2,
+          "duration": 1801
+        },
+        "url": "https://localhost:18543/runs/new?scenario=11",
+        "messages": [
+          "At most 1 800 s (30 min), the limit per run."
+        ],
+        "shot": "TC-17-1801.png"
+      },
+      "zero": {
+        "input": {
+          "vus": 4,
+          "workers": 2,
+          "duration": 0
+        },
+        "url": "https://localhost:18543/runs/7",
+        "messages": [
+          "Run #7 started\nIt is QUEUED until every worker has started k6."
+        ],
+        "shot": "TC-17-0.png",
+        "runId": 7,
+        "cancel": 409
+      },
+      "atLimit": {
+        "input": {
+          "vus": 4,
+          "workers": 2,
+          "duration": 1800
+        },
+        "url": "https://localhost:18543/runs/8",
+        "messages": [
+          "Run #8 started\nIt is QUEUED until every worker has started k6."
+        ],
+        "shot": "TC-17-1800.png",
+        "runId": 8,
+        "cancel": 202
+      }
+    }
+  },
+  "TC-18": {
+    "executedAt": "2026-12-05T15:37:45.370Z",
+    "durationMs": 10380,
+    "observed": {
+      "r2000": {
+        "input": {
+          "rate": 2000,
+          "workers": 2,
+          "duration": 30
+        },
+        "url": "https://localhost:18543/runs/new?scenario=13",
+        "messages": [
+          "At most 1 000: every iteration sends at least one request, and the limit is 1 000 requests/s per run."
+        ],
+        "shot": "TC-18-2000.png"
+      },
+      "r1001": {
+        "input": {
+          "rate": 1001,
+          "workers": 2,
+          "duration": 30
+        },
+        "url": "https://localhost:18543/runs/new?scenario=13",
+        "messages": [
+          "At most 1 000: every iteration sends at least one request, and the limit is 1 000 requests/s per run."
+        ],
+        "shot": "TC-18-1001.png"
+      },
+      "r1000": {
+        "input": {
+          "rate": 1000,
+          "workers": 2,
+          "duration": 30
+        },
+        "url": "https://localhost:18543/runs/13",
+        "messages": [
+          "Run #13 started\nIt is QUEUED until every worker has started k6."
+        ],
+        "shot": "TC-18-1000.png",
+        "runId": 13,
+        "cancel": 202
+      }
+    }
+  },
+  "TC-19": {
+    "executedAt": "2026-12-05T15:26:49.062Z",
+    "durationMs": 25235,
+    "observed": {
+      "http://example.com": {
+        "input": {
+          "vus": 2,
+          "workers": 1,
+          "duration": 10,
+          "target": "http://example.com"
+        },
+        "url": "https://localhost:18543/runs/new?scenario=11",
+        "messages": [
+          "Host 'example.com' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS)."
+        ],
+        "shot": "TC-19-1.png"
+      },
+      "ftp://demo-target": {
+        "input": {
+          "vus": 2,
+          "workers": 1,
+          "duration": 10,
+          "target": "ftp://demo-target"
+        },
+        "url": "https://localhost:18543/runs/new?scenario=11",
+        "messages": [
+          "Start with http:// or https://, for example http://demo-target:8090."
+        ],
+        "shot": "TC-19-2.png"
+      },
+      "demo-target:8090": {
+        "input": {
+          "vus": 2,
+          "workers": 1,
+          "duration": 10,
+          "target": "demo-target:8090"
+        },
+        "url": "https://localhost:18543/runs/new?scenario=11",
+        "messages": [
+          "Start with http:// or https://, for example http://demo-target:8090."
+        ],
+        "shot": "TC-19-3.png"
+      },
+      "http://DEMO-TARGET:8090": {
+        "input": {
+          "vus": 2,
+          "workers": 1,
+          "duration": 10,
+          "target": "http://DEMO-TARGET:8090"
+        },
+        "url": "https://localhost:18543/runs/9",
+        "messages": [
+          "Run #9 started\nIt is QUEUED until every worker has started k6."
+        ],
+        "shot": "TC-19-4.png",
+        "runId": 9,
+        "cancel": 202
+      }
+    }
+  },
+  "TC-20": {
+    "executedAt": "2026-12-05T15:27:14.298Z",
+    "durationMs": 8968,
+    "observed": {
+      "five": {
+        "input": {
+          "vus": 5,
+          "workers": 5,
+          "duration": 10
+        },
+        "url": "https://localhost:18543/runs/new?scenario=11",
+        "messages": [
+          "5 workers were requested, but only 4 are free (ONLINE and not running another test). Start more workers or ask for fewer."
+        ],
+        "shot": "TC-20-5-workers.png"
+      },
+      "fourPreview": "Each worker runs 1 VUs for 10 s. k6 caps each worker at 125 requests/s."
+    }
+  },
+  "TC-21": {
+    "executedAt": "2026-12-05T15:36:03.368Z",
+    "durationMs": 17167,
+    "observed": {
+      "runId": 12,
+      "status": "CANCELLED",
+      "cancelledBy": "qa-dev-mxakrev4",
+      "msFromClick": 6222,
+      "msServer": 3986,
+      "workers": [
+        "ONLINE",
+        "ONLINE",
+        "ONLINE",
+        "ONLINE"
+      ],
+      "page": "← All runs\nRun #12\nCANCELLED\n\nCancelled by qa-dev-mxakrev4 Dec 5, 2026, 4:36 PM. Stopped Dec 5, 2026, 4:36 PM.\n\nResults\nPARTIAL: THE RUN DID NOT COMPLETE\np95\n85.9 ms\n95 % of requests were faster\np99\n356 ms\n99 % of requests were faster\nMedian\n43.4 ms\nMean\n51.8 ms\nRequests/s\n56.5\nError rate\n0 %\n0 fail",
+      "shots": [
+        "TC-21-running.png",
+        "TC-21-cancelled.png"
+      ]
+    }
+  },
+  "TC-22": {
+    "executedAt": "2026-12-05T15:28:29.678Z",
+    "durationMs": 101513,
+    "observed": {
+      "runId": 11,
+      "victim": "4cddda36941e",
+      "container": "ltp-qa-worker-3",
+      "lostAfterMs": 13898,
+      "reissuedAfterMs": 14989,
+      "final": "COMPLETED",
+      "reassigned": true,
+      "failureReason": null,
+      "segment0": {
+        "index": 0,
+        "segment": "0:1/2",
+        "workerId": 3,
+        "workerName": "a79f18fbbf42",
+        "attempt": 2,
+        "status": "FINISHED",
+        "assignedAt": "2026-12-05T15:28:52.462007Z",
+        "startedAt": "2026-12-05T15:28:54.513136Z",
+        "finishedAt": "2026-12-05T15:30:08.786193Z",
+        "exitCode": 0,
+        "load": {
+          "type": "constant-vus",
+          "vus": 2
+        },
+        "rpsLimit": 250,
+        "metrics": {
+          "seconds": 74,
+          "requests": 144,
+          "failed": 0,
+          "peakVus": 2,
+          "lastSecond": "2026-12-05T15:30:07Z"
+        },
+        "previousAttempts": [
+          {
+            "attempt": 1,
+            "workerId": 1,
+            "workerName": "4cddda36941e",
+            "assignedAt": "2026-12-05T15:28:34.753562Z",
+            "startedAt": "2026-12-05T15:28:35.496866Z",
+            "endedAt": "2026-12-05T15:28:52.462007Z",
+            "endedBecause": "LOST"
+          }
+        ]
+      },
+      "shots": [
+        "TC-22-reassigned.png",
+        "TC-22-completed.png"
+      ]
+    }
+  },
+  "TC-23": {
+    "executedAt": "2026-12-05T15:35:05.119Z",
+    "durationMs": 4244,
+    "observed": {
+      "counts": {
+        "COMPLETED": {
+          "rows": 5,
+          "statuses": [
+            "COMPLETED"
+          ]
+        },
+        "CANCELLED": {
+          "rows": 4,
+          "statuses": [
+            "CANCELLED"
+          ]
+        },
+        "All statuses": {
+          "rows": 11,
+          "statuses": [
+            "COMPLETED",
+            "FAILED",
+            "CANCELLED"
+          ]
+        }
+      }
+    }
+  },
+  "TC-24": {
+    "executedAt": "2026-12-05T15:37:55.752Z",
+    "durationMs": 10920,
+    "observed": {
+      "savedShot": "TC-24-saved.png",
+      "r600": {
+        "input": {
+          "rate": 600,
+          "workers": 2,
+          "duration": 30
+        },
+        "url": "https://localhost:18543/runs/new?scenario=13",
+        "messages": [
+          "At most 500: every iteration sends at least one request, and the limit is 500 requests/s per run."
+        ],
+        "shot": "TC-24-600.png"
+      },
+      "olderRunLimit": 1000,
+      "restored": 1000
+    }
+  },
+  "TC-25": {
+    "executedAt": "2026-12-05T15:35:17.603Z",
+    "durationMs": 7270,
+    "observed": {
+      "Max requests per second=0": {
+        "messages": [
+          "A whole number from 1 to 100 000."
+        ],
+        "saveEnabled": true,
+        "stored": {
+          "maxRps": 500,
+          "maxDurationSec": 1800,
+          "k6Cpus": 1,
+          "k6MemoryMb": 512,
+          "warmupSec": 10,
+          "updatedAt": "2026-12-05T15:35:09.711809Z",
+          "updatedBy": "admin"
+        },
+        "shot": "TC-25-rps-0.png"
+      },
+      "Max requests per second=100001": {
+        "messages": [
+          "A whole number from 1 to 100 000."
+        ],
+        "saveEnabled": true,
+        "stored": {
+          "maxRps": 500,
+          "maxDurationSec": 1800,
+          "k6Cpus": 1,
+          "k6MemoryMb": 512,
+          "warmupSec": 10,
+          "updatedAt": "2026-12-05T15:35:09.711809Z",
+          "updatedBy": "admin"
+        },
+        "shot": "TC-25-rps-100001.png"
+      },
+      "Max requests per second=1": {
+        "messages": [
+          "Run limits saved\nAt most 1 requests/s and 30 min per run; k6 gets 1 CPU and 512 MB on each worker; warm-up 10 s. From the next run on."
+        ],
+        "saveEnabled": false,
+        "stored": {
+          "maxRps": 1,
+          "maxDurationSec": 1800,
+          "k6Cpus": 1,
+          "k6MemoryMb": 512,
+          "warmupSec": 10,
+          "updatedAt": "2026-12-05T15:35:20.778121Z",
+          "updatedBy": "admin"
+        },
+        "shot": "TC-25-rps-1.png"
+      },
+      "Max requests per second=100000": {
+        "messages": [
+          "Run limits saved\nAt most 100 000 requests/s and 30 min per run; k6 gets 1 CPU and 512 MB on each worker; warm-up 10 s. From the next run on."
+        ],
+        "saveEnabled": false,
+        "stored": {
+          "maxRps": 100000,
+          "maxDurationSec": 1800,
+          "k6Cpus": 1,
+          "k6MemoryMb": 512,
+          "warmupSec": 10,
+          "updatedAt": "2026-12-05T15:35:22.214450Z",
+          "updatedBy": "admin"
+        },
+        "shot": "TC-25-rps-100000.png"
+      },
+      "Max duration (seconds)=9": {
+        "messages": [
+          "A whole number from 10 to 86 400."
+        ],
+        "saveEnabled": true,
+        "stored": {
+          "maxRps": 100000,
+          "maxDurationSec": 1800,
+          "k6Cpus": 1,
+          "k6MemoryMb": 512,
+          "warmupSec": 10,
+          "updatedAt": "2026-12-05T15:35:22.214450Z",
+          "updatedBy": "admin"
+        },
+        "shot": "TC-25-duration-9.png"
+      }
+    }
+  },
+  "TC-26": {
+    "executedAt": "2026-12-05T15:35:24.875Z",
+    "durationMs": 4516,
+    "observed": {
+      "run.refused": {
+        "firstRows": [
+          "Audit log",
+          "",
+          "Run starts and refusals, changes of limits and users, and failed sign-ins. Entries older than the retention period (90 days unless an administrator changed it) are deleted.",
+          "",
+          "Action",
+          "User (exact login)",
+          "From",
+          "To",
+          "Clear filters",
+          "",
+          "8 entries",
+          "",
+          "Time\tAction\tWho\tAddress\tDetails",
+          "Dec 5, 2026, 4:26 PM\t",
+          "Run refused",
+          "\tqa-dev-mxakdsjo\t172.22.0.1\t",
+          "reason",
+          "host_not_allowed",
+          "host",
+          "example.com",
+          "",
+          "Dec 5, 2026, 4:06 PM\t",
+          "Run refused",
+          "\tadmin\t172.22.0.1\t",
+          "reason"
+        ],
+        "shot": "TC-26-run.refused.png"
+      },
+      "limits.changed": {
+        "firstRows": [
+          "Audit log",
+          "",
+          "Run starts and refusals, changes of limits and users, and failed sign-ins. Entries older than the retention period (90 days unless an administrator changed it) are deleted.",
+          "",
+          "Action",
+          "User (exact login)",
+          "From",
+          "To",
+          "Clear filters",
+          "",
+          "16 entries",
+          "",
+          "Time\tAction\tWho\tAddress\tDetails",
+          "Dec 5, 2026, 4:35 PM\t",
+          "Limits changed",
+          "\tadmin\t172.22.0.1\t",
+          "maxRps",
+          "100000->1000",
+          "maxDurationSec",
+          "1800->1800",
+          "k6Cpus",
+          "1->1",
+          "k6MemoryMb",
+          "512->512",
+          "warmupSec"
+        ],
+        "shot": "TC-26-limits.changed.png"
+      }
+    }
+  },
+  "TC-27": {
+    "executedAt": "2026-12-05T15:23:21.947Z",
+    "durationMs": 4172,
+    "observed": {
+      "launchOverflow": 0,
+      "runOverflow": 0,
+      "shots": [
+        "TC-27-menu.png",
+        "TC-27-launch.png",
+        "TC-27-run.png"
+      ]
+    }
+  },
+  "TC-28": {
+    "executedAt": "2026-12-05T15:15:26.574Z",
+    "durationMs": 3104,
+    "observed": {
+      "unknown": "Page not found\n\nThe page you are looking for does not exist.",
+      "run": "Run not found\n\nThere is no run at this address. It may have a different id.\n\n← All runs",
+      "shots": [
+        "TC-28-unknown.png",
+        "TC-28-run.png"
+      ]
+    }
+  }
+}

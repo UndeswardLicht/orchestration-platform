@@ -1,4 +1,4 @@
-import { Badge, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core'
+import { Alert, Badge, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { formatNumber, formatTime } from '../format.ts'
 import type { MetricsSummary, RunSummary } from './api.ts'
 import { formatDuration, formatMs, formatPercent, formatRate } from './describe.ts'
@@ -23,6 +23,7 @@ export function Results({ run, summary }: { run: RunSummary; summary: MetricsSum
             </Badge>
           )}
         </Group>
+        {summary && <FailedRequestsWarning summary={summary} />}
         {summary ? <Tiles summary={summary} /> : <Text size="sm">{waiting(run)}</Text>}
         {summary && <Window summary={summary} />}
       </Stack>
@@ -35,6 +36,24 @@ function waiting(run: RunSummary) {
   if (run.status === 'RUNNING') return 'Waiting for the first seconds from the workers.'
   if (run.status === 'CANCELLING') return 'Cancelled; waiting for the last seconds from the workers.'
   return 'No worker reported any seconds, so there are no results.'
+}
+
+/** From this share of failed requests on, the run page warns that the numbers do not describe the system. */
+export const FAILED_WARNING_RATE = 0.1
+
+/**
+ * DEF-08: k6 times a failed connection as about 0 ms, so a run whose requests all failed showed a green
+ * COMPLETED and a p95 of 0 ms. The warning puts the failures first.
+ */
+function FailedRequestsWarning({ summary }: { summary: MetricsSummary }) {
+  if (summary.requests === 0 || summary.errorRate < FAILED_WARNING_RATE) return null
+  return (
+    <Alert color="red" variant="light" title={`${formatPercent(summary.errorRate)} of the requests failed`}>
+      {formatNumber(summary.failed)} of {formatNumber(summary.requests)} requests failed. The response times below
+      include the failed ones, so they say little about the system. Check that the target answers and that the script
+      calls the right addresses.
+    </Alert>
+  )
 }
 
 function Tiles({ summary }: { summary: MetricsSummary }) {

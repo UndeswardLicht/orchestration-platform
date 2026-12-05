@@ -1,0 +1,375 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="LTP API tests" tests="80" time="2.221">
+  <testsuite name="1 · Security without sign-in (NFR-05) / Health check is public" id="57fc42bc-d360-4e57-bb2f-461009aa5feb" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.079">
+    <testcase name="Answers within 2 s" time="0.079" classname="1SecurityWithoutSignInNfr05HealthCheckIsPublic"/>
+    <testcase name="Status 200" time="0.079" classname="1SecurityWithoutSignInNfr05HealthCheckIsPublic"/>
+    <testcase name="UP" time="0.079" classname="1SecurityWithoutSignInNfr05HealthCheckIsPublic"/>
+  </testsuite>
+  <testsuite name="1 · Security without sign-in (NFR-05) / OpenAPI document lists the API (US-17)" id="53ab8f09-0dc6-40d8-aee4-87cc9f185e3a" timestamp="2026-12-05T17:06:53.247Z" tests="4" failures="0" errors="0" time="0.020">
+    <testcase name="Answers within 2 s" time="0.020" classname="1SecurityWithoutSignInNfr05OpenApiDocumentListsTheApiUs17"/>
+    <testcase name="Status 200" time="0.020" classname="1SecurityWithoutSignInNfr05OpenApiDocumentListsTheApiUs17"/>
+    <testcase name="OpenAPI 3" time="0.020" classname="1SecurityWithoutSignInNfr05OpenApiDocumentListsTheApiUs17"/>
+    <testcase name="Documents runs and scenarios" time="0.020" classname="1SecurityWithoutSignInNfr05OpenApiDocumentListsTheApiUs17"/>
+  </testsuite>
+  <testsuite name="1 · Security without sign-in (NFR-05) / API refuses anonymous calls" id="82b208fd-1c93-4db5-82cd-ca20e2838be0" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.010">
+    <testcase name="Answers within 2 s" time="0.010" classname="1SecurityWithoutSignInNfr05ApiRefusesAnonymousCalls"/>
+    <testcase name="Status 401" time="0.010" classname="1SecurityWithoutSignInNfr05ApiRefusesAnonymousCalls"/>
+    <testcase name="Problem details with the status" time="0.010" classname="1SecurityWithoutSignInNfr05ApiRefusesAnonymousCalls"/>
+  </testsuite>
+  <testsuite name="1 · Security without sign-in (NFR-05) / Worker protocol is not reachable from outside" id="36e1ac41-d967-45c3-9004-0f319a2b3729" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.005">
+    <testcase name="Answers within 2 s" time="0.005" classname="1SecurityWithoutSignInNfr05WorkerProtocolIsNotReachableFromOutside"/>
+    <testcase name="Status 404" time="0.005" classname="1SecurityWithoutSignInNfr05WorkerProtocolIsNotReachableFromOutside"/>
+  </testsuite>
+  <testsuite name="1 · Security without sign-in (NFR-05) / Get the CSRF cookie" id="33705200-072f-4131-ade3-42dc8581767e" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.006">
+    <testcase name="Answers within 2 s" time="0.006" classname="1SecurityWithoutSignInNfr05GetTheCsrfCookie"/>
+    <testcase name="Status 204" time="0.006" classname="1SecurityWithoutSignInNfr05GetTheCsrfCookie"/>
+    <testcase name="XSRF-TOKEN cookie set" time="0.006" classname="1SecurityWithoutSignInNfr05GetTheCsrfCookie"/>
+  </testsuite>
+  <testsuite name="1 · Security without sign-in (NFR-05) / Sign-in without the CSRF header is refused" id="6dd2322c-4f90-4b9e-8af6-4a62946f27a5" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.019">
+    <testcase name="Answers within 2 s" time="0.019" classname="1SecurityWithoutSignInNfr05SignInWithoutTheCsrfHeaderIsRefused"/>
+    <testcase name="Status 403" time="0.019" classname="1SecurityWithoutSignInNfr05SignInWithoutTheCsrfHeaderIsRefused"/>
+  </testsuite>
+  <testsuite name="1 · Security without sign-in (NFR-05) / Wrong password is refused" id="d0d4d7c9-8df2-47e3-9ea1-6a614a9741d9" timestamp="2026-12-05T17:06:53.247Z" tests="4" failures="0" errors="0" time="0.084">
+    <testcase name="Answers within 2 s" time="0.084" classname="1SecurityWithoutSignInNfr05WrongPasswordIsRefused"/>
+    <testcase name="Status 401" time="0.084" classname="1SecurityWithoutSignInNfr05WrongPasswordIsRefused"/>
+    <testcase name="Problem details with the status" time="0.084" classname="1SecurityWithoutSignInNfr05WrongPasswordIsRefused"/>
+    <testcase name="Does not say which part was wrong" time="0.084" classname="1SecurityWithoutSignInNfr05WrongPasswordIsRefused"/>
+  </testsuite>
+  <testsuite name="2 · Admin signs in (US-23) / Get the CSRF cookie" id="e69f15fc-0c8b-49a5-abff-af169fb15eff" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.006">
+    <testcase name="Answers within 2 s" time="0.006" classname="2AdminSignsInUs23GetTheCsrfCookie"/>
+    <testcase name="Status 204" time="0.006" classname="2AdminSignsInUs23GetTheCsrfCookie"/>
+  </testsuite>
+  <testsuite name="2 · Admin signs in (US-23) / Admin signs in" id="5bdfce2f-1ba1-46f3-b386-e89bbc9e65be" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.097">
+    <testcase name="Answers within 2 s" time="0.097" classname="2AdminSignsInUs23AdminSignsIn"/>
+    <testcase name="Status 200" time="0.097" classname="2AdminSignsInUs23AdminSignsIn"/>
+    <testcase name="Role ADMIN" time="0.097" classname="2AdminSignsInUs23AdminSignsIn"/>
+  </testsuite>
+  <testsuite name="2 · Admin signs in (US-23) / Current user" id="724fbb4b-da0a-481c-8ce5-6cbf158e8803" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.009">
+    <testcase name="Answers within 2 s" time="0.009" classname="2AdminSignsInUs23CurrentUser"/>
+    <testcase name="Status 200" time="0.009" classname="2AdminSignsInUs23CurrentUser"/>
+    <testcase name="Is the admin" time="0.009" classname="2AdminSignsInUs23CurrentUser"/>
+  </testsuite>
+  <testsuite name="3 · Users (US-23): boundaries of the password and the login / Create a developer" id="218502ea-4cf2-4111-a487-9c302a12754c" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.098">
+    <testcase name="Answers within 2 s" time="0.098" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginCreateADeveloper"/>
+    <testcase name="Status 201" time="0.098" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginCreateADeveloper"/>
+    <testcase name="Role DEVELOPER" time="0.098" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginCreateADeveloper"/>
+  </testsuite>
+  <testsuite name="3 · Users (US-23): boundaries of the password and the login / Create a viewer" id="2b5dba2d-5837-4b81-8853-24d3d8edbcdb" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.106">
+    <testcase name="Answers within 2 s" time="0.106" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginCreateAViewer"/>
+    <testcase name="Status 201" time="0.106" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginCreateAViewer"/>
+  </testsuite>
+  <testsuite name="3 · Users (US-23): boundaries of the password and the login / Password of 11 characters is refused (below the minimum)" id="a7254612-8c23-4f3d-9054-8f2ba6dc2d27" timestamp="2026-12-05T17:06:53.247Z" tests="4" failures="0" errors="0" time="0.043">
+    <testcase name="Answers within 2 s" time="0.043" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginPasswordOf11CharactersIsRefusedBelowTheMinimum"/>
+    <testcase name="Status 400" time="0.043" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginPasswordOf11CharactersIsRefusedBelowTheMinimum"/>
+    <testcase name="Problem details with the status" time="0.043" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginPasswordOf11CharactersIsRefusedBelowTheMinimum"/>
+    <testcase name="Names the field password" time="0.043" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginPasswordOf11CharactersIsRefusedBelowTheMinimum"/>
+  </testsuite>
+  <testsuite name="3 · Users (US-23): boundaries of the password and the login / Password of 12 characters is accepted (the minimum)" id="f0bb59fb-622e-48aa-9f28-65ad6ab52f1e" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.105">
+    <testcase name="Answers within 2 s" time="0.105" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginPasswordOf12CharactersIsAcceptedTheMinimum"/>
+    <testcase name="Status 201" time="0.105" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginPasswordOf12CharactersIsAcceptedTheMinimum"/>
+  </testsuite>
+  <testsuite name="3 · Users (US-23): boundaries of the password and the login / Password of 72 characters is accepted (the maximum)" id="b801d492-30ff-485b-b97a-e42ad93ec574" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.092">
+    <testcase name="Answers within 2 s" time="0.092" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginPasswordOf72CharactersIsAcceptedTheMaximum"/>
+    <testcase name="Status 201" time="0.092" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginPasswordOf72CharactersIsAcceptedTheMaximum"/>
+  </testsuite>
+  <testsuite name="3 · Users (US-23): boundaries of the password and the login / Password of 73 characters is refused (above the maximum)" id="9df550a5-dbc2-4f45-8d82-efa1b326c9fe" timestamp="2026-12-05T17:06:53.247Z" tests="4" failures="0" errors="0" time="0.011">
+    <testcase name="Answers within 2 s" time="0.011" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginPasswordOf73CharactersIsRefusedAboveTheMaximum"/>
+    <testcase name="Status 400" time="0.011" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginPasswordOf73CharactersIsRefusedAboveTheMaximum"/>
+    <testcase name="Problem details with the status" time="0.011" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginPasswordOf73CharactersIsRefusedAboveTheMaximum"/>
+    <testcase name="Names the field password" time="0.011" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginPasswordOf73CharactersIsRefusedAboveTheMaximum"/>
+  </testsuite>
+  <testsuite name="3 · Users (US-23): boundaries of the password and the login / Login with a space and ! is refused" id="3079d88d-9882-45ed-bb8e-ee6f5211bd22" timestamp="2026-12-05T17:06:53.247Z" tests="4" failures="0" errors="0" time="0.009">
+    <testcase name="Answers within 2 s" time="0.009" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginLoginWithASpaceAndIsRefused"/>
+    <testcase name="Status 400" time="0.009" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginLoginWithASpaceAndIsRefused"/>
+    <testcase name="Problem details with the status" time="0.009" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginLoginWithASpaceAndIsRefused"/>
+    <testcase name="Names the field login" time="0.009" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginLoginWithASpaceAndIsRefused"/>
+  </testsuite>
+  <testsuite name="3 · Users (US-23): boundaries of the password and the login / Same login in other letter case is refused" id="b6eb05b2-0867-450b-a1fb-8aafaa79b44e" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.023">
+    <testcase name="Answers within 2 s" time="0.023" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginSameLoginInOtherLetterCaseIsRefused"/>
+    <testcase name="Status 409" time="0.023" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginSameLoginInOtherLetterCaseIsRefused"/>
+    <testcase name="Problem details with the status" time="0.023" classname="3UsersUs23BoundariesOfThePasswordAndTheLoginSameLoginInOtherLetterCaseIsRefused"/>
+  </testsuite>
+  <testsuite name="4 · Scenarios and immutable versions (US-01, US-02) / Create a scenario" id="f436e6a1-31ed-4e49-bd08-cbd095354294" timestamp="2026-12-05T17:06:53.247Z" tests="4" failures="0" errors="0" time="0.014">
+    <testcase name="Answers within 2 s" time="0.014" classname="4ScenariosAndImmutableVersionsUs01Us02CreateAScenario"/>
+    <testcase name="Status 201" time="0.014" classname="4ScenariosAndImmutableVersionsUs01Us02CreateAScenario"/>
+    <testcase name="Version 1" time="0.014" classname="4ScenariosAndImmutableVersionsUs01Us02CreateAScenario"/>
+    <testcase name="Location header" time="0.014" classname="4ScenariosAndImmutableVersionsUs01Us02CreateAScenario"/>
+  </testsuite>
+  <testsuite name="4 · Scenarios and immutable versions (US-01, US-02) / Same name in capitals is refused" id="c9fca19a-c002-48cc-bebd-dcd16f6772cf" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.012">
+    <testcase name="Answers within 2 s" time="0.012" classname="4ScenariosAndImmutableVersionsUs01Us02SameNameInCapitalsIsRefused"/>
+    <testcase name="Status 409" time="0.012" classname="4ScenariosAndImmutableVersionsUs01Us02SameNameInCapitalsIsRefused"/>
+    <testcase name="Problem details with the status" time="0.012" classname="4ScenariosAndImmutableVersionsUs01Us02SameNameInCapitalsIsRefused"/>
+  </testsuite>
+  <testsuite name="4 · Scenarios and immutable versions (US-01, US-02) / Empty name is refused" id="6fbe38da-2606-4d2a-ad61-3f84444acea8" timestamp="2026-12-05T17:06:53.247Z" tests="4" failures="0" errors="0" time="0.009">
+    <testcase name="Answers within 2 s" time="0.009" classname="4ScenariosAndImmutableVersionsUs01Us02EmptyNameIsRefused"/>
+    <testcase name="Status 400" time="0.009" classname="4ScenariosAndImmutableVersionsUs01Us02EmptyNameIsRefused"/>
+    <testcase name="Problem details with the status" time="0.009" classname="4ScenariosAndImmutableVersionsUs01Us02EmptyNameIsRefused"/>
+    <testcase name="Names the field name" time="0.009" classname="4ScenariosAndImmutableVersionsUs01Us02EmptyNameIsRefused"/>
+  </testsuite>
+  <testsuite name="4 · Scenarios and immutable versions (US-01, US-02) / Script of 1 MB + 1 byte is refused" id="4071a551-630e-4ac6-801b-af95f6a67b15" timestamp="2026-12-05T17:06:53.247Z" tests="4" failures="0" errors="0" time="0.045">
+    <testcase name="Answers within 2 s" time="0.045" classname="4ScenariosAndImmutableVersionsUs01Us02ScriptOf1Mb1ByteIsRefused"/>
+    <testcase name="Status 400" time="0.045" classname="4ScenariosAndImmutableVersionsUs01Us02ScriptOf1Mb1ByteIsRefused"/>
+    <testcase name="Problem details with the status" time="0.045" classname="4ScenariosAndImmutableVersionsUs01Us02ScriptOf1Mb1ByteIsRefused"/>
+    <testcase name="Names the field script" time="0.045" classname="4ScenariosAndImmutableVersionsUs01Us02ScriptOf1Mb1ByteIsRefused"/>
+  </testsuite>
+  <testsuite name="4 · Scenarios and immutable versions (US-01, US-02) / Script of exactly 1 MB is accepted" id="78cd2ed4-5966-4fe0-8f4c-b1411ae24e92" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.057">
+    <testcase name="Answers within 2 s" time="0.057" classname="4ScenariosAndImmutableVersionsUs01Us02ScriptOfExactly1MbIsAccepted"/>
+    <testcase name="Status 201" time="0.057" classname="4ScenariosAndImmutableVersionsUs01Us02ScriptOfExactly1MbIsAccepted"/>
+  </testsuite>
+  <testsuite name="4 · Scenarios and immutable versions (US-01, US-02) / Open the scenario" id="94c5f533-b62a-4bec-8338-6d9911cabeac" timestamp="2026-12-05T17:06:53.247Z" tests="4" failures="0" errors="0" time="0.014">
+    <testcase name="Answers within 2 s" time="0.014" classname="4ScenariosAndImmutableVersionsUs01Us02OpenTheScenario"/>
+    <testcase name="Status 200" time="0.014" classname="4ScenariosAndImmutableVersionsUs01Us02OpenTheScenario"/>
+    <testcase name="Latest version is 1" time="0.014" classname="4ScenariosAndImmutableVersionsUs01Us02OpenTheScenario"/>
+    <testcase name="Script stored exactly as sent" time="0.014" classname="4ScenariosAndImmutableVersionsUs01Us02OpenTheScenario"/>
+  </testsuite>
+  <testsuite name="4 · Scenarios and immutable versions (US-01, US-02) / Save a changed script: version 2" id="6dcd7957-1479-4ffd-b797-38f751173e27" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.019">
+    <testcase name="Answers within 2 s" time="0.019" classname="4ScenariosAndImmutableVersionsUs01Us02SaveAChangedScriptVersion2"/>
+    <testcase name="Status 201" time="0.019" classname="4ScenariosAndImmutableVersionsUs01Us02SaveAChangedScriptVersion2"/>
+    <testcase name="A new version 2 was created" time="0.019" classname="4ScenariosAndImmutableVersionsUs01Us02SaveAChangedScriptVersion2"/>
+  </testsuite>
+  <testsuite name="4 · Scenarios and immutable versions (US-01, US-02) / Save the same script again: no new version" id="4c9d15bd-a425-4301-b467-002a8f5c5a61" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.013">
+    <testcase name="Answers within 2 s" time="0.013" classname="4ScenariosAndImmutableVersionsUs01Us02SaveTheSameScriptAgainNoNewVersion"/>
+    <testcase name="Status 200" time="0.013" classname="4ScenariosAndImmutableVersionsUs01Us02SaveTheSameScriptAgainNoNewVersion"/>
+    <testcase name="Nothing created, still version 2 (same SHA-256)" time="0.013" classname="4ScenariosAndImmutableVersionsUs01Us02SaveTheSameScriptAgainNoNewVersion"/>
+  </testsuite>
+  <testsuite name="4 · Scenarios and immutable versions (US-01, US-02) / Save based on an old version is refused (409)" id="a0db847d-0f33-4c4f-94a9-c0eeb2c06459" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.020">
+    <testcase name="Answers within 2 s" time="0.020" classname="4ScenariosAndImmutableVersionsUs01Us02SaveBasedOnAnOldVersionIsRefused409"/>
+    <testcase name="Status 409" time="0.020" classname="4ScenariosAndImmutableVersionsUs01Us02SaveBasedOnAnOldVersionIsRefused409"/>
+    <testcase name="Problem details with the status" time="0.020" classname="4ScenariosAndImmutableVersionsUs01Us02SaveBasedOnAnOldVersionIsRefused409"/>
+  </testsuite>
+  <testsuite name="4 · Scenarios and immutable versions (US-01, US-02) / Both versions are listed" id="5612644f-be7d-4369-8759-bcbf7abbb6be" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.014">
+    <testcase name="Answers within 2 s" time="0.014" classname="4ScenariosAndImmutableVersionsUs01Us02BothVersionsAreListed"/>
+    <testcase name="Status 200" time="0.014" classname="4ScenariosAndImmutableVersionsUs01Us02BothVersionsAreListed"/>
+    <testcase name="Versions 2 and 1" time="0.014" classname="4ScenariosAndImmutableVersionsUs01Us02BothVersionsAreListed"/>
+  </testsuite>
+  <testsuite name="4 · Scenarios and immutable versions (US-01, US-02) / Version 1 is unchanged" id="809c6db9-de96-4567-bc3a-6456826ba4fd" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.015">
+    <testcase name="Answers within 2 s" time="0.015" classname="4ScenariosAndImmutableVersionsUs01Us02Version1IsUnchanged"/>
+    <testcase name="Status 200" time="0.015" classname="4ScenariosAndImmutableVersionsUs01Us02Version1IsUnchanged"/>
+    <testcase name="Still the first script" time="0.015" classname="4ScenariosAndImmutableVersionsUs01Us02Version1IsUnchanged"/>
+  </testsuite>
+  <testsuite name="5 · Run limits (US-22): boundary values of max requests/s / Read the limits" id="c7eb783b-f683-4f8f-bdbb-96e7a7bf86d8" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.051">
+    <testcase name="Answers within 2 s" time="0.051" classname="5RunLimitsUs22BoundaryValuesOfMaxRequestsSReadTheLimits"/>
+    <testcase name="Status 200" time="0.051" classname="5RunLimitsUs22BoundaryValuesOfMaxRequestsSReadTheLimits"/>
+    <testcase name="Defaults of NFR-06 or set by an admin" time="0.051" classname="5RunLimitsUs22BoundaryValuesOfMaxRequestsSReadTheLimits"/>
+  </testsuite>
+  <testsuite name="5 · Run limits (US-22): boundary values of max requests/s / max RPS 0 is refused" id="bc99e536-3cc9-400c-8fed-1dd277075137" timestamp="2026-12-05T17:06:53.247Z" tests="4" failures="0" errors="0" time="0.013">
+    <testcase name="Answers within 2 s" time="0.013" classname="5RunLimitsUs22BoundaryValuesOfMaxRequestsSMaxRps0IsRefused"/>
+    <testcase name="Status 400" time="0.013" classname="5RunLimitsUs22BoundaryValuesOfMaxRequestsSMaxRps0IsRefused"/>
+    <testcase name="Problem details with the status" time="0.013" classname="5RunLimitsUs22BoundaryValuesOfMaxRequestsSMaxRps0IsRefused"/>
+    <testcase name="Names the field maxRps" time="0.013" classname="5RunLimitsUs22BoundaryValuesOfMaxRequestsSMaxRps0IsRefused"/>
+  </testsuite>
+  <testsuite name="5 · Run limits (US-22): boundary values of max requests/s / max RPS 1 is accepted" id="fddf9b0e-d7f7-4695-8eb3-19e532c5e465" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.021">
+    <testcase name="Answers within 2 s" time="0.021" classname="5RunLimitsUs22BoundaryValuesOfMaxRequestsSMaxRps1IsAccepted"/>
+    <testcase name="Status 200" time="0.021" classname="5RunLimitsUs22BoundaryValuesOfMaxRequestsSMaxRps1IsAccepted"/>
+  </testsuite>
+  <testsuite name="5 · Run limits (US-22): boundary values of max requests/s / max RPS 100 000 is accepted" id="b8ca0d31-83c0-4ee5-8ec4-a145f53d6c67" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.032">
+    <testcase name="Answers within 2 s" time="0.032" classname="5RunLimitsUs22BoundaryValuesOfMaxRequestsSMaxRps100000IsAccepted"/>
+    <testcase name="Status 200" time="0.032" classname="5RunLimitsUs22BoundaryValuesOfMaxRequestsSMaxRps100000IsAccepted"/>
+  </testsuite>
+  <testsuite name="5 · Run limits (US-22): boundary values of max requests/s / max RPS 100 001 is refused" id="f52dc7b7-bac8-4dd8-acb0-73bffe6c85f5" timestamp="2026-12-05T17:06:53.247Z" tests="4" failures="0" errors="0" time="0.014">
+    <testcase name="Answers within 2 s" time="0.014" classname="5RunLimitsUs22BoundaryValuesOfMaxRequestsSMaxRps100001IsRefused"/>
+    <testcase name="Status 400" time="0.014" classname="5RunLimitsUs22BoundaryValuesOfMaxRequestsSMaxRps100001IsRefused"/>
+    <testcase name="Problem details with the status" time="0.014" classname="5RunLimitsUs22BoundaryValuesOfMaxRequestsSMaxRps100001IsRefused"/>
+    <testcase name="Names the field maxRps" time="0.014" classname="5RunLimitsUs22BoundaryValuesOfMaxRequestsSMaxRps100001IsRefused"/>
+  </testsuite>
+  <testsuite name="5 · Run limits (US-22): boundary values of max requests/s / Restore the limits" id="14f6fb8b-e3ec-48df-a1e5-53364c0fa9e4" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.024">
+    <testcase name="Answers within 2 s" time="0.024" classname="5RunLimitsUs22BoundaryValuesOfMaxRequestsSRestoreTheLimits"/>
+    <testcase name="Status 200" time="0.024" classname="5RunLimitsUs22BoundaryValuesOfMaxRequestsSRestoreTheLimits"/>
+    <testcase name="Restored" time="0.024" classname="5RunLimitsUs22BoundaryValuesOfMaxRequestsSRestoreTheLimits"/>
+  </testsuite>
+  <testsuite name="6 · Runs (US-03, US-04, US-05, US-10, US-22) / Host that is not allowed is refused" id="98a3ccd5-aee5-4fbd-a0a8-9ffab671445f" timestamp="2026-12-05T17:06:53.247Z" tests="5" failures="0" errors="0" time="0.015">
+    <testcase name="Answers within 2 s" time="0.015" classname="6RunsUs03Us04Us05Us10Us22HostThatIsNotAllowedIsRefused"/>
+    <testcase name="Status 400" time="0.015" classname="6RunsUs03Us04Us05Us10Us22HostThatIsNotAllowedIsRefused"/>
+    <testcase name="Problem details with the status" time="0.015" classname="6RunsUs03Us04Us05Us10Us22HostThatIsNotAllowedIsRefused"/>
+    <testcase name="Names the field targetUrl" time="0.015" classname="6RunsUs03Us04Us05Us10Us22HostThatIsNotAllowedIsRefused"/>
+    <testcase name="Names the host" time="0.015" classname="6RunsUs03Us04Us05Us10Us22HostThatIsNotAllowedIsRefused"/>
+  </testsuite>
+  <testsuite name="6 · Runs (US-03, US-04, US-05, US-10, US-22) / Scheme other than http/https is refused" id="d5b98986-a668-4afc-aa21-f6e51869e9a4" timestamp="2026-12-05T17:06:53.247Z" tests="4" failures="0" errors="0" time="0.014">
+    <testcase name="Answers within 2 s" time="0.014" classname="6RunsUs03Us04Us05Us10Us22SchemeOtherThanHttpHttpsIsRefused"/>
+    <testcase name="Status 400" time="0.014" classname="6RunsUs03Us04Us05Us10Us22SchemeOtherThanHttpHttpsIsRefused"/>
+    <testcase name="Problem details with the status" time="0.014" classname="6RunsUs03Us04Us05Us10Us22SchemeOtherThanHttpHttpsIsRefused"/>
+    <testcase name="Names the field targetUrl" time="0.014" classname="6RunsUs03Us04Us05Us10Us22SchemeOtherThanHttpHttpsIsRefused"/>
+  </testsuite>
+  <testsuite name="6 · Runs (US-03, US-04, US-05, US-10, US-22) / Duration 0 s is refused" id="434b5d67-f5ee-4b09-bba5-2d6219522424" timestamp="2026-12-05T17:06:53.247Z" tests="4" failures="0" errors="0" time="0.014">
+    <testcase name="Answers within 2 s" time="0.014" classname="6RunsUs03Us04Us05Us10Us22Duration0SIsRefused"/>
+    <testcase name="Status 400" time="0.014" classname="6RunsUs03Us04Us05Us10Us22Duration0SIsRefused"/>
+    <testcase name="Problem details with the status" time="0.014" classname="6RunsUs03Us04Us05Us10Us22Duration0SIsRefused"/>
+    <testcase name="Names the field durationSec" time="0.014" classname="6RunsUs03Us04Us05Us10Us22Duration0SIsRefused"/>
+  </testsuite>
+  <testsuite name="6 · Runs (US-03, US-04, US-05, US-10, US-22) / Duration one second over the limit is refused naming the limit" id="74276144-b583-4343-bac6-7bd842680438" timestamp="2026-12-05T17:06:53.247Z" tests="5" failures="0" errors="0" time="0.025">
+    <testcase name="Answers within 2 s" time="0.025" classname="6RunsUs03Us04Us05Us10Us22DurationOneSecondOverTheLimitIsRefusedNamingTheLimit"/>
+    <testcase name="Status 400" time="0.025" classname="6RunsUs03Us04Us05Us10Us22DurationOneSecondOverTheLimitIsRefusedNamingTheLimit"/>
+    <testcase name="Problem details with the status" time="0.025" classname="6RunsUs03Us04Us05Us10Us22DurationOneSecondOverTheLimitIsRefusedNamingTheLimit"/>
+    <testcase name="Names the field durationSec" time="0.025" classname="6RunsUs03Us04Us05Us10Us22DurationOneSecondOverTheLimitIsRefusedNamingTheLimit"/>
+    <testcase name="limit max_duration_sec" time="0.025" classname="6RunsUs03Us04Us05Us10Us22DurationOneSecondOverTheLimitIsRefusedNamingTheLimit"/>
+  </testsuite>
+  <testsuite name="6 · Runs (US-03, US-04, US-05, US-10, US-22) / Rate one above max RPS is refused naming the limit (NFR-06)" id="c4b3cfc3-52b7-4a29-a3fe-86503b590607" timestamp="2026-12-05T17:06:53.247Z" tests="5" failures="0" errors="0" time="0.029">
+    <testcase name="Answers within 2 s" time="0.029" classname="6RunsUs03Us04Us05Us10Us22RateOneAboveMaxRpsIsRefusedNamingTheLimitNfr06"/>
+    <testcase name="Status 400" time="0.029" classname="6RunsUs03Us04Us05Us10Us22RateOneAboveMaxRpsIsRefusedNamingTheLimitNfr06"/>
+    <testcase name="Problem details with the status" time="0.029" classname="6RunsUs03Us04Us05Us10Us22RateOneAboveMaxRpsIsRefusedNamingTheLimitNfr06"/>
+    <testcase name="Names the field profile.rate" time="0.029" classname="6RunsUs03Us04Us05Us10Us22RateOneAboveMaxRpsIsRefusedNamingTheLimitNfr06"/>
+    <testcase name="limit max_rps with the requested value" time="0.029" classname="6RunsUs03Us04Us05Us10Us22RateOneAboveMaxRpsIsRefusedNamingTheLimitNfr06"/>
+  </testsuite>
+  <testsuite name="6 · Runs (US-03, US-04, US-05, US-10, US-22) / Fewer VUs than workers is refused" id="d638a227-2a7c-483e-878d-cbdc202c655e" timestamp="2026-12-05T17:06:53.247Z" tests="4" failures="0" errors="0" time="0.013">
+    <testcase name="Answers within 2 s" time="0.013" classname="6RunsUs03Us04Us05Us10Us22FewerVUsThanWorkersIsRefused"/>
+    <testcase name="Status 400" time="0.013" classname="6RunsUs03Us04Us05Us10Us22FewerVUsThanWorkersIsRefused"/>
+    <testcase name="Problem details with the status" time="0.013" classname="6RunsUs03Us04Us05Us10Us22FewerVUsThanWorkersIsRefused"/>
+    <testcase name="Names the field profile.vus" time="0.013" classname="6RunsUs03Us04Us05Us10Us22FewerVUsThanWorkersIsRefused"/>
+  </testsuite>
+  <testsuite name="6 · Runs (US-03, US-04, US-05, US-10, US-22) / More workers than are free is refused (409)" id="47e65a45-9120-4654-9042-494c41162685" timestamp="2026-12-05T17:06:53.247Z" tests="4" failures="0" errors="0" time="0.030">
+    <testcase name="Answers within 2 s" time="0.030" classname="6RunsUs03Us04Us05Us10Us22MoreWorkersThanAreFreeIsRefused409"/>
+    <testcase name="Status 409" time="0.030" classname="6RunsUs03Us04Us05Us10Us22MoreWorkersThanAreFreeIsRefused409"/>
+    <testcase name="Problem details with the status" time="0.030" classname="6RunsUs03Us04Us05Us10Us22MoreWorkersThanAreFreeIsRefused409"/>
+    <testcase name="Says how many are free" time="0.030" classname="6RunsUs03Us04Us05Us10Us22MoreWorkersThanAreFreeIsRefused409"/>
+  </testsuite>
+  <testsuite name="6 · Runs (US-03, US-04, US-05, US-10, US-22) / Start a run: 40 VUs on 4 workers for 10 s" id="574b13c7-c354-41bf-a15d-59a48c737c92" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.027">
+    <testcase name="Answers within 2 s" time="0.027" classname="6RunsUs03Us04Us05Us10Us22StartARun40VUsOn4WorkersFor10S"/>
+    <testcase name="Status 202" time="0.027" classname="6RunsUs03Us04Us05Us10Us22StartARun40VUsOn4WorkersFor10S"/>
+    <testcase name="Run id returned" time="0.027" classname="6RunsUs03Us04Us05Us10Us22StartARun40VUsOn4WorkersFor10S"/>
+  </testsuite>
+  <testsuite name="6 · Runs (US-03, US-04, US-05, US-10, US-22) / Each worker got 10 VUs and its own segment (US-05)" id="dc092785-b096-4c28-9e81-e86a46653634" timestamp="2026-12-05T17:06:53.247Z" tests="7" failures="0" errors="0" time="0.015">
+    <testcase name="Answers within 2 s" time="0.015" classname="6RunsUs03Us04Us05Us10Us22EachWorkerGot10VUsAndItsOwnSegmentUs05"/>
+    <testcase name="Status 200" time="0.015" classname="6RunsUs03Us04Us05Us10Us22EachWorkerGot10VUsAndItsOwnSegmentUs05"/>
+    <testcase name="Four segments" time="0.015" classname="6RunsUs03Us04Us05Us10Us22EachWorkerGot10VUsAndItsOwnSegmentUs05"/>
+    <testcase name="10 VUs each" time="0.015" classname="6RunsUs03Us04Us05Us10Us22EachWorkerGot10VUsAndItsOwnSegmentUs05"/>
+    <testcase name="Adjacent segments 0:1/4 … 3/4:1" time="0.015" classname="6RunsUs03Us04Us05Us10Us22EachWorkerGot10VUsAndItsOwnSegmentUs05"/>
+    <testcase name="RPS limit split exactly" time="0.015" classname="6RunsUs03Us04Us05Us10Us22EachWorkerGot10VUsAndItsOwnSegmentUs05"/>
+    <testcase name="Not finished yet" time="0.015" classname="6RunsUs03Us04Us05Us10Us22EachWorkerGot10VUsAndItsOwnSegmentUs05"/>
+  </testsuite>
+  <testsuite name="6 · Runs (US-03, US-04, US-05, US-10, US-22) / Wait until the run is COMPLETED" id="45ca331c-d16d-4bed-8f5e-39aa167b781a" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.022">
+    <testcase name="Answers within 2 s" time="0.031" classname="6RunsUs03Us04Us05Us10Us22WaitUntilTheRunIsCompleted"/>
+    <testcase name="Run reaches COMPLETED|FAILED|CANCELLED" time="0.031" classname="6RunsUs03Us04Us05Us10Us22WaitUntilTheRunIsCompleted"/>
+    <testcase name="COMPLETED" time="0.031" classname="6RunsUs03Us04Us05Us10Us22WaitUntilTheRunIsCompleted"/>
+  </testsuite>
+  <testsuite name="6 · Runs (US-03, US-04, US-05, US-10, US-22) / Cluster results are consistent (US-10)" id="cd46da62-a224-43ea-a4b0-eaccd072345b" timestamp="2026-12-05T17:06:53.247Z" tests="6" failures="0" errors="0" time="0.018">
+    <testcase name="Answers within 2 s" time="0.018" classname="6RunsUs03Us04Us05Us10Us22ClusterResultsAreConsistentUs10"/>
+    <testcase name="Status 200" time="0.018" classname="6RunsUs03Us04Us05Us10Us22ClusterResultsAreConsistentUs10"/>
+    <testcase name="Requests counted" time="0.018" classname="6RunsUs03Us04Us05Us10Us22ClusterResultsAreConsistentUs10"/>
+    <testcase name="Sum of the workers equals the cluster" time="0.018" classname="6RunsUs03Us04Us05Us10Us22ClusterResultsAreConsistentUs10"/>
+    <testcase name="p50 ≤ p95 ≤ p99 ≤ max" time="0.018" classname="6RunsUs03Us04Us05Us10Us22ClusterResultsAreConsistentUs10"/>
+    <testcase name="No errors against the Demo Target" time="0.018" classname="6RunsUs03Us04Us05Us10Us22ClusterResultsAreConsistentUs10"/>
+  </testsuite>
+  <testsuite name="6 · Runs (US-03, US-04, US-05, US-10, US-22) / Per-second cluster metrics" id="b259d537-2b35-4362-8166-d26e5c935c2b" timestamp="2026-12-05T17:06:53.247Z" tests="4" failures="0" errors="0" time="0.016">
+    <testcase name="Answers within 2 s" time="0.016" classname="6RunsUs03Us04Us05Us10Us22PerSecondClusterMetrics"/>
+    <testcase name="Status 200" time="0.016" classname="6RunsUs03Us04Us05Us10Us22PerSecondClusterMetrics"/>
+    <testcase name="About one entry per second of the run" time="0.016" classname="6RunsUs03Us04Us05Us10Us22PerSecondClusterMetrics"/>
+    <testcase name="Every second has p95 ≥ p50" time="0.016" classname="6RunsUs03Us04Us05Us10Us22PerSecondClusterMetrics"/>
+  </testsuite>
+  <testsuite name="6 · Runs (US-03, US-04, US-05, US-10, US-22) / Start a 60 s run to cancel" id="ceaf9e37-ec91-41f0-82c4-a3039796ced3" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.034">
+    <testcase name="Answers within 2 s" time="0.034" classname="6RunsUs03Us04Us05Us10Us22StartA60SRunToCancel"/>
+    <testcase name="Status 202" time="0.034" classname="6RunsUs03Us04Us05Us10Us22StartA60SRunToCancel"/>
+  </testsuite>
+  <testsuite name="6 · Runs (US-03, US-04, US-05, US-10, US-22) / Wait until it is RUNNING" id="8bda3c91-eb7d-432f-9f45-b5f25f552a25" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.021">
+    <testcase name="Answers within 2 s" time="0.019" classname="6RunsUs03Us04Us05Us10Us22WaitUntilItIsRunning"/>
+    <testcase name="Run reaches RUNNING|FAILED|COMPLETED" time="0.019" classname="6RunsUs03Us04Us05Us10Us22WaitUntilItIsRunning"/>
+  </testsuite>
+  <testsuite name="6 · Runs (US-03, US-04, US-05, US-10, US-22) / Cancel the run (US-04)" id="e004a9bd-b54c-4a97-ad9d-918364dd655e" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.034">
+    <testcase name="Answers within 2 s" time="0.034" classname="6RunsUs03Us04Us05Us10Us22CancelTheRunUs04"/>
+    <testcase name="Status 202" time="0.034" classname="6RunsUs03Us04Us05Us10Us22CancelTheRunUs04"/>
+    <testcase name="CANCELLING or CANCELLED" time="0.034" classname="6RunsUs03Us04Us05Us10Us22CancelTheRunUs04"/>
+  </testsuite>
+  <testsuite name="6 · Runs (US-03, US-04, US-05, US-10, US-22) / Cancelled within 10 s" id="33e9c5c7-651c-41c1-96c1-9d7fb7968382" timestamp="2026-12-05T17:06:53.247Z" tests="4" failures="0" errors="0" time="0.014">
+    <testcase name="Answers within 2 s" time="0.013" classname="6RunsUs03Us04Us05Us10Us22CancelledWithin10S"/>
+    <testcase name="Run reaches CANCELLED|FAILED|COMPLETED" time="0.013" classname="6RunsUs03Us04Us05Us10Us22CancelledWithin10S"/>
+    <testcase name="CANCELLED" time="0.013" classname="6RunsUs03Us04Us05Us10Us22CancelledWithin10S"/>
+    <testcase name="Containers stopped within 10 s (took 2118 ms)" time="0.013" classname="6RunsUs03Us04Us05Us10Us22CancelledWithin10S"/>
+  </testsuite>
+  <testsuite name="6 · Runs (US-03, US-04, US-05, US-10, US-22) / Cancelling an ended run is refused (409)" id="a8414d55-1343-42c8-8b4d-273b41c5acd5" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.017">
+    <testcase name="Answers within 2 s" time="0.017" classname="6RunsUs03Us04Us05Us10Us22CancellingAnEndedRunIsRefused409"/>
+    <testcase name="Status 409" time="0.017" classname="6RunsUs03Us04Us05Us10Us22CancellingAnEndedRunIsRefused409"/>
+    <testcase name="Problem details with the status" time="0.017" classname="6RunsUs03Us04Us05Us10Us22CancellingAnEndedRunIsRefused409"/>
+  </testsuite>
+  <testsuite name="7 · Roles (US-23): decision table who may do what / Sign out" id="d9a28721-d789-49da-bb14-a3bd9a8fa964" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.013">
+    <testcase name="Answers within 2 s" time="0.013" classname="7RolesUs23DecisionTableWhoMayDoWhatSignOut"/>
+    <testcase name="Signed out" time="0.013" classname="7RolesUs23DecisionTableWhoMayDoWhatSignOut"/>
+  </testsuite>
+  <testsuite name="7 · Roles (US-23): decision table who may do what / Get the CSRF cookie" id="6ca46dd4-e4b7-4f5b-8776-1c9e94152bd1" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.009">
+    <testcase name="Answers within 2 s" time="0.009" classname="7RolesUs23DecisionTableWhoMayDoWhatGetTheCsrfCookie"/>
+    <testcase name="Status 204" time="0.009" classname="7RolesUs23DecisionTableWhoMayDoWhatGetTheCsrfCookie"/>
+  </testsuite>
+  <testsuite name="7 · Roles (US-23): decision table who may do what / Sign in as the viewer" id="fe03504a-5dee-4c04-8883-9bbfdda99e4b" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.101">
+    <testcase name="Answers within 2 s" time="0.101" classname="7RolesUs23DecisionTableWhoMayDoWhatSignInAsTheViewer"/>
+    <testcase name="Status 200" time="0.101" classname="7RolesUs23DecisionTableWhoMayDoWhatSignInAsTheViewer"/>
+    <testcase name="Role VIEWER" time="0.101" classname="7RolesUs23DecisionTableWhoMayDoWhatSignInAsTheViewer"/>
+  </testsuite>
+  <testsuite name="7 · Roles (US-23): decision table who may do what / Viewer reads scenarios" id="5a5103b9-4fe0-43d5-89fe-54c61fc43bb6" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.012">
+    <testcase name="Answers within 2 s" time="0.012" classname="7RolesUs23DecisionTableWhoMayDoWhatViewerReadsScenarios"/>
+    <testcase name="Status 200" time="0.012" classname="7RolesUs23DecisionTableWhoMayDoWhatViewerReadsScenarios"/>
+  </testsuite>
+  <testsuite name="7 · Roles (US-23): decision table who may do what / Viewer cannot create a scenario" id="64ba2f6b-bae2-4668-8881-a76cc24fcf13" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.010">
+    <testcase name="Answers within 2 s" time="0.010" classname="7RolesUs23DecisionTableWhoMayDoWhatViewerCannotCreateAScenario"/>
+    <testcase name="Status 403" time="0.010" classname="7RolesUs23DecisionTableWhoMayDoWhatViewerCannotCreateAScenario"/>
+    <testcase name="Problem details with the status" time="0.010" classname="7RolesUs23DecisionTableWhoMayDoWhatViewerCannotCreateAScenario"/>
+  </testsuite>
+  <testsuite name="7 · Roles (US-23): decision table who may do what / Viewer cannot start a run, and no run is created" id="820e590d-1022-418f-8992-b731c990f386" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.010">
+    <testcase name="Answers within 2 s" time="0.010" classname="7RolesUs23DecisionTableWhoMayDoWhatViewerCannotStartARunAndNoRunIsCreated"/>
+    <testcase name="Status 403" time="0.010" classname="7RolesUs23DecisionTableWhoMayDoWhatViewerCannotStartARunAndNoRunIsCreated"/>
+    <testcase name="Problem details with the status" time="0.010" classname="7RolesUs23DecisionTableWhoMayDoWhatViewerCannotStartARunAndNoRunIsCreated"/>
+  </testsuite>
+  <testsuite name="7 · Roles (US-23): decision table who may do what / Viewer cannot cancel a run" id="04d70902-812c-4dbf-970e-0884ce29ac6d" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.010">
+    <testcase name="Answers within 2 s" time="0.010" classname="7RolesUs23DecisionTableWhoMayDoWhatViewerCannotCancelARun"/>
+    <testcase name="Status 403" time="0.010" classname="7RolesUs23DecisionTableWhoMayDoWhatViewerCannotCancelARun"/>
+    <testcase name="Problem details with the status" time="0.010" classname="7RolesUs23DecisionTableWhoMayDoWhatViewerCannotCancelARun"/>
+  </testsuite>
+  <testsuite name="7 · Roles (US-23): decision table who may do what / Sign out" id="b246caa7-3ce2-4c33-8c6a-3afe30707f51" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.016">
+    <testcase name="Answers within 2 s" time="0.016" classname="7RolesUs23DecisionTableWhoMayDoWhatSignOut"/>
+    <testcase name="Signed out" time="0.016" classname="7RolesUs23DecisionTableWhoMayDoWhatSignOut"/>
+  </testsuite>
+  <testsuite name="7 · Roles (US-23): decision table who may do what / Get the CSRF cookie" id="e6523c3b-80c1-4a44-9677-0a3cbdd3c650" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.008">
+    <testcase name="Answers within 2 s" time="0.008" classname="7RolesUs23DecisionTableWhoMayDoWhatGetTheCsrfCookie"/>
+    <testcase name="Status 204" time="0.008" classname="7RolesUs23DecisionTableWhoMayDoWhatGetTheCsrfCookie"/>
+  </testsuite>
+  <testsuite name="7 · Roles (US-23): decision table who may do what / Sign in as the developer" id="67824613-ee2e-496c-a715-5e94436ceeac" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.086">
+    <testcase name="Answers within 2 s" time="0.086" classname="7RolesUs23DecisionTableWhoMayDoWhatSignInAsTheDeveloper"/>
+    <testcase name="Status 200" time="0.086" classname="7RolesUs23DecisionTableWhoMayDoWhatSignInAsTheDeveloper"/>
+    <testcase name="Role DEVELOPER" time="0.086" classname="7RolesUs23DecisionTableWhoMayDoWhatSignInAsTheDeveloper"/>
+  </testsuite>
+  <testsuite name="7 · Roles (US-23): decision table who may do what / Developer reads the limits" id="6164bc93-412f-4d62-b1a5-fab1d17417f6" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.015">
+    <testcase name="Answers within 2 s" time="0.015" classname="7RolesUs23DecisionTableWhoMayDoWhatDeveloperReadsTheLimits"/>
+    <testcase name="Status 200" time="0.015" classname="7RolesUs23DecisionTableWhoMayDoWhatDeveloperReadsTheLimits"/>
+  </testsuite>
+  <testsuite name="7 · Roles (US-23): decision table who may do what / Developer cannot change the limits" id="113a55de-1c2b-4d46-b2a5-309860d18bc6" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.015">
+    <testcase name="Answers within 2 s" time="0.015" classname="7RolesUs23DecisionTableWhoMayDoWhatDeveloperCannotChangeTheLimits"/>
+    <testcase name="Status 403" time="0.015" classname="7RolesUs23DecisionTableWhoMayDoWhatDeveloperCannotChangeTheLimits"/>
+    <testcase name="Problem details with the status" time="0.015" classname="7RolesUs23DecisionTableWhoMayDoWhatDeveloperCannotChangeTheLimits"/>
+  </testsuite>
+  <testsuite name="7 · Roles (US-23): decision table who may do what / Developer cannot read the audit log" id="1801c0cc-0a77-4656-95af-dfc1fe57e7e2" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.011">
+    <testcase name="Answers within 2 s" time="0.011" classname="7RolesUs23DecisionTableWhoMayDoWhatDeveloperCannotReadTheAuditLog"/>
+    <testcase name="Status 403" time="0.011" classname="7RolesUs23DecisionTableWhoMayDoWhatDeveloperCannotReadTheAuditLog"/>
+    <testcase name="Problem details with the status" time="0.011" classname="7RolesUs23DecisionTableWhoMayDoWhatDeveloperCannotReadTheAuditLog"/>
+  </testsuite>
+  <testsuite name="7 · Roles (US-23): decision table who may do what / Developer cannot create users" id="8e36a7c8-ad93-488b-bc87-1f6169abebfe" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.010">
+    <testcase name="Answers within 2 s" time="0.010" classname="7RolesUs23DecisionTableWhoMayDoWhatDeveloperCannotCreateUsers"/>
+    <testcase name="Status 403" time="0.010" classname="7RolesUs23DecisionTableWhoMayDoWhatDeveloperCannotCreateUsers"/>
+    <testcase name="Problem details with the status" time="0.010" classname="7RolesUs23DecisionTableWhoMayDoWhatDeveloperCannotCreateUsers"/>
+  </testsuite>
+  <testsuite name="7 · Roles (US-23): decision table who may do what / Sign out" id="8d8ab929-e983-4726-91cf-5b55cbfcd3d7" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.013">
+    <testcase name="Answers within 2 s" time="0.013" classname="7RolesUs23DecisionTableWhoMayDoWhatSignOut"/>
+    <testcase name="Signed out" time="0.013" classname="7RolesUs23DecisionTableWhoMayDoWhatSignOut"/>
+  </testsuite>
+  <testsuite name="7 · Roles (US-23): decision table who may do what / Get the CSRF cookie" id="b80bc64a-4eba-47f7-9bea-efa414530724" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.010">
+    <testcase name="Answers within 2 s" time="0.010" classname="7RolesUs23DecisionTableWhoMayDoWhatGetTheCsrfCookie"/>
+    <testcase name="Status 204" time="0.010" classname="7RolesUs23DecisionTableWhoMayDoWhatGetTheCsrfCookie"/>
+  </testsuite>
+  <testsuite name="7 · Roles (US-23): decision table who may do what / Sign in as the admin" id="8406938d-98c4-4bb2-861f-3951ea8b7896" timestamp="2026-12-05T17:06:53.247Z" tests="3" failures="0" errors="0" time="0.097">
+    <testcase name="Answers within 2 s" time="0.097" classname="7RolesUs23DecisionTableWhoMayDoWhatSignInAsTheAdmin"/>
+    <testcase name="Status 200" time="0.097" classname="7RolesUs23DecisionTableWhoMayDoWhatSignInAsTheAdmin"/>
+    <testcase name="Role ADMIN" time="0.097" classname="7RolesUs23DecisionTableWhoMayDoWhatSignInAsTheAdmin"/>
+  </testsuite>
+  <testsuite name="8 · Audit log (NFR-06) / Refused starts are in the audit log" id="1932c128-e21d-4cee-94a8-3e9677d4e9dd" timestamp="2026-12-05T17:06:53.247Z" tests="4" failures="0" errors="0" time="0.015">
+    <testcase name="Answers within 2 s" time="0.015" classname="8AuditLogNfr06RefusedStartsAreInTheAuditLog"/>
+    <testcase name="Status 200" time="0.015" classname="8AuditLogNfr06RefusedStartsAreInTheAuditLog"/>
+    <testcase name="At least the two limit refusals of this run of the suite" time="0.015" classname="8AuditLogNfr06RefusedStartsAreInTheAuditLog"/>
+    <testcase name="Each names a reason" time="0.015" classname="8AuditLogNfr06RefusedStartsAreInTheAuditLog"/>
+  </testsuite>
+  <testsuite name="8 · Audit log (NFR-06) / Started runs are in the audit log with their parameters" id="fdc50297-f63a-4fb1-90de-ecf34f9c2ba6" timestamp="2026-12-05T17:06:53.247Z" tests="4" failures="0" errors="0" time="0.021">
+    <testcase name="Answers within 2 s" time="0.021" classname="8AuditLogNfr06StartedRunsAreInTheAuditLogWithTheirParameters"/>
+    <testcase name="Status 200" time="0.021" classname="8AuditLogNfr06StartedRunsAreInTheAuditLogWithTheirParameters"/>
+    <testcase name="Entry for the run of this suite" time="0.021" classname="8AuditLogNfr06StartedRunsAreInTheAuditLogWithTheirParameters"/>
+    <testcase name="With workers and profile" time="0.021" classname="8AuditLogNfr06StartedRunsAreInTheAuditLogWithTheirParameters"/>
+  </testsuite>
+  <testsuite name="8 · Audit log (NFR-06) / Sign out" id="5e240d21-569e-47ee-ad44-d5c2563f7600" timestamp="2026-12-05T17:06:53.247Z" tests="2" failures="0" errors="0" time="0.007">
+    <testcase name="Answers within 2 s" time="0.007" classname="8AuditLogNfr06SignOut"/>
+    <testcase name="Signed out" time="0.007" classname="8AuditLogNfr06SignOut"/>
+  </testsuite>
+</testsuites>

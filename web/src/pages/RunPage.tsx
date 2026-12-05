@@ -39,6 +39,7 @@ import {
   formatDuration,
   ratePerWorker,
   sharePerWorker,
+  vusPerWorker,
 } from '../runs/describe.ts'
 import { PerSecond } from '../runs/PerSecond.tsx'
 import { Results } from '../runs/Results.tsx'
@@ -271,7 +272,7 @@ function Parameters({ run }: { run: RunSummary }) {
   const perWorker =
     'rate' in run.profile
       ? `${ratePerWorker(run.profile.rate, run.workers)} iterations/s each`
-      : `${sharePerWorker(run.profile.vus, run.workers)} VUs each`
+      : `${vusPerWorker(run.profile.vus, run.workers)} each`
   return (
     <Paper withBorder p="md">
       <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} component="dl" m={0} spacing="md">

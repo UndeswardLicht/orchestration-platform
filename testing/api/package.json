@@ -1,0 +1,11 @@
+{
+  "name": "ltp-api-tests",
+  "private": true,
+  "description": "Runs the Postman collection with Newman (testing/README.md#api-tests-postman)",
+  "scripts": {
+    "test": "newman run ltp.postman_collection.json -e qa.postman_environment.json --insecure --reporters cli,junit --reporter-junit-export reports/newman-junit.xml"
+  },
+  "devDependencies": {
+    "newman": "6.2.3"
+  }
+}

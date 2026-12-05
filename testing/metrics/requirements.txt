@@ -1,0 +1,3 @@
+# Chart libraries for collect.py (pinned; the CI job and testing/metrics/README.md install these)
+matplotlib==3.10.9
+numpy==2.4.6

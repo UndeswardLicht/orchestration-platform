@@ -32,3 +32,6 @@ experiments/data/raw/*
 experiments/.venv/
 .ipynb_checkpoints/
 __pycache__/
+
+# QA environment secrets (testing/qa-env.sh)
+testing/.qa.env

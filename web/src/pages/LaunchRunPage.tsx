@@ -20,7 +20,7 @@ import { canChange } from '../auth/roles.ts'
 import { useCurrentUser } from '../auth/session.ts'
 import { formatNumber } from '../format.ts'
 import { useStartRun, type StartRunRequest } from '../runs/api.ts'
-import { formatDuration, ratePerWorker, sharePerWorker } from '../runs/describe.ts'
+import { formatDuration, ratePerWorker, sharePerWorker, vusPerWorker } from '../runs/describe.ts'
 import { useScenarios, useScenarioVersions } from '../scenarios/api.ts'
 import { describeK6Resources, fitsK6, useLimits, type RunLimits } from '../settings/api.ts'
 import { useWorkers } from '../workers/api.ts'
@@ -61,7 +61,12 @@ interface Form {
   workers: number | string
 }
 
+// The number fields do not clamp (clampBehavior="none"): clamping on blur silently turned a duration of 0
+// into 1 s and started the run (DEF-02). validate() names every value out of range instead.
 const isWhole = (value: number | string) => typeof value === 'number' && Number.isInteger(value) && value >= 1
+
+/** `?scenario=` from a link; anything but a whole number counts as no choice (DEF-04: it reached the API as null). */
+const scenarioParam = (value: string | null) => (value !== null && /^[1-9]\d*$/.test(value) ? value : null)
 
 /** Checks the form; with the administrator's `limits` (US-22) also what the Control Service would refuse. */
 function validate(form: Form, limits: RunLimits | undefined): FieldErrors {
@@ -165,7 +170,7 @@ function LaunchForm() {
   const limits = useLimits()
   const start = useStartRun()
   const [form, setForm] = useState<Form>(() => ({
-    scenario: searchParams.get('scenario'),
+    scenario: scenarioParam(searchParams.get('scenario')),
     version: LATEST,
     targetUrl: DEMO_TARGET_URL,
     profileType: 'constant-vus',
@@ -231,13 +236,17 @@ function LaunchForm() {
   }
 
   const workers = Number(form.workers)
+  const vusField = form.profileType === 'constant-vus' ? form.vus : form.preAllocatedVus
+  // DEF-03: fewer VUs than workers would leave a worker without a VU; say so instead of "0–1 VUs"
+  const tooFewVus = isWhole(form.workers) && isWhole(vusField) && Number(vusField) < workers
   const split =
     isWhole(form.workers) &&
+    !tooFewVus &&
     (form.profileType === 'constant-vus'
-      ? isWhole(form.vus) && `Each worker runs ${sharePerWorker(Number(form.vus), workers)} VUs`
+      ? isWhole(form.vus) && `Each worker runs ${vusPerWorker(Number(form.vus), workers)}`
       : isWhole(form.rate) &&
         isWhole(form.preAllocatedVus) &&
-        `Each worker starts ${ratePerWorker(Number(form.rate), workers)} iterations/s with ${sharePerWorker(Number(form.preAllocatedVus), workers)} VUs prepared`)
+        `Each worker starts ${ratePerWorker(Number(form.rate), workers)} iterations/s with ${vusPerWorker(Number(form.preAllocatedVus), workers)} prepared`)
   const cap =
     limits.data && isWhole(form.workers) && workers <= limits.data.maxRps
       ? ` k6 caps each worker at ${sharePerWorker(limits.data.maxRps, workers)} requests/s.`
@@ -330,6 +339,7 @@ function LaunchForm() {
               onChange={(value) => update('vus', value)}
               error={errors.vus}
               min={1}
+              clampBehavior="none"
               allowDecimal={false}
               withAsterisk
             />
@@ -341,6 +351,7 @@ function LaunchForm() {
                 onChange={(value) => update('rate', value)}
                 error={errors.rate}
                 min={1}
+                clampBehavior="none"
                 allowDecimal={false}
                 withAsterisk
               />
@@ -350,6 +361,7 @@ function LaunchForm() {
                 onChange={(value) => update('preAllocatedVus', value)}
                 error={errors.preAllocatedVus}
                 min={1}
+                clampBehavior="none"
                 allowDecimal={false}
                 withAsterisk
               />
@@ -360,6 +372,7 @@ function LaunchForm() {
                 onChange={(value) => update('maxVus', value)}
                 error={errors.maxVus}
                 min={1}
+                clampBehavior="none"
                 allowDecimal={false}
               />
             </SimpleGrid>
@@ -379,6 +392,7 @@ function LaunchForm() {
             onChange={(value) => update('durationSec', value)}
             error={errors.durationSec}
             min={1}
+            clampBehavior="none"
             allowDecimal={false}
             withAsterisk
           />
@@ -393,6 +407,7 @@ function LaunchForm() {
             onChange={(value) => update('workers', value)}
             error={errors.workers}
             min={1}
+            clampBehavior="none"
             allowDecimal={false}
             withAsterisk
           />
@@ -410,10 +425,16 @@ function LaunchForm() {
           </Alert>
         )}
 
-        {split && (
-          <Text size="sm" aria-live="polite">
-            {split} for {formatDuration(duration || 0)}.{cap}
+        {tooFewVus ? (
+          <Text size="sm" c="red.8" aria-live="polite">
+            Every worker needs at least one VU: use at least {formatNumber(workers)} VUs, or fewer workers.
           </Text>
+        ) : (
+          split && (
+            <Text size="sm" aria-live="polite">
+              {split} for {formatDuration(duration || 0)}.{cap}
+            </Text>
+          )
         )}
 
         <Group justify="flex-end" gap="sm">

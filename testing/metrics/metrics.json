@@ -1,0 +1,582 @@
+{
+ "generatedAt": "2026-12-05 17:44 UTC",
+ "cycles": {
+  "cycle-1": {
+   "manual": {
+    "cases": 28,
+    "executed": 28,
+    "passed": 26,
+    "passRate": 92.9,
+    "firstAttemptPassRate": 89.3,
+    "byPriority": {
+     "P1": {
+      "cases": 14,
+      "passed": 12,
+      "passRate": 85.7
+     },
+     "P2": {
+      "cases": 7,
+      "passed": 7,
+      "passRate": 100.0
+     },
+     "P3": {
+      "cases": 6,
+      "passed": 6,
+      "passRate": 100.0
+     },
+     "P4": {
+      "cases": 1,
+      "passed": 1,
+      "passRate": 100.0
+     }
+    },
+    "helperMinutes": 5.2
+   },
+   "api": {
+    "tests": 228,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 2.1,
+    "passed": 228,
+    "files": 1,
+    "requests": 72
+   },
+   "defectsFound": 8,
+   "defectsFoundBySeverity": {
+    "High": 2,
+    "Medium": 2,
+    "Low": 4
+   },
+   "retested": 0,
+   "retestPassed": 0
+  },
+  "cycle-2": {
+   "manual": {
+    "cases": 28,
+    "executed": 28,
+    "passed": 28,
+    "passRate": 100.0,
+    "firstAttemptPassRate": 96.4,
+    "byPriority": {
+     "P1": {
+      "cases": 14,
+      "passed": 14,
+      "passRate": 100.0
+     },
+     "P2": {
+      "cases": 7,
+      "passed": 7,
+      "passRate": 100.0
+     },
+     "P3": {
+      "cases": 6,
+      "passed": 6,
+      "passRate": 100.0
+     },
+     "P4": {
+      "cases": 1,
+      "passed": 1,
+      "passRate": 100.0
+     }
+    },
+    "helperMinutes": 5.1
+   },
+   "api": {
+    "tests": 228,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 2.1,
+    "passed": 228,
+    "files": 1,
+    "requests": 72
+   },
+   "defectsFound": 2,
+   "defectsFoundBySeverity": {
+    "Medium": 1,
+    "Low": 1
+   },
+   "retested": 9,
+   "retestPassed": 9
+  }
+ },
+ "openAfter": {
+  "cycle-1": {
+   "all": 8,
+   "highOrCritical": 2,
+   "deferred": 1
+  },
+  "cycle-2": {
+   "all": 1,
+   "highOrCritical": 1,
+   "deferred": 1
+  }
+ },
+ "riskEffect": {
+  "p1Cases": 14,
+  "cases": 28,
+  "p1CaseShare": 50.0,
+  "p1TimeShare": 73.7,
+  "defectsFoundByCases": 4,
+  "foundByP1": 3,
+  "foundByP1Share": 75.0,
+  "curvePriorityOrder": [
+   [
+    0.0,
+    0
+   ],
+   [
+    0.02,
+    0
+   ],
+   [
+    0.09,
+    0
+   ],
+   [
+    0.14,
+    0
+   ],
+   [
+    0.19,
+    0
+   ],
+   [
+    0.26,
+    0
+   ],
+   [
+    0.37,
+    0
+   ],
+   [
+    0.45,
+    1
+   ],
+   [
+    1.11,
+    1
+   ],
+   [
+    1.16,
+    1
+   ],
+   [
+    1.29,
+    3
+   ],
+   [
+    1.46,
+    3
+   ],
+   [
+    1.88,
+    3
+   ],
+   [
+    2.17,
+    3
+   ],
+   [
+    3.86,
+    3
+   ],
+   [
+    3.89,
+    3
+   ],
+   [
+    3.94,
+    3
+   ],
+   [
+    4.01,
+    3
+   ],
+   [
+    4.09,
+    3
+   ],
+   [
+    4.43,
+    3
+   ],
+   [
+    4.58,
+    4
+   ],
+   [
+    4.76,
+    4
+   ],
+   [
+    4.81,
+    4
+   ],
+   [
+    4.84,
+    4
+   ],
+   [
+    4.91,
+    4
+   ],
+   [
+    5.04,
+    4
+   ],
+   [
+    5.11,
+    4
+   ],
+   [
+    5.18,
+    4
+   ],
+   [
+    5.23,
+    4
+   ]
+  ],
+  "curveIdOrder": [
+   [
+    0.0,
+    0
+   ],
+   [
+    0.02,
+    0
+   ],
+   [
+    0.09,
+    0
+   ],
+   [
+    0.14,
+    0
+   ],
+   [
+    0.17,
+    0
+   ],
+   [
+    0.23,
+    0
+   ],
+   [
+    0.29,
+    0
+   ],
+   [
+    0.35,
+    0
+   ],
+   [
+    0.43,
+    0
+   ],
+   [
+    0.49,
+    0
+   ],
+   [
+    0.53,
+    0
+   ],
+   [
+    0.57,
+    0
+   ],
+   [
+    0.69,
+    0
+   ],
+   [
+    1.03,
+    0
+   ],
+   [
+    1.1,
+    1
+   ],
+   [
+    1.76,
+    1
+   ],
+   [
+    1.81,
+    1
+   ],
+   [
+    1.94,
+    3
+   ],
+   [
+    2.11,
+    3
+   ],
+   [
+    2.53,
+    3
+   ],
+   [
+    2.68,
+    4
+   ],
+   [
+    2.97,
+    4
+   ],
+   [
+    4.66,
+    4
+   ],
+   [
+    4.73,
+    4
+   ],
+   [
+    4.91,
+    4
+   ],
+   [
+    5.04,
+    4
+   ],
+   [
+    5.11,
+    4
+   ],
+   [
+    5.18,
+    4
+   ],
+   [
+    5.23,
+    4
+   ]
+  ]
+ },
+ "defects": {
+  "total": 10,
+  "bySeverity": {
+   "High": 2,
+   "Medium": 3,
+   "Low": 5
+  },
+  "bySource": {
+   "manual case": 5,
+   "exploratory": 3,
+   "review": 1,
+   "experiment": 1
+  },
+  "byStatus": {
+   "Closed": 9,
+   "Deferred": 1
+  },
+  "byTechnique": {
+   "State transition": 1,
+   "Boundary value analysis": 2,
+   "Error guessing": 3,
+   "Use case": 1,
+   "Review": 1,
+   "Equivalence partitioning": 1,
+   "Regression (evidence compared)": 1
+  },
+  "metrics": {
+   "items": 40,
+   "densityPerItem": 0.25,
+   "pastAutomated": 10,
+   "bySource": {
+    "manual case": 5,
+    "exploratory": 3,
+    "review": 1,
+    "experiment": 1
+   },
+   "afterFirstCycle": 2,
+   "fixed": 9,
+   "reopened": 1
+  }
+ },
+ "traceability": {
+  "items": 40,
+  "automated": 40,
+  "manual": 33,
+  "experiment": 13,
+  "partly": [
+   "NFR-06"
+  ],
+  "automatedPct": 100.0,
+  "byPriority": {
+   "P1": {
+    "items": 22,
+    "automated": 22
+   },
+   "P2": {
+    "items": 13,
+    "automated": 13
+   },
+   "P3": {
+    "items": 5,
+    "automated": 5
+   }
+  }
+ },
+ "kpis": {
+  "kpi2": {
+   "conditions": {
+    "even · 1 worker": {
+     "runs": 5,
+     "p95PlatformMax": 0.45,
+     "p95NaiveMax": 0.0,
+     "p99PlatformMax": 1.32,
+     "p99NaiveMax": 0.0,
+     "p95PlatformMean": 0.31,
+     "p95NaiveMean": 0.0,
+     "p99PlatformMean": 0.43,
+     "p99NaiveMean": 0.0
+    },
+    "even · 4 workers": {
+     "runs": 5,
+     "p95PlatformMax": 0.24,
+     "p95NaiveMax": 0.47,
+     "p99PlatformMax": 0.98,
+     "p99NaiveMax": 4.21,
+     "p95PlatformMean": 0.11,
+     "p95NaiveMean": 0.27,
+     "p99PlatformMean": 0.39,
+     "p99NaiveMean": 2.28
+    },
+    "even · 2 workers": {
+     "runs": 5,
+     "p95PlatformMax": 0.34,
+     "p95NaiveMax": 1.24,
+     "p99PlatformMax": 3.19,
+     "p99NaiveMax": 2.6,
+     "p95PlatformMean": 0.19,
+     "p95NaiveMean": 0.57,
+     "p99PlatformMean": 1.21,
+     "p99NaiveMean": 1.45
+    },
+    "uneven · 4 workers": {
+     "runs": 5,
+     "p95PlatformMax": 0.83,
+     "p95NaiveMax": 22.58,
+     "p99PlatformMax": 0.59,
+     "p99NaiveMax": 4.42,
+     "p95PlatformMean": 0.26,
+     "p95NaiveMean": 19.41,
+     "p99PlatformMean": 0.35,
+     "p99NaiveMean": 2.1
+    },
+    "uneven · 2 workers": {
+     "runs": 5,
+     "p95PlatformMax": 0.65,
+     "p95NaiveMax": 16.38,
+     "p99PlatformMax": 0.95,
+     "p99NaiveMax": 7.78,
+     "p95PlatformMean": 0.31,
+     "p95NaiveMean": 11.62,
+     "p99PlatformMean": 0.39,
+     "p99NaiveMean": 3.22
+    }
+   },
+   "runs": 25,
+   "worstPlatformErrorPct": 3.19,
+   "target": 5.0,
+   "met": true
+  },
+  "kpi5": {
+   "runs": 81,
+   "completed": 32,
+   "completeCompleted": 32,
+   "completeAll": 81,
+   "sharePct": 100.0,
+   "incomplete": [],
+   "met": true
+  },
+  "kpi6": {
+   "groups": {
+    "not allowed host": {
+     "attempts": 20,
+     "accepted": 0
+    },
+    "allowed host": {
+     "attempts": 20,
+     "accepted": 20
+    },
+    "over the rate limit": {
+     "attempts": 2,
+     "accepted": 0
+    },
+    "at the rate limit": {
+     "attempts": 1,
+     "accepted": 1
+    },
+    "over the duration limit": {
+     "attempts": 1,
+     "accepted": 0
+    },
+    "at the duration limit": {
+     "attempts": 1,
+     "accepted": 1
+    }
+   },
+   "met": true
+  }
+ },
+ "automated": {
+  "suites": {
+   "Backend unit + integration (JUnit)": {
+    "tests": 487,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 346.3,
+    "passed": 487,
+    "files": 65
+   },
+   "Web unit + component (Vitest)": {
+    "tests": 142,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 155.3,
+    "passed": 142,
+    "files": 1
+   },
+   "Web e2e at 3 widths (Playwright)": {
+    "tests": 234,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 1266.2,
+    "passed": 234,
+    "files": 1
+   }
+  },
+  "coverage": {
+   "LTP :: Common": {
+    "lines": 55,
+    "covered": 55,
+    "pct": 100.0
+   },
+   "LTP :: Control Service": {
+    "lines": 2034,
+    "covered": 1961,
+    "pct": 96.4
+   },
+   "LTP :: Demo Target": {
+    "lines": 148,
+    "covered": 141,
+    "pct": 95.3
+   },
+   "LTP :: Worker Service": {
+    "lines": 792,
+    "covered": 701,
+    "pct": 88.5
+   }
+  }
+ }
+}

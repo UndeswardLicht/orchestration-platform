@@ -27,6 +27,12 @@ function vuRange(low: number, high: number): string {
   return low === high ? vus(low) : `${formatNumber(low)}–${formatNumber(high)} VUs`
 }
 
+/** VUs of each worker when `workers` share `total` VUs: "1 VU", "100 VUs" or "2–3 VUs" (DEF-05). */
+export function vusPerWorker(total: number, workers: number): string {
+  if (workers < 1 || total < 1) return '–'
+  return vuRange(Math.floor(total / workers), Math.ceil(total / workers))
+}
+
 /** The load of the whole run: "200 VUs" or "400 iterations/s (100–200 VUs)". */
 export function describeProfile(profile: LoadProfile): string {
   if ('rate' in profile) {

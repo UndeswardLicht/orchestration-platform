@@ -244,9 +244,12 @@ function Actor({ entry, onActor }: { entry: AuditEntry; onActor: (actor: string)
   )
 }
 
-/** The facts as "key value" pairs; a run id links to the run. */
+/** A change stored as "old->new" that did not change anything, e.g. "1800->1800". */
+const unchanged = (value: unknown) => typeof value === 'string' && /^(.+)->\1$/.test(value)
+
+/** The facts as "key value" pairs; a run id links to the run. Unchanged "old->new" values are left out (HE-09). */
 function Details({ details }: { details: AuditEntry['details'] }) {
-  const pairs = Object.entries(details)
+  const pairs = Object.entries(details).filter(([, value]) => !unchanged(value))
   if (pairs.length === 0) return <Text size="sm">—</Text>
   return (
     <Group gap={4} component="dl" m={0} style={{ rowGap: 2, columnGap: 12 }}>
@@ -295,7 +298,9 @@ function AuditTable({ entries, onActor }: { entries: AuditEntry[]; onActor: (act
             <Table.Td>
               <ActionBadge action={entry.action} />
             </Table.Td>
-            <Table.Td>
+            {/* HE-10: a short login broke in the middle ("admi / n") when the column was narrow. A minimum
+                width keeps short logins whole; a long one still wraps (nowrap made the page scroll sideways) */}
+            <Table.Td style={{ minWidth: '12ch' }}>
               <Actor entry={entry} onActor={onActor} />
             </Table.Td>
             <Table.Td>{entry.ip ?? '—'}</Table.Td>

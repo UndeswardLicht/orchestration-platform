@@ -41,12 +41,13 @@ flowchart LR
         img["java-base → control, worker,<br/>demo-target, web → GHCR;<br/>Trivy image scan"]
     end
     subgraph s5["5 · Deploy"]
-        dt["test: Compose stack on the runner,<br/>up --wait, smoke test, remove"]
+        dt["test: Compose stack on the runner,<br/>up --wait, smoke test,<br/>API tests (Newman), remove"]
         dp["production: Azure VM over SSH<br/>(prepared, off)"]
     end
     subgraph s6["6 · Release"]
         rel["GitHub Release:<br/>jars, web zip, checksums"]
     end
+    tm["Report: test metrics<br/>dashboard → test-metrics"]
     mail["Notify: e-mail<br/>(Gmail SMTP)"]
 
     trigger --> chk --> bb & bw
@@ -55,6 +56,7 @@ flowchart LR
     tb & tw & te & sec -->|"main, tags,<br/>manual only"| img --> dt
     dt -. "LTP_DEPLOY_ENABLED" .-> dp
     dt -- "tags v* only" --> rel
+    tb & tw & te & dt -. "reports" .-> tm
     rel -.-> mail
 ```
 
@@ -86,9 +88,10 @@ never cut off halfway.
 | **3 · Tests · web e2e** | Playwright in Chromium at 360, 768 and 1280 px, with axe accessibility checks (NFR-08) | The UI must work on phone, tablet and desktop widths | Any test or accessibility check fails |
 | **3 · Security · dependencies** | `npm audit` on the web dependencies; Trivy on the Java libraries inside the built jars | Known vulnerabilities in third-party code are found before release | A high or critical vulnerability (Trivy: one with a fix available) |
 | **4 · Package · Docker images** | Builds and pushes `java-base`, then `control`, `worker`, `demo-target` (on that base) and `web` to GHCR; Trivy scans the pushed images | Images are the deployable artifact; every commit on `main` gets its own immutable tag | A build fails, a push fails, or an image has a critical vulnerability with a fix |
-| **5 · Deploy · test environment** | Starts the whole stack from the pushed images on the runner (`docker-compose.yml` + `docker-compose.test.yml`), waits until all containers are healthy, runs the smoke test, prints logs on failure, removes everything | Proves the images work together: database migrations, sign-in, worker registration and a real 10-second load test | A container does not become healthy within 5 min, or a smoke check fails |
+| **5 · Deploy · test environment** | Starts the whole stack from the pushed images on the runner (`docker-compose.yml` + `docker-compose.test.yml`, 4 workers), waits until all containers are healthy, runs the smoke test, then the Postman collection with Newman ([testing/api](../testing/api/README.md)), prints logs on failure, removes everything | Proves the images work together: database migrations, sign-in, worker registration and a real 10-second load test; the API tests check every endpoint group, the validation rules, roles and the run life cycle on the deployed stack | A container does not become healthy within 5 min, a smoke check fails, or an API test fails |
 | **5 · Deploy · production** | Over SSH on the Azure VM: checks out the commit, pulls the images, `up --wait`, prunes old LTP images | The real server, same images as the test environment | Runs only when switched on (see [Environments](#environments)) |
 | **6 · Release** | For tags `v*`: GitHub Release with the three jars, the web build as a zip and SHA-256 checksums | A versioned, downloadable release next to the `v*` images | Release creation fails |
+| **Report · test metrics** | Downloads the test reports of this run and builds the test dashboard: `testing/metrics/collect.py` reads them together with the manual cycles, defects and KPI results in `testing/` ([testing/metrics](../testing/metrics/README.md)) | Test results of every run in one place, measured the same way each time | The collector fails (it runs also when tests failed, to show them) |
 | **Notify · e-mail** | Sends the result of every stage by e-mail | The team learns about a broken `main` without watching the Actions tab | Never fails the pipeline; a sending problem shows as a warning |
 
 ### Reports in each run
@@ -105,6 +108,8 @@ The **Summary** page of a run collects the reports the scripts write
 | Dependency audit · npm audit, Dependency scan · Trivy, Image scan · Trivy | Findings per severity; each finding with package, installed and fixed version |
 | Docker images | Every pushed image with tag and digest |
 | Test environment | Containers with image and status, smoke test results |
+| API tests · Postman/Newman | Requests and assertions passed and failed, failed assertions by name |
+| Test metrics | The test dashboard: automated suites, manual cycles, defects, KPI results (charts in the artifact) |
 
 Failed tests, lint findings and unformatted files also appear as **annotations** on the run page and on
 the changed lines of a pull request. Each log step has a plain name ("Run all tests and the coverage gate (mvn verify)",
@@ -117,7 +122,8 @@ the changed lines of a pull request. Each log step has a plain name ("Run all te
 |---|---|---|---|---|
 | `backend-jars` | `control-service.jar`, `worker-service.jar`, `demo-target.jar` | 2 · Build · backend | Run page → Artifacts | 30 days |
 | `web-dist` | Built UI (HTML, JS, CSS) | 2 · Build · web | Run page → Artifacts | 30 days |
-| `report-*` | Surefire XML, JaCoCo HTML, Vitest and Playwright JUnit XML, Playwright HTML report, lint and format output, npm audit and Trivy JSON | Stages 1, 3, 4 | Run page → Artifacts | 14 days |
+| `report-*` | Surefire XML, JaCoCo HTML, Vitest and Playwright JUnit XML, Playwright HTML report, lint and format output, npm audit and Trivy JSON; `report-api-tests`: smoke test output, Newman JUnit XML | Stages 1, 3, 4, 5 | Run page → Artifacts | 14 days |
+| `test-metrics` | `dashboard.md`, `metrics.json`, the charts (PNG) | Report · test metrics | Run page → Artifacts | 30 days |
 | Docker images | `ghcr.io/<owner>/ltp/{java-base,control,worker,demo-target,web}:sha-<commit>`, plus `:v1.2.3` for release tags. Never `latest` | 4 · Package | Repository → Packages | Until deleted |
 | GitHub Release | Jars, `ltp-web-<tag>.zip`, `SHA256SUMS`, generated release notes | 6 · Release | Repository → Releases | Permanent |
 
@@ -243,9 +249,12 @@ cd web && npm ci
 npm run format:check && npm run lint && npm run typecheck   # stage 1 (npm run format fixes formatting)
 npm run build && npm run test && npm run e2e                # stages 2–3, web
 cd .. && ./mvnw verify                                      # stages 2–3, backend
+export LTP_WORKER_REPLICAS=4                               # the API tests start a run on 4 workers
 F="-f deploy/docker-compose.yml -f deploy/docker-compose.test.yml --profile demo"
 docker compose $F up -d --build --wait && docker compose $F run --rm --no-deps smoke   # stage 5
+(cd testing/api && npm ci && npm test --silent -- --env-var baseUrl=https://localhost:18443 --env-var "adminPassword=$(sed -n 's/^LTP_ADMIN_PASSWORD=//p' ../../deploy/.env)")
 docker compose $F down -v
+python testing/metrics/collect.py                           # test metrics (pip install -r testing/metrics/requirements.txt)
 ```
 
 ## Criteria
@@ -271,7 +280,7 @@ Criterion → where it is implemented → how to verify it. Paths are relative t
 | CI: code checks: format check (Prettier) | Same job, step "Format check (Prettier)"; `web/.prettierrc.json` | Same; locally `cd web && npm run format:check` |
 | CI: build | Jobs `build-backend` (`mvn package`), `build-web` (`npm run build`) | Run page → stage 2 logs and artifacts |
 | CI: unit tests | Jobs `test-backend`, `test-web` | Test counts in the summary |
-| CI: e2e / integration tests | `test-backend` (Testcontainers: PostgreSQL, k6), `test-e2e` (Playwright) | Same |
+| CI: e2e / integration tests | `test-backend` (Testcontainers: PostgreSQL, k6), `test-e2e` (Playwright), API tests with Newman on the deployed stack in `deploy-test` | Same; "API tests · Postman/Newman" in the summary |
 | CD: deploy (Docker, build and run containers) | Jobs `images` + `deploy-test`; `deploy-production` prepared | Run page → job 5 log and "Test environment" summary |
 | CD can be manual | `workflow_dispatch` | Actions → CI/CD → Run workflow |
 
@@ -292,7 +301,7 @@ Criterion → where it is implemented → how to verify it. Paths are relative t
 | Fails on build or test errors | `needs:` chain; `shell: bash` (`-eo pipefail`) | Failed run in [Pipeline runs](#pipeline-runs): later stages "skipped" |
 | Fails when test coverage drops | JaCoCo `check` (execution `coverage-gate` in `pom.xml`): at least 70 % of lines in every backend module | Locally `./mvnw verify -Djacoco.minLineCoverage=0.95`: "Rule violated for bundle worker-service", BUILD FAILURE |
 | Clear, readable stage logs | Named jobs and steps, `mvn -ntp` | Open any job log |
-| Reports: number of tests | `ci_summary.py junit` in the three test jobs | Run page → Summary: Tests / Passed / Failed / Skipped |
+| Reports: number of tests | `ci_summary.py junit` in the three test jobs and for the API tests; job `test-metrics` collects them into one dashboard (artifact `test-metrics`) | Run page → Summary: Tests / Passed / Failed / Skipped |
 | Reports: linter results | `ci_summary.py lint` and `format`; oxlint `-f github` annotations | Run page → Summary and annotations |
 | Cancel deployment on a failed build | `images` needs every test job; `deploy-test` needs `images` | Failed run: Package and Deploy "skipped" |
 | Check that the containers started | `up --wait` (health checks) + smoke test; logs on failure | Job 5 log: every container "Healthy", "All smoke checks passed" |

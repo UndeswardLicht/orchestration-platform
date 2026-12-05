@@ -352,6 +352,13 @@ for (const pageCase of PAGES) {
             .map((badge) => badge.textContent),
         )
       expect(hidden).toEqual([])
+      // DEF-10: a long neighbour (e.g. a target URL) squeezed a column until its badge read "CANCE..." or "v"
+      const cut = await page
+        .locator('.mantine-Badge-label')
+        .evaluateAll((labels) =>
+          labels.filter((label) => label.scrollWidth > label.clientWidth).map((label) => label.textContent),
+        )
+      expect(cut).toEqual([])
     })
 
     test('has no WCAG 2 AA violations', async ({ page, baseURL }) => {

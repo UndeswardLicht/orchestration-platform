@@ -1,0 +1,44 @@
+{
+ "at": "2026-12-05T16:49:13+00:00",
+ "commit": "4996212 + uncommitted changes",
+ "workers": [
+  {
+   "name": "5358a8b5e3f9",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  },
+  {
+   "name": "7391aa9c0611",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  },
+  {
+   "name": "c44122f121d1",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  },
+  {
+   "name": "f0096ffd37ec",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  }
+ ],
+ "limits": {
+  "maxRps": 1000,
+  "maxDurationSec": 1800,
+  "k6Cpus": 1,
+  "k6MemoryMb": 512,
+  "warmupSec": 10,
+  "updatedAt": "2026-12-05T16:19:20.585171Z",
+  "updatedBy": null
+ },
+ "k6": "grafana/k6:2.4.0"
+}
