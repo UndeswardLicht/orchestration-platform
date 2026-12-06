@@ -92,6 +92,110 @@ interface FakeApiOptions {
   scenarios?: FakeScenarioInput[]
   /** What GET /api/v1/workers answers; a function is asked on every call (the page refreshes every 2 s). */
   workers?: FakeWorker[] | (() => FakeWorker[])
+  /** US-09: whether the live streams open (the default) or the server refuses them. */
+  live?: 'stream' | 'refused'
+}
+
+/** How often the fake stream reads what it pushes: as often as the page read before it had a stream. */
+const STREAM_EVERY_MS = 2000
+
+/**
+ * The browser's EventSource, replaced before the app loads (US-09). Vite's dev server has no stream to
+ * offer, so a stream to `/api/v1/runs/{id}/stream` reads the run every {@link STREAM_EVERY_MS} through the
+ * fake API and pushes it as `status`, or as `summary` once its results are final; `/api/v1/live/overview/stream`
+ * pushes `overview` the same way. `window.__ltpLive.fail()` breaks every open stream as a lost connection
+ * would. Runs in the page, so it uses nothing from this module.
+ */
+function installFakeEventSource({ refused, every }: { refused: boolean; every: number }) {
+  const sources: FakeEventSource[] = []
+  class FakeEventSource extends EventTarget {
+    static readonly CONNECTING = 0
+    static readonly OPEN = 1
+    static readonly CLOSED = 2
+    readonly url: string
+    readonly withCredentials = false
+    readyState = 0
+    onopen: ((event: Event) => void) | null = null
+    onerror: ((event: Event) => void) | null = null
+    onmessage: ((event: MessageEvent) => void) | null = null
+    private timer: ReturnType<typeof setTimeout> | undefined
+
+    constructor(url: string) {
+      super()
+      this.url = new URL(url, location.href).pathname
+      sources.push(this)
+      setTimeout(() => this.start(), 50)
+    }
+
+    private start() {
+      if (this.readyState === 2) return
+      const run = /^\/api\/v1\/runs\/(\d+)\/stream$/.exec(this.url)
+      const overview = this.url === '/api/v1/live/overview/stream'
+      if (refused || (!run && !overview)) return this.fail()
+      this.readyState = 1
+      this.onopen?.(new Event('open'))
+      const read = async () => {
+        if (this.readyState !== 1) return
+        const response = await fetch(run ? `/api/v1/runs/${run[1]}` : '/api/v1/live/overview')
+        if (!response.ok) return this.fail()
+        const data = await response.json()
+        if (this.readyState !== 1) return
+        if (overview) this.emit('overview', data)
+        else {
+          this.emit(data.summary?.done ? 'summary' : 'status', data)
+          if (run && (data.run.status === 'RUNNING' || data.run.status === 'CANCELLING')) await this.second(run[1]!)
+        }
+        this.timer = setTimeout(read, every)
+      }
+      // The page has just read it; the first push comes as the next read would have
+      this.timer = setTimeout(read, overview ? 0 : every)
+    }
+
+    /** The run's newest second with its last 10 seconds, as the server pushes each closed second. */
+    private async second(id: string) {
+      const response = await fetch(`/api/v1/runs/${id}/metrics`)
+      if (!response.ok || this.readyState !== 1) return
+      const seconds = (await response.json()) as { requests: number; failed: number; p95: number | null }[]
+      const window = seconds.slice(-10)
+      const requests = window.reduce((sum, second) => sum + second.requests, 0)
+      const failed = window.reduce((sum, second) => sum + second.failed, 0)
+      const now = Date.now()
+      this.emit('second', {
+        metrics: seconds.at(-1),
+        segments: [],
+        workerReportedAt: new Date(now - 900).toISOString(),
+        closedAt: new Date(now - 100).toISOString(),
+        emittedAt: new Date(now).toISOString(),
+        last10s: {
+          seconds: window.length,
+          requests,
+          failed,
+          rps: requests / window.length,
+          errorRate: requests > 0 ? failed / requests : null,
+          p95: Math.max(...window.map((second) => second.p95 ?? 0)),
+        },
+      })
+    }
+
+    emit(name: string, data: unknown) {
+      this.dispatchEvent(new MessageEvent(name, { data: JSON.stringify(data) }))
+    }
+
+    fail() {
+      clearTimeout(this.timer)
+      this.readyState = 2
+      this.onerror?.(new Event('error'))
+    }
+
+    close() {
+      clearTimeout(this.timer)
+      this.readyState = 2
+    }
+  }
+  Object.assign(window, {
+    EventSource: FakeEventSource,
+    __ltpLive: { fail: () => sources.filter((source) => source.readyState === 1).forEach((source) => source.fail()) },
+  })
 }
 
 /** A worker as the Control Service lists it, with a heartbeat `secondsAgo` before now. */
@@ -122,8 +226,9 @@ const fraction = (n: number, d: number) => (n === 0 ? '0' : n === d ? '1' : `${n
 export async function fakeApi(
   page: Page,
   baseURL: string,
-  { signedIn, scenarios = [], workers = [], runs = [], audit = [] }: FakeApiOptions,
+  { signedIn, scenarios = [], workers = [], runs = [], audit = [], live = 'stream' }: FakeApiOptions,
 ) {
+  await page.addInitScript(installFakeEventSource, { refused: live === 'refused', every: STREAM_EVERY_MS })
   let user: typeof ADMIN | null = signedIn ? ADMIN : null
   const saved: FakeScenario[] = scenarios.map(({ scripts, ...scenario }, index) => ({
     id: index + 1,
@@ -322,6 +427,64 @@ export async function fakeApi(
   })
 
   // Only the Control Service paths: a glob like **/api/** would also catch Vite's /src/api/*.ts modules
+  // US-09: the platform right now, from the stored runs and the workers; 400 requests a second per running run
+  const liveOverview = () => {
+    const list = typeof workers === 'function' ? workers() : workers
+    const count = (status: FakeWorker['status']) => list.filter((worker) => worker.status === status).length
+    const active = storedRuns.filter((run) => !ended(run))
+    const loaded = active.filter((run) => run.status !== 'QUEUED').length
+    const upTo = Math.floor(Date.now() / 1000) - 1
+    const iso = (epoch: number) => new Date(epoch * 1000).toISOString().replace('.000Z', 'Z')
+    const history = Array.from({ length: 60 }, (_, i) => {
+      const t = upTo - 59 + i
+      return {
+        second: iso(t),
+        requests: loaded * (400 + (t % 5)),
+        failed: loaded > 0 && t % 20 === 0 ? 1 : 0,
+        p95: loaded > 0 ? 77 + (t % 3) : null,
+      }
+    })
+    const window = (seconds: number) => {
+      const points = history.slice(-seconds)
+      const requests = points.reduce((sum, point) => sum + point.requests, 0)
+      const failed = points.reduce((sum, point) => sum + point.failed, 0)
+      return {
+        seconds,
+        requests,
+        failed,
+        rps: requests / seconds,
+        errorRate: requests > 0 ? failed / requests : null,
+        p95: requests > 0 ? 78 : null,
+      }
+    }
+    return {
+      at: new Date().toISOString(),
+      upTo: iso(upTo),
+      workers: { online: count('ONLINE'), busy: count('BUSY'), lost: count('LOST'), offline: count('OFFLINE') },
+      runs: active.map((run) => {
+        const going = run.status !== 'QUEUED'
+        return {
+          id: run.id,
+          scenarioName: runSummary(run).scenarioName,
+          status: run.status,
+          workers: run.workers,
+          startedBy: ADMIN.login,
+          target: new URL(run.targetUrl).origin,
+          startedAt: run.startedAt,
+          durationSec: run.durationSec,
+          lastSecond: going ? iso(upTo) : null,
+          requests: going ? 400 : null,
+          errorRate: going ? 0 : null,
+          p95: going ? 77 : null,
+        }
+      }),
+      last10s: window(10),
+      last60s: window(60),
+      eventsPerSecond: loaded * 1 + 2,
+      history,
+    }
+  }
+
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
     async (route) => {
@@ -483,6 +646,8 @@ export async function fakeApi(
         }
         case 'GET /api/v1/workers':
           return route.fulfill({ json: typeof workers === 'function' ? workers() : workers })
+        case 'GET /api/v1/live/overview':
+          return route.fulfill({ json: liveOverview() })
         case 'GET /api/v1/admin/audit': {
           const query = new URL(request.url()).searchParams
           const action = query.get('action')

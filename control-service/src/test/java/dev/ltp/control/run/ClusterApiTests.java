@@ -160,7 +160,7 @@ class ClusterApiTests {
     }
 
     @Test
-    void aSecondIsWrittenOnceEveryWorkerReportedItOrFiveSecondsAfterItsEnd() throws Exception {
+    void aSecondIsWrittenOnceEveryWorkerReportedItOrOneSecondAfterTheFirstReport() throws Exception {
         FakeWorker one = worker();
         FakeWorker two = worker();
         long runId = start(2, 30);
@@ -169,26 +169,46 @@ class ClusterApiTests {
         long s = startedAt(runId).getEpochSecond() + 1;
 
         one.metrics(segmentOne, 1, List.of(second(s, latencies(10, 1), 0, 5))).andExpect(status().isNoContent());
-        aggregate(runId, Instant.ofEpochSecond(s + 2));
-        assertThat(seconds(runId)).as("worker two has not reported second s").isEmpty();
+        Instant firstReport = firstReport(runId, s);
+        aggregate(runId, firstReport.plusMillis(999));
+        assertThat(seconds(runId)).as("worker two has not reported second s, and the grace has not run out").isEmpty();
 
+        // The last worker's report closes it at once (US-09, D7), before the grace runs out
         two.metrics(segmentTwo, 1, List.of(second(s, latencies(10, 1), 0, 5))).andExpect(status().isNoContent());
-        aggregate(runId, Instant.ofEpochSecond(s + 2));
+        aggregate(runId, firstReport.plusMillis(999));
         assertThat(seconds(runId)).singleElement().satisfies(second -> assertThat(second.path("workers").asInt()).isEqualTo(2));
 
-        // Worker two falls silent: second s + 1 is written with one worker 5 s after its end
+        // Worker two is late with second s + 1: it is written with one worker 1 s after the first report
         one.metrics(segmentOne, 1, List.of(second(s + 1, latencies(10, 1), 0, 5))).andExpect(status().isNoContent());
-        aggregate(runId, Instant.ofEpochSecond(s + 1 + 1 + 4));
+        Instant firstOfNext = firstReport(runId, s + 1);
+        aggregate(runId, firstOfNext.plusMillis(999));
         assertThat(seconds(runId)).hasSize(1);
-        aggregate(runId, Instant.ofEpochSecond(s + 1 + 1 + 5));
+        aggregate(runId, firstOfNext.plusSeconds(1));
         assertThat(seconds(runId).get(1).path("workers").asInt()).isEqualTo(1);
         assertThat(seconds(runId).get(1).path("requests").asLong()).isEqualTo(10);
 
         // Its late second arrives: merged again
         two.metrics(segmentTwo, 1, List.of(second(s + 1, latencies(20, 1), 0, 5))).andExpect(status().isNoContent());
-        aggregate(runId, Instant.ofEpochSecond(s + 10));
+        aggregate(runId, firstOfNext.plusSeconds(2));
         assertThat(seconds(runId).get(1).path("workers").asInt()).isEqualTo(2);
         assertThat(seconds(runId).get(1).path("requests").asLong()).isEqualTo(30);
+    }
+
+    @Test
+    void aSecondIsWrittenFiveSecondsAfterItsEndAtTheLatest() throws Exception {
+        FakeWorker one = worker();
+        FakeWorker two = worker();
+        long runId = start(2, 30);
+        long segmentOne = RunApiTests.startK6(one);
+        RunApiTests.startK6(two);
+        // A second far enough in the past that its end + 5 s comes before its report + 1 s
+        long s = startedAt(runId).getEpochSecond() - 30;
+
+        one.metrics(segmentOne, 1, List.of(second(s, latencies(10, 1), 0, 5))).andExpect(status().isNoContent());
+        aggregate(runId, Instant.ofEpochSecond(s + 1 + 4));
+        assertThat(seconds(runId)).isEmpty();
+        aggregate(runId, Instant.ofEpochSecond(s + 1 + 5));
+        assertThat(seconds(runId)).singleElement().satisfies(second -> assertThat(second.path("workers").asInt()).isEqualTo(1));
     }
 
     @Test
@@ -395,6 +415,13 @@ class ClusterApiTests {
                 .map(segment -> Instant.parse(segment.path("startedAt").asString()))
                 .min(Instant::compareTo)
                 .orElseThrow();
+    }
+
+    /** When the first worker row of the second arrived (the Control Service's clock). */
+    Instant firstReport(long runId, long epochSecond) {
+        return jdbc.queryForObject("select min(received_at) from metric_points where run_id = ? and second = ?",
+                        java.sql.Timestamp.class, runId, java.sql.Timestamp.from(Instant.ofEpochSecond(epochSecond)))
+                .toInstant();
     }
 
     Instant startedAt(long runId) throws Exception {

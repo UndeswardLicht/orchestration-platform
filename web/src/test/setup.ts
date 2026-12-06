@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
+import { installEventSource, resetEventSources } from './eventSource.ts'
 import { clearCookies } from './fakeApi.ts'
 
 // The first render of a page with Mantine and CodeMirror can take over a second while test files run in
@@ -11,7 +12,11 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   clearCookies()
+  resetEventSources()
 })
+
+// jsdom has no EventSource; live streams (US-09) stay connecting unless a test drives them
+installEventSource()
 
 // jsdom lacks these browser APIs; Mantine needs them
 Object.defineProperty(window, 'matchMedia', {

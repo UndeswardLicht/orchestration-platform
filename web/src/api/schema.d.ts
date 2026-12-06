@@ -209,7 +209,7 @@ export interface paths {
         };
         /**
          * List runs
-         * @description Runs of every scenario, newest first, optionally of one status.
+         * @description Runs of every scenario, newest first, optionally of one status. For a VIEWER, logins are masked (`d***`) and target URLs lose user-info, query and fragment.
          */
         get: operations["list_2"];
         put?: never;
@@ -393,9 +393,29 @@ export interface paths {
         };
         /**
          * Get a run
-         * @description Every parameter of the run and its segments: which worker runs which part, and how far it is. The summary (US-10) covers the steady seconds; it is final (`done`) once the run has ended.
+         * @description Every parameter of the run and its segments: which worker runs which part, and how far it is. The summary (US-10) covers the steady seconds; it is final (`done`) once the run has ended. For a VIEWER, logins are masked (`d***`) and the target URL loses user-info, query and fragment. Live updates of the same data: `GET /api/v1/runs/{id}/stream`.
          */
         get: operations["get_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{id}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream a run live
+         * @description Server-sent events of one run (US-09). On connect: a `status` event with the run as `GET /api/v1/runs/{id}` shows it, then every cluster second stored so far (or only those after `Last-Event-ID`). Then, as they happen: `second` (a new cluster second, `id` = its epoch second, with the run's rolling 10-second window), `second-updated` (a second merged again after a late worker row), `status` (the run, a segment or a worker changed: QUEUED → RUNNING, cancel, reassignment; and at most every 5 s while seconds arrive, with the summary so far) and finally `summary` (the run ended and its summary is stored), after which the server ends the stream. A second is pushed about 1 s after the first worker's report of it, at most about 1.25 s (NFR-01: 2 s). A comment line `:ping` every 15 s keeps proxies from closing the stream; it is closed after 30 min and the browser reconnects with `Last-Event-ID`.
+         */
+        get: operations["runStream"];
         put?: never;
         post?: never;
         delete?: never;
@@ -413,9 +433,49 @@ export interface paths {
         };
         /**
          * Get a run's cluster seconds
-         * @description Every UTC second of the run for the whole cluster, oldest first: the workers' t-digests merged (US-10), never their percentiles averaged. A second appears once every worker has reported it, or 5 s after its end at the latest. Every role may read it.
+         * @description Every UTC second of the run for the whole cluster, oldest first: the workers' t-digests merged (US-10), never their percentiles averaged. A second appears as soon as every worker has reported it, or 1 s after the first worker's report (a late worker's second is merged in later). Every role may read it. Live: the `second` events of `GET /api/v1/runs/{id}/stream`.
          */
         get: operations["getRunSeconds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the live overview
+         * @description The current state of the whole platform: workers by status, the active runs with their newest second, and rolling windows over the last 10 and 60 seconds of all runs (requests/s, error rate, p95 from the merged t-digests). The same object the overview stream pushes.
+         */
+        get: operations["overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/overview/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream the live overview
+         * @description Server-sent `overview` events with the object of `GET /api/v1/live/overview`: one on connect, then when something changes (at most every 0.5 s), and once a second while the windows still hold data, as they slide with time. Nothing is sent while nothing changes, except `:ping` every 15 s.
+         */
+        get: operations["overviewStream"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1571,10 +1631,228 @@ export interface components {
              */
             mean?: number | null;
         };
+        /** @description One cluster second of a run as it is pushed live */
+        LiveSecond: {
+            metrics: components["schemas"]["ClusterSecond"];
+            /** @description Requests per segment in this second */
+            segments: components["schemas"]["LiveSegmentShare"][];
+            /**
+             * Format: date-time
+             * @description When the first worker's report of this second reached the Control Service
+             * @example 2026-11-30T10:00:16.31Z
+             */
+            workerReportedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When the cluster second was written
+             * @example 2026-11-30T10:00:16.912Z
+             */
+            closedAt: string;
+            /**
+             * Format: date-time
+             * @description When the event left the Control Service
+             * @example 2026-11-30T10:00:16.925Z
+             */
+            emittedAt: string;
+            last10s?: components["schemas"]["LiveWindow"];
+        };
+        /** @description What one segment's workers sent in the second */
+        LiveSegmentShare: {
+            /**
+             * Format: int32
+             * @example 0
+             */
+            index: number;
+            /**
+             * Format: int64
+             * @example 101
+             */
+            requests: number;
+            /**
+             * Format: int64
+             * @example 0
+             */
+            failed: number;
+        };
+        /** @description All runs together over a rolling window */
+        LiveWindow: {
+            /**
+             * Format: int32
+             * @example 10
+             */
+            seconds: number;
+            /**
+             * Format: int64
+             * @example 3981
+             */
+            requests: number;
+            /**
+             * Format: int64
+             * @example 8
+             */
+            failed: number;
+            /**
+             * Format: double
+             * @description requests / seconds
+             * @example 398.1
+             */
+            rps: number;
+            /**
+             * Format: double
+             * @description failed / requests; null without requests
+             * @example 0.002
+             */
+            errorRate?: number | null;
+            /**
+             * Format: double
+             * @description ms, from the merged digests; null without requests
+             * @example 77.9
+             */
+            p95?: number | null;
+        };
+        /** @description A run that is going, with its newest cluster second */
+        LiveActiveRun: {
+            /**
+             * Format: int64
+             * @example 481
+             */
+            id: number;
+            /** @example Checkout API */
+            scenarioName: string;
+            /**
+             * @example RUNNING
+             * @enum {string}
+             */
+            status: "QUEUED" | "RUNNING" | "CANCELLING" | "COMPLETED" | "FAILED" | "CANCELLED";
+            /**
+             * Format: int32
+             * @example 4
+             */
+            workers: number;
+            /**
+             * @description Masked for a VIEWER: d***
+             * @example dana
+             */
+            startedBy: string;
+            /**
+             * @description Scheme, host and port only
+             * @example http://demo-target:8090
+             */
+            target: string;
+            /**
+             * Format: date-time
+             * @example 2026-11-30T10:00:03Z
+             */
+            startedAt?: string | null;
+            /**
+             * Format: int32
+             * @example 120
+             */
+            durationSec: number;
+            /**
+             * Format: date-time
+             * @description Its newest cluster second
+             * @example 2026-11-30T10:00:17Z
+             */
+            lastSecond?: string | null;
+            /**
+             * Format: int64
+             * @description Requests in its newest second
+             * @example 398
+             */
+            requests?: number | null;
+            /**
+             * Format: double
+             * @description Failed share in its newest second
+             * @example 0.0025
+             */
+            errorRate?: number | null;
+            /**
+             * Format: double
+             * @description p95 in ms of its newest second
+             * @example 77.4
+             */
+            p95?: number | null;
+        };
+        /** @description Workers, active runs and rolling windows over all runs */
+        LiveOverview: {
+            /**
+             * Format: date-time
+             * @description When it was computed
+             * @example 2026-11-30T10:00:20.104Z
+             */
+            at: string;
+            /**
+             * Format: date-time
+             * @description The newest second the windows include (the newest closed second, or 3 s ago)
+             * @example 2026-11-30T10:00:17Z
+             */
+            upTo: string;
+            workers: components["schemas"]["LiveWorkerCounts"];
+            /** @description QUEUED, RUNNING and CANCELLING runs, oldest first */
+            runs: components["schemas"]["LiveActiveRun"][];
+            last10s: components["schemas"]["LiveWindow"];
+            last60s: components["schemas"]["LiveWindow"];
+            /**
+             * Format: double
+             * @description Live signals this instance processed per second, over the last 10 s
+             * @example 6.4
+             */
+            eventsPerSecond: number;
+            /** @description The 60 seconds up to `upTo`, oldest first */
+            history: components["schemas"]["LivePoint"][];
+        };
+        /** @description One second of all runs together */
+        LivePoint: {
+            /**
+             * Format: date-time
+             * @example 2026-11-30T10:00:17Z
+             */
+            second: string;
+            /**
+             * Format: int64
+             * @example 398
+             */
+            requests: number;
+            /**
+             * Format: int64
+             * @example 1
+             */
+            failed: number;
+            /**
+             * Format: double
+             * @description ms; null without requests
+             * @example 77.4
+             */
+            p95?: number | null;
+        };
+        /** @description Workers by status */
+        LiveWorkerCounts: {
+            /**
+             * Format: int32
+             * @example 1
+             */
+            online: number;
+            /**
+             * Format: int32
+             * @example 4
+             */
+            busy: number;
+            /**
+             * Format: int32
+             * @example 0
+             */
+            lost: number;
+            /**
+             * Format: int32
+             * @example 2
+             */
+            offline: number;
+        };
         CsrfToken: {
-            token?: string;
-            parameterName?: string;
             headerName?: string;
+            parameterName?: string;
+            token?: string;
         };
         /** @description One audit log entry */
         AuditEntry: {
@@ -3470,6 +3748,91 @@ export interface operations {
             };
         };
     };
+    runStream: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Sent by the browser on reconnect: the epoch second of the last `second` it got
+                 * @example 1764496815
+                 */
+                "Last-Event-ID"?: string;
+            };
+            path: {
+                /**
+                 * @description Run id
+                 * @example 481
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The event stream */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example retry: 2000
+                     *     event: status
+                     *     data: {"run": {"id": 481, "status": "RUNNING", "startedBy": "dana", "...": "..."}, "segments": [...], "summary": {...}}
+                     *
+                     *     id: 1764496815
+                     *     event: second
+                     *     data: {"metrics": {"second": "2026-11-30T10:00:15Z", "workers": 4, "requests": 401, "failed": 1, "vus": 400, "p50": 38.0, "p95": 76.9, "p99": 290.4, "mean": 46.8}, "segments": [{"index": 0, "requests": 101, "failed": 0}, {"index": 1, "requests": 99, "failed": 1}, {"index": 2, "requests": 100, "failed": 0}, {"index": 3, "requests": 101, "failed": 0}], "workerReportedAt": "2026-11-30T10:00:16.310Z", "closedAt": "2026-11-30T10:00:16.912Z", "emittedAt": "2026-11-30T10:00:16.925Z", "last10s": {"seconds": 10, "requests": 3990, "failed": 7, "rps": 399.0, "errorRate": 0.0018, "p95": 77.2}}
+                     *
+                     *     event: second-updated
+                     *     data: {"metrics": {"second": "2026-11-30T10:00:14Z", "workers": 4, "...": "..."}, "...": "..."}
+                     *
+                     *     :ping
+                     *
+                     *     event: summary
+                     *     data: {"run": {"id": 481, "status": "COMPLETED", "...": "..."}, "segments": [...], "summary": {"p95": 77.4, "done": true, "...": "..."}}
+                     */
+                    "text/event-stream": components["schemas"]["LiveSecond"];
+                };
+            };
+            /** @description No such run */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No run with id 481",
+                     *       "instance": "/api/v1/runs/481/stream"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Too many open streams on this instance */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Service Unavailable",
+                     *       "status": 503,
+                     *       "detail": "Too many live streams are open (at most 1000). Reload the page later; until then it shows the values as they were read.",
+                     *       "instance": "/api/v1/runs/481/stream"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     getRunSeconds: {
         parameters: {
             query?: never;
@@ -3533,6 +3896,130 @@ export interface operations {
                      *       "status": 404,
                      *       "detail": "No run with id 481",
                      *       "instance": "/api/v1/runs/481"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "at": "2026-11-30T10:00:20.104Z",
+                     *       "upTo": "2026-11-30T10:00:17Z",
+                     *       "workers": {
+                     *         "online": 1,
+                     *         "busy": 4,
+                     *         "lost": 0,
+                     *         "offline": 2
+                     *       },
+                     *       "runs": [
+                     *         {
+                     *           "id": 481,
+                     *           "scenarioName": "Checkout API",
+                     *           "status": "RUNNING",
+                     *           "workers": 4,
+                     *           "startedBy": "dana",
+                     *           "target": "http://demo-target:8090",
+                     *           "startedAt": "2026-11-30T10:00:03Z",
+                     *           "durationSec": 120,
+                     *           "lastSecond": "2026-11-30T10:00:17Z",
+                     *           "requests": 398,
+                     *           "errorRate": 0.0025,
+                     *           "p95": 77.4
+                     *         }
+                     *       ],
+                     *       "last10s": {
+                     *         "seconds": 10,
+                     *         "requests": 3981,
+                     *         "failed": 8,
+                     *         "rps": 398.1,
+                     *         "errorRate": 0.002,
+                     *         "p95": 77.9
+                     *       },
+                     *       "last60s": {
+                     *         "seconds": 60,
+                     *         "requests": 5570,
+                     *         "failed": 11,
+                     *         "rps": 92.8,
+                     *         "errorRate": 0.002,
+                     *         "p95": 78.3
+                     *       },
+                     *       "eventsPerSecond": 6.4,
+                     *       "history": [
+                     *         {
+                     *           "second": "2026-11-30T10:00:16Z",
+                     *           "requests": 401,
+                     *           "failed": 1,
+                     *           "p95": 76.9
+                     *         },
+                     *         {
+                     *           "second": "2026-11-30T10:00:17Z",
+                     *           "requests": 398,
+                     *           "failed": 0,
+                     *           "p95": 78.1
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "*/*": components["schemas"]["LiveOverview"];
+                };
+            };
+        };
+    };
+    overviewStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The event stream */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example retry: 2000
+                     *     event: overview
+                     *     data: {"at": "2026-11-30T10:00:20.104Z", "upTo": "2026-11-30T10:00:17Z", "workers": {"online": 1, "busy": 4, "lost": 0, "offline": 2}, "runs": [...], "last10s": {"seconds": 10, "requests": 3981, "failed": 8, "rps": 398.1, "errorRate": 0.002, "p95": 77.9}, "last60s": {...}, "eventsPerSecond": 6.4, "history": [...]}
+                     *
+                     *     :ping
+                     */
+                    "text/event-stream": components["schemas"]["LiveOverview"];
+                };
+            };
+            /** @description Too many open streams on this instance */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Service Unavailable",
+                     *       "status": 503,
+                     *       "detail": "Too many live streams are open (at most 1000). Reload the page later; until then it shows the values as they were read.",
+                     *       "instance": "/api/v1/runs/481/stream"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["ProblemDetail"];

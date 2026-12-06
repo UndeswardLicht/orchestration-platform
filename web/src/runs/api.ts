@@ -22,7 +22,10 @@ export const RUN_STATUSES: RunStatus[] = ['QUEUED', 'RUNNING', 'CANCELLING', 'CO
 
 export const RUNS_KEY = ['runs'] as const
 
-/** Workers report every 2 s, so an active run is asked for as often (QUEUED → RUNNING shows within 2 s). */
+/**
+ * Workers report every 2 s, so an active run is asked for as often (QUEUED → RUNNING shows within 2 s). The
+ * run page reads this often only while its live stream (US-09) is unavailable.
+ */
 export const RUNS_REFRESH_MS = 2000
 
 export const RUNS_PAGE_SIZE = 20
@@ -74,8 +77,11 @@ export function stillChanging(details: Pick<RunDetails, 'run' | 'summary'> | und
   return isActive(details.run.status) || (details.summary != null && !details.summary.done)
 }
 
-/** One run with its segments; refreshes while it is active, and until its summary is final. */
-export function useRun(id: number) {
+/**
+ * One run with its segments. While it may change and `poll` is set (its live stream is unavailable), it is
+ * read again every {@link RUNS_REFRESH_MS}; otherwise the stream keeps it up to date ({@link useRunLive}).
+ */
+export function useRun(id: number, poll = true) {
   return useQuery({
     queryKey: [...RUNS_KEY, id],
     queryFn: async () => {
@@ -83,16 +89,17 @@ export function useRun(id: number) {
       if (!data) fail(response, error, `Could not load the run (HTTP ${response.status}).`)
       return data
     },
-    refetchInterval: (query) => (stillChanging(query.state.data) ? RUNS_REFRESH_MS : false),
+    refetchInterval: (query) => (poll && stillChanging(query.state.data) ? RUNS_REFRESH_MS : false),
     retry: retryOnce,
   })
 }
 
 /**
- * The run's cluster seconds (US-10), oldest first; refreshes along with the run ({@link stillChanging}).
- * Not asked for while the run is QUEUED: it has no seconds yet.
+ * The run's cluster seconds (US-10), oldest first; read once, then extended by the live stream, or read
+ * again along with the run while the stream is unavailable (`poll`). Not asked for while the run is QUEUED:
+ * it has no seconds yet.
  */
-export function useRunSeconds(id: number, details: Pick<RunDetails, 'run' | 'summary'> | undefined) {
+export function useRunSeconds(id: number, details: Pick<RunDetails, 'run' | 'summary'> | undefined, poll = true) {
   const status = details?.run.status
   return useQuery({
     queryKey: [...RUNS_KEY, id, 'seconds'],
@@ -102,7 +109,7 @@ export function useRunSeconds(id: number, details: Pick<RunDetails, 'run' | 'sum
       return data
     },
     enabled: status !== undefined && status !== 'QUEUED',
-    refetchInterval: stillChanging(details) ? RUNS_REFRESH_MS : false,
+    refetchInterval: poll && stillChanging(details) ? RUNS_REFRESH_MS : false,
     retry: retryOnce,
   })
 }

@@ -9,9 +9,13 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Every second, writes the cluster seconds that can be closed and the summaries of runs that ended
+ * Every 250 ms, writes the cluster seconds that can be closed and the summaries of runs that ended
  * (US-10, {@link ClusterService}). Each run in its own transaction, so one broken run does not hold up
  * the others. KPI-4 counts on this: a summary is ready about a second after the last worker's report.
+ *
+ * <p>A second that every worker reported is closed at once after the last batch ({@link IngestAggregation});
+ * this pass closes the others when their grace runs out (1 s after the first report), so a live value is at
+ * most about 1.25 s behind the first worker's report (NFR-01: 2 s).
  */
 @Component
 class ClusterAggregator {
@@ -26,7 +30,7 @@ class ClusterAggregator {
         this.clock = clock;
     }
 
-    @Scheduled(fixedDelay = 1000, initialDelay = 1000)
+    @Scheduled(fixedDelay = 250, initialDelay = 1000)
     void tick() {
         aggregate(clock.instant());
     }

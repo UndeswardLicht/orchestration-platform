@@ -47,7 +47,7 @@
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
-            <scope>runtime</scope>
+            <!-- compile, not runtime: the live view listens with PGConnection.getNotifications (US-09) -->
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

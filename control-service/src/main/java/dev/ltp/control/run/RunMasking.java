@@ -1,0 +1,92 @@
+package dev.ltp.control.run;
+
+import dev.ltp.control.auth.Role;
+import java.net.URI;
+import java.net.URISyntaxException;
+
+/**
+ * What a VIEWER may not see of a run: who started or cancelled it, and the parts of the target URL that may
+ * carry secrets (user-info, query, fragment). Applied to every read of a run, in the REST answers and in the
+ * live stream alike, so a page never switches between masked and plain values.
+ *
+ * <p>DEVELOPERs and ADMINs see everything: they start and cancel runs, and repeating a run exactly (KPI-5)
+ * needs its full target URL. A VIEWER cannot start runs, so a VIEWER never sees their own runs masked.
+ */
+public final class RunMasking {
+
+    private RunMasking() {}
+
+    /** Whether values are masked for this role. */
+    public static boolean masks(Role role) {
+        return role == Role.VIEWER;
+    }
+
+    public static RunSummary mask(RunSummary run, Role role) {
+        if (!masks(role)) {
+            return run;
+        }
+        return new RunSummary(
+                run.id(),
+                run.scenarioId(),
+                run.scenarioName(),
+                run.scenarioVersion(),
+                run.scenarioVersionId(),
+                targetUrl(run.targetUrl()),
+                run.profile(),
+                run.durationSec(),
+                run.workers(),
+                run.rpsLimit(),
+                run.k6Cpus(),
+                run.k6MemoryMb(),
+                run.warmupSec(),
+                run.status(),
+                run.failureReason(),
+                login(run.startedBy()),
+                run.source(),
+                run.createdAt(),
+                run.startedAt(),
+                run.finishedAt(),
+                login(run.cancelledBy()),
+                run.cancelRequestedAt(),
+                run.reassigned());
+    }
+
+    public static RunDetails mask(RunDetails details, Role role) {
+        return masks(role) ? new RunDetails(mask(details.run(), role), details.segments(), details.summary()) : details;
+    }
+
+    public static RunPage mask(RunPage page, Role role) {
+        return masks(role)
+                ? new RunPage(page.items().stream().map(run -> mask(run, role)).toList(), page.page(), page.size(), page.total())
+                : page;
+    }
+
+    /** {@code dana} → {@code d***}: enough to tell two people apart in a list, not enough to name them. */
+    public static String login(String login) {
+        if (login == null || login.isEmpty()) {
+            return login;
+        }
+        return login.codePoints().limit(1).collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
+                + "***";
+    }
+
+    /**
+     * Scheme, host, port and path only. A URL that cannot be parsed is not shown at all, rather than shown
+     * with its secrets.
+     */
+    public static String targetUrl(String url) {
+        if (url == null) {
+            return null;
+        }
+        try {
+            URI uri = new URI(url);
+            if (uri.getScheme() == null || uri.getHost() == null) {
+                return "(hidden)";
+            }
+            return new URI(uri.getScheme(), null, uri.getHost(), uri.getPort(), uri.getRawPath() == null || uri.getRawPath().isEmpty() ? null : uri.getPath(), null, null)
+                    .toString();
+        } catch (URISyntaxException e) {
+            return "(hidden)";
+        }
+    }
+}

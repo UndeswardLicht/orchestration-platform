@@ -58,6 +58,10 @@ public class ApiException extends RuntimeException {
         return new ApiException(HttpStatus.CONFLICT, detail, Map.of());
     }
 
+    public static ApiException unavailable(String detail) {
+        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, detail, Map.of());
+    }
+
     public HttpStatus status() {
         return status;
     }

@@ -232,6 +232,15 @@ const PAGES: PageCase[] = [
     ready: (page) => page.getByText('Segment', { exact: false }).first(),
   },
   {
+    // US-09: the live tiles, filled by the first pushed second
+    title: '/runs/100 (live)',
+    path: '/runs/100',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    ready: (page) => page.getByRole('region', { name: 'Now' }),
+  },
+  {
     // Sprint item 7: the charts drawn and every second listed (table from 768 px, cards below)
     title: '/runs/100 (every second)',
     path: '/runs/100',
@@ -301,6 +310,28 @@ const PAGES: PageCase[] = [
     signedIn: true,
     withAudit: true,
     ready: (page) => page.getByText('4 entries'),
+  },
+  {
+    title: '/live',
+    path: '/live',
+    signedIn: true,
+    withScenarios: true,
+    withWorkers: true,
+    withRuns: true,
+    ready: (page) => page.getByRole('heading', { name: 'Last minute' }),
+  },
+  {
+    title: '/live (stream lost)',
+    path: '/live',
+    signedIn: true,
+    withScenarios: true,
+    withWorkers: true,
+    withRuns: true,
+    ready: (page) => page.getByRole('heading', { name: 'Last minute' }),
+    prepare: async (page) => {
+      await page.evaluate(() => (window as unknown as { __ltpLive: { fail: () => void } }).__ltpLive.fail())
+      await expect(page.getByRole('alert')).toBeVisible()
+    },
   },
   {
     title: '/workers (empty)',
