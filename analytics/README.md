@@ -14,6 +14,7 @@ as current.
 | Delivery | Server-Sent Events (`text/event-stream`) through Caddy, read by the browser's `EventSource` |
 | Real-time means | The value is on screen **≤ 2 s (p95)** after the first worker reported that second (NFR-01) |
 | Measured | p95 **0.97 s** over a 10-minute run on 4 workers, watched by 20 browser streams (12 080 samples) ([Measurements](#measurements)) |
+| Try it | [Try it yourself](#try-it-yourself): a run in the QA environment, watched in the browser |
 | Code | Backend module [`dev.ltp.control.live`](../control-service/src/main/java/dev/ltp/control/live); web [`src/live`](../web/src/live), [`src/runs/live.ts`](../web/src/runs/live.ts), [`LiveOverviewPage`](../web/src/pages/LiveOverviewPage.tsx) |
 
 ## Event path
@@ -232,6 +233,94 @@ database. Nothing outside it depends on the module except the two calls that sen
 - **Narrow channel.** `NOTIFY` payloads carry ids only. Metric values and logins never leave the
   database except through the authenticated, masked API. `/internal/*` (worker reports) is not routed
   by Caddy.
+
+## Try it yourself
+
+The QA environment ([testing/README.md](../testing/README.md#environment)) builds the stack from this
+checkout with 4 workers and the demo target, as its own Compose project (`ltp-qa`), so other stacks are
+not touched. Run the commands from the repository root, in Git Bash on Windows.
+
+**Your own stack instead.** Start it with
+`docker compose -f deploy/docker-compose.yml --profile demo up -d --build`. Open https://localhost and sign
+in with `LTP_ADMIN_PASSWORD` from `deploy/.env`. It starts 2 workers, unless `LTP_WORKER_REPLICAS` says
+otherwise, so start the run in step 3 on 2 workers. In the commands below, replace `sh testing/qa-env.sh compose` with
+`docker compose -f deploy/docker-compose.yml --profile demo`, and leave out steps 8 and 9 (they belong to
+the QA environment).
+
+**1. Start and sign in.**
+
+```sh
+sh testing/qa-env.sh up         # first build takes a few minutes
+sh testing/qa-env.sh password   # the admin password
+```
+
+Open https://localhost:18543, accept the self-signed certificate, and sign in as `admin`.
+
+**2. Open the live overview.** Click **Live** in the menu. It shows a green **LIVE** badge, Workers 4 and
+Active runs 0. Keep this tab open.
+
+**3. Start a run.** Under **Scenarios**, create a scenario with this script:
+
+```js
+import http from 'k6/http';
+export default function () { http.get(__ENV.BASE_URL + '/'); }
+```
+
+Start it with target `http://demo-target:8090`, 4 workers, 40 VUs and a duration of 5 minutes.
+
+**4. Watch it update without reloading.**
+- **Run page:** the status goes from QUEUED to RUNNING. The **Now** tiles (Requests/s, p95, Error rate,
+  VUs) change every second, with "sent 0.x s after the first worker reported it" under them, and the
+  charts grow second by second.
+- **Live overview tab:** the run appears with a link, and the tiles and both charts fill up.
+- **Raw events:** in DevTools → Network, filter on `stream`, open the request and its **EventStream**
+  tab. `second` arrives about once a second, `status` every 5 s, and `overview` about every 0.5 s.
+
+**5. Make the target slower and watch p95 rise.** The admin token is read inside the container and is
+never printed:
+
+```sh
+sh testing/qa-env.sh compose exec demo-target sh -c 'wget -qO- --post-data= --header "X-Admin-Token: $(cat /run/secrets/DEMO_ADMIN_TOKEN)" "http://127.0.0.1:8090/admin/latency?factor=5"'
+```
+
+The p95 tile and chart go up within a couple of seconds. To undo it, run the same command with
+`/admin/reset` in place of `/admin/latency?factor=5`.
+
+**6. Lose the connection.**
+- **In the browser:** set DevTools → Network throttling to **Offline**. The orange **"Live data is
+  unavailable"** alert appears. Set it back to **No throttling**: the LIVE badge returns, and the missed
+  seconds are replayed, so the chart has no gap.
+- **On the server:** stop the Control Service briefly and start it again. Keep the pause under about 10 s,
+  or the workers may be marked LOST when it comes back.
+
+  ```sh
+  sh testing/qa-env.sh compose stop control
+  sh testing/qa-env.sh compose start control
+  ```
+
+**7. Check masking for viewers.** As admin, run this in the browser console. It creates a viewer and
+prints `201`:
+
+```js
+await fetch('/api/v1/users', { method: 'POST', headers: { 'Content-Type': 'application/json',
+  'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1]) },
+  body: JSON.stringify({ login: 'vera', email: 'vera@example.org', password: 'a-long-initial-password', role: 'VIEWER' }) }).then(r => r.status)
+```
+
+Sign in as `vera` in a private window. The run page and the overview show the starter as `a***`
+instead of `admin`.
+
+**8. Measure instead of watching** (a 1-minute run, 20 streams; see [Measurements](#measurements)):
+
+```sh
+cd web && node ../analytics/measure-latency.mjs 20 60
+```
+
+**9. Tear it down.** This removes only the `ltp-qa` stack and its data:
+
+```sh
+sh testing/qa-env.sh down
+```
 
 ## Measurements
 
