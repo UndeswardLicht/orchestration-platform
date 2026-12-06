@@ -36,6 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
  * processor turn it into an event, and the open stream gets it. AC: values reach the client at least every
  * 2 s; NFR-01: within 2 s of the worker's report. Not rolled back (NOTIFY is delivered on commit), so it
  * deletes the runs and workers it made; its scenario stays (versions are immutable, as in RunConcurrencyTests).
+ * Its name does not start with "it-", so the scenario list test, which counts those, does not see it.
  */
 @IntegrationTest
 class LivePushTests {
@@ -146,7 +147,7 @@ class LivePushTests {
 
     long start(MockHttpSession session, int workerCount) throws Exception {
         long adminId = users.findActiveByLogin(IntegrationTest.ADMIN_LOGIN).orElseThrow().getId();
-        long scenarioId = scenarioService.create("it-live-push-scenario-" + System.nanoTime(), null, RunApiTests.SCRIPT, adminId).id();
+        long scenarioId = scenarioService.create("live-push-" + System.nanoTime(), null, RunApiTests.SCRIPT, adminId).id();
         Map<String, Object> body = RunApiTests.body(scenarioId, workerCount);
         String response = mvc.perform(post("/api/v1/runs")
                         .session(session)

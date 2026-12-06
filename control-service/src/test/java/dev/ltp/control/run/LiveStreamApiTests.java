@@ -255,10 +255,15 @@ class LiveStreamApiTests {
         return parse(result.getResponse().getContentAsString());
     }
 
-    /** Parses {@code text/event-stream}; comment lines (pings) are skipped. */
+    /**
+     * Parses {@code text/event-stream}; comment lines (pings) are skipped. As in a browser, an event counts
+     * only once the blank line that ends it has arrived: a poll can see an event that is still being written.
+     */
     static List<Event> parse(String body) {
         List<Event> events = new ArrayList<>();
-        for (String block : body.replace("\r\n", "\n").split("\n\n")) {
+        String text = body.replace("\r\n", "\n");
+        String complete = text.substring(0, text.lastIndexOf("\n\n") + 1);
+        for (String block : complete.split("\n\n")) {
             String name = "message";
             String id = null;
             String retry = null;
