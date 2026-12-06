@@ -21,7 +21,7 @@ test('starts a run from a scenario and follows it from QUEUED to RUNNING', async
 
   await expect(page.getByRole('heading', { name: 'Run #100' })).toBeVisible()
   await expect(page.getByText('QUEUED', { exact: true })).toBeVisible()
-  // The page asks every 2 s while the run is active
+  // The run's live stream pushes the new status (US-09)
   await expect(page.getByText('RUNNING', { exact: true }).first()).toBeVisible({ timeout: 10_000 })
   // US-05: each of the 2 segments runs half of the 400 VUs and half of the 1 000 requests/s cap
   const segments = page.getByLabel('Segments')

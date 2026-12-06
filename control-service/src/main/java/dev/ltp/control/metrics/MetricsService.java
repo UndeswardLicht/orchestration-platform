@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,7 +34,9 @@ import org.springframework.transaction.annotation.Transactional;
  * {@link #CLOCK_SKEW}, and carry a readable digest (400). A second that is already stored is kept as it
  * is, so a worker may resend a batch. A batch also counts as a heartbeat of the worker.
  *
- * <p>Writes are one batched JDBC statement per batch (NFR-02: 8 workers report every second).
+ * <p>Writes are one batched JDBC statement per batch (NFR-02: 8 workers report every second). A batch with
+ * new seconds publishes {@link MetricsAccepted}; once it is committed, {@link IngestAggregation} closes the
+ * seconds that are complete now, without waiting for the next aggregator pass (US-09).
  */
 @Service
 public class MetricsService {
@@ -50,8 +53,8 @@ public class MetricsService {
     private static final Logger log = LoggerFactory.getLogger(MetricsService.class);
 
     private static final String INSERT = """
-            insert into metric_points (run_segment_id, attempt, second, run_id, digest, reqs, failed, vus)
-            values (?, ?, ?, ?, ?, ?, ?, ?)
+            insert into metric_points (run_segment_id, attempt, second, run_id, digest, reqs, failed, vus, received_at)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?)
             on conflict (run_segment_id, attempt, second) do nothing""";
 
     /**
@@ -63,14 +66,19 @@ public class MetricsService {
         public static final SegmentMetrics NONE = new SegmentMetrics(0, 0, 0, 0, null);
     }
 
+    /** New seconds of a run were stored by a worker batch (published inside the batch's transaction). */
+    public record MetricsAccepted(long runId, int seconds) {}
+
     private record Target(long runId, long workerId, int attempt, boolean active, Instant assignedAt, Instant finishedAt) {}
 
     private final JdbcTemplate jdbc;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
-    MetricsService(JdbcTemplate jdbc, Clock clock) {
+    MetricsService(JdbcTemplate jdbc, Clock clock, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.events = events;
     }
 
     /** Stores the seconds of a batch it does not have yet; returns how many were new. */
@@ -99,6 +107,9 @@ public class MetricsService {
                 Timestamp.from(now), workerId);
         if (stored < rows.size()) {
             log.debug("Segment {}: {} of {} second(s) were already stored", segmentId, rows.size() - stored, rows.size());
+        }
+        if (stored > 0) {
+            events.publishEvent(new MetricsAccepted(target.runId(), stored));
         }
         return stored;
     }
@@ -174,7 +185,10 @@ public class MetricsService {
                 digest(second.digest(), field + ".digest"),
                 second.reqs(),
                 second.failed(),
-                second.vus()
+                second.vus(),
+                // The Control Service's own time, so the closing rule (ClusterService.GRACE) and the live delay
+                // (NFR-01) are measured on one clock
+                Timestamp.from(now)
             });
         }
         return new ArrayList<>(rows.values());

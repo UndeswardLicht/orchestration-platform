@@ -6,6 +6,9 @@ import { DEVELOPER, VIEWER, json, problem, signedInAs } from '../test/fakeApi.ts
 import { renderRoute } from '../test/render.tsx'
 import { formatTime } from '../format.ts'
 import { REASSIGNED_DETAILS, RUN, RUN_DETAILS, SECONDS } from '../test/runs.ts'
+import { openedStream } from '../test/eventSource.ts'
+
+const STREAM = '/api/v1/runs/481/stream'
 
 describe('RunPage', () => {
   it('shows every parameter of the run and which worker runs which segment', async () => {
@@ -135,20 +138,23 @@ describe('RunPage', () => {
   })
 
   // Found in the Sprint 2 exit demo: the final summary is stored just after the run ends
-  it('keeps asking after the end until the results are final', async () => {
-    let calls = 0
+  it('keeps following after the end until the results are final', async () => {
     const ended = { ...RUN, status: 'COMPLETED' as const, finishedAt: '2026-11-30T10:02:04Z' }
     const notYet: RunDetails = { ...RUN_DETAILS, run: ended }
     const final: RunDetails = { ...RUN_DETAILS, run: ended, summary: { ...RUN_DETAILS.summary!, done: true } }
     signedInAs(DEVELOPER, {
-      'GET /api/v1/runs/481': () => json(200, calls++ === 0 ? notYet : final),
+      'GET /api/v1/runs/481': () => json(200, notYet),
       'GET /api/v1/runs/481/metrics': () => json(200, SECONDS),
     })
     renderRoute('/runs/481')
 
     const results = await screen.findByRole('region', { name: 'Results' })
     expect(within(results).getByText('So far')).toBeInTheDocument()
-    await waitFor(() => expect(within(results).queryByText('So far')).not.toBeInTheDocument(), { timeout: 5000 })
+    // US-09: the server pushes the final summary over the run's live stream
+    const source = await openedStream(STREAM)
+    source.open()
+    source.emit('summary', final)
+    await waitFor(() => expect(within(results).queryByText('So far')).not.toBeInTheDocument())
   })
 
   it('says why a queued run has no results yet', async () => {
@@ -229,13 +235,19 @@ describe('RunPage', () => {
 
   // US-03 acceptance criterion as the user sees it: QUEUED changes to RUNNING without reloading
   it('follows a queued run until it is running', async () => {
-    let calls = 0
     const queued: RunDetails = { ...RUN_DETAILS, run: { ...RUN, status: 'QUEUED', startedAt: null } }
-    signedInAs(DEVELOPER, { 'GET /api/v1/runs/481': () => json(200, calls++ === 0 ? queued : RUN_DETAILS) })
+    signedInAs(DEVELOPER, {
+      'GET /api/v1/runs/481': () => json(200, queued),
+      'GET /api/v1/runs/481/metrics': () => json(200, SECONDS),
+    })
     renderRoute('/runs/481')
 
     expect(await screen.findByText(/^Waiting until every worker has started k6/)).toBeInTheDocument()
-    expect(await screen.findByText(/^Every worker is generating load since/, {}, { timeout: 4000 })).toBeInTheDocument()
+    // US-09: the server pushes the new status over the run's live stream
+    const source = await openedStream(STREAM)
+    source.open()
+    source.emit('status', RUN_DETAILS)
+    expect(await screen.findByText(/^Every worker is generating load since/)).toBeInTheDocument()
   })
 
   it('shows why a run failed', async () => {
@@ -263,14 +275,9 @@ describe('RunPage', () => {
       cancelRequestedAt: '2026-11-30T10:01:10Z',
     }
     const cancelled = { ...cancelling, status: 'CANCELLED' as const, finishedAt: '2026-11-30T10:01:15Z' }
-    let state: 'running' | 'cancelling' | 'cancelled' = 'running'
-    let reads = 0
+    let state: 'running' | 'cancelling' = 'running'
     const api = signedInAs(DEVELOPER, {
-      'GET /api/v1/runs/481': () => {
-        if (state === 'cancelling' && reads++ > 0) state = 'cancelled'
-        const run = state === 'running' ? RUN : state === 'cancelling' ? cancelling : cancelled
-        return json(200, { ...RUN_DETAILS, run })
-      },
+      'GET /api/v1/runs/481': () => json(200, { ...RUN_DETAILS, run: state === 'running' ? RUN : cancelling }),
       'POST /api/v1/runs/481/cancel': () => {
         state = 'cancelling'
         return json(202, cancelling)
@@ -296,7 +303,11 @@ describe('RunPage', () => {
     expect(screen.queryByRole('button', { name: 'Cancel run' })).not.toBeInTheDocument()
     expect(api.callsTo('POST /api/v1/runs/481/cancel')).toHaveLength(1)
 
-    expect(await screen.findByText(/^Cancelled by dana .*Stopped /, {}, { timeout: 4000 })).toBeInTheDocument()
+    // US-09: the server pushes the end over the run's live stream once every worker has stopped
+    const source = await openedStream(STREAM)
+    source.open()
+    source.emit('status', { ...RUN_DETAILS, run: cancelled })
+    expect(await screen.findByText(/^Cancelled by dana .*Stopped /)).toBeInTheDocument()
     expect(screen.getAllByText('CANCELLED').length).toBeGreaterThan(0)
   })
 

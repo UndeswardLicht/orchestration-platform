@@ -1,6 +1,8 @@
 package dev.ltp.control.metrics;
 
 import dev.ltp.common.digest.DigestCodec;
+import dev.ltp.control.live.LiveBus;
+import dev.ltp.control.live.LiveSignal;
 import dev.ltp.control.metrics.ClusterMath.ClusterSecond;
 import dev.ltp.control.metrics.ClusterMath.Summary;
 import dev.ltp.control.metrics.ClusterMath.Window;
@@ -24,9 +26,10 @@ import org.springframework.transaction.annotation.Transactional;
  * metric_points} (T-05). Digests are merged, never percentiles averaged (NFR-03).
  *
  * <ul>
- *   <li><b>Cluster second</b> ({@code run_metrics}): written once every segment of the run has reported
- *       that second or a later one, or has ended, or at the latest {@link #CLOSE_AFTER} after the second's
- *       end. If a worker's row for it arrives later, the second is merged again (rows are only ever added,
+ *   <li><b>Cluster second</b> ({@code run_metrics}): written as soon as every segment of the run has
+ *       reported that second or a later one, or has ended (checked on every worker batch, US-09), or
+ *       {@link #GRACE} after the first worker's report of it, or at the latest {@link #CLOSE_AFTER} after the
+ *       second's end. If a worker's row for it arrives later, the second is merged again (rows are only ever added,
  *       so a stored second whose worker count or requests no longer match is out of date). The seconds of
  *       every attempt of a segment count (US-07): a lost worker's seconds are kept, and its replacement
  *       continues after them.
@@ -35,12 +38,27 @@ import org.springframework.transaction.annotation.Transactional;
  *       worker-seconds arrive afterwards. While the run is going, {@link #summary} computes it from the
  *       seconds written so far, without storing it.
  * </ul>
+ *
+ * <p>Every written second and every stored summary is announced on the live bus ({@link LiveBus}, US-09)
+ * inside the same transaction, so the announcement goes out exactly when the data is committed. One run is
+ * aggregated by one caller at a time (a transaction-scoped advisory lock): the 250 ms pass and the
+ * aggregation after each worker batch may meet, and so may several Control Service instances.
  */
 @Service
 public class ClusterService {
 
+    /**
+     * A cluster second is written this long after the first worker's report of it, even if another worker has
+     * not reported it yet (US-09, NFR-01: live values within 2 s of a worker's report). Workers send every
+     * second, so a second usually closes on the last worker's batch, well within this.
+     */
+    static final Duration GRACE = Duration.ofSeconds(1);
+
     /** A cluster second is written this long after its end even if a worker has not reported it. */
     static final Duration CLOSE_AFTER = Duration.ofSeconds(5);
+
+    /** First key of the advisory lock that serialises the aggregation of one run ("LT"). */
+    private static final int LOCK_SPACE = 0x4C54;
 
     /** Runs that ended this long ago are still looked at, for the last seconds of stopped segments. */
     static final Duration AFTER_END = Duration.ofMinutes(5);
@@ -94,10 +112,14 @@ public class ClusterService {
 
     private record Segment(long id, int attempt, boolean active, Instant lastSecond) {}
 
-    private final JdbcTemplate jdbc;
+    private record Outdated(Instant second, Instant firstReport) {}
 
-    ClusterService(JdbcTemplate jdbc) {
+    private final JdbcTemplate jdbc;
+    private final LiveBus bus;
+
+    ClusterService(JdbcTemplate jdbc, LiveBus bus) {
         this.jdbc = jdbc;
+        this.bus = bus;
     }
 
     /** Runs that may have seconds to write: going, or ended in the last minutes. */
@@ -115,12 +137,14 @@ public class ClusterService {
         if (run == null) {
             return;
         }
+        jdbc.query("select pg_advisory_xact_lock(?, ?)", rs -> {}, LOCK_SPACE, (int) runId);
         List<Segment> segments = segments(runId);
         List<Instant> written = new ArrayList<>();
-        for (Instant second : outdatedSeconds(runId)) {
-            if (closable(second, segments, now)) {
-                write(runId, second, now);
-                written.add(second);
+        for (Outdated outdated : outdatedSeconds(runId)) {
+            if (closable(outdated, segments, now)) {
+                boolean added = write(runId, outdated.second(), now);
+                bus.send(added ? LiveSignal.second(runId, outdated.second()) : LiveSignal.secondUpdated(runId, outdated.second()));
+                written.add(outdated.second());
             }
         }
         if (!written.isEmpty()) {
@@ -200,29 +224,37 @@ public class ClusterService {
                 runId);
     }
 
-    /** Seconds with worker rows that are not written yet, or written from fewer rows than there are now. */
-    private List<Instant> outdatedSeconds(long runId) {
+    /**
+     * Seconds with worker rows that are not written yet, or written from fewer rows than there are now, with
+     * the time the first of those rows arrived.
+     */
+    private List<Outdated> outdatedSeconds(long runId) {
         return jdbc.query("""
-                        select m.second
+                        select m.second, min(m.received_at) as first_report
                         from metric_points m
                         left join run_metrics r on r.run_id = m.run_id and r.second = m.second
                         where m.run_id = ?
                         group by m.second, r.workers, r.reqs
                         having r.workers is null or r.workers <> count(*) or r.reqs <> sum(m.reqs)
                         order by m.second""",
-                (rs, n) -> rs.getTimestamp("second").toInstant(),
+                (rs, n) -> new Outdated(rs.getTimestamp("second").toInstant(), rs.getTimestamp("first_report").toInstant()),
                 runId);
     }
 
-    /** Every segment is past this second (or ended), or the second ended long enough ago. */
-    private static boolean closable(Instant second, List<Segment> segments, Instant now) {
-        if (!now.isBefore(second.plusSeconds(1).plus(CLOSE_AFTER))) {
+    /**
+     * Every segment is past this second (or ended), or its first report came {@link #GRACE} ago, or the
+     * second ended long enough ago.
+     */
+    private static boolean closable(Outdated outdated, List<Segment> segments, Instant now) {
+        Instant second = outdated.second();
+        if (!now.isBefore(outdated.firstReport().plus(GRACE)) || !now.isBefore(second.plusSeconds(1).plus(CLOSE_AFTER))) {
             return true;
         }
         return segments.stream().allMatch(s -> !s.active() || (s.lastSecond() != null && !s.lastSecond().isBefore(second)));
     }
 
-    private void write(long runId, Instant second, Instant now) {
+    /** Writes (or rewrites) the cluster second; true if it was not written before. */
+    private boolean write(long runId, Instant second, Instant now) {
         List<WorkerSecond> rows = jdbc.query("""
                         select m.digest, m.reqs, m.failed, m.vus
                         from metric_points m
@@ -230,16 +262,19 @@ public class ClusterService {
                 (rs, n) -> new WorkerSecond(rs.getBytes("digest"), rs.getLong("reqs"), rs.getLong("failed"), rs.getInt("vus")),
                 runId, Timestamp.from(second));
         ClusterSecond cluster = ClusterMath.second(second.getEpochSecond(), rows);
-        jdbc.update("""
+        // xmax = 0 only for a row this statement inserted, not for one it updated
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
                         insert into run_metrics (run_id, second, workers, reqs, failed, vus, p50, p95, p99, mean, digest, updated_at)
                         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         on conflict (run_id, second) do update set
                             workers = excluded.workers, reqs = excluded.reqs, failed = excluded.failed, vus = excluded.vus,
                             p50 = excluded.p50, p95 = excluded.p95, p99 = excluded.p99, mean = excluded.mean,
-                            digest = excluded.digest, updated_at = excluded.updated_at""",
+                            digest = excluded.digest, updated_at = excluded.updated_at
+                        returning (xmax = 0) as inserted""",
+                Boolean.class,
                 runId, Timestamp.from(second), cluster.workers(), cluster.reqs(), cluster.failed(), cluster.vus(),
                 cluster.quantile(0.50), cluster.quantile(0.95), cluster.quantile(0.99), cluster.mean(),
-                DigestCodec.toBytes(cluster.digest()), Timestamp.from(now));
+                DigestCodec.toBytes(cluster.digest()), Timestamp.from(now)));
     }
 
     /** The stored cluster seconds with their digests, oldest first. */
@@ -284,6 +319,7 @@ public class ClusterService {
                 summary.seconds(), summary.warmupLeftOut(), summary.gapSeconds(), summary.reqs(), summary.failed(), summary.rps(), summary.errorRate(),
                 summary.p50(), summary.p95(), summary.p99(), summary.mean(), summary.max(),
                 DigestCodec.toBytes(summary.digest()), partial, points, Timestamp.from(now));
+        bus.send(LiveSignal.summary(run.id()));
         log.info("Run {} summary ({} s from {}{}{}): p95 {} ms, p99 {} ms, {} requests/s, error rate {}",
                 run.id(), summary.seconds(), Instant.ofEpochSecond(summary.window().from()),
                 summary.warmupLeftOut() ? "" : ", warm-up not left out",

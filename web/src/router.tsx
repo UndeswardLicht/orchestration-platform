@@ -3,6 +3,7 @@ import { RequireAuth } from './auth/RequireAuth.tsx'
 import { AppLayout } from './layout/AppLayout.tsx'
 import { AuditPage } from './pages/AuditPage.tsx'
 import { LaunchRunPage } from './pages/LaunchRunPage.tsx'
+import { LiveOverviewPage } from './pages/LiveOverviewPage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { NewScenarioPage } from './pages/NewScenarioPage.tsx'
 import { NotFoundPage } from './pages/NotFoundPage.tsx'
@@ -31,6 +32,7 @@ export const routes: RouteObject[] = [
       { path: 'runs', element: <RunsPage /> },
       { path: 'runs/new', element: <LaunchRunPage /> },
       { path: 'runs/:id', element: <RunPage /> },
+      { path: 'live', element: <LiveOverviewPage /> },
       { path: 'workers', element: <WorkersPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: 'audit', element: <AuditPage /> },

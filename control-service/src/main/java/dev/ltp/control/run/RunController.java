@@ -283,7 +283,10 @@ class RunController {
     }
 
     @GetMapping
-    @Operation(summary = "List runs", description = "Runs of every scenario, newest first, optionally of one status.")
+    @Operation(
+            summary = "List runs",
+            description = "Runs of every scenario, newest first, optionally of one status. For a VIEWER, logins are "
+                    + "masked (`d***`) and target URLs lose user-info, query and fragment.")
     @ApiResponse(
             responseCode = "200",
             description = "One page of runs",
@@ -305,15 +308,18 @@ class RunController {
                     RunStatus status,
             @Parameter(description = "0-based page", example = "0") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Runs per page, 1 to 100", example = "20") @RequestParam(defaultValue = "20")
-                    int size) {
-        return runService.list(status, page, size);
+                    int size,
+            @AuthenticationPrincipal AuthenticatedUser user) {
+        return RunMasking.mask(runService.list(status, page, size), user.role());
     }
 
     @GetMapping("/{id}")
     @Operation(
             summary = "Get a run",
             description = "Every parameter of the run and its segments: which worker runs which part, and how far it is. "
-                    + "The summary (US-10) covers the steady seconds; it is final (`done`) once the run has ended.")
+                    + "The summary (US-10) covers the steady seconds; it is final (`done`) once the run has ended. "
+                    + "For a VIEWER, logins are masked (`d***`) and the target URL loses user-info, query and fragment. "
+                    + "Live updates of the same data: `GET /api/v1/runs/{id}/stream`.")
     @ApiResponse(
             responseCode = "200",
             description = "The run",
@@ -327,8 +333,10 @@ class RunController {
                     mediaType = "application/problem+json",
                     schema = @Schema(implementation = ProblemDetail.class),
                     examples = @ExampleObject(value = RUN_NOT_FOUND_EXAMPLE)))
-    RunDetails get(@Parameter(description = "Run id", example = "481") @PathVariable long id) {
-        return runService.get(id);
+    RunDetails get(
+            @Parameter(description = "Run id", example = "481") @PathVariable long id,
+            @AuthenticationPrincipal AuthenticatedUser user) {
+        return RunMasking.mask(runService.get(id), user.role());
     }
 
     @GetMapping("/{id}/metrics")
@@ -336,8 +344,9 @@ class RunController {
             operationId = "getRunSeconds",
             summary = "Get a run's cluster seconds",
             description = "Every UTC second of the run for the whole cluster, oldest first: the workers' t-digests merged "
-                    + "(US-10), never their percentiles averaged. A second appears once every worker has reported it, "
-                    + "or 5 s after its end at the latest. Every role may read it.")
+                    + "(US-10), never their percentiles averaged. A second appears as soon as every worker has reported it, "
+                    + "or 1 s after the first worker's report (a late worker's second is merged in later). Every role "
+                    + "may read it. Live: the `second` events of `GET /api/v1/runs/{id}/stream`.")
     @ApiResponse(
             responseCode = "200",
             description = "The seconds; empty while none is written",

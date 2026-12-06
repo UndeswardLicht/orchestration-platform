@@ -4,6 +4,7 @@ import { NavLink as RouterNavLink, Outlet } from 'react-router'
 import { useCurrentUser, useSignOut } from '../auth/session.ts'
 
 const NAV_ITEMS = [
+  { to: '/live', label: 'Live' },
   { to: '/scenarios', label: 'Scenarios' },
   { to: '/runs', label: 'Runs' },
   { to: '/workers', label: 'Workers' },

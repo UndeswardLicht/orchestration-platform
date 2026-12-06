@@ -20,6 +20,7 @@ import { ApiError } from '../api/problem.ts'
 import { canChange } from '../auth/roles.ts'
 import { useCurrentUser } from '../auth/session.ts'
 import { formatDateTime, formatNumber } from '../format.ts'
+import { LiveStatus } from '../live/LiveStatus.tsx'
 import {
   canBeCancelled,
   isActive,
@@ -41,6 +42,8 @@ import {
   sharePerWorker,
   vusPerWorker,
 } from '../runs/describe.ts'
+import { useRunLive } from '../runs/live.ts'
+import { LiveNow } from '../runs/LiveNow.tsx'
 import { PerSecond } from '../runs/PerSecond.tsx'
 import { Results } from '../runs/Results.tsx'
 import { ReassignedBadge, RunStatusBadge, SegmentStatusBadge } from '../runs/StatusBadge.tsx'
@@ -52,8 +55,8 @@ const WIDE = '(min-width: 62em)'
  * One run (US-03): status, what it measured (US-10) with a chart and table of every second (sprint item 7),
  * every parameter, and which worker runs which segment
  * with its share of the load (US-05). Developers and admins can cancel it while it is QUEUED or RUNNING
- * (US-04). Refreshes every 2 s while the run is active. Live metrics by SSE (US-09) and the verdict
- * (US-13) arrive in later sprints.
+ * (US-04). While the run can change, its live stream (US-09) pushes every change and every second; only
+ * while the stream is unavailable is the run read again every 2 s. The verdict (US-13) arrives later.
  */
 export function RunPage() {
   const id = Number(useParams().id)
@@ -79,8 +82,12 @@ function BackLink() {
 }
 
 function RunView({ id }: { id: number }) {
-  const query = useRun(id)
-  const seconds = useRunSeconds(id, query.data)
+  // Read again only while the live stream is unavailable; set from the stream's state below
+  const [poll, setPoll] = useState(false)
+  const query = useRun(id, poll)
+  const seconds = useRunSeconds(id, query.data, poll)
+  const live = useRunLive(id, query.data)
+  if (poll === live.streaming) setPoll(!live.streaming)
   const wide = useMediaQuery(WIDE, false, { getInitialValueInEffect: false })
 
   if (query.isPending) {
@@ -115,6 +122,10 @@ function RunView({ id }: { id: number }) {
         <CancelRun run={run} />
       </Group>
       <StatusLine run={run} />
+      <LiveStatus
+        state={live.state}
+        fallback="Until then the page reads the run every 2 s; values may be a few seconds old."
+      />
 
       {run.status === 'FAILED' && run.failureReason && (
         <Alert color="red" title="The run failed" role="alert">
@@ -139,6 +150,9 @@ function RunView({ id }: { id: number }) {
 
       {run.reassigned && <Reassignment segments={segments} />}
 
+      {live.latest && (run.status === 'RUNNING' || run.status === 'CANCELLING') && (
+        <LiveNow latest={live.latest} workers={run.workers} />
+      )}
       <Results run={run} summary={summary} />
       {seconds.data && seconds.data.length > 0 && <PerSecond run={run} seconds={seconds.data} summary={summary} />}
       {seconds.error && (
@@ -240,9 +254,9 @@ function Reassignment({ segments }: { segments: RunSegment[] }) {
 function StatusLine({ run }: { run: RunSummary }) {
   const cancelled = `Cancelled by ${run.cancelledBy ?? 'a user'} ${run.cancelRequestedAt ? formatDateTime(run.cancelRequestedAt) : ''}`
   const text: Record<RunSummary['status'], string> = {
-    QUEUED: 'Waiting until every worker has started k6. Updates every 2 s.',
-    RUNNING: `Every worker is generating load since ${run.startedAt ? formatDateTime(run.startedAt) : '–'}. Updates every 2 s.`,
-    CANCELLING: `${cancelled}. Waiting until every worker has stopped k6 (at most 10 s). Updates every 2 s.`,
+    QUEUED: 'Waiting until every worker has started k6.',
+    RUNNING: `Every worker is generating load since ${run.startedAt ? formatDateTime(run.startedAt) : '–'}.`,
+    CANCELLING: `${cancelled}. Waiting until every worker has stopped k6 (at most 10 s).`,
     COMPLETED: `Finished ${run.finishedAt ? formatDateTime(run.finishedAt) : ''}.`,
     FAILED: `Stopped ${run.finishedAt ? formatDateTime(run.finishedAt) : ''}.`,
     CANCELLED: `${cancelled}. Stopped ${run.finishedAt ? formatDateTime(run.finishedAt) : ''}.`,
