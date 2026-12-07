@@ -1,6 +1,7 @@
 package dev.ltp.control.scenario;
 
 import dev.ltp.control.auth.AuthenticatedUser;
+import dev.ltp.control.auth.Role;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -51,19 +52,23 @@ class ScenarioController {
 
     private static final String VALIDATION_EXAMPLE = """
             {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
-             "instance": "/api/v1/scenarios", "errors": [{"field": "script", "message": "must not be blank"}]}""";
+             "instance": "/api/v1/scenarios",
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61", "errors": [{"field": "script", "message": "must not be blank"}]}""";
 
     private static final String FORBIDDEN_EXAMPLE = """
             {"type": "about:blank", "title": "Forbidden", "status": 403,
-             "detail": "Your role does not allow this action.", "instance": "/api/v1/scenarios"}""";
+             "detail": "Your role does not allow this action.", "instance": "/api/v1/scenarios",
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     private static final String CONFLICT_EXAMPLE = """
             {"type": "about:blank", "title": "Conflict", "status": 409,
-             "detail": "A scenario named 'Checkout API' already exists", "instance": "/api/v1/scenarios"}""";
+             "detail": "A scenario named 'Checkout API' already exists", "instance": "/api/v1/scenarios",
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     private static final String NOT_FOUND_EXAMPLE = """
             {"type": "about:blank", "title": "Not Found", "status": 404,
-             "detail": "No scenario with id 12", "instance": "/api/v1/scenarios/12"}""";
+             "detail": "No scenario with id 12", "instance": "/api/v1/scenarios/12",
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     @Schema(description = "A new scenario and the script of its version 1")
     record CreateScenarioRequest(
@@ -95,11 +100,12 @@ class ScenarioController {
     private static final String STALE_EXAMPLE = """
             {"type": "about:blank", "title": "Conflict", "status": 409,
              "detail": "Your changes are based on version 1, but version 2 is the latest. Load it and apply your changes again.",
-             "instance": "/api/v1/scenarios/12/versions"}""";
+             "instance": "/api/v1/scenarios/12/versions", "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     private static final String VERSION_NOT_FOUND_EXAMPLE = """
             {"type": "about:blank", "title": "Not Found", "status": 404,
-             "detail": "Scenario 12 has no version 5", "instance": "/api/v1/scenarios/12/versions/5"}""";
+             "detail": "Scenario 12 has no version 5", "instance": "/api/v1/scenarios/12/versions/5",
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     @Schema(description = "A changed script, and the version it was edited from")
     record SaveVersionRequest(
@@ -138,7 +144,7 @@ class ScenarioController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('DEVELOPER')")
+    @PreAuthorize(Role.IS_DEVELOPER)
     @Operation(
             summary = "Create a scenario",
             description = "Saves the scenario and version 1 of its k6 script. Needs the DEVELOPER or ADMIN role.",
@@ -201,7 +207,7 @@ class ScenarioController {
     }
 
     @PostMapping("/{id}/versions")
-    @PreAuthorize("hasRole('DEVELOPER')")
+    @PreAuthorize(Role.IS_DEVELOPER)
     @Operation(
             summary = "Save a new version",
             description = "Saves a changed script as the next version; earlier versions never change. A script "

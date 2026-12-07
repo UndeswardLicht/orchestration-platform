@@ -89,7 +89,7 @@ never cut off halfway.
 | **3 · Security · dependencies** | `npm audit` on the web dependencies; Trivy on the Java libraries inside the built jars | Known vulnerabilities in third-party code are found before release | A high or critical vulnerability (Trivy: one with a fix available) |
 | **4 · Package · Docker images** | Builds and pushes `java-base`, then `control`, `worker`, `demo-target` (on that base) and `web` to GHCR; Trivy scans the pushed images | Images are the deployable artifact; every commit on `main` gets its own immutable tag | A build fails, a push fails, or an image has a critical vulnerability with a fix |
 | **5 · Deploy · test environment** | Starts the whole stack from the pushed images on the runner (`docker-compose.yml` + `docker-compose.test.yml`, 4 workers), waits until all containers are healthy, runs the smoke test, then the Postman collection with Newman ([testing/api](../testing/api/README.md)), prints logs on failure, removes everything | Proves the images work together: database migrations, sign-in, worker registration and a real 10-second load test; the API tests check every endpoint group, the validation rules, roles and the run life cycle on the deployed stack | A container does not become healthy within 5 min, a smoke check fails, or an API test fails |
-| **5 · Deploy · production** | Over SSH on the Azure VM: checks out the commit, pulls the images, `up --wait`, prunes old LTP images | The real server, same images as the test environment | Runs only when switched on (see [Environments](#environments)) |
+| **5 · Deploy · production** | Over SSH on the Azure VM: checks out the commit, pulls the images, `up --wait`, prunes old LTP images; then checks the public address from the runner (`public-check.sh`) | The real server, same images as the test environment; the check shows it is reachable from outside | Runs only when switched on (see [Environments](#environments)); fails when a container is not healthy or a public check fails |
 | **6 · Release** | For tags `v*`: GitHub Release with the three jars, the web build as a zip and SHA-256 checksums | A versioned, downloadable release next to the `v*` images | Release creation fails |
 | **Report · test metrics** | Downloads the test reports of this run and builds the test dashboard: `testing/metrics/collect.py` reads them together with the manual cycles, defects and KPI results in `testing/` ([testing/metrics](../testing/metrics/README.md)) | Test results of every run in one place, measured the same way each time | The collector fails (it runs also when tests failed, to show them) |
 | **Notify · e-mail** | Sends the result of every stage by e-mail | The team learns about a broken `main` without watching the Actions tab | Never fails the pipeline; a sending problem shows as a warning |
@@ -141,11 +141,14 @@ The test and production jobs use GitHub **Environments** (`test`, `production`),
 listed under the repository's **Deployments**. The Compose override files are described in
 [Containerization → Environments](../containerization/environments.md).
 
-**Production is prepared but switched off** until the VM exists. To switch it on: create the VM with
-Docker and a clone of the repository in `~/ltp`, put the secret files in `~/ltp/deploy/secrets/`
-([how](../deploy/secrets/README.md)) and `deploy/.env` next to them, then in GitHub add the secrets
-`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` and the repository variable `LTP_DEPLOY_ENABLED=true`.
-Until then the job is shown as skipped.
+**Production is prepared but switched off** until the VM exists. The runbook
+[deploy/azure/README.md](../deploy/azure/README.md) creates the VM (`create-vm.sh`, cloud-init installs
+Docker and clones the repository), prepares it (`setup-server.sh`: random secrets in
+`~/ltp/deploy/secrets/`, settings in `deploy/.env`) and lists the GitHub settings that switch the job on:
+the secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` and the repository variables
+`LTP_DEPLOY_ENABLED=true` and `LTP_PUBLIC_URL`. After each deploy the job runs
+[`public-check.sh`](../deploy/smoke/public-check.sh) against `LTP_PUBLIC_URL` from the GitHub runner, so
+the run proves the site works from the internet. Until then the job is shown as skipped.
 
 ## Caching
 
@@ -179,6 +182,7 @@ Until then the job is shown as skipped.
 | `GITHUB_TOKEN` | Created by GitHub for each run; never stored | Pushing and pulling images in GHCR, creating releases |
 | `MAIL_USERNAME`, `MAIL_APP_PASSWORD`, `MAIL_TO` | GitHub → Settings → Secrets and variables → Actions | E-mail notification |
 | `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` | GitHub Secrets (environment `production`) | Production deploy (when switched on) |
+| `LTP_DEPLOY_ENABLED`, `LTP_PUBLIC_URL` (not secret) | GitHub repository variables | Switch the production job on; address of the public check |
 | Database passwords, worker token, admin password of the test environment | Generated with `openssl rand` inside the job; never printed; deleted with the runner | Test environment |
 | Production passwords | Files in `deploy/secrets/` and `deploy/.env` on the VM only | Production stack |
 

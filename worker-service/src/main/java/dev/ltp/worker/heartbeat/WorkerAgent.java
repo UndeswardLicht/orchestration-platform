@@ -1,5 +1,6 @@
 package dev.ltp.worker.heartbeat;
 
+import dev.ltp.common.logging.Correlation;
 import dev.ltp.common.protocol.WorkerProtocol.HeartbeatRequest;
 import dev.ltp.common.protocol.WorkerProtocol.HeartbeatResponse;
 import dev.ltp.common.protocol.WorkerProtocol.RegisterRequest;
@@ -94,10 +95,21 @@ public class WorkerAgent {
         work.prepare();
     }
 
-    /** One call to the Control Service; returns the pause before the next step. */
+    /**
+     * One call to the Control Service; returns the pause before the next step. Each step is a unit of
+     * work with its own correlation ID, which the call carries; a segment the heartbeat answer assigns
+     * keeps it (SegmentExecutor).
+     */
     public Duration step() {
-        Registration current = registration.get();
-        return current == null ? register() : heartbeat(current);
+        try (Correlation.Scope step = Correlation.begin()) {
+            Registration current = registration.get();
+            if (current == null) {
+                return register();
+            }
+            try (Correlation.Scope worker = Correlation.put(Correlation.WORKER_ID, current.workerId())) {
+                return heartbeat(current);
+            }
+        }
     }
 
     /** Tells the Control Service that this worker stops (OFFLINE). Never throws. */
@@ -106,7 +118,8 @@ public class WorkerAgent {
         if (current == null) {
             return;
         }
-        try {
+        try (Correlation.Scope step = Correlation.begin();
+                Correlation.Scope worker = Correlation.put(Correlation.WORKER_ID, current.workerId())) {
             control.deregister(current);
             log.info("Deregistered worker {} from the Control Service", current.workerId());
         } catch (RestClientException e) {

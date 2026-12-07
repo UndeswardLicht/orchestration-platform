@@ -1,24 +1,52 @@
 package dev.ltp.control.config;
 
+import dev.ltp.common.logging.Correlation;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.web.util.DisconnectedClientHelper;
 
 /**
- * Error bodies of the public API: RFC 9457 {@code ProblemDetail}. Validation errors add an
- * {@code errors} list that names each wrong field, so the UI can show the message next to it.
+ * Error bodies of the public API: RFC 9457 {@code ProblemDetail} (backend/error-handling.md).
+ *
+ * <ul>
+ *   <li>{@link ApiException}: a request the API refuses on purpose (400, 401, 403, 404, 409, 503).
+ *   <li>Validation errors add an {@code errors} list that names each wrong field, so the UI can show the
+ *       message next to it.
+ *   <li>Spring MVC's own errors (unknown path, wrong method, unreadable JSON, …): the base class.
+ *   <li>Anything else is a bug: logged with its stack trace and answered 500 without internal details.
+ * </ul>
+ *
+ * Every body carries the request's {@value #CORRELATION_ID} ({@link Correlation}), which also names its
+ * log lines.
  */
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
+
+    /** Member of every problem body: the request's correlation ID. */
+    public static final String CORRELATION_ID = Correlation.MDC_KEY;
+
+    /** Detail of a 500: says what to do, reveals nothing about the server. */
+    static final String INTERNAL_ERROR_DETAIL =
+            "Something went wrong on the server. If it happens again, report the correlationId of this answer.";
+
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     /** One wrong request field. */
     public record FieldProblem(String field, String message) {}
@@ -30,7 +58,28 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             problem.setProperty("errors", toList(e.fieldErrors()));
         }
         e.properties().forEach(problem::setProperty);
-        return problem;
+        return withCorrelationId(problem);
+    }
+
+    /**
+     * Last resort: an exception no other handler knows. Spring Security's own exceptions are passed on
+     * unchanged, so a {@code @PreAuthorize} refusal still answers 403 (SecurityConfig). A client that
+     * went away (closed SSE stream) gets no answer and is not an error.
+     */
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<Object> handleUnexpected(Exception e, HttpServletRequest request) throws Exception {
+        if (e instanceof AccessDeniedException || e instanceof AuthenticationException) {
+            throw e;
+        }
+        if (DisconnectedClientHelper.isClientDisconnectedException(e)) {
+            log.debug("Client went away during {} {}: {}", request.getMethod(), request.getRequestURI(), e.toString());
+            return null;
+        }
+        log.error("Unexpected error in {} {}", request.getMethod(), request.getRequestURI(), e);
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, INTERNAL_ERROR_DETAIL);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(withCorrelationId(problem));
     }
 
     @Override
@@ -44,6 +93,25 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                         .map(error -> new FieldProblem(error.getField(), message(error)))
                         .toList());
         return handleExceptionInternal(e, problem, headers, status, request);
+    }
+
+    /** Every answer of the base class's handlers passes here: add the correlation ID to its body. */
+    @Override
+    protected ResponseEntity<Object> createResponseEntity(
+            Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
+        if (body instanceof ProblemDetail problem) {
+            withCorrelationId(problem);
+        }
+        return super.createResponseEntity(body, headers, statusCode, request);
+    }
+
+    /** Adds the current request's correlation ID, if there is one. */
+    static ProblemDetail withCorrelationId(ProblemDetail problem) {
+        String id = Correlation.current();
+        if (id != null) {
+            problem.setProperty(CORRELATION_ID, id);
+        }
+        return problem;
     }
 
     private static String message(FieldError error) {

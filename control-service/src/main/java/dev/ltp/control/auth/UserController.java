@@ -31,7 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** User management (US-23). Admins only: other roles get 403. */
 @RestController
 @RequestMapping("/api/v1/users")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize(Role.IS_ADMIN)
 @Tag(name = "Users", description = "Accounts and roles (admin only)")
 class UserController {
 
@@ -41,11 +41,13 @@ class UserController {
 
     private static final String VALIDATION_EXAMPLE = """
             {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
-             "instance": "/api/v1/users", "errors": [{"field": "password", "message": "size must be between 12 and 72"}]}""";
+             "instance": "/api/v1/users",
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61", "errors": [{"field": "password", "message": "size must be between 12 and 72"}]}""";
 
     private static final String FORBIDDEN_EXAMPLE = """
             {"type": "about:blank", "title": "Forbidden", "status": 403,
-             "detail": "Your role does not allow this action.", "instance": "/api/v1/users"}""";
+             "detail": "Your role does not allow this action.", "instance": "/api/v1/users",
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     @Schema(description = "A new account")
     record CreateUserRequest(

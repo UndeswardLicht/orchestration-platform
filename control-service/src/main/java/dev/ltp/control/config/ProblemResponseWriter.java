@@ -1,5 +1,6 @@
 package dev.ltp.control.config;
 
+import dev.ltp.common.logging.Correlation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -34,6 +35,10 @@ public class ProblemResponseWriter {
         body.put("status", status.value());
         body.put("detail", detail);
         body.put("instance", request.getRequestURI());
+        String correlationId = Correlation.current();
+        if (correlationId != null) {
+            body.put(ApiExceptionHandler.CORRELATION_ID, correlationId);
+        }
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");

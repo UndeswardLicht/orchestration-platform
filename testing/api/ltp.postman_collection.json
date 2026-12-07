@@ -168,7 +168,50 @@
                 "exec": [
                   "pm.test('Status 401', () => pm.response.to.have.status(401));",
                   "const body = pm.response.json();",
-                  "pm.test('Problem details with the status', () => pm.expect(body.status).to.eql(401));"
+                  "pm.test('Problem details with the status', () => pm.expect(body.status).to.eql(401));",
+                  "pm.test('The answer names its request in X-Correlation-Id, the body repeats it', () => {",
+                  "  const id = pm.response.headers.get('X-Correlation-Id');",
+                  "  pm.expect(id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);",
+                  "  pm.expect(body.correlationId).to.eql(id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A caller's correlation ID is kept",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-Id",
+                "value": "newman-correlation-check"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Header and body carry the caller's ID', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Correlation-Id')).to.eql('newman-correlation-check');",
+                  "  pm.expect(pm.response.json().correlationId).to.eql('newman-correlation-check');",
+                  "});"
                 ]
               }
             }

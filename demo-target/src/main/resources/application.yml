@@ -13,6 +13,15 @@ spring:
     problemdetails:
       enabled: true
 
+logging:
+  structured:
+    # Compose sets LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs: one JSON object per line (Elastic Common Schema).
+    # Not set (IDE, tests, docker-compose.dev.yml): readable text. The fields below name the service.
+    ecs:
+      service:
+        version: ${LTP_VERSION:dev}
+        environment: ${LTP_ENVIRONMENT:local}
+
 server:
   port: 8090
   shutdown: graceful

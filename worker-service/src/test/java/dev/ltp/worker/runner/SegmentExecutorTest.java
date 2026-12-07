@@ -337,6 +337,8 @@ class SegmentExecutorTest {
         volatile Integer exitOnStop;
         /** Where "k6" writes its JSON output; by default a file that never exists. */
         volatile Path outputFile = Path.of("run", "out.json");
+        /** The logging context (correlation ID, run, segment, worker) the last start ran in. */
+        volatile Map<String, String> contextAtStart;
 
         void exit(int code) {
             exitCode = code;
@@ -351,6 +353,7 @@ class SegmentExecutorTest {
             if (failStart != null) {
                 throw failStart;
             }
+            contextAtStart = org.slf4j.MDC.getCopyOfContextMap();
             started.add(new Start(assign, script));
             return new K6Segment(assign.runId(), assign.segmentId(), assign.attempt(), "container-" + assign.segmentId(),
                     Path.of("run"), outputFile);

@@ -1,5 +1,6 @@
 package dev.ltp.control.config;
 
+import dev.ltp.common.logging.Correlation;
 import dev.ltp.common.protocol.WorkerProtocol;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -35,7 +36,12 @@ public class OpenApiConfig {
                                 + "live metrics, regression verdicts and the CI quality gate.\n\n"
                                 + "Sign in with `POST /api/v1/auth/login`. Changes (POST, PATCH, PUT, DELETE) also "
                                 + "need the value of the `" + SecurityConfig.CSRF_COOKIE + "` cookie in the `"
-                                + SecurityConfig.CSRF_HEADER + "` header; Swagger UI sends it automatically."))
+                                + SecurityConfig.CSRF_HEADER + "` header; Swagger UI sends it automatically.\n\n"
+                                + "Every response has an `" + Correlation.HEADER + "` header that names the request in "
+                                + "the server's logs. Send your own (1–" + Correlation.MAX_LENGTH + " characters of "
+                                + "`A–Z a–z 0–9 . _ -`) to tie several calls together; otherwise the server makes one. "
+                                + "Errors are RFC 9457 problems (`application/problem+json`) with the same value in "
+                                + "`correlationId`: quote it when reporting a problem."))
                 .components(new Components()
                         .addSecuritySchemes(
                                 SESSION_SCHEME,

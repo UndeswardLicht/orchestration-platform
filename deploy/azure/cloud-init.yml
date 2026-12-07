@@ -1,0 +1,45 @@
+#cloud-config
+# First boot of the LTP production VM (deploy/azure/README.md). create-vm.sh fills in __DEPLOY_USER__ and
+# __REPO_URL__ and hands this file to Azure as custom data. It installs what the stack needs and nothing
+# more; secrets are created afterwards on the VM by setup-server.sh, so none passes through Azure.
+
+package_update: true
+package_upgrade: true
+
+packages:
+  - ca-certificates
+  - curl
+  - git
+  - openssl
+  - unattended-upgrades
+
+write_files:
+  # Docker's own log rotation for containers started without the production override's limits
+  - path: /etc/docker/daemon.json
+    content: |
+      {"log-driver": "json-file", "log-opts": {"max-size": "10m", "max-file": "5"}}
+  # Security updates of the OS are installed automatically
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+runcmd:
+  # Docker Engine and the Compose plugin from Docker's repository (Ubuntu's docker.io lags behind)
+  - install -m 0755 -d /etc/apt/keyrings
+  - curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  - chmod a+r /etc/apt/keyrings/docker.asc
+  - >-
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc]
+    https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable"
+    > /etc/apt/sources.list.d/docker.list
+  - apt-get update
+  - apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  - systemctl enable --now docker
+  # The deploy user runs Compose without sudo (CD signs in as this user)
+  - usermod -aG docker __DEPLOY_USER__
+  # The repository in ~/ltp: CD checks out the commit it deploys there (pipeline.yml, deploy-production)
+  - sudo -u __DEPLOY_USER__ git clone __REPO_URL__ /home/__DEPLOY_USER__/ltp
+  # SSH: keys only, no root sign-in (Azure's image already disables passwords; made explicit here)
+  - sed -i -e 's/^#\?PasswordAuthentication .*/PasswordAuthentication no/' -e 's/^#\?PermitRootLogin .*/PermitRootLogin no/' /etc/ssh/sshd_config
+  - systemctl reload ssh

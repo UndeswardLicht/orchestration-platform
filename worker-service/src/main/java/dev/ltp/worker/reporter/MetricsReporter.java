@@ -1,5 +1,6 @@
 package dev.ltp.worker.reporter;
 
+import dev.ltp.common.logging.Correlation;
 import dev.ltp.common.protocol.WorkerProtocol.MetricsBatch;
 import dev.ltp.common.protocol.WorkerProtocol.SecondMetrics;
 import dev.ltp.worker.tailer.K6JsonTailer;
@@ -85,7 +86,8 @@ public final class MetricsReporter {
     /** Starts following k6's output on a virtual thread. */
     public synchronized MetricsReporter start() {
         running = true;
-        thread = Thread.ofVirtual().name("metrics-" + segmentId).start(this::loop);
+        // Same logging context as the segment that starts it: correlation ID, run and segment
+        thread = Thread.ofVirtual().name("metrics-" + segmentId).start(Correlation.inheriting(this::loop));
         return this;
     }
 

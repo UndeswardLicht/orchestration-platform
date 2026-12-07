@@ -62,7 +62,8 @@ run the init script again ([roles and access](../database/roles-and-access.md)).
 | `LTP_SECURE_COOKIES` | `true` | | Session and CSRF cookies only over HTTPS. `false` only for plain HTTP on a host other than localhost |
 | `LTP_AUDIT_RETENTION` | `90d` | | Audit log entries older than this are deleted (at least `1d`) |
 | `LTP_VERSION` | `dev` | | Version shown in the UI |
-| `LOGGING_STRUCTURED_FORMAT_CONSOLE` | `ecs` | | Log format on stdout: JSON lines in Elastic Common Schema. Remove for plain text when debugging |
+| `LOGGING_STRUCTURED_FORMAT_CONSOLE` | `ecs` | | Log format on stdout: JSON lines in Elastic Common Schema, with the request's `correlationId` (and `runId`, `segmentId`, `workerId` where known) as fields ([backend/logging.md](../backend/logging.md)). Remove for plain text when debugging |
+| `LTP_ENVIRONMENT` | `local`; `test` in the test override, `production` in the production override | | Name of the environment in every JSON log line (`service.environment`), so logs of several stacks can be told apart in one log store |
 | `JAVA_OPTS` | `-XX:MaxRAMPercentage=75` (image) | | JVM options; the heap is 75 % of the container memory limit |
 
 ## caddy
@@ -96,6 +97,7 @@ exactly these values.
 | `LTP_K6_IO_DIR` | `/k6-io` | | Where that volume is mounted in the worker |
 | `LTP_K6_NETWORK` | `ltp-k6` | | Docker network for k6 containers |
 | `LOGGING_STRUCTURED_FORMAT_CONSOLE` | `ecs` | | JSON logs, as for `control` |
+| `LTP_ENVIRONMENT` | `local` (test: `test`, production: `production`) | | As for `control` |
 | `JAVA_OPTS` | `-XX:MaxRAMPercentage=75` (image) | | JVM options |
 | `LTP_WORKER_NAME` | container host name | | Name shown in the UI |
 | `LTP_K6_IMAGE` | `grafana/k6:2.4.0` (from `pom.xml`) | | k6 image; change only together with the pinned version |
@@ -114,6 +116,7 @@ The last five are not set in the Compose file; the defaults come from the applic
 | `DEMO_ERROR_RATE` | `0.0` | | Start value: share of requests answering 500 |
 | `DEMO_VERIFICATION_PORT` | `0` (off); Compose sets `80` | | Second port that serves only `/.well-known/ltp-verification/<token>`, so the Demo Target can be verified like any host (US-21: the platform checks HTTPS on 443, then HTTP on 80). Tokens are published with `POST /admin/verification-tokens`. Port 80 inside the container needs the sysctl `net.ipv4.ip_unprivileged_port_start=0` the Compose file sets, because the image runs as a non-root user |
 | `LOGGING_STRUCTURED_FORMAT_CONSOLE` | `ecs` | | JSON logs |
+| `LTP_ENVIRONMENT` | `local` (test: `test`, production: `production`) | | As for `control` |
 | `JAVA_OPTS` | `-XX:MaxRAMPercentage=75` (image) | | JVM options |
 
 ## Overriding other Spring settings

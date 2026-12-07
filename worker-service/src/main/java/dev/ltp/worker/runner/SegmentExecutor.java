@@ -1,5 +1,6 @@
 package dev.ltp.worker.runner;
 
+import dev.ltp.common.logging.Correlation;
 import dev.ltp.common.protocol.WorkerProtocol.Assign;
 import dev.ltp.common.protocol.WorkerProtocol.Cancel;
 import dev.ltp.common.protocol.WorkerProtocol.Command;
@@ -144,8 +145,15 @@ public class SegmentExecutor implements SegmentWork {
             container = null;
             cancelled = false;
         }
-        log.info("Assigned run {} segment {} ({}, attempt {})", assign.runId(), assign.segmentId(), assign.segment(), assign.attempt());
-        Thread.ofVirtual().name("segment-" + assign.segmentId()).start(() -> execute(assign));
+        // The segment's thread keeps the correlation ID of the heartbeat that assigned it, so the script
+        // download, the metrics and the end report carry it too; its log lines also name run and segment
+        Runnable task;
+        try (Correlation.Scope run = Correlation.put(Correlation.RUN_ID, assign.runId());
+                Correlation.Scope segment = Correlation.put(Correlation.SEGMENT_ID, assign.segmentId())) {
+            log.info("Assigned run {} segment {} ({}, attempt {})", assign.runId(), assign.segmentId(), assign.segment(), assign.attempt());
+            task = Correlation.inheriting(() -> execute(assign));
+        }
+        Thread.ofVirtual().name("segment-" + assign.segmentId()).start(task);
     }
 
     private void cancel(long segmentId) {
@@ -159,7 +167,7 @@ public class SegmentExecutor implements SegmentWork {
         }
         log.warn("The Control Service cancelled segment {}: stopping k6", segmentId);
         if (toStop != null) {
-            Thread.ofVirtual().name("cancel-" + segmentId).start(() -> runner.stop(toStop, STOP_GRACE));
+            Thread.ofVirtual().name("cancel-" + segmentId).start(Correlation.inheriting(() -> runner.stop(toStop, STOP_GRACE)));
         }
         onStateChange.run();
     }

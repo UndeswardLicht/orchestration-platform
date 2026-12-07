@@ -20,6 +20,7 @@ SSE, run history, baseline comparison and a quality-gate REST API for CI.
 | `containerization/` | Container documentation: images, containers, environments, variables, architecture, resources, security, metrics |
 | `database/` | Database documentation: data dictionary, logical schema, integrity, indexes |
 | `.github/workflows/` | CI/CD pipeline (`pipeline.yml`) and a sample performance-gate pipeline; helper scripts in `.github/scripts/` |
+| `backend/` | Backend documentation: architecture, layers, SOLID, REST conventions, error handling, logging and request tracing, criteria table |
 | `cicd/` | CI/CD documentation: pipeline diagram, stages, artifacts, environments, criteria table |
 | `analytics/` | Real-time analytics (US-09): event path, what counts as real-time, formats, layers, scaling, security, fault tolerance, latency measurement and results, criteria table |
 | `testing/` | Testing: strategy, risk analysis, requirements breakdown, manual cases, Postman/Newman API tests, exploratory and heuristic evaluation, execution cycles and defects, KPI experiments, metrics dashboard, technical report |

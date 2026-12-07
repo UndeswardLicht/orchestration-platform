@@ -1,6 +1,7 @@
 package dev.ltp.control.config;
 
 import dev.ltp.common.protocol.WorkerProtocol;
+import dev.ltp.control.auth.Role;
 import dev.ltp.control.worker.WorkerAuthenticationFilter;
 import dev.ltp.control.worker.WorkerProperties;
 import dev.ltp.control.worker.WorkerRepository;
@@ -88,10 +89,10 @@ public class SecurityConfig {
     @Bean
     static RoleHierarchy roleHierarchy() {
         return RoleHierarchyImpl.withDefaultRolePrefix()
-                .role("ADMIN")
-                .implies("DEVELOPER")
-                .role("DEVELOPER")
-                .implies("VIEWER")
+                .role(Role.ADMIN.name())
+                .implies(Role.DEVELOPER.name())
+                .role(Role.DEVELOPER.name())
+                .implies(Role.VIEWER.name())
                 .build();
     }
 
@@ -217,11 +218,11 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth.requestMatchers(PUBLIC_PATHS.toArray(String[]::new))
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/**")
-                        .hasRole("VIEWER")
+                        .hasRole(Role.VIEWER.name())
                         .requestMatchers("/api/**")
-                        .hasRole("DEVELOPER")
+                        .hasRole(Role.DEVELOPER.name())
                         .requestMatchers("/actuator/**")
-                        .hasRole("ADMIN")
+                        .hasRole(Role.ADMIN.name())
                         .anyRequest()
                         .authenticated());
         return http.build();

@@ -98,8 +98,9 @@ services:
       LTP_SECURE_COOKIES: ${LTP_SECURE_COOKIES:-true}
       LTP_AUDIT_RETENTION: ${LTP_AUDIT_RETENTION:-90d}
       LTP_VERSION: ${LTP_VERSION:-dev}
-      # Logs as JSON lines (Elastic Common Schema) on stdout
+      # Logs as JSON lines (Elastic Common Schema) on stdout; service.environment names the stack
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      LTP_ENVIRONMENT: ${LTP_ENVIRONMENT:-local}
     # Spring reads /run/secrets/<NAME> as the setting <NAME> (spring.config.import: configtree). Required:
     # the Control Service does not start without them (the admin password only until an admin exists)
     secrets:
@@ -215,6 +216,7 @@ services:
       LTP_K6_IO_DIR: /k6-io
       LTP_K6_NETWORK: ltp-k6
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      LTP_ENVIRONMENT: ${LTP_ENVIRONMENT:-local}
     # Required: the worker does not start without it
     secrets:
       - source: worker_registration_token
@@ -257,6 +259,7 @@ services:
       DEMO_ERROR_RATE: ${DEMO_ERROR_RATE:-0.0}
       DEMO_VERIFICATION_PORT: 80
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      LTP_ENVIRONMENT: ${LTP_ENVIRONMENT:-local}
     # Token of the admin endpoints; empty switches them off
     secrets:
       - source: demo_admin_token
