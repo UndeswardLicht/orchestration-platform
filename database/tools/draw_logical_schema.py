@@ -51,7 +51,7 @@ table("scenario_versions", "scen", 2, 521, [
     ("created_at", "timestamptz", "", 0)], "immutable")
 table("runs", "exec", 3, 125, [
     ("id", "bigint", "PK", 0), ("started_by", "bigint", "FK", 0), ("cancelled_by", "bigint", "FK", N),
-    ("scenario_version_id", "bigint", "FK", 0), ("target_url", "varchar(2048)", "", 0),
+    ("scenario_version_id", "bigint", "FK", 0), ("target_id", "bigint", "FK", N), ("target_url", "varchar(2048)", "", 0),
     ("target_host", "varchar(253)", "", 0), ("profile_type", "varchar(32)", "", 0), ("vus", "int", "", N),
     ("rate", "int", "", N), ("pre_allocated_vus", "int", "", N), ("max_vus", "int", "", N),
     ("duration_sec", "int", "", 0), ("worker_count", "int", "", 0), ("rps_limit", "int", "", N),
@@ -73,6 +73,12 @@ table("run_segment_attempts", "exec", 5, 383, [
     ("run_segment_id", "bigint", "PK FK", 0), ("attempt", "int", "PK", 0), ("worker_id", "bigint", "FK", 0),
     ("assigned_at", "timestamptz", "", 0), ("started_at", "timestamptz", "", N), ("ended_at", "timestamptz", "", 0),
     ("ended_because", "varchar(16)", "", 0)])
+table("targets", "exec", 4, 410, [
+    ("id", "bigint", "PK", 0), ("created_by", "bigint", "FK", 0), ("deleted_by", "bigint", "FK", N),
+    ("host", "varchar(253)", "UK", 0), ("token", "varchar(43)", "UK", 0), ("created_at", "timestamptz", "", 0),
+    ("verified_at", "timestamptz", "", N), ("verified_by_method", "varchar(8)", "", N),
+    ("last_check_at", "timestamptz", "", N), ("last_error", "varchar(500)", "", N),
+    ("deleted_at", "timestamptz", "", N)], "soft delete")
 table("metric_points", "metrics", 4, 755, [
     ("run_segment_id", "bigint", "PK FK", 0), ("attempt", "int", "PK", 0), ("second", "timestamptz", "PK", 0),
     ("run_id", "bigint", "FK", 0), ("digest", "bytea", "", 0), ("reqs", "bigint", "", 0), ("failed", "bigint", "", 0),
@@ -124,7 +130,14 @@ edge([(right("run_segments"), y), (left("workers"), y)], "zero-many", "one")
 y = ry("run_segment_attempts", "run_segment_id")
 edge([(left("run_segment_attempts"), y), (1400, y), (1400, 340), (right("run_segments"), 340)], "zero-many", "one")
 edge([(1640, top("run_segment_attempts")), (1640, bottom("workers"))], "zero-many", "one")
-edge([(1230, top("metric_points")), (1230, bottom("run_segments"))], "zero-many", "one")
+edge([(1340, top("metric_points")), (1340, 712), (1390, 712), (1390, 360), (right("run_segments"), 360)], "zero-many", "one")
+# A run's verified target, and who added and deleted a target (round the bottom of runs to users)
+y = ry("runs", "target_id")
+edge([(right("runs"), y), (1060, y), (1060, ry("targets", "id")), (left("targets"), ry("targets", "id"))], "zero-many", "zero-one")
+y = ry("targets", "created_by")
+edge([(left("targets"), y), (1068, y), (1068, 706), (725, 706), (725, 262), (right("users"), 262)], "zero-many", "one")
+y = ry("targets", "deleted_by")
+edge([(left("targets"), y), (1076, y), (1076, 714), (715, 714), (715, 276), (right("users"), 276)], "zero-many", "zero-one")
 y = ry("metric_points", "run_id")
 edge([(left("metric_points"), y), (1060, y), (1060, 600), (right("runs"), 600)], "zero-many", "one")
 edge([(890, top("run_metrics")), (890, bottom("runs"))], "zero-many", "one")
@@ -147,7 +160,7 @@ WIDTH, HEIGHT = 1740, 1170
 out.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}" font-family="{SANS}">')
 out.append(f'<rect width="{WIDTH}" height="{HEIGHT}" fill="#ffffff"/>')
 out.append(f'<text x="25" y="36" font-size="22" font-weight="700" fill="#0f172a">LTP — logical database schema</text>')
-out.append(f'<text x="25" y="60" font-size="13" fill="#475569">PostgreSQL 18 · 12 tables · Flyway migrations V1–V9 · keys are listed first in each table; italic = nullable</text>')
+out.append(f'<text x="25" y="60" font-size="13" fill="#475569">PostgreSQL 18 · 13 tables · Flyway migrations V1–V11 · keys are listed first in each table; italic = nullable</text>')
 
 # Legend: notation (top right)
 lx = 1000

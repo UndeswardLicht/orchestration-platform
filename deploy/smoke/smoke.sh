@@ -3,8 +3,8 @@
 # the "smoke" container). Exit code 0 = every check passed; the first failing check stops with 1.
 #
 # It goes through Caddy exactly like a browser (HTTPS, https://localhost), then signs in as the admin
-# (password from the Docker secret), waits for the workers, and runs a 10-second load test against the
-# Demo Target until it is COMPLETED.
+# (password from the Docker secret), waits for the workers, makes the Demo Target a verified target (US-21,
+# verify-demo-target.sh), and runs a 10-second load test against it until it is COMPLETED.
 #   SMOKE_WORKERS  workers that must be ONLINE (default 2); 0 skips the worker and run checks
 set -eu
 
@@ -50,10 +50,16 @@ if [ "$EXPECTED_WORKERS" -gt 0 ]; then
     done
     [ "$online" -ge "$EXPECTED_WORKERS" ] && pass "$online workers ONLINE" || fail "only $online of $EXPECTED_WORKERS workers ONLINE"
 
+    echo "== Target ownership (US-21)"
+    sh "$(dirname "$0")/verify-demo-target.sh"
+
     echo "== Load test (10 s, $EXPECTED_WORKERS workers, Demo Target)"
     scenario=$(json -d "{\"name\":\"Smoke $(date +%s)\",\"script\":\"import http from 'k6/http';\\nexport default function () {\\n  http.get(__ENV.BASE_URL + '/products');\\n}\\n\"}" \
         "$BASE/api/v1/scenarios" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
     [ -n "$scenario" ] && pass "Scenario $scenario created" || fail "Scenario not created"
+    expect "Run against a host that is not a verified target refused" 400 "$(json -o /dev/null -w '%{http_code}' \
+        -d "{\"scenarioId\":$scenario,\"targetUrl\":\"http://not-verified.example.test\",\"profile\":{\"type\":\"constant-vus\",\"vus\":1},\"durationSec\":10,\"workers\":1}" \
+        "$BASE/api/v1/runs")"
     run=$(json -d "{\"scenarioId\":$scenario,\"targetUrl\":\"http://demo-target:8090\",\"profile\":{\"type\":\"constant-vus\",\"vus\":4},\"durationSec\":10,\"workers\":$EXPECTED_WORKERS}" \
         "$BASE/api/v1/runs" | grep -o '"runId":[0-9]*' | cut -d: -f2)
     [ -n "$run" ] && pass "Run $run started" || fail "Run not started"

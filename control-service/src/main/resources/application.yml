@@ -85,9 +85,6 @@ ltp:
     registration-token: ${LTP_WORKER_REGISTRATION_TOKEN:}
     heartbeat-timeout: 15s
   runs:
-    # Until target verification exists (US-21), runs may only load these hosts (comma-separated,
-    # exact host names). The demo deployment's Demo Target is allowed by default.
-    allowed-hosts: ${LTP_RUN_ALLOWED_HOSTS:demo-target}
     # A run fails if not every worker has started k6 this long after the start
     start-timeout: 30s
     # US-22: the worker stops k6 this long after the planned duration if it still runs (k6 needs up to

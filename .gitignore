@@ -14,8 +14,10 @@
 *.iml
 .vscode/
 
-# Build output
-target/
+# Build output (Maven: module folders only; a bare "target/" would also hide the Java package
+# dev/ltp/control/target)
+/target/
+/*/target/
 node_modules/
 web/dist/
 

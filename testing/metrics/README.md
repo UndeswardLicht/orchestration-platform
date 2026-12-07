@@ -38,7 +38,7 @@ summary, the whole output to the artifact `test-metrics` ([cicd/README.md](../..
 | `traceability.csv` | Requirement coverage | requirement items covered by an automated test (backend, web, e2e or Postman), by a manual case, by an experiment; per priority; items only partly covered are listed |
 | `experiments/results/kpi2.csv` | KPI-2 accuracy | worst and mean error of the platform's p95/p99 against the exact value, per condition (load × workers); the same for the naive mean of the workers' percentiles; target: worst platform error ≤ 5 % |
 | `experiments/results/kpi5.csv` | KPI-5 completeness | complete run records / all run records |
-| `experiments/results/kpi6.csv` | KPI-6 misuse | accepted starts per group (not allowed hosts, allowed hosts, limits) |
+| `experiments/results/kpi6.csv` | KPI-6 misuse | accepted starts per group (hosts never added, added but not verified, the verified host, limits) |
 | JUnit XML of the automated suites | Tests, failures, skipped, time per suite | sums over all report files of the suite |
 | `jacoco.csv` | Backend line coverage | covered lines / lines per module and in total |
 

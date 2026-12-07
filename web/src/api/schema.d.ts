@@ -152,6 +152,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List targets
+         * @description Live (not deleted) targets ordered by host. Token and instructions only for targets you may verify; for viewers the creator's login is masked.
+         */
+        get: operations["list_1"];
+        put?: never;
+        /**
+         * Add a target
+         * @description Issues a random token for the host. Publish it as the file `filePath` on the host (HTTPS on port 443 or HTTP on port 80, content = the token) or as the TXT record `dnsName` = `dnsValue`, then call verify. Needs the DEVELOPER or ADMIN role.
+         */
+        post: operations["create_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/targets/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the token now
+         * @description Looks for the token: the file over HTTPS (443), then HTTP (80), then the DNS TXT record, or only the method given. Redirects are not followed; each try has 5 s. The first success verifies the target for good; a failure is stored in `lastError` (a verified target stays verified). Answers 200 with the target either way: look at `status`. Only the target's creator or an admin.
+         */
+        post: operations["verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/scenarios": {
         parameters: {
             query?: never;
@@ -163,13 +207,13 @@ export interface paths {
          * List scenarios
          * @description Every scenario with its newest version number, ordered by name. Scripts are left out.
          */
-        get: operations["list_1"];
+        get: operations["list_2"];
         put?: never;
         /**
          * Create a scenario
          * @description Saves the scenario and version 1 of its k6 script. Needs the DEVELOPER or ADMIN role.
          */
-        post: operations["create_1"];
+        post: operations["create_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -211,7 +255,7 @@ export interface paths {
          * List runs
          * @description Runs of every scenario, newest first, optionally of one status. For a VIEWER, logins are masked (`d***`) and target URLs lose user-info, query and fragment.
          */
-        get: operations["list_2"];
+        get: operations["list_3"];
         put?: never;
         /**
          * Start a run
@@ -335,10 +379,31 @@ export interface paths {
          * List workers
          * @description Every registered worker with its status and last heartbeat, ordered by name. Statuses: ONLINE (free), BUSY (runs a segment), LOST (no heartbeat for more than 15 s), OFFLINE (stopped cleanly).
          */
-        get: operations["list_3"];
+        get: operations["list_4"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/targets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a target */
+        get: operations["get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a target
+         * @description Runs can no longer target the host; earlier runs keep their reference. Adding the host again issues a new token. Only the target's creator or an admin.
+         */
+        delete: operations["delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -355,7 +420,7 @@ export interface paths {
          * Get a scenario
          * @description The scenario with its newest version, script included.
          */
-        get: operations["get"];
+        get: operations["get_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -395,7 +460,7 @@ export interface paths {
          * Get a run
          * @description Every parameter of the run and its segments: which worker runs which part, and how far it is. The summary (US-10) covers the steady seconds; it is final (`done`) once the run has ended. For a VIEWER, logins are masked (`d***`) and the target URL loses user-info, query and fragment. Live updates of the same data: `GET /api/v1/runs/{id}/stream`.
          */
-        get: operations["get_1"];
+        get: operations["get_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -841,6 +906,76 @@ export interface components {
              */
             createdAt?: string;
         };
+        /** @description A host to prove ownership of */
+        CreateTargetRequest: {
+            /**
+             * @description Host name or IPv4 address. A URL is accepted; only its host is kept. Exact host: a sub-domain needs a target of its own; the port does not matter.
+             * @example api.example.com
+             */
+            host: string;
+        };
+        /** @description Publish one of the two; the token is fixed for this target */
+        Proof: {
+            /** @example Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU */
+            token: string;
+            /**
+             * @description Serve the token as the content of this path on port 443 (HTTPS) or 80 (HTTP); redirects are not followed
+             * @example /.well-known/ltp-verification/Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU
+             */
+            filePath: string;
+            /**
+             * @description Or: a TXT record with this name
+             * @example _ltp-challenge.api.example.com
+             */
+            dnsName: string;
+            /**
+             * @description … and this value
+             * @example ltp-verify=Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU
+             */
+            dnsValue: string;
+        } | null;
+        /** @description A host whose owner proves control of it; runs may target it once it is VERIFIED */
+        TargetView: {
+            /**
+             * Format: int64
+             * @example 7
+             */
+            id: number;
+            /**
+             * @description Exact host; a sub-domain is another target, the port does not matter
+             * @example api.example.com
+             */
+            host: string;
+            /**
+             * @description PENDING: never checked; FAILED: checked, token not found; VERIFIED: runs allowed (never expires)
+             * @enum {string}
+             */
+            status: "PENDING" | "FAILED" | "VERIFIED";
+            /**
+             * @description Who added it (masked for viewers)
+             * @example dana
+             */
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            verifiedAt?: string | null;
+            /**
+             * @description How it was verified
+             * @enum {string|null}
+             */
+            verifiedBy?: "HTTP" | "DNS" | null;
+            /** Format: date-time */
+            lastCheckAt?: string | null;
+            /**
+             * @description Why the latest check failed; a verified target stays verified
+             * @example HTTPS: connection refused or unreachable; HTTP: status 404; DNS: no TXT record at _ltp-challenge.api.example.com
+             */
+            lastError?: string | null;
+            /** @description Whether you may verify and delete it (its creator or an admin) */
+            canManage: boolean;
+            proof?: components["schemas"]["Proof"];
+        };
         /** @description A new scenario and the script of its version 1 */
         CreateScenarioRequest: {
             /**
@@ -1010,7 +1145,7 @@ export interface components {
              */
             scenarioVersion?: number | null;
             /**
-             * @description Base URL of the system under test, passed to the script as BASE_URL. Only http/https; for now only hosts an administrator allowed.
+             * @description Base URL of the system under test, passed to the script as BASE_URL. Only http/https; its host must be a verified target (exactly this host, any port).
              * @example http://demo-target:8090
              */
             targetUrl: string;
@@ -1851,8 +1986,8 @@ export interface components {
         };
         CsrfToken: {
             headerName?: string;
-            parameterName?: string;
             token?: string;
+            parameterName?: string;
         };
         /** @description One audit log entry */
         AuditEntry: {
@@ -2576,6 +2711,198 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Targets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TargetView"][];
+                };
+            };
+        };
+    };
+    create_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTargetRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; not verified yet */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 7,
+                     *       "host": "api.example.com",
+                     *       "status": "PENDING",
+                     *       "createdBy": "dana",
+                     *       "createdAt": "2026-12-06T09:00:00Z",
+                     *       "verifiedAt": null,
+                     *       "verifiedBy": null,
+                     *       "lastCheckAt": null,
+                     *       "lastError": null,
+                     *       "canManage": true,
+                     *       "proof": {
+                     *         "token": "Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU",
+                     *         "filePath": "/.well-known/ltp-verification/Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU",
+                     *         "dnsName": "_ltp-challenge.api.example.com",
+                     *         "dnsValue": "ltp-verify=Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU"
+                     *       }
+                     *     }
+                     */
+                    "*/*": components["schemas"]["TargetView"];
+                };
+            };
+            /** @description Not a host name or IPv4 address; `errors` names the field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Bad Request",
+                     *       "status": 400,
+                     *       "detail": "Validation failed",
+                     *       "instance": "/api/v1/targets",
+                     *       "errors": [
+                     *         {
+                     *           "field": "host",
+                     *           "message": "must be a host name or IPv4 address without port; IPv6 addresses are not supported"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Viewers cannot add targets */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Your role does not allow this action.",
+                     *       "instance": "/api/v1/targets"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The host already has a target */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Host 'api.example.com' is already added (target 7). Verify it there, or ask the user who added it or an administrator.",
+                     *       "instance": "/api/v1/targets"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    verify: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only this method; both when left out
+                 * @example HTTP
+                 */
+                method?: "HTTP" | "DNS";
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description Target id
+                 * @example 7
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Checked; `status` says whether it is verified */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TargetView"];
+                };
+            };
+            /** @description Not the target's creator or an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Only the user who added host 'api.example.com', or an administrator, may verify it.",
+                     *       "instance": "/api/v1/targets/7/verify"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such target, or it was deleted */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No target with id 7",
+                     *       "instance": "/api/v1/targets/7"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    list_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
             /** @description Scenarios */
             200: {
                 headers: {
@@ -2600,7 +2927,7 @@ export interface operations {
             };
         };
     };
-    create_1: {
+    create_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -2900,7 +3227,7 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    list_3: {
         parameters: {
             query?: {
                 /**
@@ -3025,7 +3352,7 @@ export interface operations {
                     "*/*": components["schemas"]["RunStarted"];
                 };
             };
-            /** @description A field is missing or wrong, the target host is not allowed, or a limit is exceeded; `errors` names the field, and `limit` names the exceeded limit */
+            /** @description A field is missing or wrong, the target host is not a verified target, or a limit is exceeded; `errors` names the field, and `limit` names the exceeded limit */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3377,7 +3704,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -3422,6 +3749,130 @@ export interface operations {
         };
     };
     get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Target id
+                 * @example 7
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The target */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 7,
+                     *       "host": "api.example.com",
+                     *       "status": "VERIFIED",
+                     *       "createdBy": "dana",
+                     *       "createdAt": "2026-12-06T09:00:00Z",
+                     *       "verifiedAt": "2026-12-06T09:04:12Z",
+                     *       "verifiedBy": "HTTP",
+                     *       "lastCheckAt": "2026-12-06T09:04:12Z",
+                     *       "lastError": null,
+                     *       "canManage": true,
+                     *       "proof": {
+                     *         "token": "Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU",
+                     *         "filePath": "/.well-known/ltp-verification/Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU",
+                     *         "dnsName": "_ltp-challenge.api.example.com",
+                     *         "dnsValue": "ltp-verify=Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU"
+                     *       }
+                     *     }
+                     */
+                    "*/*": components["schemas"]["TargetView"];
+                };
+            };
+            /** @description No such target, or it was deleted */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No target with id 7",
+                     *       "instance": "/api/v1/targets/7"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Target id
+                 * @example 7
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not the target's creator or an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Only the user who added host 'api.example.com', or an administrator, may delete it.",
+                     *       "instance": "/api/v1/targets/7"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such target, or it was deleted */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No target with id 7",
+                     *       "instance": "/api/v1/targets/7"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    get_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -3541,7 +3992,7 @@ export interface operations {
             };
         };
     };
-    get_1: {
+    get_2: {
         parameters: {
             query?: never;
             header?: never;

@@ -2,7 +2,7 @@
 
 ## Containers and networks
 
-Five networks, each joining only the containers that must talk to each other. Two of them are
+Six networks, each joining only the containers that must talk to each other. Three of them are
 `internal`: Docker gives them no route outside the host, so nothing on them can reach the internet or be
 reached from outside.
 
@@ -26,7 +26,7 @@ flowchart LR
         end
         subgraph k6net["network: ltp-k6"]
             k6["<b>k6</b> × N<br/>grafana/k6:2.4.0<br/>(one per run segment)"]
-            demo["<b>demo-target</b><br/>ltp/demo-target<br/>:8090"]
+            demo["<b>demo-target</b><br/>ltp/demo-target<br/>:8090, :80 (verification file)"]
         end
         engine{{"Docker Engine<br/>/var/run/docker.sock"}}
     end
@@ -39,7 +39,9 @@ flowchart LR
     proxy -- "read-only socket" --> engine
     engine -. "creates, starts, stops" .-> k6
     k6 -- "load (HTTP)" --> demo
-    k6 -. "or any allowed target" .-> ext(["External system under test"])
+    k6 -. "or any verified target" .-> ext(["External system under test"])
+    control -. "ownership check: file on :443/:80<br/>(network targets, internal), or DNS TXT" .-> demo
+    control -. "ownership check" .-> ext
 
     pgdata[("volume pgdata")] --- postgres
     caddydata[("volumes caddy-data,<br/>caddy-config")] --- caddy
@@ -47,7 +49,7 @@ flowchart LR
     k6io --- k6
 ```
 
-`control` is on three networks (frontend, backend, workers), so it is drawn between them.
+`control` is on four networks (frontend, backend, workers, targets), so it is drawn between them.
 
 | Network | Members | Internal | Why |
 |---|---|---|---|
@@ -56,6 +58,7 @@ flowchart LR
 | `workers` | control, worker | no | Workers register and report metrics. Not internal, because on a worker-only host the Control Service is on another machine |
 | `docker-api` | worker, socket-proxy | **yes** | Only the worker reaches the filtered Docker API |
 | `ltp-k6` | k6 containers, demo-target | no | Load traffic only. k6 must reach external targets too; it cannot reach the Control Service or the database |
+| `targets` | control, demo-target (and the smoke test) | **yes** | Ownership check of the Demo Target (US-21): the Control Service fetches `http://demo-target/.well-known/ltp-verification/<token>` on port 80. The Demo Target still cannot open connections to the Control Service: it only answers |
 
 Checked on the running stack (2026-12-04): `caddy` → `postgres:5432` fails (name not found), `worker` →
 `postgres` blocked, `postgres` → internet blocked, `demo-target` → `control` blocked, `control` →
@@ -72,6 +75,7 @@ Checked on the running stack (2026-12-04): `caddy` → `postgres:5432` fails (na
 | worker | socket-proxy :2375 | HTTP (Docker API) | Create, start, inspect, stop, remove k6 containers; pull the k6 image |
 | socket-proxy | Docker Engine | Unix socket (read-only mount) | Only the allowed API paths pass |
 | k6 | demo-target :8090 or external target | HTTP(S) | The load test itself |
+| control | demo-target :80, or an external target :443 / :80 and DNS | HTTP(S), DNS | Ownership check (US-21): the token file at `/.well-known/ltp-verification/<token>` (no redirects, 5 s, at most 1 KB), or the TXT record `_ltp-challenge.<host>` |
 
 ## Start-up order
 

@@ -47,6 +47,10 @@ public class Run {
     @Column(name = "target_host", nullable = false, length = 253)
     private String targetHost;
 
+    /** The verified target (US-21); null only for runs from before V11. */
+    @Column(name = "target_id", updatable = false)
+    private Long targetId;
+
     @Column(name = "profile_type", nullable = false, length = 32)
     private String profileType;
 
@@ -126,6 +130,7 @@ public class Run {
     public Run(
             ScenarioVersion scenarioVersion,
             TargetUrl target,
+            long targetId,
             LoadProfile profile,
             int durationSec,
             int workerCount,
@@ -136,6 +141,7 @@ public class Run {
         this.scenarioVersion = Objects.requireNonNull(scenarioVersion);
         this.targetUrl = target.url();
         this.targetHost = target.host();
+        this.targetId = targetId;
         setProfile(profile);
         this.durationSec = durationSec;
         this.workerCount = workerCount;
@@ -241,6 +247,10 @@ public class Run {
 
     public String getTargetHost() {
         return targetHost;
+    }
+
+    public Long getTargetId() {
+        return targetId;
     }
 
     public int getDurationSec() {

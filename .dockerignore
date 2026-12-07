@@ -8,8 +8,10 @@ deploy/secrets/
 **/.env.*
 !**/.env.example
 
-# Build output and dependencies (rebuilt inside the image)
-**/target/
+# Build output and dependencies (rebuilt inside the image). Maven output only: "**/target/" would also drop
+# the Java package dev/ltp/control/target (US-21).
+target/
+*/target/
 **/node_modules/
 web/dist/
 web/coverage/

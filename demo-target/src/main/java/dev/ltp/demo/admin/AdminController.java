@@ -2,6 +2,7 @@ package dev.ltp.demo.admin;
 
 import dev.ltp.demo.simulation.DemoTargetProperties;
 import dev.ltp.demo.simulation.Knobs;
+import dev.ltp.demo.verification.VerificationTokens;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -15,8 +16,10 @@ import jakarta.validation.constraints.DecimalMin;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -27,7 +30,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Changes the behaviour of the Demo Target while it runs (T-04): inject a regression (KPI-1: "+X %
- * latency"), errors, or go back to the configured values. Every call needs the admin token; without a
+ * latency"), errors, or go back to the configured values; and publish the ownership token the load-testing
+ * platform issued for this host (US-21). Every call needs the admin token; without a
  * configured token the admin endpoints are switched off, so nobody can change an experiment unseen.
  */
 @RestController
@@ -61,10 +65,12 @@ class AdminController {
 
     private final Knobs knobs;
     private final DemoTargetProperties properties;
+    private final VerificationTokens verificationTokens;
 
-    AdminController(Knobs knobs, DemoTargetProperties properties) {
+    AdminController(Knobs knobs, DemoTargetProperties properties, VerificationTokens verificationTokens) {
         this.knobs = knobs;
         this.properties = properties;
+        this.verificationTokens = verificationTokens;
     }
 
     @GetMapping("/settings")
@@ -136,6 +142,48 @@ class AdminController {
     Settings reset(@Parameter(hidden = true) @RequestHeader(name = ADMIN_TOKEN_HEADER, required = false) String token) {
         authorize(token);
         return settings(knobs.reset());
+    }
+
+    @PostMapping("/verification-tokens")
+    @Operation(
+            summary = "Publish a verification token",
+            description = "Serves `/.well-known/ltp-verification/<token>` with the token as content, on the verification "
+                    + "port (80) and the main port, so the load-testing platform can verify this host (US-21). Up to 16 "
+                    + "tokens; kept until the restart.")
+    @ApiResponse(responseCode = "200", description = "The published tokens, newest last", content = @Content(
+            examples = @ExampleObject(value = "[\"Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU\"]")))
+    @ApiResponse(responseCode = "400", description = "Not a platform token (43 base64url characters)", content = @Content(
+            schema = @Schema(implementation = ProblemDetail.class), examples = @ExampleObject(value = """
+                    {"type": "about:blank", "title": "Bad Request", "status": 400,
+                     "detail": "token must be 43 base64url characters", "instance": "/admin/verification-tokens"}""")))
+    @ApiResponse(responseCode = "401", description = "Missing or wrong token", content = @Content(
+            schema = @Schema(implementation = ProblemDetail.class), examples = @ExampleObject(value = UNAUTHORIZED_EXAMPLE)))
+    @ApiResponse(responseCode = "403", description = "Admin endpoints are switched off (no DEMO_ADMIN_TOKEN)")
+    List<String> publishVerificationToken(
+            @Parameter(hidden = true) @RequestHeader(name = ADMIN_TOKEN_HEADER, required = false) String token,
+            @Parameter(example = "Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU", description = "The token the platform issued")
+                    @RequestParam("token")
+                    String verificationToken) {
+        authorize(token);
+        if (!VerificationTokens.isWellFormed(verificationToken)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "token must be 43 base64url characters");
+        }
+        verificationTokens.publish(verificationToken);
+        return verificationTokens.all();
+    }
+
+    @DeleteMapping("/verification-tokens")
+    @Operation(summary = "Withdraw all verification tokens", description = "A later check by the platform then fails.")
+    @ApiResponse(responseCode = "200", description = "Withdrawn: no token is published", content = @Content(
+            examples = @ExampleObject(value = "[]")))
+    @ApiResponse(responseCode = "401", description = "Missing or wrong token", content = @Content(
+            schema = @Schema(implementation = ProblemDetail.class), examples = @ExampleObject(value = UNAUTHORIZED_EXAMPLE)))
+    @ApiResponse(responseCode = "403", description = "Admin endpoints are switched off (no DEMO_ADMIN_TOKEN)")
+    List<String> withdrawVerificationTokens(
+            @Parameter(hidden = true) @RequestHeader(name = ADMIN_TOKEN_HEADER, required = false) String token) {
+        authorize(token);
+        verificationTokens.clear();
+        return verificationTokens.all();
     }
 
     private Settings settings(Knobs.Values values) {

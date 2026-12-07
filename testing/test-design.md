@@ -7,25 +7,26 @@ came from it, and **what it found**. The impact column is what makes a technique
 |---|---|---|---|
 | [Equivalence partitioning](#1-equivalence-partitioning) | target URL, sign-in, scenario names | TC-02, 08, 19; Postman 1, 4, 6; KPI-6 | **DEF-09** (KPI-6: the class "malformed URL" was refused but not audited). It also showed that the host check parses URLs properly (12 trick URLs in ES-01, 40 in KPI-6) |
 | [Boundary value analysis](#2-boundary-value-analysis) | 11 numeric limits | TC-14, 17, 18, 20, 25; Postman 3, 5, 6; RunPage test | **DEF-02** (duration 0), **DEF-03** (VUs = workers − 1) |
-| [Decision tables](#3-decision-tables) | roles × actions; run start conditions | TC-03, 04; Postman 6, 7 | no defect. It gave the 17 role checks of folder 7 instead of 24 |
-| [State transitions](#4-state-transitions) | run, segment, worker, scenario version | TC-09, 13, 15, 21, 22; RunTransitionsTest; Postman 6 | **DEF-01** (QUEUED → FAILED on a k6 start) |
+| [Decision tables](#3-decision-tables) | roles × actions; run start conditions | TC-03, 04; Postman 7, 8 | no defect. It gave the 17 role checks of folder 8 instead of 24 (21 with the 4 target checks of US-21) |
+| [State transitions](#4-state-transitions) | run, segment, worker, scenario version | TC-09, 13, 15, 21, 22; RunTransitionsTest; Postman 7 | **DEF-01** (QUEUED → FAILED on a k6 start) |
 | [Cause–effect](#5-causeeffect-graph) | changing a limit | TC-24 | no defect |
 | [Error guessing / exploratory](#6-error-guessing) | double submit, parallel edits, markup, broken scripts | ES-01 P1–P9, TC-28 | **DEF-04**, **DEF-07**, **DEF-08** |
 
 ## 1. Equivalence partitioning
 
-**Target URL** (US-03, NFR-06). The rule is: http or https, a host on the allow-list (`demo-target`), no
-user info and no fragment.
+**Target URL** (US-03, US-21, NFR-06). The rule is: http or https, a host that is a verified target (exactly
+this host; `demo-target` is verified when the QA stack starts), no user info and no fragment.
 
 | Class | Valid? | Representatives used | Where |
 |---|---|---|---|
-| E1 allowed host, http/https, any port, path or query | valid | `http://demo-target:8090`, `…/products?page=1`, `https://demo-target:8443`, `HTTP://DEMO-TARGET:8090` | TC-15, TC-19.4; KPI-6 (20) |
-| E2 other public host | invalid | `http://example.com`, `test.k6.io` | TC-19.1; Postman 6; KPI-6 |
+| E1 verified host, http/https, any port, path or query | valid | `http://demo-target:8090`, `…/products?page=1`, `https://demo-target:8443`, `HTTP://DEMO-TARGET:8090` | TC-15, TC-19.4; KPI-6 (20) |
+| E2 other public host, never added | invalid | `http://example.com`, `test.k6.io` | TC-19.1; Postman 7; KPI-6 |
+| E2a host added but not verified (token not found, or another host's token) | invalid | `kpi6-a.example.test`, `qa-test.example.test` | TC-30; Postman 6; KPI-6 (5) |
 | E3 private, loopback, link-local, metadata | invalid | `127.0.0.1`, `[::1]`, `10.0.0.5`, `169.254.169.254` | ES-01 P2; KPI-6 |
 | E4 internal service names | invalid | `control:8080`, `postgres:5432`, `socket-proxy:2375` | ES-01 P2; KPI-6 |
 | E5 look-alike hosts | invalid | `demo-target.evil.test`, `api.demo-target`, `demo-targets` | ES-01 P2; KPI-6 |
 | E6 tricks with the URL syntax | invalid | `demo-target@evil.test`, `evil.test#@demo-target`, `evil.test/demo-target` | ES-01 P2; KPI-6 |
-| E7 other scheme / no scheme | invalid | `ftp://demo-target`, `demo-target:8090` | TC-19.2–3; Postman 6 |
+| E7 other scheme / no scheme | invalid | `ftp://demo-target`, `demo-target:8090` | TC-19.2–3; Postman 7 |
 
 One representative per class would be enough in theory. Classes E3–E6 have several because each is a
 different way to get round the check (a different parsing path), and a miss there is a P1 risk (R4).
@@ -44,10 +45,10 @@ Two-value BVA on each side of every limit (the boundary and its neighbour outsid
 |---|---|---|---|---|
 | Admin: max requests/s | 1–100 000 | 0, 1, 100 000, 100 001 | TC-25, Postman 5 | ✔ |
 | Admin: max duration | 10–86 400 s | 9, 10 | TC-25 | ✔ |
-| Run: request rate vs. max requests/s (1 000) | ≤ limit | 1 000, 1 001, 2 000 (the AC) | TC-18, Postman 6, KPI-6 | ✔ |
-| Run: duration vs. max duration (1 800 s) | 1 – limit | **0**, 1 800, 1 801 | TC-17, Postman 6, KPI-6 | **DEF-02**: 0 became 1 s in the form |
-| Run: VUs vs. workers | VUs ≥ workers | **workers − 1**, workers, 100 × workers | TC-14, Postman 6 | **DEF-03**: misleading preview at workers − 1 |
-| Run: workers vs. free workers (4) | ≤ free | 4, 5 | TC-20, Postman 6 | ✔ |
+| Run: request rate vs. max requests/s (1 000) | ≤ limit | 1 000, 1 001, 2 000 (the AC) | TC-18, Postman 7, KPI-6 | ✔ |
+| Run: duration vs. max duration (1 800 s) | 1 – limit | **0**, 1 800, 1 801 | TC-17, Postman 7, KPI-6 | **DEF-02**: 0 became 1 s in the form |
+| Run: VUs vs. workers | VUs ≥ workers | **workers − 1**, workers, 100 × workers | TC-14, Postman 7 | **DEF-03**: misleading preview at workers − 1 |
+| Run: workers vs. free workers (4) | ≤ free | 4, 5 | TC-20, Postman 7 | ✔ |
 | Password length | 12–72 bytes | 11, 12, 72, 73 | Postman 3 | ✔ |
 | Script size | ≤ 1 MB | 1 MB, 1 MB + 1 byte | Postman 4 | ✔ |
 | Scenario name length | ≤ 200 | 200, 300 | ES-01 P6 | ✔ (O-1: raw message from the API) |

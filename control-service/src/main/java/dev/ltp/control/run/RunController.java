@@ -107,7 +107,7 @@ class RunController {
     private static final String VALIDATION_EXAMPLE = """
             {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
              "instance": "/api/v1/runs",
-             "errors": [{"field": "targetUrl", "message": "host 'example.com' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS)."}]}""";
+             "errors": [{"field": "targetUrl", "message": "host 'example.com' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."}]}""";
 
     private static final String LIMIT_EXAMPLE = """
             {"type": "about:blank", "title": "Bad Request", "status": 400,
@@ -142,7 +142,7 @@ class RunController {
             @Schema(
                             example = "http://demo-target:8090",
                             description = "Base URL of the system under test, passed to the script as BASE_URL. Only "
-                                    + "http/https; for now only hosts an administrator allowed.")
+                                    + "http/https; its host must be a verified target (exactly this host, any port).")
                     @NotBlank
                     String targetUrl,
             @NotNull @Valid LoadProfile profile,
@@ -187,13 +187,13 @@ class RunController {
                     examples = @ExampleObject(value = "{\"runId\": 481, \"status\": \"QUEUED\"}")))
     @ApiResponse(
             responseCode = "400",
-            description = "A field is missing or wrong, the target host is not allowed, or a limit is exceeded; "
+            description = "A field is missing or wrong, the target host is not a verified target, or a limit is exceeded; "
                     + "`errors` names the field, and `limit` names the exceeded limit",
             content = @Content(
                     mediaType = "application/problem+json",
                     schema = @Schema(implementation = ProblemDetail.class),
                     examples = {
-                        @ExampleObject(name = "host not allowed", value = VALIDATION_EXAMPLE),
+                        @ExampleObject(name = "host not verified", value = VALIDATION_EXAMPLE),
                         @ExampleObject(name = "limit exceeded", value = LIMIT_EXAMPLE)
                     }))
     @ApiResponse(

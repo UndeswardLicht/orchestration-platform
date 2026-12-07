@@ -5,6 +5,7 @@ import { CSRF_TOKEN, DEVELOPER, json, problem, signedInAs, VIEWER, type FakeRout
 import { renderRoute } from '../test/render.tsx'
 import { LIMITS, onlineWorker, RUN_DETAILS } from '../test/runs.ts'
 import { CHECKOUT } from '../test/scenarios.ts'
+import { DEMO_TARGET, failed, PENDING_TARGET } from '../test/targets.ts'
 
 const VERSIONS = [
   { id: 32, version: 2, sha256: 'b'.repeat(64), createdBy: 'dana', createdAt: '2026-11-27T10:15:00Z' },
@@ -17,6 +18,7 @@ function launchApi(routes: FakeRoutes = {}, workers = [onlineWorker(3), onlineWo
     'GET /api/v1/scenarios/12/versions': () => json(200, VERSIONS),
     'GET /api/v1/workers': () => json(200, workers),
     'GET /api/v1/settings/limits': () => json(200, LIMITS),
+    'GET /api/v1/targets': () => json(200, [DEMO_TARGET, failed(PENDING_TARGET)]),
     'POST /api/v1/runs': () => json(202, { runId: 481, status: 'QUEUED' }),
     'GET /api/v1/runs/481': () =>
       json(200, { ...RUN_DETAILS, run: { ...RUN_DETAILS.run, status: 'QUEUED', startedAt: null } }),
@@ -246,7 +248,7 @@ describe('LaunchRunPage', () => {
             {
               field: 'targetUrl',
               message:
-                "host 'example.com' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS)",
+                "host 'example.com' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again.",
             },
           ],
         }),
@@ -259,8 +261,29 @@ describe('LaunchRunPage', () => {
     await user.type(screen.getByRole('textbox', { name: /Target URL/ }), 'https://example.com')
     await user.click(screen.getByRole('button', { name: 'Start run' }))
 
-    expect(await screen.findByText(/^Host 'example.com' may not be load-tested/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Host 'example.com' is not a verified target/)).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/runs/new')
+  })
+
+  // US-21: whether the host may be loaded shows before the start, with a way to the Targets page
+  it('tells whether the host of the URL is a verified target', async () => {
+    launchApi()
+    const { router } = renderRoute('/runs/new?scenario=12')
+    const user = userEvent.setup()
+    const url = await screen.findByRole('textbox', { name: /Target URL/ })
+
+    expect(await screen.findByText('demo-target is a verified target.')).toBeInTheDocument()
+
+    await user.clear(url)
+    await user.type(url, 'https://API.example.com:8443/v1')
+    expect(await screen.findByText(/^api.example.com is added but not verified yet/)).toBeInTheDocument()
+
+    await user.clear(url)
+    await user.type(url, 'http://shop.example.com')
+    expect(await screen.findByText(/^shop.example.com is not a verified target/)).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Add it on the Targets page' }))
+    expect(router.state.location.pathname).toBe('/targets')
+    expect(router.state.location.search).toBe('?host=shop.example.com')
   })
 
   it('shows a worker shortage at the workers field', async () => {

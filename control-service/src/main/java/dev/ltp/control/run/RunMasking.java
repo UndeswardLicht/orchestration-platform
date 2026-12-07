@@ -1,5 +1,6 @@
 package dev.ltp.control.run;
 
+import dev.ltp.control.auth.LoginMasking;
 import dev.ltp.control.auth.Role;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -18,7 +19,7 @@ public final class RunMasking {
 
     /** Whether values are masked for this role. */
     public static boolean masks(Role role) {
-        return role == Role.VIEWER;
+        return LoginMasking.masks(role);
     }
 
     public static RunSummary mask(RunSummary run, Role role) {
@@ -63,11 +64,7 @@ public final class RunMasking {
 
     /** {@code dana} → {@code d***}: enough to tell two people apart in a list, not enough to name them. */
     public static String login(String login) {
-        if (login == null || login.isEmpty()) {
-            return login;
-        }
-        return login.codePoints().limit(1).collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
-                + "***";
+        return LoginMasking.mask(login);
     }
 
     /**

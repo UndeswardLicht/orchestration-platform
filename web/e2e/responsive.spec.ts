@@ -6,6 +6,7 @@ import {
   SAMPLE_SCENARIO_SCRIPT,
   type FakeAuditEntry,
   type FakeRunInput,
+  type FakeTarget,
   type FakeWorker,
 } from './fakeApi.ts'
 
@@ -78,6 +79,23 @@ const RUNS: FakeRunInput[] = [
   },
 ]
 
+/**
+ * Every status, the creator's own host (token and instructions shown), a colleague's host, a verified host
+ * whose re-check failed, and long host names, so wrapping of tokens and errors is checked at 360 px too.
+ */
+const TARGETS: FakeTarget[] = [
+  { host: 'demo-target', status: 'VERIFIED' },
+  {
+    host: 'a-rather-long-host-name-for-the-checkout-service.staging.eu-central-1.example.com',
+    status: 'FAILED',
+    lastError:
+      "HTTPS: TLS failed (certificate not trusted or no HTTPS on port 443); HTTP: the file does not contain this target's token; DNS: 2 TXT records at _ltp-challenge.a-rather-long-host-name-for-the-checkout-service.staging.eu-central-1.example.com, none is ltp-verify=<this target's token>",
+  },
+  { host: 'api.example.com', status: 'PENDING' },
+  { host: 'colleagues-host.example.com', status: 'PENDING', createdBy: 'omar', canManage: false },
+  { host: 'shop.example.com', status: 'VERIFIED', lastError: 'HTTPS: status 404; HTTP: status 404' },
+]
+
 /** Every kind of actor, an IPv6 address and a long tried login, so wrapping is checked at 360 px too. */
 const AUDIT: FakeAuditEntry[] = [
   {
@@ -87,7 +105,7 @@ const AUDIT: FakeAuditEntry[] = [
     actorKind: 'USER',
     actor: 'dana',
     ip: '2001:db8:85a3:0000:0000:8a2e:0370:7334',
-    details: { reason: 'host_not_allowed', host: 'a-rather-long-host-name.that-nobody-verified.example.com' },
+    details: { reason: 'host_unknown', host: 'a-rather-long-host-name.that-nobody-verified.example.com' },
   },
   {
     id: 3,
@@ -134,6 +152,8 @@ interface PageCase {
   withWorkers?: boolean
   withRuns?: boolean
   withAudit?: boolean
+  /** The targets above instead of the Demo Target alone; [] for none. */
+  targets?: FakeTarget[]
   /** Shown once the page has loaded its data. */
   ready: (page: Page) => ReturnType<Page['getByRole']>
   /** Brings the page into the state to check, after it is ready. */
@@ -293,6 +313,46 @@ const PAGES: PageCase[] = [
     ready: (page) => page.getByText('A worker was replaced during this run'),
   },
   {
+    // US-21: the host of the URL is not a verified target, with the link to the Targets page
+    title: '/runs/new (host not verified)',
+    path: '/runs/new?scenario=1',
+    signedIn: true,
+    withScenarios: true,
+    withWorkers: true,
+    ready: (page) => page.getByText('1 free now'),
+    prepare: async (page) => {
+      await page
+        .getByRole('textbox', { name: /^Target URL/ })
+        .fill('https://a-rather-long-host-name.that-nobody-verified.example.com/api')
+      await expect(page.getByRole('link', { name: 'Add it on the Targets page' })).toBeVisible()
+    },
+  },
+  {
+    title: '/targets (empty)',
+    path: '/targets',
+    signedIn: true,
+    targets: [],
+    ready: (page) => page.getByText('No targets yet'),
+  },
+  {
+    title: '/targets (list)',
+    path: '/targets',
+    signedIn: true,
+    targets: TARGETS,
+    ready: (page) => page.getByRole('listitem', { name: 'shop.example.com' }),
+  },
+  {
+    title: '/targets (delete confirmation)',
+    path: '/targets',
+    signedIn: true,
+    targets: TARGETS,
+    ready: (page) => page.getByRole('listitem', { name: 'api.example.com' }),
+    prepare: async (page) => {
+      await page.getByRole('listitem', { name: 'api.example.com' }).getByRole('button', { name: 'Delete' }).click()
+      await expect(page.getByRole('button', { name: 'Delete target' })).toBeVisible()
+    },
+  },
+  {
     title: '/settings',
     path: '/settings',
     signedIn: true,
@@ -349,13 +409,14 @@ const PAGES: PageCase[] = [
 ]
 
 async function open(page: Page, baseURL: string | undefined, pageCase: PageCase) {
-  const { path, signedIn, withScenarios, withWorkers, withRuns, withAudit, ready, prepare } = pageCase
+  const { path, signedIn, withScenarios, withWorkers, withRuns, withAudit, targets, ready, prepare } = pageCase
   await fakeApi(page, baseURL!, {
     signedIn,
     scenarios: withScenarios ? SCENARIOS : [],
     workers: withWorkers ? WORKERS : [],
     runs: withRuns ? RUNS : [],
     audit: withAudit ? AUDIT : [],
+    ...(targets && { targets }),
   })
   await page.goto(path)
   await expect(ready(page)).toBeVisible()

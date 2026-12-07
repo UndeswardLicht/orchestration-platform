@@ -1,7 +1,9 @@
 #!/bin/sh
 # QA environment for manual, API and experiment testing (testing/README.md#environment).
 #   sh testing/qa-env.sh up         build the images from this checkout and start the stack (4 workers),
-#                                   UI and API on https://localhost:18543 (self-signed certificate)
+#                                   UI and API on https://localhost:18543 (self-signed certificate);
+#                                   the Demo Target is made a verified target (US-21)
+#   sh testing/qa-env.sh verify     verify the Demo Target again (after "down"/"up" of the Demo Target alone)
 #   sh testing/qa-env.sh password   print the admin password (login "admin")
 #   sh testing/qa-env.sh raw DIR    copy the kept k6 outputs (*.json.gz) of all runs to DIR
 #   sh testing/qa-env.sh down       stop it and delete its data (the database is in memory anyway)
@@ -27,12 +29,20 @@ new_env() {
 
 value() { sed -n "s/^$1=//p" "$ENV_FILE" | tail -1; }
 
+# Runs may load only verified targets (US-21): the smoke container verifies the Demo Target through the real
+# flow (deploy/smoke/verify-demo-target.sh). MSYS_NO_PATHCONV: Git Bash must not rewrite the container path.
+verify_demo_target() {
+    MSYS_NO_PATHCONV=1 $COMPOSE run --rm --no-deps --entrypoint sh smoke /smoke/verify-demo-target.sh
+}
+
 case "${1:-}" in
     up)
         [ -f "$ENV_FILE" ] || new_env
         $COMPOSE up -d --build --wait --wait-timeout 300
+        verify_demo_target
         echo "QA environment: https://localhost:18543  (admin / $(value LTP_ADMIN_PASSWORD))"
         ;;
+    verify) verify_demo_target ;;
     password) value LTP_ADMIN_PASSWORD ;;
     demo-token) value DEMO_ADMIN_TOKEN ;;
     raw)
@@ -44,5 +54,5 @@ case "${1:-}" in
         ;;
     down) $COMPOSE down -v --remove-orphans ;;
     compose) shift; $COMPOSE "$@" ;;
-    *) sed -n '2,8p' "$0"; exit 2 ;;
+    *) sed -n '2,10p' "$0"; exit 2 ;;
 esac

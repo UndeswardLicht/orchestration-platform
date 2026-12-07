@@ -23,9 +23,10 @@ import { useStartRun, type StartRunRequest } from '../runs/api.ts'
 import { formatDuration, ratePerWorker, sharePerWorker, vusPerWorker } from '../runs/describe.ts'
 import { useScenarios, useScenarioVersions } from '../scenarios/api.ts'
 import { describeK6Resources, fitsK6, useLimits, type RunLimits } from '../settings/api.ts'
+import { hostOf, useTargets } from '../targets/api.ts'
 import { useWorkers } from '../workers/api.ts'
 
-/** The Demo Target of the demo deployment, which the Control Service allows by default (NFR-07). */
+/** The Demo Target of the demo deployment, verified as a target when the stack starts (NFR-07, US-21). */
 export const DEMO_TARGET_URL = 'http://demo-target:8090'
 
 const LATEST = 'latest'
@@ -310,12 +311,13 @@ function LaunchForm() {
 
         <TextInput
           label="Target URL"
-          description="Passed to the script as __ENV.BASE_URL. For now only hosts an administrator allowed can be tested."
+          description="Passed to the script as __ENV.BASE_URL. Its host must be a verified target."
           value={form.targetUrl}
           onChange={(event) => update('targetUrl', event.currentTarget.value)}
           error={errors.targetUrl}
           withAsterisk
         />
+        <TargetHint url={form.targetUrl} />
 
         <Stack gap={6}>
           <Text size="sm" fw={500} id="profile-label">
@@ -451,5 +453,36 @@ function LaunchForm() {
         </Text>
       </Stack>
     </form>
+  )
+}
+
+/**
+ * Whether the URL's host may be loaded (US-21), before the start: the Control Service refuses a host that is
+ * not a verified target. Links to the Targets page with the host filled in.
+ */
+function TargetHint({ url }: { url: string }) {
+  const targets = useTargets()
+  const host = hostOf(url)
+  if (!host || !targets.data) return null
+  const target = targets.data.find((t) => t.host === host)
+  const link = (
+    <Anchor component={Link} to={`/targets?host=${encodeURIComponent(host)}`} size="sm" underline="always">
+      {target ? 'Open it on the Targets page' : 'Add it on the Targets page'}
+    </Anchor>
+  )
+  if (target?.status === 'VERIFIED') {
+    return (
+      <Text size="sm" mt={-8} style={{ wordBreak: 'break-all' }}>
+        {host} is a verified target.
+      </Text>
+    )
+  }
+  return (
+    <Text size="sm" mt={-8} c="red.8" style={{ wordBreak: 'break-word' }}>
+      {target
+        ? `${host} is added but not verified yet, so runs against it are refused. `
+        : `${host} is not a verified target, so runs against it are refused. `}
+      {link}
+    </Text>
   )
 }

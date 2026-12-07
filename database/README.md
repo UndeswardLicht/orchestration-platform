@@ -7,9 +7,9 @@ metrics concurrently, and the database keeps all of that consistent.
 | | |
 |---|---|
 | DBMS | PostgreSQL 18.7 (`postgres:18.7-alpine`, same image in Compose and in the tests) |
-| Schema source | [`control-service/src/main/resources/db/migration/`](../control-service/src/main/resources/db/migration) (`V1__init.sql` … `V10__roles_and_privileges.sql`) |
+| Schema source | [`control-service/src/main/resources/db/migration/`](../control-service/src/main/resources/db/migration) (`V1__init.sql` … `V11__targets.sql`) |
 | Applied by | Flyway, when the Control Service starts; Hibernate only validates (`ddl-auto: validate`) |
-| Tables | 12 tables + Flyway's own `flyway_schema_history` |
+| Tables | 13 tables + Flyway's own `flyway_schema_history` |
 | Owner of the data | `control-service` (the only service that connects to the database) |
 | Access | Three roles, none a superuser: `ltp_owner` (schema), `ltp_app_write` (the application), `ltp_app_read` (read-only, no personal data) |
 
@@ -44,13 +44,13 @@ metrics concurrently, and the database keeps all of that consistent.
 
 ## Schema areas
 
-The [logical schema](logical-schema.md) groups the 12 tables into five areas, each with its own colour:
+The [logical schema](logical-schema.md) groups the 13 tables into five areas, each with its own colour:
 
 | Area | Tables | What it holds |
 |---|---|---|
 | Users and settings | `users`, `settings` | Accounts with roles; limits the admin can change |
 | Scenarios | `scenarios`, `scenario_versions` | k6 scripts; versions are immutable |
-| Runs and execution | `runs`, `run_segments`, `run_segment_attempts`, `workers` | A load test, its split into segments, and the workers that ran them |
+| Runs and execution | `targets`, `runs`, `run_segments`, `run_segment_attempts`, `workers` | Hosts whose ownership was proven, a load test against one of them, its split into segments, and the workers that ran them |
 | Metrics | `metric_points`, `run_metrics`, `run_summary` | Per-worker seconds → cluster seconds → one summary per run |
 | Audit | `audit_log` | Who did what; append-only |
 
@@ -88,7 +88,7 @@ no layers.
 - **Migrations run as the owner role, not as a superuser.** Flyway signs in as `ltp_migrator` and works
   as `ltp_owner`; a migration that adds a table grants on it in the same file
   ([Roles and access](roles-and-access.md)).
-- **Every migration has a test.** `SchemaV1Tests` … `SchemaV10Tests` run the migrations on a fresh
+- **Every migration has a test.** `SchemaV1Tests` … `SchemaV11Tests` run the migrations on a fresh
   PostgreSQL (Testcontainers, same image as production) and check that the constraints and triggers
   accept valid rows and refuse invalid ones. CI (`mvn verify`) runs them on every pull request and on
   every push to `main`.
@@ -107,6 +107,7 @@ no layers.
 | `V8__run_cancel.sql` | US-04 | CANCELLING / CANCELLED states, `runs.cancelled_by`, `runs.cancel_requested_at` |
 | `V9__run_reassign.sql` | US-07 | `run_segment_attempts`, LOST segments, `runs.reassigned`, `run_summary.gap_seconds` |
 | `V10__roles_and_privileges.sql` | — | Privileges of `ltp_app_write` and `ltp_app_read` on every table (the roles come from [`10-ltp-roles.sh`](../deploy/postgres/initdb/10-ltp-roles.sh)) |
+| `V11__targets.sql` | US-21 | `targets` (hosts whose ownership was verified, soft-deleted), `runs.target_id`; grants on the new table |
 
 ## Run it and look inside
 

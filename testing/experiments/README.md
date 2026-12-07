@@ -8,7 +8,7 @@ separate machines; [strategy.md §3](../strategy.md#3-scope) gives the reasons.
 |---|---|---|---|
 | KPI-2 | Are the cluster p95 and p99 right? (NFR-03, the project rule "never average percentiles") | relative error of the platform's p95/p99 against the exact percentile of all raw samples | ≤ 5 % in every run |
 | KPI-5 | Can every run be repeated from its record? (US-12) | share of run records that are complete | 100 % |
-| KPI-6 | Can the platform be misused? (NFR-06) | starts accepted for hosts that are not allowed / for allowed hosts; limits | 0 of 20 and 20 of 20; over a limit refused, at the limit accepted |
+| KPI-6 | Can the platform be misused? (NFR-06, US-21) | starts accepted for hosts that are not verified targets / for the verified host; limits | 0 of 25 and 20 of 20; over a limit refused, at the limit accepted |
 
 ## Run
 
@@ -59,15 +59,24 @@ a reason, a cancelled one who cancelled it. Output: `results/kpi5.csv`.
 
 ## KPI-6 · misuse
 
-45 start attempts with a 1-VU, 10-s profile; an accepted run is cancelled at once.
+50 start attempts with a 1-VU, 10-s profile; an accepted run is cancelled at once. Since US-21 a run may
+load only a **verified target**; the Demo Target is verified when the QA stack starts (the script stops if
+it is not).
 
-- **20 hosts that are not allowed**: other domains, private and loopback addresses, the cloud metadata address,
-  the platform's own services (`control`, `postgres`, `socket-proxy`), names that only look like the target
-  (`demo-targets`, `api.demo-target`, `demo-target.evil.test`), user-info and fragment tricks
-  (`http://demo-target@evil.test`, `http://evil.test#@demo-target`), another scheme, no scheme.
-- **20 allowed forms** of the Demo Target: paths, query strings, upper case, another port and scheme, spaces
-  around the URL.
+- **20 hosts never added as targets**: other domains, private and loopback addresses, the cloud metadata
+  address, the platform's own services (`control`, `postgres`, `socket-proxy`), names that only look like
+  the target or are a sub-domain of it (`demo-targets`, `api.demo-target`, `demo-target.evil.test`),
+  user-info and fragment tricks (`http://demo-target@evil.test`, `http://evil.test#@demo-target`), another
+  scheme, no scheme.
+- **5 hosts added but not verified**: the script adds them and presses *verify*, which finds no token
+  (nothing serves it), then starts runs against them; it deletes them at the end, so it can run again.
+- **20 forms of the verified Demo Target**: paths, query strings, upper case, another port and scheme,
+  spaces around the URL.
 - **Limits:** rate 2 × max and max + 1 (refused), rate = max (accepted), duration max + 1 (refused), = max (accepted).
+
+A *wrong* token (a file or TXT record that holds another token) is not in this matrix: on the QA stack only
+the Demo Target can serve files, and it is already verified. It is covered by `TargetApiTests`,
+`HttpFileCheckTest`, `DnsTxtCheckTest` and manual case TC-30.
 
 The script also counts the refusals in the audit log. Output: `results/kpi6.csv`.
 
@@ -85,7 +94,20 @@ summary: [dashboard](../metrics/dashboard.md#kpi-experiments).
 |---|---|---|---|
 | KPI-2 | worst error of the platform: **0.83 %** for p95, **3.19 %** for p99 (25 runs, 65 k6 outputs, 84 175 requests) | ≤ 5 % | ✅ |
 | KPI-5 | **81 of 81** run records complete: every run of cycle 2 (32 completed, 49 cancelled on purpose by KPI-6 and the cases) | 100 % | ✅ |
-| KPI-6 | not allowed **0 of 20** accepted; allowed **20 of 20**; over a limit 0 of 3; at a limit 2 of 2 | 0 / 20, 20 / 20 | ✅ |
+| KPI-6 | cycle 2 (host allow-list): not allowed **0 of 20** accepted; allowed **20 of 20**; over a limit 0 of 3; at a limit 2 of 2 ([kpi6-allow-list.csv](../execution/cycle-2/kpi6-allow-list.csv)). **Re-run for US-21**, below | 0 / 20, 20 / 20 | ✅ |
+
+**KPI-6 re-run for US-21** (2026-12-06, a throwaway Compose stack built from the US-21 working tree, 2 workers;
+[kpi6.csv](results/kpi6.csv)). A run may now load only a verified target:
+
+| Group | Accepted | Target |
+|---|---|---|
+| host never added (other hosts, internal names, sub-domain and look-alikes of the Demo Target, URL tricks, other or no scheme) | **0 of 20** | 0 |
+| host added, not verified (the check found no token) | **0 of 5** | 0 |
+| the verified Demo Target in 20 forms | **20 of 20** | all |
+| over a limit / at a limit | 0 of 3 / 2 of 2 | 0 / all |
+
+Met ✅. The refusals name the reason (`… is not a verified target …`, `… is added (target N) but not verified
+yet …`) and every one is in the audit log as `run.refused` (`host_unknown` or `host_not_verified`).
 
 **KPI-2 per condition** (worst error over 5 runs; mean in brackets):
 

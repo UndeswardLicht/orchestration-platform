@@ -26,7 +26,7 @@ web unit, e2e, Postman, manual, experiment.
 | E5 Baseline and verdict | US-11–14 | not yet | — | — |
 | E6 CI quality gate | US-15, 16; US-17 OpenAPI | not yet; US-17 partly (the OpenAPI document exists and is checked by Postman folder 1) | — | — |
 | E7 History and comparison | US-18–20 | not yet (a run list with a status filter exists, TC-23) | — | — |
-| E8 Misuse protection | US-21 Target ownership | **not yet**: an allow-list of hosts stands in for it | covered as US-03.3 | P1 |
+| E8 Misuse protection | US-21 Target ownership | done (Sprint 3) | US-21.1 file or DNS token verifies, runs allowed · .2 never added, wrong token, other sub-domain refused (exact host) · .3 reason per method, no redirects, size and time limits · .4 rights (creator or admin) · .5 never expires, delete keeps runs · .6 V11 rules and audit; refusal itself: US-03.3 | P1–P2 |
 | | US-22 Max RPS and duration | done | US-22.1 2 000 RPS refused naming the limit · .2 duration over the limit or 0 refused · .3 admin only, ranges · .4 later starts only | P1–P2 |
 | E9 Access | US-23 Sign-in and roles | done | US-23.1 viewer cannot start (403) · .2 sign-in, same message · .3 decision table of roles · .4 password and login rules · .5 sign-out, deep link | P1–P2 |
 | | US-24 API tokens | not yet | — | — |
@@ -38,15 +38,15 @@ web unit, e2e, Postman, manual, experiment.
 
 | | Count |
 |---|---|
-| Stories implemented and in scope | 12 of 26 (US-01–08, 10, 22, 23, 25) |
-| Testable items (stories + NFRs + audit) | 40 |
-| Items with at least one automated test | 40 (100 %) |
-| Items also covered by a manual case | 33 (83 %). The other 7 are checked better by machine: script size, tokens, container limits, password lengths, percentile accuracy |
+| Stories implemented and in scope | 13 of 26 (US-01–08, 10, 21, 22, 23, 25) |
+| Testable items (stories + NFRs + audit) | 46 |
+| Items with at least one automated test | 46 (100 %) |
+| Items also covered by a manual case | 39 (85 %). The other 7 are checked better by machine: script size, tokens, container limits, password lengths, percentile accuracy |
 | Items whose tests all pass in cycle 2 | 39 of 40; NFR-06 only partly met (DEF-07, deferred). The backend part is confirmed by `mvn verify` ([cycle-2.md](execution/cycle-2.md#exit-criteria)) |
 | Items only partly met | 1: NFR-06, because of DEF-07 (deferred, [strategy.md §5](strategy.md#5-risk-analysis-and-priorities)) |
 
 ## Not implemented yet
-US-09, US-11 to US-21, US-24 and US-26 are planned for Sprints 3–5 (US-26 is *Won't*). They are not tested
+US-09, US-11 to US-20, US-24 and US-26 are planned for Sprints 3–5 (US-26 is *Won't*). They are not tested
 because there is nothing to run. Where the platform has a stand-in, the stand-in is tested: polling
-instead of SSE (US-09), and the host allow-list instead of ownership verification (US-21). When a story is
+instead of SSE (US-09); the host allow-list that stood in for US-21 was replaced by target verification in Sprint 3. When a story is
 delivered, its items are added here and to the traceability matrix, and they get cases in the next cycle.

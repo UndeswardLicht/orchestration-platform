@@ -214,8 +214,10 @@ def kpis() -> dict:
             g = groups.setdefault(r["group"], {"attempts": 0, "accepted": 0})
             g["attempts"] += 1
             g["accepted"] += r["accepted"] == "True"
-        na, ok = groups.get("not allowed host", {}), groups.get("allowed host", {})
-        met = na.get("accepted") == 0 and ok.get("accepted") == ok.get("attempts") and \
+        # US-21: hosts that are not verified targets (never added, or added but not verified) are refused
+        refused = [g for k, g in groups.items() if k.startswith("host ")]
+        ok = groups.get("verified host", {})
+        met = bool(refused) and all(g["accepted"] == 0 for g in refused) and ok.get("accepted") == ok.get("attempts") and \
             all(g["accepted"] == 0 for k, g in groups.items() if k.startswith("over")) and \
             all(g["accepted"] == g["attempts"] for k, g in groups.items() if k.startswith("at the"))
         out["kpi6"] = {"groups": groups, "met": met}
@@ -397,7 +399,7 @@ def dashboard(m: dict, made: dict) -> str:
     if "kpi6" in k:
         g = k["kpi6"]["groups"]
         L.append("| KPI-6 misuse | " + "; ".join(f"{name}: {v['accepted']} of {v['attempts']} accepted" for name, v in g.items())
-                 + f" | not allowed 0 accepted, allowed all accepted, over a limit 0 | {'✅' if k['kpi6']['met'] else '❌'} |")
+                 + f" | not verified 0 accepted, verified all accepted, over a limit 0 |{'✅' if k['kpi6']['met'] else '❌'} |")
     if "kpi2" in k:
         L += ["", "| KPI-2 condition | runs | worst p95 error, platform | worst p95 error, naive | worst p99 error, platform | worst p99 error, naive |",
               "|---|---|---|---|---|---|"]

@@ -3,7 +3,7 @@
 ![LTP logical database schema](logical-schema.svg)
 
 Also as [PNG](logical-schema.png). The diagram is drawn by
-[`tools/draw_logical_schema.py`](tools/draw_logical_schema.py) from the tables of migrations V1–V9; column
+[`tools/draw_logical_schema.py`](tools/draw_logical_schema.py) from the tables of migrations V1–V11; column
 details are in the [data dictionary](data-dictionary.md).
 
 **Reading the diagram**
@@ -22,7 +22,7 @@ details are in the [data dictionary](data-dictionary.md).
 |---|---|---|
 | **Users and settings** (blue) | `users`, `settings` | Who may do what (ADMIN, DEVELOPER, VIEWER); platform limits that every run copies at its start |
 | **Scenarios** (green) | `scenarios`, `scenario_versions` | k6 scripts. A scenario has numbered versions that never change once saved |
-| **Runs and execution** (orange) | `runs`, `run_segments`, `run_segment_attempts`, `workers` | A run executes one scenario version; it is split into one segment per worker; a segment moved away from a lost worker keeps its earlier attempts |
+| **Runs and execution** (orange) | `targets`, `runs`, `run_segments`, `run_segment_attempts`, `workers` | A run executes one scenario version against a host whose owner proved control of it (a verified target); it is split into one segment per worker; a segment moved away from a lost worker keeps its earlier attempts |
 | **Metrics** (purple) | `metric_points` → `run_metrics` → `run_summary` | Raw per-worker seconds, cluster seconds, and the result of the run: three layers |
 | **Audit** (grey) | `audit_log` | Append-only record of actions; deliberately not linked to `users` |
 
@@ -37,6 +37,9 @@ details are in the [data dictionary](data-dictionary.md).
 | `runs.scenario_version_id` | `scenario_versions` | 1 : 0..n | The exact script a run executes |
 | `runs.started_by` | `users` | 1 : 0..n | Who started a run |
 | `runs.cancelled_by` | `users` | 0..1 : 0..n | Who cancelled it, if anyone |
+| `runs.target_id` (with `target_host`) | `targets` | 0..1 : 0..n | The verified target a run was started against; NULL for runs from before V11. The key is the pair (`id`, `host`), so a run's host always is its target's host |
+| `targets.created_by` | `users` | 1 : 0..n | Who added the host (and may verify and delete it) |
+| `targets.deleted_by` | `users` | 0..1 : 0..n | Who deleted the target, if anyone |
 | `run_segments.run_id` | `runs` | 1 : 1..n | A run is split into `worker_count` segments |
 | `run_segments.worker_id` | `workers` | 1 : 0..n | Worker of the current attempt; at most one active segment per worker |
 | `run_segment_attempts.run_segment_id` | `run_segments` | 1 : 0..n | Earlier attempts of a reissued segment |
@@ -78,6 +81,9 @@ erDiagram
     scenario_versions ||--o{ runs : "scenario_version_id"
     users ||--o{ runs : "started_by"
     users |o--o{ runs : "cancelled_by"
+    targets |o--o{ runs : "target_id"
+    users ||--o{ targets : "created_by"
+    users |o--o{ targets : "deleted_by"
     runs ||--|{ run_segments : "run_id"
     workers ||--o{ run_segments : "worker_id"
     run_segments ||--o{ run_segment_attempts : "run_segment_id"
@@ -129,11 +135,25 @@ erDiagram
         timestamptz last_heartbeat_at
         timestamptz registered_at
     }
+    targets {
+        bigint id PK
+        bigint created_by FK
+        bigint deleted_by FK
+        varchar host UK
+        varchar token UK
+        timestamptz created_at
+        timestamptz verified_at
+        varchar verified_by_method
+        timestamptz last_check_at
+        varchar last_error
+        timestamptz deleted_at
+    }
     runs {
         bigint id PK
         bigint started_by FK
         bigint cancelled_by FK
         bigint scenario_version_id FK
+        bigint target_id FK
         varchar target_url
         varchar target_host
         varchar profile_type

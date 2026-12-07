@@ -82,8 +82,25 @@ export interface FakeAuditEntry {
   details: Record<string, unknown>
 }
 
+/** A target (US-21) as it exists from the start; ids are given by position (1, 2, ...). */
+export interface FakeTarget {
+  host: string
+  status?: 'PENDING' | 'FAILED' | 'VERIFIED'
+  createdBy?: string
+  /** Whether the signed-in admin may verify and delete it; false shows it as a colleague's host would. */
+  canManage?: boolean
+  lastError?: string | null
+}
+
+/** The Demo Target, verified when the stack starts (as in deploy/smoke/verify-demo-target.sh). */
+export const DEMO_TARGET: FakeTarget = { host: 'demo-target', status: 'VERIFIED' }
+
 interface FakeApiOptions {
   signedIn: boolean
+  /** Targets that exist from the start; by default the verified Demo Target. */
+  targets?: FakeTarget[]
+  /** Hosts that serve their token, so "Verify now" finds it; every other check fails. */
+  serving?: string[]
   /** Audit log entries, newest first. */
   audit?: FakeAuditEntry[]
   /** Runs that exist from the start; they refer to `scenarios` by position (1, 2, ...). */
@@ -226,7 +243,16 @@ const fraction = (n: number, d: number) => (n === 0 ? '0' : n === d ? '1' : `${n
 export async function fakeApi(
   page: Page,
   baseURL: string,
-  { signedIn, scenarios = [], workers = [], runs = [], audit = [], live = 'stream' }: FakeApiOptions,
+  {
+    signedIn,
+    scenarios = [],
+    workers = [],
+    runs = [],
+    audit = [],
+    live = 'stream',
+    targets = [DEMO_TARGET],
+    serving = [],
+  }: FakeApiOptions,
 ) {
   await page.addInitScript(installFakeEventSource, { refused: live === 'refused', every: STREAM_EVERY_MS })
   let user: typeof ADMIN | null = signedIn ? ADMIN : null
@@ -245,6 +271,45 @@ export async function fakeApi(
     reads: 0,
     cancelRequestedAt: run.cancelledBy ? CREATED_AT : undefined,
   }))
+  const fakeToken = (id: number) => `e2e-token-${id}-`.padEnd(43, 'x')
+  let storedTargets = targets.map((target, index) => ({
+    id: index + 1,
+    host: target.host,
+    status: target.status ?? 'PENDING',
+    createdBy: target.createdBy ?? ADMIN.login,
+    canManage: target.canManage ?? true,
+    lastError: target.lastError ?? null,
+    verifiedBy: target.status === 'VERIFIED' ? ('HTTP' as 'HTTP' | 'DNS') : null,
+    checkedAt: target.status && target.status !== 'PENDING' ? CREATED_AT : null,
+  }))
+  type StoredTarget = (typeof storedTargets)[number]
+  const targetView = (target: StoredTarget) => ({
+    id: target.id,
+    host: target.host,
+    status: target.status,
+    createdBy: target.createdBy,
+    createdAt: CREATED_AT,
+    verifiedAt: target.status === 'VERIFIED' ? (target.checkedAt ?? CREATED_AT) : null,
+    verifiedBy: target.verifiedBy,
+    lastCheckAt: target.checkedAt,
+    lastError: target.lastError,
+    canManage: target.canManage,
+    proof: target.canManage
+      ? {
+          token: fakeToken(target.id),
+          filePath: `/.well-known/ltp-verification/${fakeToken(target.id)}`,
+          dnsName: `_ltp-challenge.${target.host}`,
+          dnsValue: `ltp-verify=${fakeToken(target.id)}`,
+        }
+      : null,
+  })
+  const hostOf = (url: string) => {
+    try {
+      return new URL(url).hostname.toLowerCase()
+    } catch {
+      return ''
+    }
+  }
   let limits = {
     maxRps: 1000,
     maxDurationSec: 1800,
@@ -572,7 +637,58 @@ export async function fakeApi(
         return route.fulfill({ status: 202, json: runSummary(run) })
       }
 
+      // US-21: the file is found only on hosts in `serving`; a failed re-check keeps a verified host verified
+      const targetMatch = /^(POST|DELETE) \/api\/v1\/targets\/(\d+)(\/verify)?$/.exec(key)
+      if (targetMatch) {
+        const [, method, id, verify] = targetMatch
+        const target = storedTargets.find((candidate) => candidate.id === Number(id))
+        if (!target) return route.fulfill(problem(404, `No target with id ${id}`))
+        if (method === 'DELETE' && !verify) {
+          storedTargets = storedTargets.filter((candidate) => candidate !== target)
+          return route.fulfill({ status: 204 })
+        }
+        target.checkedAt = new Date().toISOString()
+        if (serving.includes(target.host)) {
+          if (target.status !== 'VERIFIED') target.verifiedBy = 'HTTP'
+          target.status = 'VERIFIED'
+          target.lastError = null
+        } else {
+          if (target.status !== 'VERIFIED') target.status = 'FAILED'
+          target.lastError = `HTTPS: connection refused or unreachable; HTTP: status 404; DNS: no TXT record at _ltp-challenge.${target.host}`
+        }
+        return route.fulfill({ json: targetView(target) })
+      }
+
       switch (key) {
+        case 'GET /api/v1/targets':
+          return route.fulfill({
+            json: [...storedTargets].sort((a, b) => a.host.localeCompare(b.host)).map(targetView),
+          })
+        case 'POST /api/v1/targets': {
+          const raw = (request.postDataJSON() as { host: string }).host.trim()
+          const host = raw.includes('://') ? hostOf(raw) : raw.toLowerCase()
+          const existing = storedTargets.find((candidate) => candidate.host === host)
+          if (existing) {
+            return route.fulfill(
+              problem(
+                409,
+                `Host '${host}' is already added (target ${existing.id}). Verify it there, or ask the user who added it or an administrator.`,
+              ),
+            )
+          }
+          const created: StoredTarget = {
+            id: Math.max(0, ...storedTargets.map((candidate) => candidate.id)) + 1,
+            host,
+            status: 'PENDING',
+            createdBy: ADMIN.login,
+            canManage: true,
+            lastError: null,
+            verifiedBy: null,
+            checkedAt: null,
+          }
+          storedTargets.push(created)
+          return route.fulfill({ status: 201, json: targetView(created) })
+        }
         case 'GET /api/v1/runs': {
           const status = new URL(request.url()).searchParams.get('status')
           const items = [...storedRuns]
@@ -592,6 +708,22 @@ export async function fakeApi(
           }
           const scenario = saved.find((candidate) => candidate.id === body.scenarioId)
           if (!scenario) return route.fulfill(problem(404, `No scenario with id ${body.scenarioId}`))
+          const host = hostOf(body.targetUrl)
+          const target = storedTargets.find((candidate) => candidate.host === host)
+          if (target?.status !== 'VERIFIED') {
+            const message = target
+              ? `host '${host}' is added (target ${target.id}) but not verified yet. Publish its token as a file or DNS record and verify it on the Targets page.`
+              : `host '${host}' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again.`
+            return route.fulfill({
+              status: 400,
+              contentType: 'application/problem+json',
+              body: JSON.stringify({
+                status: 400,
+                detail: 'Validation failed',
+                errors: [{ field: 'targetUrl', message }],
+              }),
+            })
+          }
           if (body.durationSec > limits.maxDurationSec) {
             return route.fulfill({
               status: 400,

@@ -216,7 +216,8 @@ class DemoTargetApiTests {
         assertThat(paths.propertyNames())
                 .contains(
                         "/", "/products", "/products/{id}", "/checkout",
-                        "/admin/latency", "/admin/errors", "/admin/reset", "/admin/settings");
+                        "/admin/latency", "/admin/errors", "/admin/reset", "/admin/settings",
+                        "/admin/verification-tokens", "/.well-known/ltp-verification/{token}");
         for (Map.Entry<String, JsonNode> path : paths.properties()) {
             for (Map.Entry<String, JsonNode> operation : path.getValue().properties()) {
                 String success = path.getKey().equals("/checkout") ? "201" : "200";

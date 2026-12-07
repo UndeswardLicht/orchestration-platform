@@ -118,6 +118,35 @@ FROM (VALUES
     ('demo-worker-4', 'OFFLINE', 4.0, 8192, '0.1.1', '2026-12-03 16:00:00+00', '2026-12-02 08:00:00+00')
 ) AS v(name, status, cpus, mem_mb, version, last_heartbeat_at, registered_at);
 
+-- Targets: hosts whose ownership was proven (US-21) ---------------------------------------------------------
+-- Tokens are fixed here (43 characters, like the application's base64url tokens). Covered: verified by file
+-- and by DNS; verified, then a later re-check failed (still verified, D13); never checked; checked and failed;
+-- added by a user who was deleted later; an IPv4 address; deleted and added again with a new token; and the
+-- Demo Target, verified for a day and then deleted, whose runs keep their reference (below, after the runs).
+
+INSERT INTO targets (host, token, created_by, created_at, verified_at, verified_by_method, last_check_at, last_error,
+                     deleted_at, deleted_by)
+SELECT v.host, rpad(v.token, 43, 'x'), creator.id, v.created_at::timestamptz, v.verified_at::timestamptz,
+       v.method, v.last_check_at::timestamptz, v.last_error, v.deleted_at::timestamptz, deleter.id
+FROM (VALUES
+    ('demo-api.example.test',      'demo-api',       'demo-developer',        '2026-12-02 08:00:00+00', '2026-12-02 08:04:00+00', 'HTTP',
+     '2026-12-02 08:04:00+00', NULL, NULL, NULL),
+    ('demo-dns.example.test',      'demo-dns',       'demo-admin',            '2026-12-02 08:30:00+00', '2026-12-02 09:10:00+00', 'DNS',
+     '2026-12-03 09:00:00+00', 'DNS: no TXT record at _ltp-challenge.demo-dns.example.test', NULL, NULL),
+    ('demo-pending.example.test',  'demo-pending',   'demo-developer',        '2026-12-03 11:00:00+00', NULL, NULL, NULL, NULL, NULL, NULL),
+    ('demo-failed.example.test',   'demo-failed',    'demo-former-developer', '2026-12-02 12:00:00+00', NULL, NULL,
+     '2026-12-02 12:05:00+00', 'HTTPS: connection refused; HTTP: status 404', NULL, NULL),
+    ('10.20.30.40',                'demo-ip',        'demo-admin',            '2026-12-02 13:00:00+00', '2026-12-02 13:01:00+00', 'HTTP',
+     '2026-12-02 13:01:00+00', NULL, NULL, NULL),
+    ('demo-readded.example.test',  'demo-readded-1', 'demo-developer',        '2026-12-02 14:00:00+00', '2026-12-02 14:02:00+00', 'HTTP',
+     '2026-12-02 14:02:00+00', NULL, '2026-12-02 16:00:00+00', 'demo-developer'),
+    ('demo-readded.example.test',  'demo-readded-2', 'demo-developer',        '2026-12-03 08:00:00+00', NULL, NULL, NULL, NULL, NULL, NULL),
+    ('demo-target',                'demo-target',    'demo-admin',            '2026-12-03 09:00:00+00', '2026-12-03 09:02:00+00', 'HTTP',
+     '2026-12-03 09:02:00+00', NULL, '2026-12-03 18:30:00+00', 'demo-admin')
+) AS v(host, token, created_by, created_at, verified_at, method, last_check_at, last_error, deleted_at, deleted_by)
+JOIN users creator ON creator.login = v.created_by
+LEFT JOIN users deleter ON deleter.login = v.deleted_by;
+
 -- Runs: each one is identified below by its created_at -----------------------------------------------------
 
 INSERT INTO runs (scenario_version_id, target_url, target_host, profile_type, vus, rate, pre_allocated_vus, max_vus,
@@ -163,6 +192,13 @@ JOIN scenarios s ON s.name = v.scenario
 JOIN scenario_versions sv ON sv.scenario_id = s.id AND sv.version = v.version
 JOIN users starter ON starter.login = v.started_by
 LEFT JOIN users canceller ON canceller.login = v.cancelled_by;
+
+-- The runs of 3 December went to the Demo Target while it was verified; they keep the reference after its deletion
+UPDATE runs r SET target_id = t.id
+FROM targets t
+WHERE t.host = 'demo-target' AND t.token = rpad('demo-target', 43, 'x')
+  AND r.target_host = 'demo-target' AND r.created_at BETWEEN t.verified_at AND t.deleted_at
+  AND r.started_by IN (SELECT id FROM users WHERE login LIKE 'demo-%');
 
 -- Segments: one per worker of a run -------------------------------------------------------------------------
 
@@ -458,7 +494,7 @@ FROM (VALUES
     ('2026-12-01 09:58:00+00', 'run.refused', 'USER', 'demo-developer', '192.0.2.20',
      '{"reason": "max_rps", "limit": 1000, "requested": 2000}'),
     ('2026-12-01 10:02:00+00', 'run.refused', 'USER', 'demo-developer', '192.0.2.20',
-     '{"reason": "host_not_allowed", "host": "example.com"}'),
+     '{"reason": "host_unknown", "host": "example.com"}'),
     ('2026-12-02 09:00:00+00', 'limits.changed', 'USER', 'demo-admin', '192.0.2.10',
      '{"maxRps": "1000->1000", "maxDurationSec": "1800->1800", "k6Cpus": "1.0->0.50", "k6MemoryMb": "512->256", "warmupSec": "10->10"}'),
     ('2026-12-02 09:45:00+00', 'limits.changed', 'USER', 'demo-admin', '192.0.2.10',

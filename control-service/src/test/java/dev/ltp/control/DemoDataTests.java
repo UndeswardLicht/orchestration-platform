@@ -53,7 +53,8 @@ class DemoDataTests {
             entry("metric_points", 242),
             entry("run_metrics", 145),
             entry("run_summary", 6),
-            entry("audit_log", 23));
+            entry("audit_log", 23),
+            entry("targets", 8));
 
     /** After every demo run ended, so the application closes all their seconds. */
     static final Instant LATER = Instant.parse("2026-12-04T00:00:00Z");
@@ -166,6 +167,21 @@ class DemoDataTests {
         cases.put("a refused run, a cancelled one, and reassignments in the audit log", """
                 select count(distinct action) = 3 from audit_log
                 where action in ('run.refused', 'run.cancelled', 'run.reassigned')""");
+
+        cases.put("targets verified by file and by DNS, never checked, failed, by a deleted user, an IP address", """
+                select count(distinct verified_by_method) = 2 and bool_or(last_check_at is null)
+                    and bool_or(verified_at is null and last_error is not null) and bool_or(host ~ '^[0-9.]+$')
+                    and bool_or(exists (select from users u where u.id = created_by and u.deleted_at is not null))
+                from targets where host like 'demo-%' or host = '10.20.30.40'""");
+        cases.put("a verified target whose later re-check failed stays verified", """
+                select exists (select from targets where host like 'demo-%' and verified_at is not null
+                    and last_error is not null and last_check_at > verified_at)""");
+        cases.put("a host deleted and added again", """
+                select count(*) = 2 and count(deleted_at) = 1 from targets where host = 'demo-readded.example.test'""");
+        cases.put("runs of a deleted target keep it, older runs have none", """
+                select bool_or(t.deleted_at is not null) and bool_or(r.target_id is null)
+                from runs r join users u on u.id = r.started_by left join targets t on t.id = r.target_id
+                where u.login like 'demo-%'""");
 
         SoftAssertions softly = new SoftAssertions();
         cases.forEach((name, sql) -> softly.assertThat(jdbc.queryForObject(sql, Boolean.class)).as(name).isTrue());
