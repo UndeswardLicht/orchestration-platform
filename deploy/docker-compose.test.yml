@@ -2,7 +2,8 @@
 #   - own project name "ltp-test", own k6 network and volume: runs next to a dev stack without touching it
 #   - database in memory (tmpfs): every run starts from an empty database, nothing is left behind
 #   - HTTPS on localhost:18443 only (LTP_TEST_HTTPS_PORT), so ports 80/443 stay free
-#   - "smoke" container: checks the stack end to end through Caddy (deploy/smoke/smoke.sh)
+#   - "smoke" container: checks the stack end to end through Caddy (deploy/smoke/smoke.sh); it first verifies
+#     the Demo Target as a target (deploy/smoke/verify-demo-target.sh, US-21)
 # This file is an override: always pass deploy/docker-compose.yml first, as below. Alone, Compose stops
 # with 'service "postgres" has neither an image nor a build context specified'.
 # Do not combine it with -p <project of a running stack>: that would turn that stack into a test stack
@@ -23,11 +24,6 @@ services:
       # Same target as the pgdata volume in docker-compose.yml, so this entry replaces it
       - type: tmpfs
         target: /var/lib/postgresql
-
-  control:
-    environment:
-      # Runs may target the Demo Target of this project only
-      LTP_RUN_ALLOWED_HOSTS: demo-target
 
   caddy:
     ports: !override
@@ -54,16 +50,20 @@ services:
       SMOKE_WORKERS: ${LTP_WORKER_REPLICAS:-2}
     volumes:
       - ./smoke:/smoke:ro
+    # The admin token of the Demo Target: the smoke test publishes the Demo Target's verification token (US-21)
     secrets:
       - source: admin_password
         target: LTP_ADMIN_PASSWORD
+      - source: demo_admin_token
+        target: DEMO_ADMIN_TOKEN
     restart: "no"
     deploy:
       resources:
         limits:
           cpus: "0.5"
           memory: 64M
-    networks: [frontend]
+    # targets: to reach the Demo Target's admin API
+    networks: [frontend, targets]
 
 networks:
   k6:

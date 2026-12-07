@@ -60,7 +60,6 @@ run the init script again ([roles and access](../database/roles-and-access.md)).
 | 🔒 `LTP_ADMIN_PASSWORD` | secret | **yes**, until an admin exists | That administrator's password (12 characters or more recommended; shorter ones log a warning) |
 | `LTP_SESSION_TIMEOUT` | `8h` | | Sign-out after this much inactivity (`30m`, `8h`, `1d`) |
 | `LTP_SECURE_COOKIES` | `true` | | Session and CSRF cookies only over HTTPS. `false` only for plain HTTP on a host other than localhost |
-| `LTP_RUN_ALLOWED_HOSTS` | `demo-target` | | Hosts that runs may load (comma-separated, exact names), until target ownership verification exists |
 | `LTP_AUDIT_RETENTION` | `90d` | | Audit log entries older than this are deleted (at least `1d`) |
 | `LTP_VERSION` | `dev` | | Version shown in the UI |
 | `LOGGING_STRUCTURED_FORMAT_CONSOLE` | `ecs` | | Log format on stdout: JSON lines in Elastic Common Schema. Remove for plain text when debugging |
@@ -113,6 +112,7 @@ The last five are not set in the Compose file; the defaults come from the applic
 | 🔒 `DEMO_ADMIN_TOKEN` | — | | Token for `/admin/**` (inject latency or errors). Empty switches the admin endpoints off |
 | `DEMO_LATENCY_FACTOR` | `1.0` | | Start value: every response time × this factor |
 | `DEMO_ERROR_RATE` | `0.0` | | Start value: share of requests answering 500 |
+| `DEMO_VERIFICATION_PORT` | `0` (off); Compose sets `80` | | Second port that serves only `/.well-known/ltp-verification/<token>`, so the Demo Target can be verified like any host (US-21: the platform checks HTTPS on 443, then HTTP on 80). Tokens are published with `POST /admin/verification-tokens`. Port 80 inside the container needs the sysctl `net.ipv4.ip_unprivileged_port_start=0` the Compose file sets, because the image runs as a non-root user |
 | `LOGGING_STRUCTURED_FORMAT_CONSOLE` | `ecs` | | JSON logs |
 | `JAVA_OPTS` | `-XX:MaxRAMPercentage=75` (image) | | JVM options |
 

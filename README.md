@@ -121,7 +121,14 @@ $DT -X POST "localhost:8090/admin/latency?factor=1.2"   # +20 % on every endpoin
 $DT -X POST "localhost:8090/admin/errors?rate=0.05"     # 5 % of requests answer 500
 $DT -X POST "localhost:8090/admin/reset"                # back to the configured values
 $DT "localhost:8090/admin/settings"                     # current settings
+$DT -X POST "localhost:8090/admin/verification-tokens?token=<token>"   # serve a target token on port 80
 ```
+
+Runs may load only a **verified target** (US-21): the owner of a host proves control of it by publishing
+the token the **Targets** page gives, as the file `/.well-known/ltp-verification/<token>` (HTTPS on 443 or
+HTTP on 80) or as the DNS TXT record `_ltp-challenge.<host>`. The Demo Target serves that file on port 80
+once the token is published with the last command above; then press **Verify now** on its card. The smoke
+test and the QA environment do this themselves (`deploy/smoke/verify-demo-target.sh`).
 
 To try it on its own: `./mvnw -pl demo-target spring-boot:run` (set `DEMO_ADMIN_TOKEN` first), then
 http://localhost:8090/swagger-ui.html.

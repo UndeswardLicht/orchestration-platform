@@ -247,6 +247,15 @@ otherwise, so start the run in step 3 on 2 workers. In the commands below, repla
 `docker compose -f deploy/docker-compose.yml --profile demo`, and leave out steps 8 and 9 (they belong to
 the QA environment).
 
+**The Demo Target must be a verified target** (US-21): runs against any other host are refused. The QA
+environment verifies it when it starts (`sh testing/qa-env.sh verify` does it again). On your own stack,
+do it once as `admin`: on **Targets**, add the host `demo-target`, copy the token from its card, publish it
+on the Demo Target, and press **Verify now**; the card turns VERIFIED.
+
+```sh
+docker compose -f deploy/docker-compose.yml --profile demo exec demo-target sh -c 'wget -qO- --post-data= --header "X-Admin-Token: $(cat /run/secrets/DEMO_ADMIN_TOKEN)" "http://127.0.0.1:8090/admin/verification-tokens?token=<token>"'
+```
+
 **1. Start and sign in.**
 
 ```sh

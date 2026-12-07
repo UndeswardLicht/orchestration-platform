@@ -62,10 +62,11 @@ Common to all Compose services:
 - **Role.** REST API, sign-in, scenarios, scheduler, aggregation of worker metrics, SSE live view, run
   history, regression detection, quality gate. Applies database migrations on start.
 - **Ports.** 8080 on `frontend` (from Caddy), `backend` (to PostgreSQL) and `workers` (from workers). Not
-  published; users reach it through Caddy.
+  published; users reach it through Caddy. Also on `targets`, from where it fetches the verification file of
+  the Demo Target (US-21); targets outside the host are checked over the default route of `frontend`.
 - **Volumes.** None: all state is in PostgreSQL, so the container can be replaced at any time.
 - **Environment.** Database URL and logins (`LTP_DB_URL`, `LTP_DB_USER`, `LTP_DB_MIGRATOR_USER`),
-  `LTP_ADMIN_LOGIN`, `LTP_SESSION_TIMEOUT`, `LTP_SECURE_COOKIES`, `LTP_RUN_ALLOWED_HOSTS`,
+  `LTP_ADMIN_LOGIN`, `LTP_SESSION_TIMEOUT`, `LTP_SECURE_COOKIES`,
   `LTP_AUDIT_RETENTION`, `LTP_VERSION`, `LOGGING_STRUCTURED_FORMAT_CONSOLE`, `JAVA_OPTS`.
   See [Environment variables](environment.md#control).
 - **Secrets.** `LTP_DB_PASSWORD`, `LTP_DB_MIGRATOR_PASSWORD`, `LTP_WORKER_REGISTRATION_TOKEN`,

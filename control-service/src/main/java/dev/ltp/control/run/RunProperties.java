@@ -3,16 +3,12 @@ package dev.ltp.control.run;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.time.Duration;
-import java.util.List;
-import java.util.Locale;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 /**
  * Run settings of the Control Service ({@code ltp.runs.*}, US-03).
  *
- * @param allowedHosts hosts a run may target until target verification exists (US-21, Sprint 3), exact
- *     host names ignoring case; decision D1 of the Sprint 2 plan. Default {@code demo-target}.
  * @param startTimeout a run whose workers have not all started k6 within this time after it was
  *     created fails
  * @param stopGrace the worker stops k6 this long after the planned duration if it still runs (US-22):
@@ -31,7 +27,6 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties("ltp.runs")
 public record RunProperties(
-        @NotNull List<String> allowedHosts,
         @NotNull Duration startTimeout,
         @NotNull Duration stopGrace,
         @NotNull Duration finishGrace,
@@ -45,16 +40,5 @@ public record RunProperties(
             throw new IllegalArgumentException("ltp.runs.finish-grace (" + finishGrace + ") must be at least 10 s longer than "
                     + "ltp.runs.stop-grace (" + stopGrace + "), so the worker's own stop is reported first");
         }
-        allowedHosts = allowedHosts == null
-                ? List.of()
-                : allowedHosts.stream()
-                        .map(String::strip)
-                        .filter(host -> !host.isEmpty())
-                        .map(host -> host.toLowerCase(Locale.ROOT))
-                        .toList();
-    }
-
-    boolean isAllowed(String host) {
-        return allowedHosts.contains(host.toLowerCase(Locale.ROOT));
     }
 }

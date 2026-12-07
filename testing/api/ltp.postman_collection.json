@@ -68,6 +68,14 @@
     {
       "key": "tries",
       "value": ""
+    },
+    {
+      "key": "targetId",
+      "value": ""
+    },
+    {
+      "key": "demoTargetId",
+      "value": ""
     }
   ],
   "item": [
@@ -1454,11 +1462,330 @@
       ]
     },
     {
-      "name": "6 · Runs (US-03, US-04, US-05, US-10, US-22)",
+      "name": "6 · Targets (US-21): ownership verification",
+      "item": [
+        {
+          "name": "The Demo Target is a verified target",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/targets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "targets"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const demo = pm.response.json().find(t => t.host === 'demo-target');",
+                  "pm.test('demo-target is listed', () => pm.expect(demo).to.be.an('object'));",
+                  "pm.test('VERIFIED (by the QA stack at start, through its file on port 80)', () => pm.expect(demo.status).to.eql('VERIFIED'));",
+                  "pm.collectionVariables.set('demoTargetId', demo.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add a host: PENDING, with its token and where to publish it",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/targets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "targets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"host\": \"https://POSTMAN-{{suffix}}.example.test:8443/cart\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const t = pm.response.json();",
+                  "pm.collectionVariables.set('targetId', t.id);",
+                  "pm.test('Only the host is kept, in lower case', () => pm.expect(t.host).to.eql('postman-' + pm.collectionVariables.get('suffix') + '.example.test'));",
+                  "pm.test('PENDING, never checked', () => { pm.expect(t.status).to.eql('PENDING'); pm.expect(t.lastCheckAt).to.eql(null); });",
+                  "pm.test('Token of 43 URL-safe characters', () => pm.expect(t.proof.token).to.match(/^[A-Za-z0-9_-]{43}$/));",
+                  "pm.test('File path and DNS record name the token', () => {",
+                  "    pm.expect(t.proof.filePath).to.eql('/.well-known/ltp-verification/' + t.proof.token);",
+                  "    pm.expect(t.proof.dnsName).to.eql('_ltp-challenge.' + t.host);",
+                  "    pm.expect(t.proof.dnsValue).to.eql('ltp-verify=' + t.proof.token);",
+                  "});",
+                  "pm.test('Location header', () => pm.expect(pm.response.headers.get('Location')).to.eql('/api/v1/targets/' + t.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The same host again is refused (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/targets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "targets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"host\": \"postman-{{suffix}}.example.test\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Names the existing target', () => pm.expect(pm.response.json().detail).to.include('(target ' + pm.collectionVariables.get('targetId') + ')'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A host with a user name is refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/targets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "targets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"host\": \"http://demo-target@evil.example.test\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Names the field host', () => pm.expect(pm.response.json().errors.map(e => e.field)).to.include('host'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A run against the added host is refused: not verified yet",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenarioId\": {{scenarioId}},\n  \"targetUrl\": \"https://postman-{{suffix}}.example.test\",\n  \"profile\": {\"type\": \"constant-vus\", \"vus\": 4},\n  \"durationSec\": 10,\n  \"workers\": 2\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "const errors = JSON.stringify(pm.response.json().errors);",
+                  "pm.test('Names the field targetUrl', () => pm.expect(pm.response.json().errors.map(e => e.field)).to.include('targetUrl'));",
+                  "pm.test('Says the host is added but not verified', () => pm.expect(errors).to.include('is added (target ' + pm.collectionVariables.get('targetId') + ') but not verified yet'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify: the token is not found, the reason per method",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/targets/{{targetId}}/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "targets",
+                "{{targetId}}",
+                "verify"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 (a failed check is an answer, not an error)', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json();",
+                  "pm.test('FAILED, checked', () => { pm.expect(t.status).to.eql('FAILED'); pm.expect(t.lastCheckAt).to.be.a('string'); });",
+                  "pm.test('Says what HTTPS, HTTP and DNS found', () => { ['HTTPS: ', '; HTTP: ', '; DNS: '].forEach(p => pm.expect(t.lastError).to.include(p)); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify by DNS only",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/targets/{{targetId}}/verify?method=DNS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "targets",
+                "{{targetId}}",
+                "verify"
+              ],
+              "query": [
+                {
+                  "key": "method",
+                  "value": "DNS"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json();",
+                  "pm.test('Still FAILED', () => pm.expect(t.status).to.eql('FAILED'));",
+                  "pm.test('Only DNS was asked', () => pm.expect(t.lastError).to.eql('DNS: no TXT record at _ltp-challenge.' + t.host));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A sub-domain of the verified Demo Target is not verified",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenarioId\": {{scenarioId}},\n  \"targetUrl\": \"http://api.demo-target:8090\",\n  \"profile\": {\"type\": \"constant-vus\", \"vus\": 4},\n  \"durationSec\": 10,\n  \"workers\": 2\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Exact host: api.demo-target is not a verified target', () => pm.expect(JSON.stringify(pm.response.json().errors)).to.include(\"host 'api.demo-target' is not a verified target\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7 · Runs (US-03, US-04, US-05, US-10, US-22)",
       "description": "Decision table of testing/test-design.md §3 (who, target, limits, free workers) and the run life cycle of §4.",
       "item": [
         {
-          "name": "Host that is not allowed is refused",
+          "name": "Host that is not a verified target is refused (US-21)",
           "request": {
             "method": "POST",
             "header": [
@@ -1493,7 +1820,7 @@
                   "const body = pm.response.json();",
                   "pm.test('Problem details with the status', () => pm.expect(body.status).to.eql(400));",
                   "pm.test('Names the field targetUrl', () => pm.expect(body.errors.map(e => e.field)).to.include('targetUrl'));",
-                  "pm.test('Names the host', () => pm.expect(JSON.stringify(pm.response.json().errors)).to.include('example.com'));"
+                  "pm.test('Says the host is not a verified target', () => pm.expect(JSON.stringify(body.errors)).to.include(\"host 'example.com' is not a verified target\"));"
                 ]
               }
             }
@@ -2148,7 +2475,7 @@
       ]
     },
     {
-      "name": "7 · Roles (US-23): decision table who may do what",
+      "name": "8 · Roles (US-23): decision table who may do what",
       "description": "testing/test-design.md §3: viewer reads only, developer starts runs but changes no settings, admin does everything.",
       "item": [
         {
@@ -2388,6 +2715,76 @@
                   "pm.test('Status 403', () => pm.response.to.have.status(403));",
                   "const body = pm.response.json();",
                   "pm.test('Problem details with the status', () => pm.expect(body.status).to.eql(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Viewer reads the targets without tokens, creators masked",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/targets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "targets"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json();",
+                  "pm.test('No token for a viewer', () => list.forEach(t => { pm.expect(t.proof).to.eql(null); pm.expect(t.canManage).to.eql(false); }));",
+                  "pm.test('Creator masked', () => list.forEach(t => pm.expect(t.createdBy).to.match(/^.\\*\\*\\*$/)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Viewer cannot add a target",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/targets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "targets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"host\": \"viewer-{{suffix}}.example.test\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403', () => pm.response.to.have.status(403));"
                 ]
               }
             }
@@ -2637,6 +3034,68 @@
           ]
         },
         {
+          "name": "Developer cannot verify a host the admin added",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/targets/{{targetId}}/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "targets",
+                "{{targetId}}",
+                "verify"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Says who may', () => pm.expect(pm.response.json().detail).to.include('Only the user who added host'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Developer cannot delete a host the admin added",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/targets/{{targetId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "targets",
+                "{{targetId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Sign out",
           "request": {
             "method": "POST",
@@ -2739,7 +3198,7 @@
       ]
     },
     {
-      "name": "8 · Audit log (NFR-06)",
+      "name": "9 · Audit log (NFR-06)",
       "description": "",
       "item": [
         {
@@ -2824,6 +3283,109 @@
                   "const entry = pm.response.json().items.find(i => i.details.run === run);",
                   "pm.test('Entry for the run of this suite', () => pm.expect(entry).to.be.ok);",
                   "pm.test('With workers and profile', () => { pm.expect(entry.details.workers).to.eql(4); pm.expect(entry.details.profile).to.eql('constant-vus'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Target changes are in the audit log",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/audit?action=target.verification_failed&size=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "audit"
+              ],
+              "query": [
+                {
+                  "key": "action",
+                  "value": "target.verification_failed"
+                },
+                {
+                  "key": "size",
+                  "value": "50"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "const id = Number(pm.collectionVariables.get('targetId'));",
+                  "pm.test('The failed check of this run of the suite, with its reason', () => pm.expect(items.some(i => i.details.target === id && i.details.error)).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin deletes the added host",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/targets/{{targetId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "targets",
+                "{{targetId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The deleted host is gone",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/targets/{{targetId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "targets",
+                "{{targetId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));"
                 ]
               }
             }

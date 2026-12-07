@@ -39,6 +39,7 @@ access gets a login of its own and `GRANT ltp_app_read`, without sharing a passw
 | `scenarios` | ✓ | ✓ | ✓ | | Scenarios are history of runs |
 | `scenario_versions` | ✓ | ✓ | | | Immutable (also a trigger) |
 | `workers` | ✓ | ✓ | ✓ | | A returning worker reuses its row |
+| `targets` | ✓ | ✓ | ✓ | | Targets are soft-deleted: runs keep referring to them (V11) |
 | `runs` | ✓ | ✓ | ✓ | | History |
 | `run_segments` | ✓ | ✓ | ✓ | | History |
 | `run_segment_attempts` | ✓ | ✓ | | | Earlier attempts never change |
@@ -49,7 +50,7 @@ access gets a login of its own and `GRANT ltp_app_read`, without sharing a passw
 | `flyway_schema_history` | | | | | Only Flyway reads it |
 
 Also: `USAGE, SELECT` on the identity sequences. No `TRUNCATE`, `REFERENCES` or `TRIGGER` anywhere, and no
-`CREATE` in the schema. `UPDATE` on `users`, `scenarios`, `runs` and `workers` is also what the row locks
+`CREATE` in the schema. `UPDATE` on `users`, `scenarios`, `targets`, `runs` and `workers` is also what the row locks
 (`SELECT … FOR UPDATE`) need.
 
 ### `ltp_app_read` (read-only)
@@ -60,6 +61,7 @@ Also: `USAGE, SELECT` on the identity sequences. No `TRUNCATE`, `REFERENCES` or 
 |---|---|---|
 | `users` | `login`, `email`, `password_hash` | Personal data; secret |
 | `workers` | `secret_hash` | Secret |
+| `targets` | `token`, `created_by`, `deleted_by` | The token proves ownership until it is published; who added or deleted a target is not needed for reports (V11) |
 | `audit_log` | `actor`, `ip`, `details` | Personal data: who did what, from where |
 
 ### Database and schema
@@ -72,7 +74,7 @@ Also: `USAGE, SELECT` on the identity sequences. No `TRUNCATE`, `REFERENCES` or 
 | What | Where | Why there |
 |---|---|---|
 | Roles, logins, passwords, database and schema rights | [`deploy/postgres/initdb/10-ltp-roles.sh`](../deploy/postgres/initdb/10-ltp-roles.sh), run as superuser | Roles belong to the PostgreSQL cluster, not to the schema; passwords come from `deploy/.env` and must not be in Git |
-| Which role may do what with each table | [`V10__roles_and_privileges.sql`](../control-service/src/main/resources/db/migration/V10__roles_and_privileges.sql) | Grants change together with the tables, so they are migrations |
+| Which role may do what with each table | [`V10__roles_and_privileges.sql`](../control-service/src/main/resources/db/migration/V10__roles_and_privileges.sql); later tables in their own migration (`V11__targets.sql`) | Grants change together with the tables, so they are migrations |
 | Which login the application and Flyway use | [`application.yml`](../control-service/src/main/resources/application.yml), [`docker-compose.yml`](../deploy/docker-compose.yml) | |
 
 **When a migration adds a table**, it grants on it in the same file. `SchemaV10Tests` fails until it does:

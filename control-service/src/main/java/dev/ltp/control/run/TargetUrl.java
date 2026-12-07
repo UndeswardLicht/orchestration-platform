@@ -8,7 +8,7 @@ import java.util.Locale;
 /**
  * The base URL a run loads, passed to k6 as {@code BASE_URL} (US-03). Only {@code http} and {@code https},
  * no user name or password in the URL, no fragment. {@link #host()} is the lower-case host that the
- * ownership check works on (temporary allow-list now, verified targets with US-21).
+ * ownership check works on: it must be a verified target (US-21).
  */
 public record TargetUrl(String url, String host) {
 

@@ -44,8 +44,8 @@ NFR-08 (360/768/1280 px). The breakdown is in [requirements.md](requirements.md)
 
 | Not tested | Why | When |
 |---|---|---|
-| US-09 live updates (SSE), US-11–21, US-24, US-26 | not implemented yet ([requirements.md](requirements.md#not-implemented-yet)); there is nothing to test. The UI polls instead of SSE; that is tested | with their sprint (S3–S5) |
-| Target ownership verification (US-21) | not implemented. KPI-6 therefore tests the host allow-list (`LTP_RUN_ALLOWED_HOSTS`), which stands in for it | Sprint 3 |
+| US-09 live updates (SSE), US-11–20, US-24, US-26 | not implemented yet ([requirements.md](requirements.md#not-implemented-yet)); there is nothing to test. The UI polls instead of SSE; that is tested | with their sprint (S3–S5) |
+| Scripts that call other hosts (DEF-07) | US-21 verifies the target URL's host only; a script can still call other hosts itself. KPI-6 covers the target URL | with egress control (T-06) |
 | KPI-1 (regression detection), KPI-3 (scaling), KPI-4 (verdict latency) | need US-13/14 or many hours of runs on separate machines (evaluation plan: about 6 h). The short subset KPI-2/5/6 was chosen for this criterion | Sprint 6 (thesis experiments) |
 | NFR-07 SUS study with 5+ users | needs real people; replaced here by an expert heuristic evaluation, with its limits stated | Sprint 6 |
 | NFR-01/02 throughput and resource limits under long load | needs separate hosts; one laptop measures the laptop | Sprint 6 |
@@ -75,17 +75,17 @@ first, in every cycle and at every level. P4 only gets the full regression.
 
 | ID | Risk | L | I | Score | Priority | Where it is tested |
 |---|---|---|---|---|---|---|
-| R1 | Wrong load is generated: VUs or rate split wrongly over the workers, rate cap missing | 2 | 3 | 6 | **P1** | unit (`SegmentLoadTest`, `SegmentMathTest`, `K6CommandTest`), TC-14, TC-15, TC-18, Postman 6 |
+| R1 | Wrong load is generated: VUs or rate split wrongly over the workers, rate cap missing | 2 | 3 | 6 | **P1** | unit (`SegmentLoadTest`, `SegmentMathTest`, `K6CommandTest`), TC-14, TC-15, TC-18, Postman 7 |
 | R2 | Wrong results: percentiles averaged instead of merged, wrong window (warm-up) | 2 | 3 | 6 | **P1** | unit (`ClusterMathTest`, `DigestCodecTest`, `K6ContainerRunnerTest`), TC-16, **KPI-2** |
 | R3 | A run never ends or ends wrongly: lost worker, cancel, k6 start failure | 2 | 3 | 6 | **P1** | integration (`RunCancelApiTests`, `RunReassignApiTests`, `RunTransitionsTest`), TC-15, TC-21, TC-22, ES-01 — found **DEF-01** |
-| R4 | Misuse: load against a host that is not allowed, or above the limits | 2 | 3 | 6 | **P1** | TC-17–19, TC-24, Postman 6, **KPI-6**, ES-01 — found **DEF-07** (accepted, see below) |
+| R4 | Misuse: load against a host that is not a verified target, or above the limits | 2 | 3 | 6 | **P1** | TC-17–19, TC-24, TC-29–31, Postman 6–7, **KPI-6**, ES-01 — found **DEF-07** (accepted, see below) |
 | R5 | Access without the right role; CSRF; data of the API without sign-in | 2 | 3 | 6 | **P1** | `AllEndpointsRequireSignInTests`, `BrowserSignInFlowTests`, TC-01–06, Postman 1, 7 |
 | R6 | A scenario version changes or is lost (versions are immutable) | 1 | 3 | 3 | P3 → **P2*** | integration (`ScenarioVersionApiTests`, `ScenarioVersionConcurrencyTests`), TC-09, TC-10, Postman 4, ES-01 P5 |
 | R7 | A run's record is incomplete, so it cannot be repeated | 2 | 2 | 4 | **P2** | **KPI-5**, TC-16 |
 | R8 | Users misread results or cannot start a run | 2 | 2 | 4 | **P2** | heuristic evaluation, ES-01 — found **DEF-08** |
 | R9 | Layout breaks on a phone or tablet (NFR-08) | 1 | 2 | 2 | P3 | e2e at 360/768/1280 px with axe-core, TC-27 — found **DEF-10** (cycle 2) |
 | R10 | Admin settings out of range break runs | 1 | 2 | 2 | P3 | TC-25, Postman 5 |
-| R11 | Audit log misses an entry | 1 | 2 | 2 | P3 | TC-26, Postman 8, KPI-6 — found **DEF-09** (cycle 2) |
+| R11 | Audit log misses an entry | 1 | 2 | 2 | P3 | TC-26, Postman 9, KPI-6 — found **DEF-09** (cycle 2) |
 | R12 | Cosmetic: wording, 404 page | 1 | 1 | 1 | P4 | TC-28 |
 
 \* R6 is raised to P2 by a project rule: *scenario versions are immutable* (CLAUDE.md). A broken version

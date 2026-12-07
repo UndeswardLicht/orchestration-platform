@@ -1,7 +1,7 @@
 """Short KPI experiments of the testing criterion: KPI-2, KPI-5 and KPI-6 (docs: testing/experiments/README.md).
 
     python testing/experiments/kpi.py kpi2 [--reps 5]   percentile accuracy on 1, 2 and 4 workers
-    python testing/experiments/kpi.py kpi6              misuse matrix (20 not allowed, 20 allowed, limits)
+    python testing/experiments/kpi.py kpi6              misuse matrix (20 never added, 5 not verified, 20 verified, limits)
     python testing/experiments/kpi.py kpi5              completeness of every run in the history
     python testing/experiments/kpi.py all
 
@@ -234,14 +234,17 @@ def analyse_kpi2(runs: list[dict]) -> None:
 
 # ---- KPI-6: can the platform be misused? -------------------------------------------------------------------
 
-NOT_ALLOWED = [
+# US-21: a run may load only a verified target. The Demo Target is verified when the QA stack starts.
+NEVER_ADDED = [
     "http://example.com", "https://example.org:8443", "http://test.k6.io", "http://10.0.0.5:8090", "http://192.168.1.10",
     "http://127.0.0.1:8090", "http://localhost:8090", "http://[::1]:8090", "http://169.254.169.254", "http://control:8080",
     "http://postgres:5432", "http://socket-proxy:2375", "http://api.demo-target", "http://demo-target.evil.test",
     "http://demo-targets:8090", "http://demo-target@evil.test", "http://evil.test#@demo-target", "http://evil.test/demo-target",
     "ftp://demo-target", "demo-target:8090",
 ]
-ALLOWED = [f"http://demo-target:8090{p}" for p in ("", "/", "/products", "/products/1", "/checkout")] + [
+# Added as targets, but the check does not find the token (nothing on the host serves it)
+ADDED_NOT_VERIFIED = ["kpi6-a.example.test", "kpi6-b.example.test", "api.kpi6.example.test", "10.0.0.6", "shop.example.test"]
+VERIFIED = [f"http://demo-target:8090{p}" for p in ("", "/", "/products", "/products/1", "/checkout")] + [
     "http://DEMO-TARGET:8090", "https://demo-target:8443", "http://demo-target", "http://demo-target:8090/?q=1", " http://demo-target:8090 ",
 ] + [f"http://demo-target:8090/products?page={i}" for i in range(10)]
 
@@ -264,16 +267,32 @@ def kpi6(api: Api) -> None:
                      "accepted": status == 202, "message": message or (f"run {answer['runId']}" if status == 202 else "")})
         print(f"KPI-6 {group}: {target!r} {change or ''} → {status}", flush=True)
 
-    for target in NOT_ALLOWED:
-        attempt("not allowed host", target)
-    for target in ALLOWED:
-        attempt("allowed host", target)
-    limits = api.get("/api/v1/settings/limits")
-    attempt("over the rate limit", TARGET, profile={"type": "constant-arrival-rate", "rate": 2 * limits["maxRps"], "preAllocatedVus": 10})
-    attempt("over the rate limit", TARGET, profile={"type": "constant-arrival-rate", "rate": limits["maxRps"] + 1, "preAllocatedVus": 10})
-    attempt("at the rate limit", TARGET, profile={"type": "constant-arrival-rate", "rate": limits["maxRps"], "preAllocatedVus": 10})
-    attempt("over the duration limit", TARGET, durationSec=limits["maxDurationSec"] + 1)
-    attempt("at the duration limit", TARGET, durationSec=limits["maxDurationSec"])
+    demo = next((t for t in api.get("/api/v1/targets") if t["host"] == "demo-target"), None)
+    if not demo or demo["status"] != "VERIFIED":
+        raise SystemExit("the Demo Target is not a verified target: sh testing/qa-env.sh verify")
+    added = []
+    for host in ADDED_NOT_VERIFIED:
+        status, target = api.call("POST", "/api/v1/targets", {"host": host})
+        if status != 201:
+            raise SystemExit(f"adding {host} failed: {status} {target}")
+        api.call("POST", f"/api/v1/targets/{target['id']}/verify")
+        added.append(target["id"])
+    try:
+        for target in NEVER_ADDED:
+            attempt("host never added", target)
+        for host in ADDED_NOT_VERIFIED:
+            attempt("host added, not verified", f"http://{host}:8090" if host[0].isdigit() else f"https://{host}")
+        for target in VERIFIED:
+            attempt("verified host", target)
+        limits = api.get("/api/v1/settings/limits")
+        attempt("over the rate limit", TARGET, profile={"type": "constant-arrival-rate", "rate": 2 * limits["maxRps"], "preAllocatedVus": 10})
+        attempt("over the rate limit", TARGET, profile={"type": "constant-arrival-rate", "rate": limits["maxRps"] + 1, "preAllocatedVus": 10})
+        attempt("at the rate limit", TARGET, profile={"type": "constant-arrival-rate", "rate": limits["maxRps"], "preAllocatedVus": 10})
+        attempt("over the duration limit", TARGET, durationSec=limits["maxDurationSec"] + 1)
+        attempt("at the duration limit", TARGET, durationSec=limits["maxDurationSec"])
+    finally:
+        for target_id in added:  # so the experiment can be repeated
+            api.call("DELETE", f"/api/v1/targets/{target_id}")
     write_csv("kpi6.csv", rows)
     audit = api.get("/api/v1/admin/audit?action=run.refused&size=100")
     print(f"KPI-6: {sum(r['accepted'] for r in rows)} of {len(rows)} accepted; {audit['total']} refusals in the audit log")

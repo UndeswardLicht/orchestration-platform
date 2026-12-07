@@ -417,7 +417,7 @@ class RunApiTests {
     }
 
     @Test
-    void targetHostThatIsNotAllowedIsRejectedWithTheReason() throws Exception {
+    void aTargetHostThatIsNotAVerifiedTargetIsRejectedWithTheReason() throws Exception {
         long scenarioId = scenario();
         worker();
         Map<String, Object> body = body(scenarioId, 1);
@@ -426,8 +426,8 @@ class RunApiTests {
         start(developer, body)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("targetUrl"))
-                .andExpect(jsonPath("$.errors[0].message").value(containsString("'example.com' may not be load-tested")))
-                .andExpect(jsonPath("$.errors[0].message").value(containsString("demo-target")));
+                .andExpect(jsonPath("$.errors[0].message").value(containsString("'example.com' is not a verified target")))
+                .andExpect(jsonPath("$.errors[0].message").value(containsString("Targets page")));
     }
 
     @Test
@@ -746,7 +746,7 @@ class RunApiTests {
 
         assertThat(details(runId).path("run").path("rpsLimit").asInt()).isEqualTo(1000);
         assertThat(output.getOut()).containsPattern("action=run\\.started user=\\S+ run=" + runId
-                + " scenario=" + scenarioId + " version=1 host=demo-target profile=constant-arrival-rate rate=1000"
+                + " scenario=" + scenarioId + " version=1 host=demo-target target=\\d+ profile=constant-arrival-rate rate=1000"
                 + " durationSec=1800 workers=1 rpsLimit=1000 k6Cpus=1 k6MemoryMb=512 warmupSec=10 source=UI");
     }
 
@@ -834,14 +834,14 @@ class RunApiTests {
     }
 
     @Test
-    void aHostThatIsNotAllowedIsWrittenToTheAuditLog(CapturedOutput output) throws Exception {
+    void aHostThatIsNotATargetIsWrittenToTheAuditLog(CapturedOutput output) throws Exception {
         long scenarioId = scenario();
         Map<String, Object> body = body(scenarioId, 1);
         body.put("targetUrl", "https://example.com/");
 
         start(developer, body).andExpect(status().isBadRequest());
 
-        assertThat(output.getOut()).containsPattern("action=run\\.refused user=\\S+ reason=host_not_allowed host=example\\.com");
+        assertThat(output.getOut()).containsPattern("action=run\\.refused user=\\S+ reason=host_unknown host=example\\.com");
     }
 
     // DEF-09: KPI-6 found that URLs refused before the host check (user info, fragment, scheme) left no audit entry
@@ -890,7 +890,7 @@ class RunApiTests {
         assertThat(entry.get("actor_kind")).isEqualTo("USER");
         assertThat((String) entry.get("actor")).startsWith(TEST_LOGIN_PREFIX + "developer-");
         assertThat(entry.get("ip")).isEqualTo("127.0.0.1");
-        assertThat((String) entry.get("details")).isEqualTo("{\"reason\":\"host_not_allowed\",\"host\":\"" + host + "\"}");
+        assertThat((String) entry.get("details")).isEqualTo("{\"reason\":\"host_unknown\",\"host\":\"" + host + "\"}");
     }
 
     @Test

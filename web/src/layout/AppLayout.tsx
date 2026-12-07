@@ -7,6 +7,7 @@ const NAV_ITEMS = [
   { to: '/live', label: 'Live' },
   { to: '/scenarios', label: 'Scenarios' },
   { to: '/runs', label: 'Runs' },
+  { to: '/targets', label: 'Targets' },
   { to: '/workers', label: 'Workers' },
   { to: '/settings', label: 'Settings' },
   { to: '/audit', label: 'Audit log', adminOnly: true },

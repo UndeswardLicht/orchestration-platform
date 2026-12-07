@@ -1,8 +1,12 @@
 package dev.ltp.control;
 
+import dev.ltp.control.target.FakeTargetNetwork;
 import java.nio.file.Path;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -15,6 +19,9 @@ import org.testcontainers.utility.MountableFile;
  * roles as production: the container runs deploy/postgres/initdb/10-ltp-roles.sh on start, Flyway migrates
  * as {@code ltp_migrator} and the application connects as {@code ltp_app}. The container's own superuser is
  * used by no test except {@link SchemaV10Tests}, which reads what only a superuser may see.
+ *
+ * <p>Target ownership checks (US-21) never reach the real network: {@link FakeTargetNetwork} answers them.
+ * The run tests start runs against {@code demo-target}, so it is a verified target from the start.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
@@ -49,6 +56,29 @@ public class TestcontainersConfiguration {
             registry.add("spring.flyway.user", () -> "ltp_migrator");
             registry.add("spring.flyway.password", () -> MIGRATOR_PASSWORD);
         };
+    }
+
+    @Bean
+    @Primary
+    FakeTargetNetwork fakeTargetNetwork() {
+        return new FakeTargetNetwork();
+    }
+
+    /** Token of the verified {@code demo-target} that the run tests load (43 base64url characters). */
+    public static final String DEMO_TARGET_TOKEN = "integration-test-demo-target-token-xxxxxxxx";
+
+    /**
+     * {@code demo-target}, added by the admin and verified, once per test context (after {@code AdminSeeder}
+     * created the admin). Committed, like the admin: tests must not delete it.
+     */
+    @Bean
+    ApplicationListener<ApplicationReadyEvent> verifiedDemoTarget(JdbcTemplate jdbc) {
+        return event -> jdbc.update("""
+                insert into targets (host, token, created_by, created_at, verified_at, verified_by_method, last_check_at)
+                select 'demo-target', ?, id, now(), now(), 'HTTP', now() from users
+                where login = ? and deleted_at is null
+                on conflict (host) where deleted_at is null do nothing""",
+                DEMO_TARGET_TOKEN, IntegrationTest.ADMIN_LOGIN);
     }
 
     @Bean

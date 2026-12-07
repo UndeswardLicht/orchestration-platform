@@ -17,7 +17,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** A worker played by the test through the real worker protocol endpoints. */
-final class FakeWorker {
+public final class FakeWorker {
 
     final long id;
     final String name;
@@ -33,7 +33,7 @@ final class FakeWorker {
         this.json = json;
     }
 
-    static FakeWorker register(MockMvc mvc, JsonMapper json, String registrationToken, String name) throws Exception {
+    public static FakeWorker register(MockMvc mvc, JsonMapper json, String registrationToken, String name) throws Exception {
         return register(mvc, json, registrationToken, name, 2, 4096);
     }
 

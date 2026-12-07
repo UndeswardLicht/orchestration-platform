@@ -10,7 +10,7 @@ through a race into an HTTP 409.
 | Means | Where | Example |
 |---|---|---|
 | Primary keys | every table | identity `id`, or composite natural keys such as `(run_segment_id, attempt, second)` |
-| Foreign keys | 15, see [logical schema](logical-schema.md#relationships) | `runs.scenario_version_id → scenario_versions` |
+| Foreign keys | 18, see [logical schema](logical-schema.md#relationships) | `runs.scenario_version_id → scenario_versions` |
 | `NOT NULL` | every column that must have a value | all keys and statuses |
 | `UNIQUE`, including expression and partial unique indexes | names, version numbers, positions, active segments | `lower(login) WHERE deleted_at IS NULL` |
 | `CHECK` on one column | value sets, ranges, formats | `status IN (…)`, `sha256 ~ '^[0-9a-f]{64}$'` |
@@ -21,7 +21,7 @@ through a race into an HTTP 409.
 | Privileges | every table | the application's role cannot delete history, change immutable rows or alter the schema ([Roles and access](roles-and-access.md)) |
 
 **No cascading deletes.** All foreign keys use the default `NO ACTION`. The application deletes nothing
-except old audit entries (which nothing references), users are soft-deleted, and a run's history must
+except old audit entries (which nothing references), users and targets are soft-deleted, and a run's history must
 outlive any change elsewhere. A delete that would leave an orphan is refused by the database.
 
 ## Rules enforced by the database
@@ -35,6 +35,9 @@ outlive any change elsewhere. A delete that would leave an orphan is refused by 
 | Logins unique ignoring case, reusable after deletion | Partial unique index on `lower(login) WHERE deleted_at IS NULL` |
 | Only salted password hashes, never plain text | `CHECK (password_hash ~ '^\{(bcrypt\|argon2[^}]*)\}.+')` |
 | Only known roles, statuses, sources, profile types | `CHECK (… IN (…))` |
+| A target is a bare lower-case host (no scheme, port, path); one live target per host; tokens are 43 base64url characters and never reused (US-21) | `targets_host_check`, partial unique index `targets_host_live_uq`, `targets_token_check`, `UNIQUE (token)` |
+| A verified target says how and has a check; deletion records who | `targets_verified_ck`, `targets_checked_ck`, `targets_deleted_ck` |
+| A run's host is its target's host | Composite foreign key `runs (target_id, target_host) → targets (id, host)` |
 | Limits are numbers in range, whoever writes them | `settings_limits_ck` (one branch per key) |
 | Each load profile has exactly its own fields | `runs_profile_fields_ck` |
 | Status and times agree: a FAILED run has a reason; ended runs have `finished_at`; started runs have `started_at` | `runs_failure_reason_ck`, `runs_finished_ck`, `runs_started_ck` |
@@ -79,6 +82,8 @@ migration in its own transaction, so a failing migration leaves no half-changed 
 | Two users start runs at the same moment | Both book the same free worker | Free workers are selected with `SELECT … FOR UPDATE OF w SKIP LOCKED`: the second start skips workers the first has locked instead of waiting. The partial unique index on active segments is the safety net; its violation becomes "Another run took one of the free workers" (409). Tested by `RunConcurrencyTests` |
 | Two editors save a new version of one scenario | Both get the same version number, or one overwrites the other's change | The scenario row is locked (`PESSIMISTIC_WRITE`) before the next number is computed; the editor must name the version they started from, otherwise 409. `UNIQUE (scenario_id, version)` is the safety net. Tested by `ScenarioVersionConcurrencyTests` |
 | Heartbeats, finish reports, cancel and the watchdog change one run at once | Decisions made on stale state, e.g. completing a run that was just cancelled | Every change locks the run row first (`SELECT … FOR UPDATE`) and reads its segments only after that. `runs.version` (JPA `@Version`, optimistic locking) is a second guard |
+| Two users add the same host at once | Two live targets for one host | Partial unique index `targets_host_live_uq`; the violation becomes "host already added" (409) |
+| A run starts while the target's owner deletes it | A run against a host that is no longer verified | The run start reads the live target with `SELECT … FOR SHARE`; delete and verify lock it with `FOR UPDATE`, so one waits for the other and the run either sees the target or is refused |
 | Two admins demote each other | No admin left | The active admin rows are locked (`PESSIMISTIC_WRITE`) while counting them; the last admin keeps the role |
 | Two requests create the same login or scenario name | Duplicates | Unique (expression) indexes; the violation becomes a 409 |
 | A worker resends a metrics batch after a timeout | Seconds counted twice | `INSERT … ON CONFLICT (run_segment_id, attempt, second) DO NOTHING`: the operation is idempotent |
@@ -96,7 +101,7 @@ migration in its own transaction, so a failing migration leaves no half-changed 
 
 ## How this is verified
 
-- `SchemaV1Tests` … `SchemaV9Tests` insert valid and invalid rows directly with SQL on a real PostgreSQL
+- `SchemaV1Tests` … `SchemaV9Tests` and `SchemaV11Tests` insert valid and invalid rows directly with SQL on a real PostgreSQL
   (Testcontainers) and check that each constraint and trigger accepts or refuses them.
 - `RunConcurrencyTests` and `ScenarioVersionConcurrencyTests` start the competing operations in parallel
   threads and check that exactly one wins and the other gets a 409.

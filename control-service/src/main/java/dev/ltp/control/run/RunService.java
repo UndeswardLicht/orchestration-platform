@@ -13,6 +13,8 @@ import dev.ltp.control.metrics.MetricsService;
 import dev.ltp.control.scenario.ScenarioRepository;
 import dev.ltp.control.scenario.ScenarioVersion;
 import dev.ltp.control.scenario.ScenarioVersionRepository;
+import dev.ltp.control.target.Target;
+import dev.ltp.control.target.TargetService;
 import dev.ltp.control.worker.Worker;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -33,11 +35,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Configures and starts runs (US-03) and reads them back. Starting checks everything before anything is
- * saved: scenario version, target URL and allowed host (decision D1), load profile, the administrator's
+ * saved: scenario version, target URL and a verified target for its host (US-21), load profile, the administrator's
  * limits (US-22), and enough free workers (decision D2: too few is a 409, never a queue). Then it saves
  * the run as QUEUED with one segment per worker; {@link RunCoordinator} takes it from there.
  *
- * <p>Accepted starts and starts refused by the host allow-list or a limit go to the {@link Audit} log
+ * <p>Accepted starts and starts refused for the host (unknown or not verified) or a limit go to the {@link Audit} log
  * (NFR-06); plain input mistakes and too few free workers do not.
  */
 @Service
@@ -58,7 +60,7 @@ public class RunService {
     private final ScenarioRepository scenarios;
     private final ScenarioVersionRepository versions;
     private final UserRepository users;
-    private final RunProperties properties;
+    private final TargetService targets;
     private final LimitsService limits;
     private final Audit audit;
     private final Clock clock;
@@ -73,7 +75,7 @@ public class RunService {
             ScenarioRepository scenarios,
             ScenarioVersionRepository versions,
             UserRepository users,
-            RunProperties properties,
+            TargetService targets,
             LimitsService limits,
             Audit audit,
             Clock clock,
@@ -86,7 +88,7 @@ public class RunService {
         this.scenarios = scenarios;
         this.versions = versions;
         this.users = users;
-        this.properties = properties;
+        this.targets = targets;
         this.limits = limits;
         this.audit = audit;
         this.clock = clock;
@@ -100,13 +102,7 @@ public class RunService {
                 .orElseThrow(() -> ApiException.unauthorized("Your account no longer exists. Sign in again."));
         ScenarioVersion version = version(request.scenarioId(), request.scenarioVersion());
         TargetUrl target = parseTarget(request.targetUrl(), user);
-        if (!properties.isAllowed(target.host())) {
-            refused(user, "host_not_allowed", Map.of("host", target.host()));
-            throw ApiException.badRequest(
-                    TargetUrl.FIELD,
-                    "host '" + target.host() + "' may not be load-tested. Allowed for now: "
-                            + allowedHostsText() + ". An administrator can add hosts (LTP_RUN_ALLOWED_HOSTS).");
-        }
+        Target verified = verifiedTarget(target.host(), user);
         checkProfile(request.profile(), request.workers());
         RunLimits limit = limits.current();
         checkLimits(request, limit, user);
@@ -118,7 +114,7 @@ public class RunService {
 
         Instant now = now();
         Run run = new Run(
-                version, target, request.profile(), request.durationSec(), request.workers(), limit, user, source, now);
+                version, target, verified.getId(), request.profile(), request.durationSec(), request.workers(), limit, user, source, now);
         try {
             runs.save(run);
             String sequence = SegmentMath.sequence(workers.size());
@@ -145,6 +141,7 @@ public class RunService {
         details.put("scenario", version.getScenario().getId());
         details.put("version", version.getVersion());
         details.put("host", target.host());
+        details.put("target", verified.getId());
         details.put("profile", request.profile().typeName());
         request.profile().requestedRate().ifPresent(rate -> details.put("rate", rate));
         details.put("durationSec", request.durationSec());
@@ -312,7 +309,7 @@ public class RunService {
 
     /**
      * A target URL that cannot be used (user info, fragment, another scheme, no host) is refused like a host
-     * that is not allowed, and audited the same way: such URLs are typical attempts to get round the host
+     * that is not verified, and audited the same way: such URLs are typical attempts to get round the host
      * check (DEF-09, testing/execution/defects.md; NFR-06 "audit log of every start/rejection").
      */
     private TargetUrl parseTarget(String raw, User user) {
@@ -325,6 +322,30 @@ public class RunService {
                     "error", e.fieldErrors().getOrDefault(TargetUrl.FIELD, e.getMessage())));
             throw e;
         }
+    }
+
+    /**
+     * The verified target of the run's host (US-21): exactly this host, no parent domain, no other port
+     * rule. Held with a share lock until the run is saved, so it cannot be deleted in between. An unknown
+     * or not yet verified host is refused and audited, with what to do next.
+     */
+    private Target verifiedTarget(String host, User user) {
+        Target found = targets.holdLiveTarget(host).orElse(null);
+        if (found == null) {
+            refused(user, "host_unknown", Map.of("host", host));
+            throw ApiException.badRequest(
+                    TargetUrl.FIELD,
+                    "host '" + host + "' is not a verified target. Add it on the Targets page, publish its token as "
+                            + "a file or DNS record to prove you control it, verify it, then start the run again.");
+        }
+        if (!found.isVerified()) {
+            refused(user, "host_not_verified", Map.of("host", host, "target", found.getId()));
+            throw ApiException.badRequest(
+                    TargetUrl.FIELD,
+                    "host '" + host + "' is added (target " + found.getId() + ") but not verified yet. Publish its "
+                            + "token as a file or DNS record and verify it on the Targets page.");
+        }
+        return found;
     }
 
     /** Longest target URL kept in an audit entry (a request may send up to 2 048 characters). */
@@ -357,10 +378,6 @@ public class RunService {
 
     private static String atLeastOnePerWorker(int workers) {
         return "must be at least the number of workers (" + workers + "), so every worker gets a VU";
-    }
-
-    private String allowedHostsText() {
-        return properties.allowedHosts().isEmpty() ? "none" : String.join(", ", properties.allowedHosts());
     }
 
     private Instant now() {

@@ -1,6 +1,6 @@
 # Data dictionary
 
-Every table of the LTP database as created by migrations `V1` … `V9` (`V10` adds privileges only, see
+Every table of the LTP database as created by migrations `V1` … `V11` (`V10` adds privileges only, see
 [roles and access](roles-and-access.md))
 ([`db/migration`](../control-service/src/main/resources/db/migration)). The migrations are the source of
 truth; this page explains them. The diagram is in [logical-schema.md](logical-schema.md); sample rows for
@@ -25,7 +25,7 @@ every table are in the [demo data](test-data.md).
 | Money | None in this domain |
 | Enumerations | `varchar` with `CHECK (… IN (…))`, not lookup tables: the sets are small, fixed by the code (Java enums) and change only together with a migration |
 | Text limits | Every `varchar` has a length; names and logins may not be blank (`CHECK (btrim(x) <> '')`) |
-| Deletion | Nothing is deleted by the application except old audit entries (retention job). Users are designed for soft deletion (`deleted_at`), so their runs and scenarios keep valid references |
+| Deletion | Nothing is deleted by the application except old audit entries (retention job). Users and targets are soft-deleted (`deleted_at`), so their runs and scenarios keep valid references |
 | Layers | Only the metrics area has layers: `metric_points` (raw) → `run_metrics` (aggregated) → `run_summary` (mart). See [README](README.md#data-layers-in-the-metrics-area) |
 
 ## Overview
@@ -37,6 +37,7 @@ every table are in the [demo data](test-data.md).
 | [`scenarios`](#scenarios) | Scenarios | — | a named k6 test | tens to hundreds |
 | [`scenario_versions`](#scenario_versions) | Scenarios | — | one saved script of a scenario | a few per scenario |
 | [`workers`](#workers) | Runs and execution | — | a worker host | a handful |
+| [`targets`](#targets) | Runs and execution | — | a host whose owner proves control of it | tens |
 | [`runs`](#runs) | Runs and execution | — | one load test | hundreds to thousands |
 | [`run_segments`](#run_segments) | Runs and execution | — | the part of a run one worker executes | `worker_count` per run |
 | [`run_segment_attempts`](#run_segment_attempts) | Runs and execution | — | an earlier attempt of a segment, taken from a lost worker | rare |
@@ -143,6 +144,41 @@ Hosts that run k6 (US-06). A worker that registers again under the same name reu
 | `last_heartbeat_at` | `timestamptz` | NO | | | | Last heartbeat or metrics batch |
 | `registered_at` | `timestamptz` | NO | `now()` | | | |
 
+## targets
+
+A host that may be load-tested once its owner has proved control of it (US-21, threat T1). The platform
+issues a random token; the owner publishes it as a file on the host or as a DNS TXT record, and the
+platform checks it. Ownership is per exact host: a sub-domain is another target, and the port is not
+part of it.
+
+| Column | Type | Null | Default | Key | Rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `bigint` identity | NO | identity | PK | | |
+| `host` | `varchar(253)` | NO | | UK among live rows (`targets_host_live_uq`) | lower-case host name or IPv4 address; no scheme, port, path or user info (`targets_host_check`) | The host as it appears in a run's target URL |
+| `token` | `varchar(43)` | NO | | UK | 43 base64url characters (`targets_token_check`) | 32 random bytes. Published as `http(s)://<host>/.well-known/ltp-verification/<token>` with the token as content, or as the TXT record `_ltp-challenge.<host>` = `ltp-verify=<token>`. Shown only to the creator and admins |
+| `created_by` | `bigint` | NO | | FK → `users` | | Who added the host; with admins, the only one who may verify or delete it |
+| `created_at` | `timestamptz` | NO | `now()` | | | |
+| `verified_at` | `timestamptz` | yes | | | | First successful check. Never cleared: verification does not expire (decision D13) |
+| `verified_by_method` | `varchar(8)` | yes | | | `HTTP`, `DNS` | How it was verified |
+| `last_check_at` | `timestamptz` | yes | | | | Latest check, successful or not |
+| `last_error` | `varchar(500)` | yes | | | | Why the latest check failed (what was found instead of the token, never the content of a page); NULL after a successful check |
+| `deleted_at` | `timestamptz` | yes | | | | Soft deletion: runs keep referring to the row |
+| `deleted_by` | `bigint` | yes | | FK → `users` | | Who deleted it |
+
+Rules across columns:
+
+| Constraint | Rule |
+|---|---|
+| `targets_id_host_uq` | (`id`, `host`) is unique: the key `runs` refers to, so a run's host always is its target's host |
+| `targets_verified_ck` | `verified_at` and `verified_by_method` are set together |
+| `targets_checked_ck` | A verified target has a check at or after its verification |
+| `targets_order_ck` | Verified at or after it was added |
+| `targets_deleted_ck` | `deleted_at` and `deleted_by` are set together, not before `created_at` |
+
+- **Data quality:** at most one live (not deleted) target per host; a deleted host may be added again
+  and gets a new token. A failed re-check of a verified target keeps it verified and only sets
+  `last_error`.
+
 ## runs
 
 One load test (US-03): one immutable scenario version against one target with one load profile. Every
@@ -154,7 +190,8 @@ be repeated exactly even after the admin changes the settings.
 | `id` | `bigint` identity | NO | identity | PK | | |
 | `scenario_version_id` | `bigint` | NO | | FK → `scenario_versions` | | The exact script that runs |
 | `target_url` | `varchar(2048)` | NO | | | `^https?://` | Base URL passed to the script |
-| `target_host` | `varchar(253)` | NO | | | not empty, lower case | Host of `target_url`; checked against the allowed hosts |
+| `target_host` | `varchar(253)` | NO | | FK (with `target_id`) | not empty, lower case | Host of `target_url`; must be a verified target when the run starts |
+| `target_id` | `bigint` | yes | | FK → `targets` (`target_id`, `target_host`) | | The verified target the run was started against. NULL only for runs before V11, when an allow-list of hosts stood in for verification |
 | `profile_type` | `varchar(32)` | NO | | | `constant-vus`, `constant-arrival-rate` | Load profile |
 | `vus` | `integer` | yes | | | `>= 1` | Virtual users (`constant-vus` only) |
 | `rate` | `integer` | yes | | | `>= 1` | Iterations per second (`constant-arrival-rate` only) |

@@ -35,7 +35,7 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 | [TC-16](#tc-16) | Run page shows cluster and per-worker results | P1 | Regression | US-10, T-05 | Use case |
 | [TC-17](#tc-17) | Duration at and above the limit | P1 | Regression | US-22 | Boundary value |
 | [TC-18](#tc-18) | Request rate at and above the limit names the limit | P1 | Regression | US-22, NFR-06 | Boundary value |
-| [TC-19](#tc-19) | A target host that is not allowed is refused | P1 | Regression | US-03, NFR-06 | Equivalence partitioning |
+| [TC-19](#tc-19) | A target host that is not a verified target is refused | P1 | Regression | US-03, US-21, NFR-06 | Equivalence partitioning |
 | [TC-20](#tc-20) | More workers than are free is refused | P2 | Regression | US-03 | Boundary value (workers vs free) |
 | [TC-21](#tc-21) | Cancel a running run: CANCELLED within 10 s | P1 | Regression | US-04 | State transition (run) |
 | [TC-22](#tc-22) | A worker lost during a run: segment reassigned, run completes | P1 | Regression | US-07, NFR-04 | State transition (segment) |
@@ -45,6 +45,9 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 | [TC-26](#tc-26) | Audit log shows started and refused runs and limit changes | P3 | Regression | NFR-06 | Use case |
 | [TC-27](#tc-27) | Run page and launch page at 360 px | P3 | Regression | US-25, NFR-08 | Use case × viewport |
 | [TC-28](#tc-28) | Unknown address shows the "not found" page | P4 | Regression | US-25 | Error guessing |
+| [TC-29](#tc-29) | Add a host, publish its token, verify it, then run against it | P1 | Smoke | US-21 | Use case (happy path) |
+| [TC-30](#tc-30) | A failed check says why; only the exact host counts | P1 | Regression | US-21, NFR-06 | Equivalence partitioning |
+| [TC-31](#tc-31) | Who may add, verify, delete and see the token of a target | P2 | Regression | US-21, US-23 | Decision table (role × action) |
 
 ## Set-up
 
@@ -165,9 +168,12 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 - **Expected:** 1 and 2 refused with a message naming the limit of 1 000 requests/s; 3 accepted. Each refusal is in the audit log (TC-26).
 
 ### TC-19
-**Target host not allowed** · P1 · Regression · US-03, NFR-06 · EP: allowed host / other host / other scheme / malformed
+**Target host not a verified target** · P1 · Regression · US-03, US-21, NFR-06 · EP: verified host / host never added / other scheme / malformed
 - **Steps:** target 1. `http://example.com` 2. `ftp://demo-target` 3. `demo-target:8090` (no scheme) 4. `http://DEMO-TARGET:8090`.
-- **Expected:** 1–3 refused with a message under *Target URL* (1 names the host and the allowed list); 4 accepted (host names ignore case).
+- **Expected:** for 1, below *Target URL* already before the start: "example.com is not a verified target …" with
+  the link *Add it on the Targets page*; on start refused with a message that names the host and says what
+  to do. 2–3 refused with a message under *Target URL*; 4 accepted (host names ignore case; the Demo Target
+  is verified when the QA stack starts).
 
 ### TC-20
 **More workers than free** · P2 · Regression · US-03 · BVA: free = 4 → request 4 / 5
@@ -214,3 +220,38 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 **Not found** · P4 · Regression · US-25
 - **Steps:** open https://localhost:18543/does-not-exist and /runs/999999.
 - **Expected:** a "not found" page with a way back, and "Run not found" for the run; no blank page or stack trace.
+
+### TC-29
+**Verify a host, then run** · P1 · Smoke · US-21 · use case: add → publish → verify → run
+- **Preconditions:** signed in as `qa-dev`. The Demo Target is re-verified with a new token: as admin,
+  delete the `demo-target` card on *Targets* (only an admin may, it was added by `admin`).
+- **Steps:** 1. *Start a run* with target `http://demo-target:8090`: press *Start run*. 2. Follow the link
+  *Add it on the Targets page*, press *Add host*. 3. Publish the token the card shows on the Demo Target:
+  `sh testing/qa-env.sh compose exec demo-target sh -c 'wget -qO- --post-data= --header "X-Admin-Token: $(cat /run/secrets/DEMO_ADMIN_TOKEN)" "http://127.0.0.1:8090/admin/verification-tokens?token=<token>"'`.
+  4. *Verify now*. 5. Back to *Start a run*, same target, start; cancel it at once.
+- **Expected:** 1 refused: "host 'demo-target' is not a verified target …". 2 the form has the host filled in;
+  the card shows PENDING, both file addresses (HTTPS first), the token, the DNS record name and value, each with
+  a copy button. 4 VERIFIED "by file", "Verified. Runs may now load demo-target." 5 accepted. Audit:
+  `target.deleted`, `target.created`, `target.verified` (method HTTP), `run.refused` (host_unknown), `run.started`
+  with the target id.
+
+### TC-30
+**A failed check and the exact host** · P1 · Regression · US-21, NFR-06 · EP: nothing published / wrong token / other host
+- **Steps:** as `qa-dev` on *Targets*: 1. add `api.demo-target` and press *Verify now*. 2. *DNS only*.
+  3. Add `qa-test.example.test`, publish **another** token on the Demo Target (step 3 of TC-29 with any 43
+  characters), verify `qa-test.example.test`. 4. *Start a run* against `http://api.demo-target:8090` and
+  `https://qa-test.example.test`.
+- **Expected:** 1 FAILED with one reason per method, e.g. "HTTPS: host name not found; HTTP: host name not
+  found; DNS: no TXT record at _ltp-challenge.api.demo-target". 2 only the DNS reason. 3 FAILED; the token of
+  the Demo Target does not verify another host. 4 both refused: "… is added (target N) but not verified yet".
+  The instructions stay on the card until the host is verified.
+
+### TC-31
+**Rights on targets** · P2 · Regression · US-21, US-23 · decision table: role × (read, add, verify, delete, token)
+- **Steps:** with the targets of TC-29/30: 1. as `qa-viewer` open *Targets*. 2. as `qa-dev` open the card of
+  `demo-target` (added by admin in the stack start, or by `qa-dev` in TC-29). 3. as `admin` open a card of `qa-dev`
+  and delete `api.demo-target` (confirm).
+- **Expected:** 1 the list, creators masked (`q***`), no token, no form, no buttons. 2 a card added by someone
+  else: no token and "Only the user who added this host, or an administrator, can verify it". 3 the admin sees
+  tokens and buttons on every card; after *Delete target* the card is gone and a run against the host is
+  refused again; past runs keep their results.

@@ -38,6 +38,11 @@ springdoc:
 demo:
   # X-Admin-Token for /admin/**; empty switches the admin endpoints off
   admin-token: ${DEMO_ADMIN_TOKEN:}
+  # US-21: second port serving only /.well-known/ltp-verification/<token> (the platform checks the standard
+  # ports, HTTP 80 or HTTPS 443); 0 (the default outside Compose) switches it off. Compose sets 80.
+  # Publish a token with POST /admin/verification-tokens.
+  verification:
+    port: ${DEMO_VERIFICATION_PORT:0}
   # Start values; /admin/latency and /admin/errors change them at run time, /admin/reset restores them
   latency-factor: ${DEMO_LATENCY_FACTOR:1.0}
   error-rate: ${DEMO_ERROR_RATE:0.0}

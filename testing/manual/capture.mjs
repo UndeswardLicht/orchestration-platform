@@ -519,6 +519,43 @@ tc('TC-28', async () => {
   await sleep(1200)
   return { unknown, run: await text(page.getByRole('main')), shots: [s1, await shot(page, 'TC-28-run')] }
 })
+// TC-29 (re-verify the Demo Target with a new token) changes the QA stack's target, so it is executed by hand
+tc('TC-30', async () => {
+  const page = await session(state.dev, userPassword)
+  await page.waitForURL(/\/scenarios/)
+  await page.goto(BASE + '/targets')
+  await page.getByRole('textbox', { name: /^Host/ }).fill('api.demo-target')
+  await page.getByRole('button', { name: 'Add host' }).click()
+  const card = page.getByRole('listitem', { name: 'api.demo-target' })
+  await card.getByRole('button', { name: 'Verify now' }).click()
+  await card.getByText('FAILED', { exact: true }).waitFor()
+  const both = { card: await text(card), shot: await shot(page, 'TC-30-verify') }
+  await card.getByRole('button', { name: 'DNS only' }).click()
+  await sleep(2500)
+  const dns = { card: await text(card), shot: await shot(page, 'TC-30-dns-only') }
+  const run = await tryStart(page, { vus: 2, workers: 1, duration: 10, target: 'http://api.demo-target:8090' }, 'TC-30-run')
+  return { both, dns, run }
+})
+tc('TC-31', async () => {
+  const viewer = await session(state.viewer, userPassword)
+  await viewer.waitForURL(/\/scenarios/)
+  await viewer.goto(BASE + '/targets')
+  await viewer.getByRole('list', { name: 'Targets' }).waitFor()
+  const asViewer = {
+    list: await text(viewer.getByRole('list', { name: 'Targets' })),
+    buttons: await viewer.getByRole('main').getByRole('button').count(),
+    form: await viewer.getByRole('textbox', { name: /^Host/ }).count(),
+    shot: await shot(viewer, 'TC-31-viewer'),
+  }
+  const admin = state.admin
+  await admin.goto(BASE + '/targets')
+  const card = admin.getByRole('listitem', { name: 'api.demo-target' })
+  await card.getByRole('button', { name: 'Delete' }).click()
+  const confirm = await shot(admin, 'TC-31-admin-delete')
+  await card.getByRole('button', { name: 'Delete target' }).click()
+  await sleep(1500)
+  return { asViewer, adminDelete: { confirm, gone: (await admin.getByRole('listitem', { name: 'api.demo-target' }).count()) === 0 } }
+})
 
 // ---- run ----------------------------------------------------------------------------------------------------
 await setUp()

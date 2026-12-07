@@ -37,6 +37,13 @@ one), so joins from the parent and the existence check on a parent delete never 
 | `runs_cancelling_idx` | `runs (cancel_requested_at) WHERE status = 'CANCELLING'` | partial | The watchdog's 10 s check for cancels not confirmed in time; holds only the few CANCELLING runs |
 | `runs_started_by_idx` | `runs (started_by)` | | Foreign key |
 | `runs_cancelled_by_idx` | `runs (cancelled_by)` | | Foreign key |
+| `runs_target_idx` | `runs (target_id)` | | Foreign key (`target_id`, `target_host`): its leading column; also "runs against this target" |
+| `targets_pkey` | `targets (id)` | PK | Target page, verify and delete by id; row lock during a check |
+| `targets_token_key` | `targets (token)` | unique | Rule: tokens are never reused |
+| `targets_id_host_uq` | `targets (id, host)` | unique | The key `runs` refers to; makes the database check that a run's host is its target's host |
+| `targets_host_live_uq` | `targets (host) WHERE deleted_at IS NULL` | unique, partial | Rule: one live target per host. Also serves the check on every run start ("is this host verified?") |
+| `targets_created_by_idx` | `targets (created_by)` | | Foreign key |
+| `targets_deleted_by_idx` | `targets (deleted_by)` | | Foreign key |
 | `run_segments_pkey` | `run_segments (id)` | PK | Worker reports address a segment by id |
 | `run_segments_run_idx_uq` | `run_segments (run_id, idx)` | unique | Rule: one segment per position. Also serves "segments of a run in order" and the `run_id` foreign key |
 | `run_segments_one_active_per_worker_uq` | `run_segments (worker_id) WHERE status IN ('ASSIGNED','RUNNING')` | unique, partial | Rule: a worker runs one segment at a time (the safety net when two runs start at once). Also serves the free-worker query's `NOT EXISTS` check |
@@ -72,4 +79,4 @@ one), so joins from the parent and the existence check on a parent delete never 
 |---|---|
 | `workers.secret_hash` | Looked up on every worker request, but the table holds a handful of rows; a sequential scan is cheaper than maintaining an index |
 | `audit_log.details` | Only displayed, never searched |
-| `runs.target_host` | Not filtered on yet; an index comes with the target verification feature that will query it |
+| `runs.target_host` | Not filtered on. Run starts look the host up in `targets` (`targets_host_live_uq`), and runs of a target are found by `target_id` |

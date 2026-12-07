@@ -55,7 +55,8 @@ there is no "unload" script. For a database without demo data, start from a new 
 | `scenarios` | 3 | Demo: Product catalogue, Demo: Checkout, Demo: Smoke test |
 | `scenario_versions` | 6 | Catalogue v1–v3, Checkout v1, Smoke test v1–v2 |
 | `workers` | 4 | `demo-worker-1` … `demo-worker-4` |
-| `runs` | 8 | One per row of the table below |
+| `targets` | 8 | Hosts whose ownership was proven, or not yet (see the edge cases below) |
+| `runs` | 8 | One per row of the table below; the two of 3 December refer to their verified target |
 | `run_segments` | 13 | One per worker of each run |
 | `run_segment_attempts` | 1 | The attempt that a lost worker left behind |
 | `metric_points` | 242 | Raw layer: one per segment attempt and second |
@@ -87,6 +88,10 @@ there is no "unload" script. For a database without demo data, start from a new 
 | A scenario without description | Demo: Checkout |
 | A new version with the same script as an older one (same `sha256`, new number) | Catalogue v3 = v1 |
 | Workers in final states, one with fractional CPUs, two software versions | `demo-worker-3` LOST with 1.5 CPUs; `demo-worker-4` on 0.1.1 |
+| Targets verified by file and by DNS; never checked; checked and failed; an IPv4 address; added by a user who was deleted later | `demo-api`, `demo-dns`, `demo-pending`, `demo-failed`.example.test, `10.20.30.40` |
+| A verified target whose later re-check failed stays verified (D13), with the error kept | `demo-dns.example.test` |
+| A deleted host added again: one live row per host, a new token | Two `demo-readded.example.test` rows |
+| Runs keep their target after it is deleted; runs from before V11 have none | `demo-target`, verified 3 Dec 09:02, deleted 18:30; the runs of 3 Dec refer to it, older runs do not |
 | Audit entries by users, by the system and by anonymous callers; an IPv6 address; refused runs, which leave no row in `runs` | `audit_log` |
 
 ## How the metrics are made
