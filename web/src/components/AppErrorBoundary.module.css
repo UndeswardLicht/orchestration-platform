@@ -1,0 +1,15 @@
+/* Plain styles on purpose: this page shows when the app itself failed, Mantine's theme included */
+.page {
+  max-width: 32rem;
+  margin: 4rem auto;
+  padding: 0 1rem;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+.button {
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  font: inherit;
+  cursor: pointer;
+}

@@ -3,6 +3,9 @@ import { useInterval, useMediaQuery } from '@mantine/hooks'
 import { useState } from 'react'
 import { formatAgo, formatDateTime, formatMemory } from '../format.ts'
 import { useWorkers, type WorkerStatus, type WorkerSummary } from '../workers/api.ts'
+import classes from './WorkersPage.module.css'
+import layout from '../styles/layout.module.css'
+import text from '../styles/text.module.css'
 
 /**
  * Mantine's `md` breakpoint: the six-column table from here up, cards below (US-25). The table never
@@ -120,7 +123,7 @@ function EmptyState() {
         <Text size="sm" maw={480}>
           Workers run the load tests. Start two on this machine with Docker Compose; they appear here within seconds:
         </Text>
-        <Code block style={{ maxWidth: '100%', whiteSpace: 'pre-wrap', wordBreak: 'break-all', textAlign: 'left' }}>
+        <Code block className={classes.command}>
           {START_WORKERS_COMMAND}
         </Code>
       </Stack>
@@ -144,7 +147,7 @@ function WorkerTable({ workers, now }: { workers: WorkerSummary[]; now: number }
       <Table.Tbody>
         {workers.map((worker) => (
           <Table.Tr key={worker.id}>
-            <Table.Td fw={600} style={{ wordBreak: 'break-all' }}>
+            <Table.Td fw={600} className={text.breakAll}>
               {worker.name}
             </Table.Td>
             <Table.Td>
@@ -167,12 +170,12 @@ function WorkerTable({ workers, now }: { workers: WorkerSummary[]; now: number }
 
 function WorkerCards({ workers, now }: { workers: WorkerSummary[]; now: number }) {
   return (
-    <Stack gap="sm" component="ul" p={0} m={0} style={{ listStyle: 'none' }} aria-label="Workers">
+    <Stack gap="sm" component="ul" className={layout.plainList} aria-label="Workers">
       {workers.map((worker) => (
         <Paper key={worker.id} withBorder p="md" component="li">
           <Stack gap={4}>
             <Group justify="space-between" wrap="nowrap" gap="xs">
-              <Text fw={600} style={{ wordBreak: 'break-all' }}>
+              <Text fw={600} className={text.breakAll}>
                 {worker.name}
               </Text>
               <StatusBadge status={worker.status} />

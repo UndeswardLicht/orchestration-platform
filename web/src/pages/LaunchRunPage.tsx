@@ -25,6 +25,7 @@ import { useScenarios, useScenarioVersions } from '../scenarios/api.ts'
 import { describeK6Resources, fitsK6, useLimits, type RunLimits } from '../settings/api.ts'
 import { hostOf, useTargets } from '../targets/api.ts'
 import { useWorkers } from '../workers/api.ts'
+import text from '../styles/text.module.css'
 
 /** The Demo Target of the demo deployment, verified as a target when the stack starts (NFR-07, US-21). */
 export const DEMO_TARGET_URL = 'http://demo-target:8090'
@@ -472,13 +473,13 @@ function TargetHint({ url }: { url: string }) {
   )
   if (target?.status === 'VERIFIED') {
     return (
-      <Text size="sm" mt={-8} style={{ wordBreak: 'break-all' }}>
+      <Text size="sm" mt={-8} className={text.breakAll}>
         {host} is a verified target.
       </Text>
     )
   }
   return (
-    <Text size="sm" mt={-8} c="red.8" style={{ wordBreak: 'break-word' }}>
+    <Text size="sm" mt={-8} c="red.8" className={text.breakWord}>
       {target
         ? `${host} is added but not verified yet, so runs against it are refused. `
         : `${host} is not a verified target, so runs against it are refused. `}

@@ -47,6 +47,8 @@ import { LiveNow } from '../runs/LiveNow.tsx'
 import { PerSecond } from '../runs/PerSecond.tsx'
 import { Results } from '../runs/Results.tsx'
 import { ReassignedBadge, RunStatusBadge, SegmentStatusBadge } from '../runs/StatusBadge.tsx'
+import layout from '../styles/layout.module.css'
+import text from '../styles/text.module.css'
 
 /** Mantine's `md` breakpoint: the segment table from here up, cards below (US-25). */
 const WIDE = '(min-width: 62em)'
@@ -129,20 +131,16 @@ function RunView({ id }: { id: number }) {
 
       {run.status === 'FAILED' && run.failureReason && (
         <Alert color="red" title="The run failed" role="alert">
-          <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
+          <Text size="sm" className={text.wrapAnywhere}>
             {run.failureReason}
           </Text>
         </Alert>
       )}
 
       {run.status === 'CANCELLED' && run.failureReason && (
-        // Dark title: Mantine's orange title on the light orange background is only 3.6:1 (NFR-08)
-        <Alert
-          color="orange"
-          title="Not every worker confirmed that k6 stopped"
-          styles={{ title: { color: 'var(--mantine-color-dark-7)' } }}
-        >
-          <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
+        // Orange alerts get a darker title from the theme (NFR-08)
+        <Alert color="orange" title="Not every worker confirmed that k6 stopped">
+          <Text size="sm" className={text.wrapAnywhere}>
             {run.failureReason}
           </Text>
         </Alert>
@@ -230,15 +228,11 @@ function CancelRun({ run }: { run: RunSummary }) {
 /** What happened to the run's lost workers (US-07). */
 function Reassignment({ segments }: { segments: RunSegment[] }) {
   return (
-    // Dark title, as on the orange alert: Mantine's cyan title on the light background is too pale (NFR-08)
-    <Alert
-      color="cyan"
-      title="A worker was replaced during this run"
-      styles={{ title: { color: 'var(--mantine-color-dark-7)' } }}
-    >
+    // Cyan alerts get a darker title from the theme (NFR-08)
+    <Alert color="cyan" title="A worker was replaced during this run">
       <Stack gap={4}>
         {describeReassignment(segments).map((line) => (
-          <Text key={line} size="sm" style={{ overflowWrap: 'anywhere' }}>
+          <Text key={line} size="sm" className={text.wrapAnywhere}>
             {line}
           </Text>
         ))}
@@ -274,7 +268,7 @@ function Parameter({ label, children }: { label: string; children: ReactNode }) 
       <Text size="xs" c="dimmed" component="dt">
         {label}
       </Text>
-      <Text size="sm" component="dd" m={0} style={{ overflowWrap: 'anywhere' }}>
+      <Text size="sm" component="dd" m={0} className={text.wrapAnywhere}>
         {children}
       </Text>
     </Stack>
@@ -349,7 +343,7 @@ function Earlier({ segment }: { segment: RunSegment }) {
   const earlier = describePreviousAttempts(segment)
   if (!earlier) return null
   return (
-    <Text size="xs" c="dimmed" style={{ wordBreak: 'normal', overflowWrap: 'anywhere' }}>
+    <Text size="xs" c="dimmed" className={text.wrapWords}>
       Attempt {segment.attempt}. {earlier}
     </Text>
   )
@@ -381,7 +375,7 @@ function SegmentTable({ segments }: { segments: RunSegment[] }) {
           <Table.Tr key={segment.index}>
             <Table.Td>{segment.index + 1}</Table.Td>
             <Table.Td>{segment.segment}</Table.Td>
-            <Table.Td style={{ wordBreak: 'break-all' }}>
+            <Table.Td className={text.breakAll}>
               {segment.workerName}
               <Earlier segment={segment} />
             </Table.Td>
@@ -411,7 +405,7 @@ function SegmentTable({ segments }: { segments: RunSegment[] }) {
 
 function SegmentCards({ segments }: { segments: RunSegment[] }) {
   return (
-    <Stack gap="sm" component="ul" p={0} m={0} style={{ listStyle: 'none' }} aria-label="Segments">
+    <Stack gap="sm" component="ul" className={layout.plainList} aria-label="Segments">
       {segments.map((segment) => (
         <Paper key={segment.index} withBorder p="md" component="li">
           <Stack gap={4}>
@@ -421,7 +415,7 @@ function SegmentCards({ segments }: { segments: RunSegment[] }) {
               </Text>
               <SegmentStatusBadge status={segment.status} />
             </Group>
-            <Text size="sm" style={{ wordBreak: 'break-all' }}>
+            <Text size="sm" className={text.breakAll}>
               Worker {segment.workerName}
             </Text>
             <Earlier segment={segment} />

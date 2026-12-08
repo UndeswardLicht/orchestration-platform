@@ -5,6 +5,7 @@ import { canChange } from '../auth/roles.ts'
 import { useCurrentUser } from '../auth/session.ts'
 import { formatDateTime } from '../format.ts'
 import { useScenarios, type ScenarioSummary } from '../scenarios/api.ts'
+import layout from '../styles/layout.module.css'
 
 /** Mantine's `sm` breakpoint: tables from here up, cards below (US-25). */
 const WIDE = '(min-width: 48em)'
@@ -119,7 +120,7 @@ function ScenarioTable({ scenarios }: { scenarios: ScenarioSummary[] }) {
 
 function ScenarioCards({ scenarios }: { scenarios: ScenarioSummary[] }) {
   return (
-    <Stack gap="sm" component="ul" p={0} m={0} style={{ listStyle: 'none' }} aria-label="Scenarios">
+    <Stack gap="sm" component="ul" className={layout.plainList} aria-label="Scenarios">
       {scenarios.map((scenario) => (
         <Paper key={scenario.id} withBorder p="md" component="li">
           <Stack gap={4}>

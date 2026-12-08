@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { RequireAuth } from './auth/RequireAuth.tsx'
+import { RouteErrorPage } from './components/RouteErrorPage.tsx'
 import { AppLayout } from './layout/AppLayout.tsx'
 import { AuditPage } from './pages/AuditPage.tsx'
 import { LaunchRunPage } from './pages/LaunchRunPage.tsx'
@@ -16,7 +17,7 @@ import { TargetsPage } from './pages/TargetsPage.tsx'
 import { WorkersPage } from './pages/WorkersPage.tsx'
 
 export const routes: RouteObject[] = [
-  { path: '/login', element: <LoginPage /> },
+  { path: '/login', element: <LoginPage />, errorElement: <RouteErrorPage /> },
   {
     path: '/',
     // Every page except the login needs a signed-in user (US-23)
@@ -25,20 +26,28 @@ export const routes: RouteObject[] = [
         <AppLayout />
       </RequireAuth>
     ),
+    // An error in the layout itself replaces the whole screen
+    errorElement: <RouteErrorPage />,
     children: [
-      { index: true, element: <Navigate to="/scenarios" replace /> },
-      { path: 'scenarios', element: <ScenariosPage /> },
-      { path: 'scenarios/new', element: <NewScenarioPage /> },
-      { path: 'scenarios/:id', element: <ScenarioPage /> },
-      { path: 'runs', element: <RunsPage /> },
-      { path: 'runs/new', element: <LaunchRunPage /> },
-      { path: 'runs/:id', element: <RunPage /> },
-      { path: 'live', element: <LiveOverviewPage /> },
-      { path: 'targets', element: <TargetsPage /> },
-      { path: 'workers', element: <WorkersPage /> },
-      { path: 'settings', element: <SettingsPage /> },
-      { path: 'audit', element: <AuditPage /> },
-      { path: '*', element: <NotFoundPage /> },
+      {
+        // An error in a page replaces only the page: the navigation stays usable
+        errorElement: <RouteErrorPage />,
+        children: [
+          { index: true, element: <Navigate to="/scenarios" replace /> },
+          { path: 'scenarios', element: <ScenariosPage /> },
+          { path: 'scenarios/new', element: <NewScenarioPage /> },
+          { path: 'scenarios/:id', element: <ScenarioPage /> },
+          { path: 'runs', element: <RunsPage /> },
+          { path: 'runs/new', element: <LaunchRunPage /> },
+          { path: 'runs/:id', element: <RunPage /> },
+          { path: 'live', element: <LiveOverviewPage /> },
+          { path: 'targets', element: <TargetsPage /> },
+          { path: 'workers', element: <WorkersPage /> },
+          { path: 'settings', element: <SettingsPage /> },
+          { path: 'audit', element: <AuditPage /> },
+          { path: '*', element: <NotFoundPage /> },
+        ],
+      },
     ],
   },
 ]

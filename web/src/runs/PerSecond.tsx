@@ -6,6 +6,7 @@ import { ReferenceArea } from 'recharts'
 import { formatNumber, formatTime } from '../format.ts'
 import type { ClusterSecond, MetricsSummary, RunSummary } from './api.ts'
 import { formatMs, formatOffset, SECONDS_PER_PAGE } from './describe.ts'
+import layout from '../styles/layout.module.css'
 
 /** From Mantine's `sm` breakpoint on, the table; cards below (US-25). */
 const WIDE = '(min-width: 48em)'
@@ -239,7 +240,7 @@ function SecondsTable({ rows }: { rows: Row[] }) {
 
 function SecondsCards({ rows }: { rows: Row[] }) {
   return (
-    <Stack gap={4} component="ul" p={0} m={0} style={{ listStyle: 'none' }} aria-label="Every second">
+    <Stack gap={4} component="ul" className={layout.plainList} aria-label="Every second">
       {rows.map(({ second, t }) => (
         <Paper key={second.second} withBorder p="xs" component="li">
           <Text size="sm">

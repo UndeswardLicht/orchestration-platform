@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest'
+import { notifications } from '@mantine/notifications'
 import { cleanup, configure } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 import { installEventSource, resetEventSources } from './eventSource.ts'
@@ -10,6 +11,8 @@ configure({ asyncUtilTimeout: 5000 })
 
 afterEach(() => {
   cleanup()
+  // The toast store lives outside React; a toast left over would hide the same toast in the next test
+  notifications.clean()
   vi.unstubAllGlobals()
   clearCookies()
   resetEventSources()

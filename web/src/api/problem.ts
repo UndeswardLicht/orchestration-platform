@@ -6,6 +6,8 @@ export interface Problem {
   detail?: string
   instance?: string
   errors?: { field: string; message: string }[]
+  /** The request's ID in the Control Service's logs (`X-Correlation-Id`); quoted in error messages. */
+  correlationId?: string
 }
 
 /** A failed API call, with the server's explanation when it sent one. */
@@ -18,6 +20,11 @@ export class ApiError extends Error {
     this.name = 'ApiError'
     this.status = status
     this.problem = problem
+  }
+
+  /** The ID of the failed request in the server's logs, when the server sent an error body. */
+  get correlationId(): string | undefined {
+    return this.problem?.correlationId
   }
 }
 
