@@ -2,6 +2,7 @@ import { Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { formatNumber, formatTime } from '../format.ts'
 import { formatMs, formatPercent, formatRate } from './describe.ts'
 import type { LiveSecond } from './live.ts'
+import layout from '../styles/layout.module.css'
 
 /** Seconds between two ISO times, one decimal. */
 function secondsBetween(from: string | null | undefined, to: string): string | null {
@@ -41,7 +42,7 @@ export function LiveNow({ latest, workers }: { latest: LiveSecond; workers: numb
               <Text size="xs" c="dimmed" component="dt">
                 {label}
               </Text>
-              <dd style={{ margin: 0 }}>
+              <dd className={layout.flush}>
                 <Text fw={700} size="lg" component="span" display="block" data-testid={`live-${label}`}>
                   {value}
                 </Text>

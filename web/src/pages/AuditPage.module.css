@@ -1,0 +1,15 @@
+/* HE-10: a short login broke in the middle ("admi / n") when the column was narrow. A minimum width
+   keeps short logins whole; a long one still wraps (nowrap made the page scroll sideways) */
+.actorCell {
+  min-width: 12ch;
+}
+
+/* The "key value" pairs of an entry: as many per line as fit, close rows */
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 2px;
+  column-gap: 12px;
+  margin: 0;
+}

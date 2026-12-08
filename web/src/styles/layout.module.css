@@ -1,0 +1,29 @@
+/* Shared layout helpers for lists and flex rows. */
+
+/* A list of cards: semantic <ul> for screen readers, without bullets or browser indentation */
+.plainList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* <dd> without the browser's 40 px indent */
+.flush {
+  margin: 0;
+}
+
+/* The flexible column of a row: takes the free width and may shrink below its content */
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A fixed-width side column of a row */
+.noShrink {
+  flex-shrink: 0;
+}
+
+/* Never wider than the parent */
+.maxFull {
+  max-width: 100%;
+}

@@ -1,0 +1,35 @@
+/*
+ * Shared text wrapping rules. Long values (URLs, IDs, logins, error texts) must wrap inside the
+ * 360 px layout instead of making the page scroll sideways (NFR-08).
+ */
+
+/* Machine values with no spaces (URLs, hashes): break anywhere */
+.breakAll {
+  word-break: break-all;
+}
+
+/* Names and titles: break between letters only when a word is longer than the line */
+.breakWord {
+  word-break: break-word;
+}
+
+/* Text that may contain a long value: wrap at spaces, break a too-long word anywhere */
+.wrapAnywhere {
+  overflow-wrap: anywhere;
+}
+
+/* The same inside a parent that breaks everywhere (a table cell with break-all) */
+.wrapWords {
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Dates and times stay on one line */
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Multi-line text typed by a user keeps its line breaks */
+.preWrap {
+  white-space: pre-wrap;
+}

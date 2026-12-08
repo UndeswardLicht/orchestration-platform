@@ -2,6 +2,7 @@ import {
   Alert,
   Anchor,
   Badge,
+  Box,
   Button,
   Center,
   Group,
@@ -30,6 +31,9 @@ import {
 } from '../audit/api.ts'
 import { useCurrentUser } from '../auth/session.ts'
 import { formatDateTime } from '../format.ts'
+import classes from './AuditPage.module.css'
+import layout from '../styles/layout.module.css'
+import text from '../styles/text.module.css'
 
 /** Mantine's `md` breakpoint: the table from here up, cards below (US-25), as on the runs page. */
 const WIDE = '(min-width: 62em)'
@@ -205,15 +209,7 @@ function ActorField({ value, onApply }: { value: string; onApply: (actor: string
 function ActionBadge({ action }: { action: string }) {
   // Pale background with dark text keeps 4.5:1 contrast (NFR-08), as the status badges do
   return (
-    <Badge
-      variant="light"
-      color={isWarning(action) ? 'red' : 'gray'}
-      c="dark.7"
-      title={action}
-      tt="none"
-      // Never cut to "Run re…" in a narrow table column
-      style={{ minWidth: 'max-content' }}
-    >
+    <Badge variant="light" color={isWarning(action) ? 'red' : 'gray'} c="dark.7" title={action} tt="none">
       {actionLabel(action)}
     </Badge>
   )
@@ -226,13 +222,13 @@ function Actor({ entry, onActor }: { entry: AuditEntry; onActor: (actor: string)
   }
   const actor = entry.actor
   return (
-    <Text size="sm" component="span" style={{ overflowWrap: 'anywhere' }}>
+    <Text size="sm" component="span" className={text.wrapAnywhere}>
       <Anchor
         component="button"
         type="button"
         size="sm"
         ta="left"
-        style={{ overflowWrap: 'anywhere' }}
+        className={text.wrapAnywhere}
         onClick={() => onActor(actor)}
         title={`Only entries of ${actor}`}
       >
@@ -252,18 +248,18 @@ function Details({ details }: { details: AuditEntry['details'] }) {
   const pairs = Object.entries(details).filter(([, value]) => !unchanged(value))
   if (pairs.length === 0) return <Text size="sm">—</Text>
   return (
-    <Group gap={4} component="dl" m={0} style={{ rowGap: 2, columnGap: 12 }}>
+    <Box component="dl" className={classes.details}>
       {pairs.map(([key, value]) => (
-        <Group key={key} gap={4} wrap="nowrap" style={{ maxWidth: '100%' }}>
+        <Group key={key} gap={4} wrap="nowrap" className={layout.maxFull}>
           <Text size="sm" c="dimmed" component="dt">
             {key}
           </Text>
-          <Text size="sm" component="dd" m={0} style={{ overflowWrap: 'anywhere' }}>
+          <Text size="sm" component="dd" m={0} className={text.wrapAnywhere}>
             {renderValue(key, value)}
           </Text>
         </Group>
       ))}
-    </Group>
+    </Box>
   )
 }
 
@@ -294,13 +290,12 @@ function AuditTable({ entries, onActor }: { entries: AuditEntry[]; onActor: (act
       <Table.Tbody>
         {entries.map((entry) => (
           <Table.Tr key={entry.id}>
-            <Table.Td style={{ whiteSpace: 'nowrap' }}>{formatDateTime(entry.at)}</Table.Td>
+            <Table.Td className={text.nowrap}>{formatDateTime(entry.at)}</Table.Td>
             <Table.Td>
               <ActionBadge action={entry.action} />
             </Table.Td>
-            {/* HE-10: a short login broke in the middle ("admi / n") when the column was narrow. A minimum
-                width keeps short logins whole; a long one still wraps (nowrap made the page scroll sideways) */}
-            <Table.Td style={{ minWidth: '12ch' }}>
+            {/* HE-10: keeps short logins whole (AuditPage.module.css) */}
+            <Table.Td className={classes.actorCell}>
               <Actor entry={entry} onActor={onActor} />
             </Table.Td>
             <Table.Td>{entry.ip ?? '—'}</Table.Td>
@@ -316,7 +311,7 @@ function AuditTable({ entries, onActor }: { entries: AuditEntry[]; onActor: (act
 
 function AuditCards({ entries, onActor }: { entries: AuditEntry[]; onActor: (actor: string) => void }) {
   return (
-    <Stack gap="sm" component="ul" p={0} m={0} style={{ listStyle: 'none' }} aria-label="Audit entries">
+    <Stack gap="sm" component="ul" className={layout.plainList} aria-label="Audit entries">
       {entries.map((entry) => (
         <Paper key={entry.id} withBorder p="md" component="li">
           <Stack gap={6}>

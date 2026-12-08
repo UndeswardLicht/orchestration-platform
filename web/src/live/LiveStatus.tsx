@@ -26,13 +26,8 @@ export function LiveStatus({ state, fallback }: { state: StreamState; fallback: 
     )
   }
   return (
-    // Dark title, as on the other orange alerts: Mantine's orange title on the light background is too pale (NFR-08)
-    <Alert
-      color="orange"
-      role="alert"
-      title="Live data is unavailable"
-      styles={{ title: { color: 'var(--mantine-color-dark-7)' } }}
-    >
+    // Orange alerts get a darker title from the theme (NFR-08)
+    <Alert color="orange" role="alert" title="Live data is unavailable">
       <Text size="sm">
         {state === 'reconnecting'
           ? 'The connection to the server was lost. Reconnecting…'

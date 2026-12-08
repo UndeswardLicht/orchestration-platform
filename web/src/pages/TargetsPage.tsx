@@ -33,6 +33,9 @@ import {
   type TargetView,
   type VerificationMethod,
 } from '../targets/api.ts'
+import classes from './TargetsPage.module.css'
+import layout from '../styles/layout.module.css'
+import text from '../styles/text.module.css'
 
 /** A pale background in the status color with dark text: at least 4.5:1 contrast (NFR-08), like the workers. */
 const STATUS_COLOR: Record<TargetStatus, string> = {
@@ -53,10 +56,8 @@ const METHOD_TEXT: Record<VerificationMethod, string> = {
 }
 
 /** Tokens and addresses wrap anywhere instead of widening the page at 360 px (US-25). */
-const WRAP = { wordBreak: 'break-all', whiteSpace: 'pre-wrap' } as const
 
 /** Text with long host names breaks inside a word only where it has to. */
-const TEXT_WRAP = { overflowWrap: 'anywhere' } as const
 
 /**
  * Target ownership verification (US-21): a run may load only a host whose owner proved control of it, by
@@ -103,7 +104,7 @@ export function TargetsPage() {
       {targets.data?.length === 0 && <EmptyState mayAdd={mayAdd} />}
 
       {targets.data && targets.data.length > 0 && (
-        <Stack gap="sm" component="ul" p={0} m={0} style={{ listStyle: 'none' }} aria-label="Targets">
+        <Stack gap="sm" component="ul" className={layout.plainList} aria-label="Targets">
           {targets.data.map((target) => (
             <TargetCard key={target.id} target={target} marked={target.id === known?.id} />
           ))}
@@ -145,7 +146,7 @@ function AddTarget({ initialHost }: { initialHost: string }) {
             value={host}
             onChange={(event) => setHost(event.currentTarget.value)}
             error={fieldError}
-            style={{ flex: '1 1 16rem' }}
+            className={classes.hostInput}
             required
           />
           <Button type="submit" loading={create.isPending} disabled={host.trim() === ''}>
@@ -154,13 +155,13 @@ function AddTarget({ initialHost }: { initialHost: string }) {
         </Group>
         {create.isError && !fieldError && (
           <Alert color="red" role="alert">
-            <Text size="sm" style={TEXT_WRAP}>
+            <Text size="sm" className={text.wrapAnywhere}>
               {create.error.message}
             </Text>
           </Alert>
         )}
         {added && (
-          <Text size="sm" role="status" style={TEXT_WRAP}>
+          <Text size="sm" role="status" className={text.wrapAnywhere}>
             Added {added}. Publish its token as shown below, then press Verify now.
           </Text>
         )}
@@ -193,11 +194,12 @@ function TargetCard({ target, marked }: { target: TargetView; marked: boolean })
       p="md"
       component="li"
       aria-labelledby={titleId}
-      style={marked ? { borderColor: 'var(--mantine-color-blue-6)', borderWidth: 2 } : undefined}
+      className={classes.card}
+      data-marked={marked || undefined}
     >
       <Stack gap="xs">
         <Group justify="space-between" wrap="nowrap" gap="xs" align="flex-start">
-          <Text fw={600} id={titleId} style={TEXT_WRAP}>
+          <Text fw={600} id={titleId} className={text.wrapAnywhere}>
             {target.host}
           </Text>
           <Badge variant="light" color={STATUS_COLOR[target.status]} c="dark.7" title={STATUS_HINT[target.status]}>
@@ -213,7 +215,7 @@ function TargetCard({ target, marked }: { target: TargetView; marked: boolean })
 
         {target.lastError && (
           <Alert color={target.status === 'VERIFIED' ? 'yellow' : 'red'} p="xs">
-            <Text size="sm" style={TEXT_WRAP}>
+            <Text size="sm" className={text.wrapAnywhere}>
               {target.status === 'VERIFIED' ? 'The latest re-check failed; the host stays verified. ' : 'Not found. '}
               {target.lastError}
             </Text>
@@ -263,7 +265,7 @@ function Copyable({ label, value }: { label: string; value: string }) {
         {label}
       </Text>
       <Group gap={4} wrap="nowrap" align="flex-start">
-        <Code block style={{ ...WRAP, flex: 1, minWidth: 0 }}>
+        <Code block className={classes.copyValue}>
           {value}
         </Code>
         <CopyButton value={value}>

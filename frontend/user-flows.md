@@ -1,0 +1,99 @@
+# User flows and navigation
+
+## Navigation map
+
+Every page except the login sits inside the layout: a header with the user's login, role and "Sign out",
+and a navigation menu (a side bar from 768 px, a burger menu below). "Audit log" appears only for
+administrators.
+
+```mermaid
+flowchart LR
+  start((Open the app)) --> signedIn{Signed in?}
+  signedIn -- no --> login[/login/]
+  login -- "sign in" --> back[The page asked for, or /scenarios]
+  signedIn -- yes --> back
+
+  subgraph App["Layout: header + navigation"]
+    live["/live<br/>active runs"]
+    scenarios["/scenarios"] --> newScenario["/scenarios/new"]
+    scenarios --> scenario["/scenarios/:id<br/>versions · editor"]
+    newScenario -- "created" --> scenario
+    scenario -- "Start run" --> launch["/runs/new"]
+    runs["/runs<br/>filter · pages"] --> launch
+    runs --> run["/runs/:id<br/>live results"]
+    launch -- "started" --> run
+    live --> run
+    run -- "scenario link" --> scenario
+    targets["/targets<br/>add · verify"]
+    launch -. "target not verified" .-> targets
+    workers["/workers"]
+    settings["/settings<br/>run limits"]
+    audit["/audit<br/>Admin only"]
+    audit -- "run link" --> run
+  end
+
+  back --> App
+  App -- "Sign out, or session ended (401)" --> login
+```
+
+## Flows
+
+### 1. Sign in and come back
+
+1. The user opens any address, for example a link to `/runs/481`.
+2. `RequireAuth` asks `GET /api/v1/auth/me`. Without a session it sends the user to `/login` and remembers
+   `/runs/481`.
+3. The user signs in (`POST /api/v1/auth/login`) and lands on `/runs/481`.
+4. When the session ends later (timeout, restart, role changed), the next API call answers 401: the user is
+   sent to `/login` with the reason ("Your session has ended. Sign in again.") and comes back afterwards.
+
+### 2. Write a scenario and change it (Developer, Admin)
+
+1. **Scenarios → New scenario**: name, description, k6 script (code editor with a sample, or
+   upload a `.js` file). The fields are checked before sending; the server's field errors also appear next
+   to the fields.
+2. **Create** → the scenario page with version 1.
+3. **Edit** the script → **Save as new version**: versions are never changed, each save makes version N+1.
+   If someone saved a newer version meanwhile, the page says so and offers to load it.
+4. Leaving the page with unsaved changes asks for confirmation.
+
+### 3. Run a load test and follow it
+
+1. From a scenario: **Start run**, or **Runs → Start run**.
+2. The form: scenario and version, target URL (a verified target), load profile (virtual users or
+   requests per second), duration, workers. It shows the free workers, each worker's share of the load and
+   the administrator's limits, and checks the values before sending.
+3. **Start run** → `/runs/:id`. The run is QUEUED, then RUNNING, without reloading: the run's live stream
+   pushes status changes and every second's metrics (response-time percentiles, requests, errors).
+4. **Cancel** (with confirmation) stops the run on every worker: CANCELLING, then CANCELLED.
+5. When the run ends, the summary appears (p50, p90, p95, p99 from merged t-digests) and the stream closes.
+6. **Runs** lists all runs, newest first, with a status filter and pages; **Live** shows every active run.
+
+### 4. Verify a target (Developer, Admin)
+
+1. **Targets → Add host**.
+2. The page shows a DNS TXT record and a file URL with a token. The owner of the host publishes one of them.
+3. **Verify now** → VERIFIED. Only verified hosts can be load-tested; a start against another host is
+   refused with a link to Targets.
+
+### 5. Administer (Admin)
+
+- **Settings**: run limits (most requests per second, longest duration, k6 container CPUs and memory per
+  worker, warm-up). Other roles see the values read-only.
+- **Audit log**: who did what and when (run starts and refusals, changes of limits and users, failed sign-ins),
+  filtered by action, user and dates, 50 per page. Filters are in the address, so a filtered view can be
+  shared.
+- **Workers**: every worker with status, last heartbeat and resources, and the free capacity.
+
+## What each role sees
+
+| | Viewer | Developer | Admin |
+|---|---|---|---|
+| Scenarios, runs, live, targets, workers, settings | read | read | read |
+| Create scenarios and versions, start and cancel runs, add and verify targets | — | ✓ | ✓ |
+| Change run limits | — | — | ✓ |
+| Audit log | — | — | ✓ |
+
+Buttons a role may not use are hidden; the Control Service checks the role on every call anyway, and a
+refused call shows the "Not allowed" toast. For a Viewer, the server masks other users' logins and the
+secret parts of target URLs.

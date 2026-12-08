@@ -21,6 +21,8 @@ import { formatDateTime } from '../format.ts'
 import { RUN_STATUSES, RUNS_PAGE_SIZE, useRuns, type RunStatus, type RunSummary } from '../runs/api.ts'
 import { describeProfile, formatDuration } from '../runs/describe.ts'
 import { ReassignedBadge, RunStatusBadge } from '../runs/StatusBadge.tsx'
+import layout from '../styles/layout.module.css'
+import text from '../styles/text.module.css'
 
 /** Mantine's `md` breakpoint: the table from here up, cards below (US-25), as on the workers page. */
 const WIDE = '(min-width: 62em)'
@@ -147,11 +149,11 @@ function RunTable({ runs }: { runs: RunSummary[] }) {
                 {run.reassigned && <ReassignedBadge />}
               </Group>
             </Table.Td>
-            <Table.Td style={{ overflowWrap: 'anywhere' }}>
+            <Table.Td className={text.wrapAnywhere}>
               {run.scenarioName} v{run.scenarioVersion}
             </Table.Td>
             <Table.Td>{load(run)}</Table.Td>
-            <Table.Td style={{ wordBreak: 'break-all' }}>{run.targetUrl}</Table.Td>
+            <Table.Td className={text.breakAll}>{run.targetUrl}</Table.Td>
             <Table.Td>
               {formatDateTime(run.createdAt)} by {run.startedBy}
             </Table.Td>
@@ -164,7 +166,7 @@ function RunTable({ runs }: { runs: RunSummary[] }) {
 
 function RunCards({ runs }: { runs: RunSummary[] }) {
   return (
-    <Stack gap="sm" component="ul" p={0} m={0} style={{ listStyle: 'none' }} aria-label="Runs">
+    <Stack gap="sm" component="ul" className={layout.plainList} aria-label="Runs">
       {runs.map((run) => (
         <Paper key={run.id} withBorder p="md" component="li">
           <Stack gap={4}>
@@ -175,11 +177,11 @@ function RunCards({ runs }: { runs: RunSummary[] }) {
                 {run.reassigned && <ReassignedBadge />}
               </Group>
             </Group>
-            <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
+            <Text size="sm" className={text.wrapAnywhere}>
               {run.scenarioName} v{run.scenarioVersion}
             </Text>
             <Text size="sm">{load(run)}</Text>
-            <Text size="sm" style={{ wordBreak: 'break-all' }}>
+            <Text size="sm" className={text.breakAll}>
               {run.targetUrl}
             </Text>
             <Text size="xs" c="dimmed">

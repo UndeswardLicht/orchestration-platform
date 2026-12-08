@@ -19,6 +19,8 @@ import {
 import { ScriptEditor } from '../scenarios/ScriptEditor.tsx'
 import { UnsavedChangesGuard } from '../scenarios/UnsavedChangesGuard.tsx'
 import { VersionPicker } from '../scenarios/VersionPicker.tsx'
+import layout from '../styles/layout.module.css'
+import text from '../styles/text.module.css'
 
 /** Mantine's `sm` breakpoint: version list next to the script from here up, a drop-down below (US-25). */
 const WIDE = '(min-width: 48em)'
@@ -179,7 +181,7 @@ function ScenarioView({ id }: { id: number }) {
   const unchanged = edit !== null && edit.draft === latestVersion.script
 
   const scriptPanel = (
-    <Stack gap="xs" style={{ flex: 1, minWidth: 0 }}>
+    <Stack gap="xs" className={layout.grow}>
       {conflict && (
         <Alert color="red" title="A newer version exists" role="alert">
           <Stack gap="xs" align="flex-start">
@@ -259,7 +261,7 @@ function ScenarioView({ id }: { id: number }) {
       )}
 
       {shown !== undefined && edit === null && (
-        <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
+        <Text size="xs" c="dimmed" className={text.wrapAnywhere}>
           Version {shown.version} saved by {shown.createdBy} on {formatDateTime(shown.createdAt)} · SHA-256:{' '}
           {shown.sha256}
         </Text>
@@ -273,7 +275,7 @@ function ScenarioView({ id }: { id: number }) {
       <BackLink />
       <Group gap="sm" wrap="wrap" justify="space-between">
         <Group gap="sm" wrap="wrap">
-          <Title order={2} style={{ overflowWrap: 'anywhere' }}>
+          <Title order={2} className={text.wrapAnywhere}>
             {name}
           </Title>
           <Badge variant="light">v{latestVersion.version}</Badge>
@@ -284,7 +286,7 @@ function ScenarioView({ id }: { id: number }) {
           </Button>
         )}
       </Group>
-      {description && <Text style={{ whiteSpace: 'pre-wrap' }}>{description}</Text>}
+      {description && <Text className={text.preWrap}>{description}</Text>}
       <Text size="sm" c="dimmed">
         Created by {createdBy} on {formatDateTime(createdAt)}. {versions.data?.length ?? latestVersion.version}{' '}
         {latestVersion.version === 1 ? 'version' : 'versions'}; the latest was saved by {latestVersion.createdBy} on{' '}
@@ -295,7 +297,7 @@ function ScenarioView({ id }: { id: number }) {
         <Group align="flex-start" wrap="nowrap" gap="md">
           {scriptPanel}
           {picker && (
-            <Box w={260} style={{ flexShrink: 0 }}>
+            <Box w={260} className={layout.noShrink}>
               {picker}
             </Box>
           )}

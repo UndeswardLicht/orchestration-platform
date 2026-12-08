@@ -1,0 +1,7 @@
+/* The command to start workers: a shell line that must stay exact, wrapped inside the empty state */
+.command {
+  max-width: 100%;
+  white-space: pre-wrap;
+  word-break: break-all;
+  text-align: left;
+}

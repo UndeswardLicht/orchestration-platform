@@ -8,6 +8,8 @@ import { useLiveOverview, type LiveActiveRun, type LiveOverview, type LiveWindow
 import { LiveStatus } from '../live/LiveStatus.tsx'
 import { RunStatusBadge } from '../runs/StatusBadge.tsx'
 import { formatMs, formatPercent, formatRate } from '../runs/describe.ts'
+import layout from '../styles/layout.module.css'
+import text from '../styles/text.module.css'
 
 /** Mantine's `md` breakpoint: the runs table from here up, cards below (US-25). */
 const WIDE = '(min-width: 62em)'
@@ -79,7 +81,7 @@ function Tile({ label, value, children }: { label: string; value: string; childr
       <Text size="xs" c="dimmed" component="dt">
         {label}
       </Text>
-      <dd style={{ margin: 0 }}>
+      <dd className={layout.flush}>
         <Text fw={700} size="lg" component="span" display="block" data-testid={`live-${label}`}>
           {value}
         </Text>
@@ -227,7 +229,7 @@ function newest(run: LiveActiveRun): string {
 
 function RunLink({ run }: { run: LiveActiveRun }) {
   return (
-    <Anchor component={Link} to={`/runs/${run.id}`} fw={600} style={{ wordBreak: 'break-word' }}>
+    <Anchor component={Link} to={`/runs/${run.id}`} fw={600} className={text.breakWord}>
       #{run.id} {run.scenarioName}
     </Anchor>
   )
@@ -255,7 +257,7 @@ function RunTable({ runs }: { runs: LiveActiveRun[] }) {
             <Table.Td>
               <RunStatusBadge status={run.status} />
             </Table.Td>
-            <Table.Td style={{ wordBreak: 'break-all' }}>{run.target}</Table.Td>
+            <Table.Td className={text.breakAll}>{run.target}</Table.Td>
             <Table.Td>{run.workers}</Table.Td>
             <Table.Td>{run.startedBy}</Table.Td>
             <Table.Td>{newest(run)}</Table.Td>
@@ -268,7 +270,7 @@ function RunTable({ runs }: { runs: LiveActiveRun[] }) {
 
 function RunCards({ runs }: { runs: LiveActiveRun[] }) {
   return (
-    <Stack gap="sm" component="ul" p={0} m={0} style={{ listStyle: 'none' }} aria-label="Active runs">
+    <Stack gap="sm" component="ul" className={layout.plainList} aria-label="Active runs">
       {runs.map((run) => (
         <Paper key={run.id} withBorder p="sm" component="li">
           <Stack gap={4}>
@@ -276,7 +278,7 @@ function RunCards({ runs }: { runs: LiveActiveRun[] }) {
               <RunLink run={run} />
               <RunStatusBadge status={run.status} />
             </Group>
-            <Text size="sm" style={{ wordBreak: 'break-all' }}>
+            <Text size="sm" className={text.breakAll}>
               {run.target}
             </Text>
             <Text size="sm">

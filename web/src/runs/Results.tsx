@@ -2,6 +2,7 @@ import { Alert, Badge, Group, Paper, SimpleGrid, Stack, Text, Title } from '@man
 import { formatNumber, formatTime } from '../format.ts'
 import type { MetricsSummary, RunSummary } from './api.ts'
 import { formatDuration, formatMs, formatPercent, formatRate } from './describe.ts'
+import layout from '../styles/layout.module.css'
 
 /**
  * What the run measured (US-10): percentiles of all workers' merged t-digests over the steady seconds,
@@ -75,7 +76,7 @@ function Tiles({ summary }: { summary: MetricsSummary }) {
             {label}
           </Text>
           {/* The hint belongs to the value: a <dl> holds only <dt>/<dd> pairs */}
-          <dd style={{ margin: 0 }}>
+          <dd className={layout.flush}>
             <Text fw={700} size="lg" component="span" display="block">
               {value}
             </Text>

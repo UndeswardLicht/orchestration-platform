@@ -1,0 +1,16 @@
+/*
+ * Mantine's orange and cyan alert titles on their light background are only about 3.6:1, below
+ * WCAG AA (NFR-08). theme.ts gives those alerts this darker title.
+ */
+.darkTitle {
+  color: var(--mantine-color-dark-7);
+}
+
+/*
+ * Mantine's toast text under a title and its close button are gray.6 on white, 3.3:1 (NFR-08).
+ * The theme's dimmed colour is gray.7 (light) and dark.1 (dark), both above 4.5:1.
+ */
+.toastText,
+.toastClose {
+  color: var(--mantine-color-dimmed);
+}

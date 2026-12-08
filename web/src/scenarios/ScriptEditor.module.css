@@ -1,0 +1,10 @@
+/* A frame like Mantine's inputs around the CodeMirror editor; red while the field has an error */
+.frame {
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  overflow: hidden;
+}
+
+.frame[data-error] {
+  border-color: var(--mantine-color-error);
+}

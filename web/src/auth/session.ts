@@ -38,7 +38,14 @@ async function fetchCurrentUser(): Promise<CurrentUser | null> {
 
 /** Who is signed in. Loaded once per page load; a 401 from any later call resets it (`endSession`). */
 export function useCurrentUser() {
-  return useQuery({ queryKey: SESSION_KEY, queryFn: fetchCurrentUser, staleTime: Infinity, retry: false })
+  return useQuery({
+    queryKey: SESSION_KEY,
+    queryFn: fetchCurrentUser,
+    staleTime: Infinity,
+    retry: false,
+    // RequireAuth shows a full-page message with "Try again" instead of a toast
+    meta: { globalErrors: false },
+  })
 }
 
 /**
@@ -67,6 +74,8 @@ export function useSignIn() {
       return toCurrentUser(data, response.status)
     },
     onSuccess: (user) => replaceSession(queryClient, user),
+    // The login form shows every failure, a wrong password included
+    meta: { globalErrors: false },
   })
 }
 
@@ -78,5 +87,6 @@ export function useSignOut() {
     },
     // Signed out locally even if the call failed: the user asked to leave
     onSettled: () => replaceSession(queryClient, null),
+    meta: { globalErrors: false },
   })
 }

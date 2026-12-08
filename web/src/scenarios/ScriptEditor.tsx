@@ -2,6 +2,7 @@ import { javascript } from '@codemirror/lang-javascript'
 import { Box, Input, useComputedColorScheme } from '@mantine/core'
 import CodeMirror, { EditorView } from '@uiw/react-codemirror'
 import { useId, useMemo } from 'react'
+import classes from './ScriptEditor.module.css'
 
 function contentAttributes(labelledBy: string, describedBy: string, invalid: boolean, readOnly: boolean) {
   // In the tab order even when read-only, so keyboard users can reach a long script and scroll it
@@ -61,14 +62,7 @@ export function ScriptEditor({
       error={error}
       errorProps={{ id: errorId }}
     >
-      <Box
-        mt={4}
-        style={{
-          border: `1px solid ${error ? 'var(--mantine-color-error)' : 'var(--mantine-color-default-border)'}`,
-          borderRadius: 'var(--mantine-radius-md)',
-          overflow: 'hidden',
-        }}
-      >
+      <Box mt={4} className={classes.frame} data-error={error ? true : undefined}>
         <CodeMirror
           value={value}
           onChange={onChange}
