@@ -18,7 +18,7 @@ import {
   Title,
 } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import {
   actionLabel,
@@ -276,6 +276,24 @@ function renderValue(key: string, value: unknown): ReactNode {
   return typeof value === 'object' ? JSON.stringify(value) : String(value)
 }
 
+/**
+ * An address that may break after each colon: an IPv6 address is one long word and otherwise kept the
+ * Address column wide enough to push the table past the page at 1024 px.
+ */
+function IpAddress({ ip }: { ip: string }) {
+  const parts = ip.split(':')
+  return parts.map((part, index) => (
+    <Fragment key={index}>
+      {part}
+      {index < parts.length - 1 && (
+        <>
+          :<wbr />
+        </>
+      )}
+    </Fragment>
+  ))
+}
+
 function AuditTable({ entries, onActor }: { entries: AuditEntry[]; onActor: (actor: string) => void }) {
   return (
     <Table striped verticalSpacing="sm" aria-label="Audit entries">
@@ -299,7 +317,7 @@ function AuditTable({ entries, onActor }: { entries: AuditEntry[]; onActor: (act
             <Table.Td className={classes.actorCell}>
               <Actor entry={entry} onActor={onActor} />
             </Table.Td>
-            <Table.Td>{entry.ip ?? '—'}</Table.Td>
+            <Table.Td className={text.wrapAnywhere}>{entry.ip ? <IpAddress ip={entry.ip} /> : '—'}</Table.Td>
             <Table.Td>
               <Details details={entry.details} />
             </Table.Td>
@@ -326,7 +344,7 @@ function AuditCards({ entries, onActor }: { entries: AuditEntry[]; onActor: (act
               <Actor entry={entry} onActor={onActor} />
               {entry.ip && (
                 <Text size="xs" c="dimmed">
-                  from {entry.ip}
+                  from <IpAddress ip={entry.ip} />
                 </Text>
               )}
             </Group>
