@@ -10,6 +10,7 @@ import { RunStatusBadge } from '../runs/StatusBadge.tsx'
 import { formatMs, formatPercent, formatRate } from '../runs/describe.ts'
 import layout from '../styles/layout.module.css'
 import text from '../styles/text.module.css'
+import touch from '../styles/touch.module.css'
 
 /** Mantine's `md` breakpoint: the runs table from here up, cards below (US-25). */
 const WIDE = '(min-width: 62em)'
@@ -229,7 +230,7 @@ function newest(run: LiveActiveRun): string {
 
 function RunLink({ run }: { run: LiveActiveRun }) {
   return (
-    <Anchor component={Link} to={`/runs/${run.id}`} fw={600} className={text.breakWord}>
+    <Anchor component={Link} to={`/runs/${run.id}`} fw={600} className={`${text.breakWord} ${touch.link}`}>
       #{run.id} {run.scenarioName}
     </Anchor>
   )

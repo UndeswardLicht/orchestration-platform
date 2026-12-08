@@ -1,9 +1,10 @@
 /*
- * Mantine's orange and cyan alert titles on their light background are only about 3.6:1, below
- * WCAG AA (NFR-08). theme.ts gives those alerts this darker title.
+ * Mantine's orange and cyan alert titles on their pale background are only about 3.6:1, below
+ * WCAG AA (NFR-08). theme.ts gives those alerts the theme's text colour: dark on the light theme,
+ * light on the dark theme.
  */
 .darkTitle {
-  color: var(--mantine-color-dark-7);
+  color: var(--mantine-color-text);
 }
 
 /*

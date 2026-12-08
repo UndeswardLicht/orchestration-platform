@@ -1,5 +1,9 @@
-/* A frame like Mantine's inputs around the CodeMirror editor; red while the field has an error */
+/*
+ * A frame like Mantine's inputs around the CodeMirror editor; red while the field has an error. The editor
+ * is light in both app themes, so its plain text is black rather than the dark theme's light gray.
+ */
 .frame {
+  color: var(--mantine-color-black);
   border: 1px solid var(--mantine-color-default-border);
   border-radius: var(--mantine-radius-md);
   overflow: hidden;

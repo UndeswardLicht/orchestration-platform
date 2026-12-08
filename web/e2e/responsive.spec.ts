@@ -423,6 +423,22 @@ async function open(page: Page, baseURL: string | undefined, pageCase: PageCase)
   await prepare?.(page)
 }
 
+/** WCAG 2.5.5 and the Adaptive UI review: 44 × 44 CSS px for every control on a touch or narrow screen. */
+const MIN_TARGET_PX = 44
+
+/** Where the app makes its controls touch-sized (styles/touch.module.css). */
+const TOUCH_LAYOUT = '(pointer: coarse), (max-width: 47.99em)'
+
+// The large-text project: Chrome's default font size raised, as a user does in the browser or system
+// settings. Unlike a font size set on the page, this also moves the `em` breakpoints of the layout.
+test.beforeEach(async ({ page }, testInfo) => {
+  const defaultFontSize = testInfo.project.metadata.defaultFontSize as number | undefined
+  if (defaultFontSize) {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: defaultFontSize, fixed: defaultFontSize - 3 } })
+  }
+})
+
 for (const pageCase of PAGES) {
   test.describe(pageCase.title, () => {
     test('has no horizontal scrolling', async ({ page, baseURL }) => {
@@ -451,6 +467,64 @@ for (const pageCase of PAGES) {
           labels.filter((label) => label.scrollWidth > label.clientWidth).map((label) => label.textContent),
         )
       expect(cut).toEqual([])
+    })
+
+    test('has touch targets of at least 44 × 44 px', async ({ page, baseURL }) => {
+      await open(page, baseURL, pageCase)
+      const root = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize))
+      test.skip(!(await page.evaluate((query) => matchMedia(query).matches, TOUCH_LAYOUT)), 'mouse on a wide screen')
+      // 44 px at the default 16 px text size; more when the user chose larger text
+      const minimum = (MIN_TARGET_PX * root) / 16
+      const small = await page.evaluate((min) => {
+        const controls = document.querySelectorAll<HTMLElement>(
+          'button, a[href], input:not([type="hidden"]), select, textarea, [role="button"], [role="tab"], [role="checkbox"], [role="radio"], [role="switch"]',
+        )
+        const tooSmall: string[] = []
+        for (const control of Array.from(controls)) {
+          const style = getComputedStyle(control)
+          let box = control.getBoundingClientRect()
+          if (box.width === 0 || box.height === 0 || style.visibility === 'hidden') continue
+          // WCAG exception: a link inside a sentence; its size is set by the line of text
+          const parentText = control.parentElement?.textContent?.trim() ?? ''
+          if (control.tagName === 'A' && style.display === 'inline' && parentText !== control.textContent?.trim()) {
+            continue
+          }
+          // A password field's input sits in a framed box with the eye button; the box is what a finger hits
+          const frame = control.closest('.mantine-PasswordInput-input')
+          if (frame) box = frame.getBoundingClientRect()
+          // A checkbox or radio is pressed through its label as well: the label is the target
+          const label =
+            control.closest('label') ?? (control.id ? document.querySelector(`label[for="${control.id}"]`) : null)
+          if (label && control.matches('input[type="checkbox"], input[type="radio"]')) {
+            box = label.getBoundingClientRect()
+          }
+          // Rounding: 43.99 px is 44 px
+          if (box.width < min - 0.5 || box.height < min - 0.5) {
+            const name =
+              control.getAttribute('aria-label') ||
+              control.textContent?.trim().slice(0, 40) ||
+              `.${Array.from(control.classList).find((name) => name.startsWith('mantine-') || name.startsWith('cm-')) ?? control.className}`
+            tooSmall.push(
+              `${control.tagName.toLowerCase()} "${name}" ${Math.round(box.width)}×${Math.round(box.height)}`,
+            )
+          }
+        }
+        return tooSmall
+      }, minimum)
+      expect(small).toEqual([])
+    })
+
+    test('keeps the main navigation reachable', async ({ page, baseURL }) => {
+      test.skip(!pageCase.signedIn, 'the login page has no navigation')
+      await open(page, baseURL, pageCase)
+      const navigation = page.getByRole('navigation', { name: 'Main navigation' })
+      const burger = page.getByRole('button', { name: 'Toggle navigation' })
+      if (await burger.isVisible()) {
+        // A dialog (cancel, delete) covers the page on purpose; it is closed first, as a user would
+        if (await page.getByRole('dialog').isVisible()) await page.keyboard.press('Escape')
+        await burger.click()
+      }
+      await expect(navigation.getByRole('link', { name: 'Runs' })).toBeInViewport()
     })
 
     test('has no WCAG 2 AA violations', async ({ page, baseURL }) => {

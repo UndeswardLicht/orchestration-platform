@@ -10,13 +10,7 @@ export function LiveStatus({ state, fallback }: { state: StreamState; fallback: 
   if (state === 'live' || state === 'connecting') {
     return (
       <Group gap={6} wrap="nowrap">
-        <Badge
-          variant="dot"
-          color={state === 'live' ? 'teal.8' : 'gray.7'}
-          // Dark text on the light background keeps 4.5:1 (NFR-08)
-          c="dark.7"
-          aria-live="polite"
-        >
+        <Badge variant="dot" color={state === 'live' ? 'teal.8' : 'gray.7'} aria-live="polite">
           {state === 'live' ? 'Live' : 'Connecting…'}
         </Badge>
         <Text size="xs" c="dimmed">

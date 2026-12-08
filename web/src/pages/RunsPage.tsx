@@ -23,6 +23,7 @@ import { describeProfile, formatDuration } from '../runs/describe.ts'
 import { ReassignedBadge, RunStatusBadge } from '../runs/StatusBadge.tsx'
 import layout from '../styles/layout.module.css'
 import text from '../styles/text.module.css'
+import touch from '../styles/touch.module.css'
 
 /** Mantine's `md` breakpoint: the table from here up, cards below (US-25), as on the workers page. */
 const WIDE = '(min-width: 62em)'
@@ -90,7 +91,7 @@ export function RunsPage() {
           <Stack align="center" gap="sm" ta="center">
             <Text fw={600}>{status ? `No ${status} runs` : 'No runs yet'}</Text>
             {!status && canChange(user) && (
-              <Anchor component={Link} to="/runs/new">
+              <Anchor component={Link} to="/runs/new" className={touch.link}>
                 Start your first run
               </Anchor>
             )}
@@ -114,7 +115,7 @@ export function RunsPage() {
 
 function RunLink({ run }: { run: RunSummary }) {
   return (
-    <Anchor component={Link} to={`/runs/${run.id}`} fw={600}>
+    <Anchor component={Link} to={`/runs/${run.id}`} fw={600} className={touch.link}>
       Run #{run.id}
     </Anchor>
   )

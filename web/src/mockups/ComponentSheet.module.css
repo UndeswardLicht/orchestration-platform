@@ -1,0 +1,21 @@
+.sheet {
+  max-width: 80rem;
+  margin: 0 auto;
+}
+
+.specimen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.label {
+  letter-spacing: 0.04em;
+}
+
+.swatch {
+  height: 3rem;
+  border-radius: var(--mantine-radius-md);
+  border: 1px solid var(--mantine-color-default-border);
+}

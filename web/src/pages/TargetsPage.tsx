@@ -202,7 +202,7 @@ function TargetCard({ target, marked }: { target: TargetView; marked: boolean })
           <Text fw={600} id={titleId} className={text.wrapAnywhere}>
             {target.host}
           </Text>
-          <Badge variant="light" color={STATUS_COLOR[target.status]} c="dark.7" title={STATUS_HINT[target.status]}>
+          <Badge variant="light" color={STATUS_COLOR[target.status]} title={STATUS_HINT[target.status]}>
             {target.status}
           </Badge>
         </Group>
@@ -318,7 +318,7 @@ function Actions({ target }: { target: TargetView }) {
           </>
         )}
         {!confirming && (
-          <Button size="xs" variant="outline" color="red.9" onClick={() => setConfirming(true)}>
+          <Button size="xs" variant="outline" color="var(--mantine-color-error)" onClick={() => setConfirming(true)}>
             Delete
           </Button>
         )}

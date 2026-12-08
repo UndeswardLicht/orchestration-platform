@@ -96,7 +96,7 @@ function Capacity({ workers }: { workers: WorkerSummary[] }) {
 
 function StatusBadge({ status }: { status: WorkerStatus }) {
   return (
-    <Badge variant="light" color={STATUS_COLOR[status]} c="dark.7" title={STATUS_HINT[status]}>
+    <Badge variant="light" color={STATUS_COLOR[status]} title={STATUS_HINT[status]}>
       {status}
     </Badge>
   )

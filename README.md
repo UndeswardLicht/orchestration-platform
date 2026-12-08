@@ -22,6 +22,7 @@ SSE, run history, baseline comparison and a quality-gate REST API for CI.
 | `.github/workflows/` | CI/CD pipeline (`pipeline.yml`) and a sample performance-gate pipeline; helper scripts in `.github/scripts/` |
 | `backend/` | Backend documentation: architecture, layers, SOLID, REST conventions, error handling, logging and request tracing, criteria table |
 | `frontend/` | Front-end documentation: architecture diagram, structure, state management, error handling and logging, user flows, API used by the UI, criteria table |
+| `adaptive-ui/` | Adaptive UI: breakpoints and grid, touch targets, zoom and orientation, contrast, navigation, the mockups PDF (screens in 3 device variants, states, component library), criteria table |
 | `cicd/` | CI/CD documentation: pipeline diagram, stages, artifacts, environments, criteria table |
 | `analytics/` | Real-time analytics (US-09): event path, what counts as real-time, formats, layers, scaling, security, fault tolerance, latency measurement and results, criteria table |
 | `testing/` | Testing: strategy, risk analysis, requirements breakdown, manual cases, Postman/Newman API tests, exploratory and heuristic evaluation, execution cycles and defects, KPI experiments, metrics dashboard, technical report |

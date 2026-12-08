@@ -21,6 +21,7 @@ import { UnsavedChangesGuard } from '../scenarios/UnsavedChangesGuard.tsx'
 import { VersionPicker } from '../scenarios/VersionPicker.tsx'
 import layout from '../styles/layout.module.css'
 import text from '../styles/text.module.css'
+import touch from '../styles/touch.module.css'
 
 /** Mantine's `sm` breakpoint: version list next to the script from here up, a drop-down below (US-25). */
 const WIDE = '(min-width: 48em)'
@@ -46,7 +47,7 @@ function NotFound() {
 
 function BackLink() {
   return (
-    <Anchor component={Link} to="/scenarios" size="sm">
+    <Anchor component={Link} to="/scenarios" size="sm" className={touch.link}>
       ← All scenarios
     </Anchor>
   )

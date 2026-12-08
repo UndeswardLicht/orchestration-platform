@@ -49,6 +49,7 @@ import { Results } from '../runs/Results.tsx'
 import { ReassignedBadge, RunStatusBadge, SegmentStatusBadge } from '../runs/StatusBadge.tsx'
 import layout from '../styles/layout.module.css'
 import text from '../styles/text.module.css'
+import touch from '../styles/touch.module.css'
 
 /** Mantine's `md` breakpoint: the segment table from here up, cards below (US-25). */
 const WIDE = '(min-width: 62em)'
@@ -77,7 +78,7 @@ function NotFound() {
 
 function BackLink() {
   return (
-    <Anchor component={Link} to="/runs" size="sm">
+    <Anchor component={Link} to="/runs" size="sm" className={touch.link}>
       ← All runs
     </Anchor>
   )
@@ -186,8 +187,8 @@ function CancelRun({ run }: { run: RunSummary }) {
   }
   return (
     <>
-      {/* red.9 keeps 4.5:1 on white (NFR-08); Mantine's default red is lighter */}
-      <Button variant="outline" color="red.9" onClick={() => setAsking(true)}>
+      {/* The theme's error red keeps 4.5:1 in both themes (NFR-08); Mantine's default red is lighter */}
+      <Button variant="outline" color="var(--mantine-color-error)" onClick={() => setAsking(true)}>
         Cancel run
       </Button>
       <Modal
@@ -285,7 +286,11 @@ function Parameters({ run }: { run: RunSummary }) {
     <Paper withBorder p="md">
       <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} component="dl" m={0} spacing="md">
         <Parameter label="Scenario">
-          <Anchor component={Link} to={`/scenarios/${run.scenarioId}?version=${run.scenarioVersion}`}>
+          <Anchor
+            component={Link}
+            to={`/scenarios/${run.scenarioId}?version=${run.scenarioVersion}`}
+            className={touch.link}
+          >
             {run.scenarioName} v{run.scenarioVersion}
           </Anchor>
         </Parameter>

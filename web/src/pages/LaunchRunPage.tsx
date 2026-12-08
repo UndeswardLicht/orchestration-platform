@@ -26,6 +26,7 @@ import { describeK6Resources, fitsK6, useLimits, type RunLimits } from '../setti
 import { hostOf, useTargets } from '../targets/api.ts'
 import { useWorkers } from '../workers/api.ts'
 import text from '../styles/text.module.css'
+import touch from '../styles/touch.module.css'
 
 /** The Demo Target of the demo deployment, verified as a target when the stack starts (NFR-07, US-21). */
 export const DEMO_TARGET_URL = 'http://demo-target:8090'
@@ -155,7 +156,7 @@ export function LaunchRunPage() {
       <Stack>
         <Title order={2}>Start a run</Title>
         <Alert color="yellow">Your role ({user?.role}) can view runs but not start them.</Alert>
-        <Anchor component={Link} to="/runs">
+        <Anchor component={Link} to="/runs" className={touch.link}>
           Back to runs
         </Anchor>
       </Stack>
@@ -258,7 +259,7 @@ function LaunchForm() {
   return (
     <form onSubmit={handleSubmit} noValidate>
       <Stack maw={720}>
-        <Anchor component={Link} to="/runs" size="sm">
+        <Anchor component={Link} to="/runs" size="sm" className={touch.link}>
           ← All runs
         </Anchor>
         <Title order={2}>Start a run</Title>
@@ -429,7 +430,7 @@ function LaunchForm() {
         )}
 
         {tooFewVus ? (
-          <Text size="sm" c="red.8" aria-live="polite">
+          <Text size="sm" c="var(--mantine-color-error)" aria-live="polite">
             Every worker needs at least one VU: use at least {formatNumber(workers)} VUs, or fewer workers.
           </Text>
         ) : (
@@ -479,7 +480,7 @@ function TargetHint({ url }: { url: string }) {
     )
   }
   return (
-    <Text size="sm" mt={-8} c="red.8" className={text.breakWord}>
+    <Text size="sm" mt={-8} c="var(--mantine-color-error)" className={text.breakWord}>
       {target
         ? `${host} is added but not verified yet, so runs against it are refused. `
         : `${host} is not a verified target, so runs against it are refused. `}

@@ -3,9 +3,8 @@ import type { RunStatus, SegmentStatus } from './api.ts'
 import { REASSIGNED_HINT, RUN_STATUS_HINT, SEGMENT_STATUS_HINT } from './describe.ts'
 
 /**
- * A pale background in the status color with dark text, as on the workers page: every status keeps
- * 4.5:1 contrast (NFR-08). The text color is set on its own: in Mantine 9 a light badge with a shaded
- * color (such as green.9) gets that color as background and text alike, which hid the label.
+ * A tint of the status color behind the theme's text color (set for every light badge in theme.ts), as on
+ * the workers page: every status keeps 4.5:1 contrast in both themes (NFR-08).
  */
 const COLOR: Record<RunStatus | SegmentStatus, string> = {
   QUEUED: 'gray',
@@ -21,7 +20,7 @@ const COLOR: Record<RunStatus | SegmentStatus, string> = {
 
 export function RunStatusBadge({ status }: { status: RunStatus }) {
   return (
-    <Badge variant="light" color={COLOR[status]} c="dark.7" title={RUN_STATUS_HINT[status]}>
+    <Badge variant="light" color={COLOR[status]} title={RUN_STATUS_HINT[status]}>
       {status}
     </Badge>
   )
@@ -30,7 +29,7 @@ export function RunStatusBadge({ status }: { status: RunStatus }) {
 /** A worker was lost during the run and replaced, or its segment ended LOST (US-07). */
 export function ReassignedBadge() {
   return (
-    <Badge variant="light" color="cyan" c="dark.7" title={REASSIGNED_HINT}>
+    <Badge variant="light" color="cyan" title={REASSIGNED_HINT}>
       Reassigned
     </Badge>
   )
@@ -38,7 +37,7 @@ export function ReassignedBadge() {
 
 export function SegmentStatusBadge({ status }: { status: SegmentStatus }) {
   return (
-    <Badge variant="light" color={COLOR[status]} c="dark.7" title={SEGMENT_STATUS_HINT[status]}>
+    <Badge variant="light" color={COLOR[status]} title={SEGMENT_STATUS_HINT[status]}>
       {status}
     </Badge>
   )
