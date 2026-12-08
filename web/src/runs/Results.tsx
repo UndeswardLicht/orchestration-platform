@@ -19,7 +19,7 @@ export function Results({ run, summary }: { run: RunSummary; summary: MetricsSum
           {summary && !summary.done && <Badge variant="light">So far</Badge>}
           {summary?.partial && (
             // Dark text: Mantine's light orange is below 4.5:1 (WCAG 2 AA)
-            <Badge variant="light" color="orange" c="dark.7">
+            <Badge variant="light" color="orange">
               Partial: the run did not complete
             </Badge>
           )}

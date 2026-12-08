@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
+    "mockups": "playwright test --config playwright.mockups.config.ts",
     "preview": "vite preview",
     "api:gen": "openapi-typescript http://localhost:8080/v3/api-docs -o src/api/schema.d.ts"
   },

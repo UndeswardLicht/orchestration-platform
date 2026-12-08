@@ -1,5 +1,5 @@
 import { javascript } from '@codemirror/lang-javascript'
-import { Box, Input, useComputedColorScheme } from '@mantine/core'
+import { Box, Input } from '@mantine/core'
 import CodeMirror, { EditorView } from '@uiw/react-codemirror'
 import { useId, useMemo } from 'react'
 import classes from './ScriptEditor.module.css'
@@ -38,7 +38,6 @@ export function ScriptEditor({
   height = '320px',
 }: ScriptEditorProps) {
   const id = useId()
-  const colorScheme = useComputedColorScheme('light')
   const labelId = `${id}-label`
   const errorId = `${id}-error`
   const descriptionId = `${id}-description`
@@ -69,7 +68,8 @@ export function ScriptEditor({
           readOnly={readOnly}
           editable={!readOnly}
           height={height}
-          theme={colorScheme === 'dark' ? 'dark' : 'light'}
+          // Light in both app themes: CodeMirror's dark theme shows comments at 3.9:1 (NFR-08)
+          theme="light"
           extensions={extensions}
           basicSetup={{ foldGutter: false, highlightActiveLine: !readOnly }}
         />

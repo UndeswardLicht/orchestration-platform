@@ -6,6 +6,7 @@ import { useCurrentUser } from '../auth/session.ts'
 import { formatDateTime } from '../format.ts'
 import { useScenarios, type ScenarioSummary } from '../scenarios/api.ts'
 import layout from '../styles/layout.module.css'
+import touch from '../styles/touch.module.css'
 
 /** Mantine's `sm` breakpoint: tables from here up, cards below (US-25). */
 const WIDE = '(min-width: 48em)'
@@ -77,7 +78,7 @@ function EmptyState({ mayCreate }: { mayCreate: boolean }) {
 
 function ScenarioLink({ scenario }: { scenario: ScenarioSummary }) {
   return (
-    <Anchor component={Link} to={`/scenarios/${scenario.id}`} fw={600}>
+    <Anchor component={Link} to={`/scenarios/${scenario.id}`} fw={600} className={touch.link}>
       {scenario.name}
     </Anchor>
   )

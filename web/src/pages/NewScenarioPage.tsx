@@ -14,6 +14,7 @@ import {
 } from '../scenarios/api.ts'
 import { SAMPLE_SCRIPT } from '../scenarios/sampleScript.ts'
 import { ScriptEditor } from '../scenarios/ScriptEditor.tsx'
+import touch from '../styles/touch.module.css'
 
 type Field = 'name' | 'description' | 'script'
 type FieldErrors = Partial<Record<Field, string>>
@@ -66,7 +67,7 @@ export function NewScenarioPage() {
       <Stack>
         <Title order={2}>New scenario</Title>
         <Alert color="yellow">Your role ({user?.role}) can view scenarios but not create them.</Alert>
-        <Anchor component={Link} to="/scenarios">
+        <Anchor component={Link} to="/scenarios" className={touch.link}>
           Back to scenarios
         </Anchor>
       </Stack>

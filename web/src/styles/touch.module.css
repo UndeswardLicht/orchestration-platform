@@ -1,0 +1,82 @@
+/*
+ * Touch targets (WCAG 2.5.5, Adaptive UI review): on a touch screen, and on any screen narrower than
+ * 768 px (phones, a narrow window), every control is at least 44 × 44 px. In rem, so it grows with
+ * the user's text size: 2.75rem is 44 px at the default 16 px.
+ *
+ * Mantine sizes its controls with CSS variables declared on each component's class. theme.ts adds these
+ * classes to the components, and this file sets the same variables to 2.75rem, so text and icons stay
+ * centred. Wider screens with a mouse keep Mantine's compact sizes.
+ */
+@media (pointer: coarse), (max-width: 47.99em) {
+  .button {
+    --button-height-xs: 2.75rem;
+    --button-height-sm: 2.75rem;
+    --button-height-md: 2.75rem;
+    --button-height-compact-xs: 2.75rem;
+    --button-height-compact-sm: 2.75rem;
+    --button-height-compact-md: 2.75rem;
+  }
+
+  .actionIcon {
+    --ai-size-xs: 2.75rem;
+    --ai-size-sm: 2.75rem;
+    --ai-size-md: 2.75rem;
+    --ai-size-lg: 2.75rem;
+    --ai-size-input-xs: 2.75rem;
+    --ai-size-input-sm: 2.75rem;
+    --ai-size-input-md: 2.75rem;
+  }
+
+  .closeButton {
+    --cb-size-xs: 2.75rem;
+    --cb-size-sm: 2.75rem;
+    --cb-size-md: 2.75rem;
+    --cb-size-lg: 2.75rem;
+  }
+
+  /* The lines keep their size; the button around them grows */
+  .burger {
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: calc((2.75rem - var(--burger-size)) / 2);
+  }
+
+  /* Text inputs, selects, number and password fields */
+  .inputWrapper {
+    --input-height-xs: 2.75rem;
+    --input-height-sm: 2.75rem;
+    --input-height-md: 2.75rem;
+  }
+
+  /* The eye button of a password field sits in the input's right section */
+  .passwordToggle {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .navLink {
+    min-height: 2.75rem;
+  }
+
+  .pagination {
+    --pagination-control-size-xs: 2.75rem;
+    --pagination-control-size-sm: 2.75rem;
+    --pagination-control-size-md: 2.75rem;
+  }
+
+  /* The up and down arrows of number fields are 17 px high; the numeric keyboard replaces them */
+  .numberControls {
+    display: none;
+  }
+
+  /*
+   * A link that stands on its own (a back link, a run or scenario in a list). Links inside a sentence
+   * keep the line's height, as WCAG allows.
+   */
+  .link {
+    display: inline-flex;
+    align-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
