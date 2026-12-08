@@ -48,20 +48,23 @@ class WorkerProtocolController {
     private static final String BAD_TOKEN_EXAMPLE = """
             {"type": "about:blank", "title": "Unauthorized", "status": 401,
              "detail": "Missing or wrong registration token in the X-Registration-Token header.",
-             "instance": "/internal/v1/workers/register"}""";
+             "instance": "/internal/v1/workers/register", "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     private static final String BAD_SECRET_EXAMPLE = """
             {"type": "about:blank", "title": "Unauthorized", "status": 401,
              "detail": "Missing, unknown or replaced worker secret. Register again.",
-             "instance": "/internal/v1/workers/3/heartbeat"}""";
+             "instance": "/internal/v1/workers/3/heartbeat",
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     private static final String OTHER_WORKER_EXAMPLE = """
             {"type": "about:blank", "title": "Forbidden", "status": 403,
-             "detail": "This secret belongs to worker 4, not 3", "instance": "/internal/v1/workers/3/heartbeat"}""";
+             "detail": "This secret belongs to worker 4, not 3", "instance": "/internal/v1/workers/3/heartbeat",
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     private static final String VALIDATION_EXAMPLE = """
             {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
-             "instance": "/internal/v1/workers/register", "errors": [{"field": "cpus", "message": "must be greater than or equal to 1"}]}""";
+             "instance": "/internal/v1/workers/register",
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61", "errors": [{"field": "cpus", "message": "must be greater than or equal to 1"}]}""";
 
     private static final String ASSIGN_EXAMPLE = """
             {"commands": [{"type": "ASSIGN", "runId": 481, "segmentId": 7, "attempt": 1, "scriptRef": "31",

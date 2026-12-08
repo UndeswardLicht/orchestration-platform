@@ -25,6 +25,15 @@ services:
       - type: tmpfs
         target: /var/lib/postgresql
 
+  # service.environment in the JSON logs
+  control:
+    environment:
+      LTP_ENVIRONMENT: test
+
+  demo-target:
+    environment:
+      LTP_ENVIRONMENT: test
+
   caddy:
     ports: !override
       - "127.0.0.1:${LTP_TEST_HTTPS_PORT:-18443}:443"
@@ -33,6 +42,7 @@ services:
     environment:
       LTP_K6_IO_VOLUME: ltp-test-k6-io
       LTP_K6_NETWORK: ltp-test-k6
+      LTP_ENVIRONMENT: test
 
   smoke:
     image: curlimages/curl:8.23.0

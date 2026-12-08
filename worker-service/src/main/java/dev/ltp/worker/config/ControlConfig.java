@@ -36,6 +36,7 @@ class ControlConfig {
         return new ControlClient(builder.clone()
                 .baseUrl(properties.controlUrl().toString())
                 .requestFactory(requestFactory)
+                .requestInterceptor(new CorrelationIdInterceptor())
                 .build());
     }
 

@@ -1,5 +1,6 @@
 package dev.ltp.control.audit;
 
+import dev.ltp.control.auth.Role;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -21,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** The audit log for admins (NFR-06): who did what, when and from where. Read-only. */
 @RestController
 @RequestMapping("/api/v1/admin/audit")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize(Role.IS_ADMIN)
 @Tag(name = "Audit log", description = "Run starts and refusals, setting and user changes, failed sign-ins (admins only)")
 class AuditController {
 
@@ -35,7 +36,8 @@ class AuditController {
 
     private static final String FORBIDDEN_EXAMPLE = """
             {"type": "about:blank", "title": "Forbidden", "status": 403,
-             "detail": "Your role does not allow this action.", "instance": "/api/v1/admin/audit"}""";
+             "detail": "Your role does not allow this action.", "instance": "/api/v1/admin/audit",
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     private final AuditQuery query;
 
@@ -63,7 +65,8 @@ class AuditController {
                     schema = @Schema(implementation = ProblemDetail.class),
                     examples = @ExampleObject(value = """
                             {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
-                             "instance": "/api/v1/admin/audit", "errors": [{"field": "size", "message": "must be between 1 and 200"}]}""")))
+                             "instance": "/api/v1/admin/audit",
+                             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61", "errors": [{"field": "size", "message": "must be between 1 and 200"}]}""")))
     @ApiResponse(
             responseCode = "403",
             description = "Not an admin",

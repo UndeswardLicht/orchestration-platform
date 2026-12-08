@@ -1,5 +1,6 @@
 package dev.ltp.control.run;
 
+import dev.ltp.common.logging.Correlation;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -63,8 +64,9 @@ class RunWatchdog {
         }
     }
 
+    /** One run's check: its failure is logged and does not stop the others; its log lines carry the run ID. */
     private static void guarded(long runId, Runnable check) {
-        try {
+        try (Correlation.Scope run = Correlation.put(Correlation.RUN_ID, runId)) {
             check.run();
         } catch (RuntimeException e) {
             log.error("Checking run {} failed", runId, e);

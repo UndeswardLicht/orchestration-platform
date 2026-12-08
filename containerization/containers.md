@@ -67,7 +67,7 @@ Common to all Compose services:
 - **Volumes.** None: all state is in PostgreSQL, so the container can be replaced at any time.
 - **Environment.** Database URL and logins (`LTP_DB_URL`, `LTP_DB_USER`, `LTP_DB_MIGRATOR_USER`),
   `LTP_ADMIN_LOGIN`, `LTP_SESSION_TIMEOUT`, `LTP_SECURE_COOKIES`,
-  `LTP_AUDIT_RETENTION`, `LTP_VERSION`, `LOGGING_STRUCTURED_FORMAT_CONSOLE`, `JAVA_OPTS`.
+  `LTP_AUDIT_RETENTION`, `LTP_VERSION`, `LOGGING_STRUCTURED_FORMAT_CONSOLE`, `LTP_ENVIRONMENT`, `JAVA_OPTS`.
   See [Environment variables](environment.md#control).
 - **Secrets.** `LTP_DB_PASSWORD`, `LTP_DB_MIGRATOR_PASSWORD`, `LTP_WORKER_REGISTRATION_TOKEN`,
   `LTP_ADMIN_PASSWORD`, read by Spring from `/run/secrets` (`spring.config.import: configtree`).
@@ -123,7 +123,7 @@ Common to all Compose services:
   same named volume is mounted into every k6 container (host paths would differ between containers).
   Temporary files: each run's directory is deleted after the run.
 - **Environment.** `LTP_CONTROL_URL`, `DOCKER_HOST`, `LTP_K6_IO_VOLUME`, `LTP_K6_IO_DIR`,
-  `LTP_K6_NETWORK`, `LTP_VERSION`, `LOGGING_STRUCTURED_FORMAT_CONSOLE`, `JAVA_OPTS`, optional
+  `LTP_K6_NETWORK`, `LTP_VERSION`, `LOGGING_STRUCTURED_FORMAT_CONSOLE`, `LTP_ENVIRONMENT`, `JAVA_OPTS`, optional
   `LTP_K6_IMAGE`, `LTP_K6_CPUS`, `LTP_K6_MEMORY_MB`, `LTP_WORKER_NAME`, `LTP_METRICS_GRACE`.
   See [Environment variables](environment.md#worker).
 - **Secrets.** `LTP_WORKER_REGISTRATION_TOKEN`.
@@ -141,7 +141,7 @@ Common to all Compose services:
 - **Ports.** 8090 inside the `ltp-k6` network. Not published; admin calls via
   `docker compose exec demo-target curl …`.
 - **Volumes.** None (its settings are in memory and reset on restart by design).
-- **Environment.** `DEMO_LATENCY_FACTOR`, `DEMO_ERROR_RATE`, `LOGGING_STRUCTURED_FORMAT_CONSOLE`,
+- **Environment.** `DEMO_LATENCY_FACTOR`, `DEMO_ERROR_RATE`, `LOGGING_STRUCTURED_FORMAT_CONSOLE`, `LTP_ENVIRONMENT`,
   `JAVA_OPTS`. See [Environment variables](environment.md#demo-target).
 - **Secrets.** `DEMO_ADMIN_TOKEN` (empty = admin endpoints off).
 - **Health check.** `wget -qO /dev/null http://127.0.0.1:8090/actuator/health` every 10 s, timeout 3 s,

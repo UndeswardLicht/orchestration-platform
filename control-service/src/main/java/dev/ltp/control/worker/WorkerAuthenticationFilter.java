@@ -1,6 +1,7 @@
 package dev.ltp.control.worker;
 
 import dev.ltp.common.protocol.WorkerProtocol;
+import dev.ltp.control.auth.Role;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -52,7 +53,7 @@ public class WorkerAuthenticationFilter extends OncePerRequestFilter {
             String token = request.getHeader(WorkerProtocol.REGISTRATION_TOKEN_HEADER);
             if (WorkerSecrets.matches(token, properties.registrationToken())) {
                 authenticate(new UsernamePasswordAuthenticationToken(
-                        "registration", null, List.of(new SimpleGrantedAuthority("ROLE_" + ROLE_REGISTRAR))));
+                        "registration", null, List.of(new SimpleGrantedAuthority(Role.AUTHORITY_PREFIX + ROLE_REGISTRAR))));
             }
         } else {
             String header = request.getHeader(HttpHeaders.AUTHORIZATION);
@@ -62,7 +63,7 @@ public class WorkerAuthenticationFilter extends OncePerRequestFilter {
                         .ifPresent(worker -> authenticate(new UsernamePasswordAuthenticationToken(
                                 new WorkerPrincipal(worker.getId(), worker.getName()),
                                 null,
-                                List.of(new SimpleGrantedAuthority("ROLE_" + ROLE_WORKER)))));
+                                List.of(new SimpleGrantedAuthority(Role.AUTHORITY_PREFIX + ROLE_WORKER)))));
             }
         }
         chain.doFilter(request, response);

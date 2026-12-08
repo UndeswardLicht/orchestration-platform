@@ -78,12 +78,13 @@ class LiveController {
 
     private static final String NOT_FOUND_EXAMPLE = """
             {"type": "about:blank", "title": "Not Found", "status": 404,
-             "detail": "No run with id 481", "instance": "/api/v1/runs/481/stream"}""";
+             "detail": "No run with id 481", "instance": "/api/v1/runs/481/stream",
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     private static final String UNAVAILABLE_EXAMPLE = """
             {"type": "about:blank", "title": "Service Unavailable", "status": 503,
              "detail": "Too many live streams are open (at most 1000). Reload the page later; until then it shows the values as they were read.",
-             "instance": "/api/v1/runs/481/stream"}""";
+             "instance": "/api/v1/runs/481/stream", "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     private final LiveHub hub;
     private final LiveProcessor processor;

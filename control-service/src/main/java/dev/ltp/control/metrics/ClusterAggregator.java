@@ -1,5 +1,6 @@
 package dev.ltp.control.metrics;
 
+import dev.ltp.common.logging.Correlation;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -39,7 +40,7 @@ class ClusterAggregator {
     void aggregate(Instant at) {
         Instant now = at.truncatedTo(ChronoUnit.MICROS);
         for (long runId : cluster.runsToAggregate(now)) {
-            try {
+            try (Correlation.Scope run = Correlation.put(Correlation.RUN_ID, runId)) {
                 cluster.aggregate(runId, now);
             } catch (RuntimeException e) {
                 log.error("Aggregating run {} failed", runId, e);

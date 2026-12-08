@@ -15,7 +15,8 @@ One file per secret, containing only the value (a trailing newline is ignored by
 | `admin_password` | control | First administrator, until an admin exists |
 | `demo_admin_token` | demo-target | Admin endpoints of the Demo Target (empty file = switched off) |
 
-Create them on the server, readable only by the user that runs Compose:
+Create them on the server, readable only by the user that runs Compose. On the Azure VM,
+[`deploy/azure/setup-server.sh`](../azure/setup-server.sh) does this; by hand:
 
 ```sh
 cd ~/ltp/deploy/secrets

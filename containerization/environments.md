@@ -77,7 +77,9 @@ Last result (2026-12-04): 13 of 13 checks passed.
 
 ## Production
 
-On the server, with images from the registry:
+The server itself (Azure VM, created by script, first boot by cloud-init, secrets generated on the VM) and
+switching CD on: [deploy/azure/README.md](../deploy/azure/README.md). On the server, with images from the
+registry:
 
 ```sh
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml pull
@@ -90,6 +92,7 @@ docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml up
 | Secrets from files in `deploy/secrets/` | No password in `.env` on the server; files readable only by the deploy user ([`deploy/secrets/README.md`](../deploy/secrets/README.md)) |
 | Log rotation (`json-file`, 5 × 10 MB per container) | Logs cannot fill the disk |
 | `LTP_SECURE_COOKIES=true` | Session cookies only over HTTPS, whatever `.env` says |
+| `LTP_ENVIRONMENT=production` | Every JSON log line says which stack wrote it (`service.environment`) |
 
 ## Debug mode in short
 

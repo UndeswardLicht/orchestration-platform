@@ -1,6 +1,7 @@
 package dev.ltp.control.target;
 
 import dev.ltp.control.auth.AuthenticatedUser;
+import dev.ltp.control.auth.Role;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -67,22 +68,23 @@ class TargetController {
 
     private static final String VALIDATION_EXAMPLE = """
             {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
-             "instance": "/api/v1/targets",
+             "instance": "/api/v1/targets", "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
              "errors": [{"field": "host", "message": "must be a host name or IPv4 address without port; IPv6 addresses are not supported"}]}""";
 
     private static final String FORBIDDEN_EXAMPLE = """
             {"type": "about:blank", "title": "Forbidden", "status": 403,
              "detail": "Only the user who added host 'api.example.com', or an administrator, may verify it.",
-             "instance": "/api/v1/targets/7/verify"}""";
+             "instance": "/api/v1/targets/7/verify", "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     private static final String CONFLICT_EXAMPLE = """
             {"type": "about:blank", "title": "Conflict", "status": 409,
              "detail": "Host 'api.example.com' is already added (target 7). Verify it there, or ask the user who added it or an administrator.",
-             "instance": "/api/v1/targets"}""";
+             "instance": "/api/v1/targets", "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     private static final String NOT_FOUND_EXAMPLE = """
             {"type": "about:blank", "title": "Not Found", "status": 404,
-             "detail": "No target with id 7", "instance": "/api/v1/targets/7"}""";
+             "detail": "No target with id 7", "instance": "/api/v1/targets/7",
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     @Schema(description = "A host to prove ownership of")
     record CreateTargetRequest(
@@ -119,7 +121,7 @@ class TargetController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('DEVELOPER')")
+    @PreAuthorize(Role.IS_DEVELOPER)
     @Operation(
             summary = "Add a target",
             description = "Issues a random token for the host. Publish it as the file `filePath` on the host (HTTPS on "
@@ -148,7 +150,8 @@ class TargetController {
                     schema = @Schema(implementation = ProblemDetail.class),
                     examples = @ExampleObject(value = """
                             {"type": "about:blank", "title": "Forbidden", "status": 403,
-                             "detail": "Your role does not allow this action.", "instance": "/api/v1/targets"}""")))
+                             "detail": "Your role does not allow this action.", "instance": "/api/v1/targets",
+                             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""")))
     @ApiResponse(
             responseCode = "409",
             description = "The host already has a target",
@@ -184,7 +187,7 @@ class TargetController {
     }
 
     @PostMapping("/{id}/verify")
-    @PreAuthorize("hasRole('DEVELOPER')")
+    @PreAuthorize(Role.IS_DEVELOPER)
     @Operation(
             summary = "Check the token now",
             description = "Looks for the token: the file over HTTPS (443), then HTTP (80), then the DNS TXT record, or "
@@ -223,7 +226,7 @@ class TargetController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('DEVELOPER')")
+    @PreAuthorize(Role.IS_DEVELOPER)
     @Operation(
             summary = "Delete a target",
             description = "Runs can no longer target the host; earlier runs keep their reference. Adding the host again "
@@ -238,7 +241,8 @@ class TargetController {
                     examples = @ExampleObject(value = """
                             {"type": "about:blank", "title": "Forbidden", "status": 403,
                              "detail": "Only the user who added host 'api.example.com', or an administrator, may delete it.",
-                             "instance": "/api/v1/targets/7"}""")))
+                             "instance": "/api/v1/targets/7",
+                             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""")))
     @ApiResponse(
             responseCode = "404",
             description = "No such target, or it was deleted",

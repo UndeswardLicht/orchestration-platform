@@ -521,7 +521,9 @@ jobs:
 
   # Production server (Azure VM over SSH). Prepared, not active yet: runs only when the repository
   # variable LTP_DEPLOY_ENABLED is 'true' and the secrets DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY exist.
-  # The VM keeps its own deploy/.env (never committed).
+  # The VM keeps its own deploy/.env and deploy/secrets/ (never committed). Setting up the VM:
+  # deploy/azure/README.md. After the deploy, a check from this runner proves the site works from outside
+  # (repository variable LTP_PUBLIC_URL, e.g. https://ltp-demo.westeurope.cloudapp.azure.com).
   deploy-production:
     name: 5 · Deploy · production (Azure VM)
     needs: [images, deploy-test]
@@ -530,7 +532,10 @@ jobs:
     timeout-minutes: 20
     environment:
       name: production
+      # Shown on the run and under the repository's Deployments as the link to the live site
+      url: ${{ vars.LTP_PUBLIC_URL }}
     steps:
+      - uses: actions/checkout@v7
       - uses: appleboy/ssh-action@v1.2.5
         env:
           LTP_IMAGE_PREFIX: ${{ needs.images.outputs.prefix }}
@@ -551,6 +556,10 @@ jobs:
             # Old LTP images (earlier versions, no longer used by a container) and dangling layers
             docker image prune -af --filter "label=org.opencontainers.image.source=https://github.com/UndeswardLicht/orchestration-platform"
             docker image prune -f
+      # From the internet, as a user: certificate, UI, health, API docs, 401 without sign-in, /internal hidden
+      - name: Check the public address (from outside the server)
+        if: vars.LTP_PUBLIC_URL != ''
+        run: sh deploy/smoke/public-check.sh "${{ vars.LTP_PUBLIC_URL }}"
 
   # ===================================================================================== 6 · Release
   release:

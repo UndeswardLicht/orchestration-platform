@@ -5,6 +5,7 @@
 #     from deploy/.env: see deploy/secrets/README.md
 #   - log rotation: at most 5 × 10 MB of logs per container
 #   - cookies only over HTTPS, whatever .env says
+#   - service.environment "production" in the JSON logs
 # Run on the server (CD does this):
 #   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml pull
 #   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml up -d --no-build
@@ -24,6 +25,7 @@ services:
     pull_policy: missing
     environment:
       LTP_SECURE_COOKIES: "true"
+      LTP_ENVIRONMENT: production
     logging: *logging
 
   caddy:
@@ -37,11 +39,15 @@ services:
   worker:
     build: !reset null
     pull_policy: missing
+    environment:
+      LTP_ENVIRONMENT: production
     logging: *logging
 
   demo-target:
     build: !reset null
     pull_policy: missing
+    environment:
+      LTP_ENVIRONMENT: production
     logging: *logging
 
 secrets:

@@ -37,7 +37,8 @@ class SegmentProtocolController {
     private static final String FORBIDDEN_EXAMPLE = """
             {"type": "about:blank", "title": "Forbidden", "status": 403,
              "detail": "No active segment of this worker uses scenario version 31",
-             "instance": "/internal/v1/scenario-versions/31/script"}""";
+             "instance": "/internal/v1/scenario-versions/31/script",
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     @Schema(name = "SegmentFinishRequest", description = "How k6 of the segment ended")
     record FinishBody(
@@ -110,7 +111,8 @@ class SegmentProtocolController {
                     schema = @Schema(implementation = ProblemDetail.class),
                     examples = @ExampleObject(value = """
                             {"type": "about:blank", "title": "Forbidden", "status": 403,
-                             "detail": "Segment 7 belongs to another worker", "instance": "/internal/v1/segments/7/finish"}""")))
+                             "detail": "Segment 7 belongs to another worker", "instance": "/internal/v1/segments/7/finish",
+                             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""")))
     @ApiResponse(
             responseCode = "404",
             description = "No such segment",
@@ -119,7 +121,8 @@ class SegmentProtocolController {
                     schema = @Schema(implementation = ProblemDetail.class),
                     examples = @ExampleObject(value = """
                             {"type": "about:blank", "title": "Not Found", "status": 404,
-                             "detail": "No segment with id 7", "instance": "/internal/v1/segments/7/finish"}""")))
+                             "detail": "No segment with id 7", "instance": "/internal/v1/segments/7/finish",
+                             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""")))
     @ApiResponse(
             responseCode = "409",
             description = "The attempt is outdated (the segment was given to another worker)",
@@ -129,7 +132,8 @@ class SegmentProtocolController {
                     examples = @ExampleObject(value = """
                             {"type": "about:blank", "title": "Conflict", "status": 409,
                              "detail": "Attempt 1 of segment 7 is outdated; the current attempt is 2",
-                             "instance": "/internal/v1/segments/7/finish"}""")))
+                             "instance": "/internal/v1/segments/7/finish",
+                             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""")))
     ResponseEntity<Void> finish(
             @Parameter(description = "Segment id", example = "7") @PathVariable long segmentId,
             @AuthenticationPrincipal WorkerPrincipal worker,

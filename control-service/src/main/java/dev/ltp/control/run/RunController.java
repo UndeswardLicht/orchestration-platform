@@ -1,6 +1,7 @@
 package dev.ltp.control.run;
 
 import dev.ltp.control.auth.AuthenticatedUser;
+import dev.ltp.control.auth.Role;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -106,32 +107,35 @@ class RunController {
 
     private static final String VALIDATION_EXAMPLE = """
             {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
-             "instance": "/api/v1/runs",
+             "instance": "/api/v1/runs", "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
              "errors": [{"field": "targetUrl", "message": "host 'example.com' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."}]}""";
 
     private static final String LIMIT_EXAMPLE = """
             {"type": "about:blank", "title": "Bad Request", "status": 400,
              "detail": "The run asks for 2000 requests/s, more than the limit of 1000 requests/s per run set by an administrator.",
-             "instance": "/api/v1/runs",
+             "instance": "/api/v1/runs", "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
              "errors": [{"field": "profile.rate", "message": "must be at most 1000 iterations/s: every iteration sends at least one request, and an administrator allows at most 1000 requests/s per run"}],
              "limit": {"name": "max_rps", "value": 1000, "requested": 2000}}""";
 
     private static final String FORBIDDEN_EXAMPLE = """
             {"type": "about:blank", "title": "Forbidden", "status": 403,
-             "detail": "Your role does not allow this action.", "instance": "/api/v1/runs"}""";
+             "detail": "Your role does not allow this action.", "instance": "/api/v1/runs",
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     private static final String NOT_FOUND_EXAMPLE = """
             {"type": "about:blank", "title": "Not Found", "status": 404,
-             "detail": "Scenario 12 has no version 5", "instance": "/api/v1/runs"}""";
+             "detail": "Scenario 12 has no version 5", "instance": "/api/v1/runs",
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     private static final String RUN_NOT_FOUND_EXAMPLE = """
             {"type": "about:blank", "title": "Not Found", "status": 404,
-             "detail": "No run with id 481", "instance": "/api/v1/runs/481"}""";
+             "detail": "No run with id 481", "instance": "/api/v1/runs/481",
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     private static final String NO_WORKERS_EXAMPLE = """
             {"type": "about:blank", "title": "Conflict", "status": 409,
              "detail": "4 workers were requested, but only 2 are free (ONLINE and not running another test). Start more workers or ask for fewer.",
-             "instance": "/api/v1/runs"}""";
+             "instance": "/api/v1/runs", "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     @Schema(description = "What to run, against which target, how hard, how long and on how many workers")
     record StartRunRequest(
@@ -164,7 +168,7 @@ class RunController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('DEVELOPER')")
+    @PreAuthorize(Role.IS_DEVELOPER)
     @Operation(
             summary = "Start a run",
             description = "Checks the scenario version, the target, the load profile, the administrator's limits "
@@ -235,7 +239,7 @@ class RunController {
     }
 
     @PostMapping("/{id}/cancel")
-    @PreAuthorize("hasRole('DEVELOPER')")
+    @PreAuthorize(Role.IS_DEVELOPER)
     @Operation(
             summary = "Cancel a run",
             description = "Stops a QUEUED or RUNNING run (US-04). The run is CANCELLING at once; each of its workers "
@@ -258,7 +262,8 @@ class RunController {
                     schema = @Schema(implementation = ProblemDetail.class),
                     examples = @ExampleObject(value = """
                             {"type": "about:blank", "title": "Forbidden", "status": 403,
-                             "detail": "Your role does not allow this action.", "instance": "/api/v1/runs/481/cancel"}""")))
+                             "detail": "Your role does not allow this action.", "instance": "/api/v1/runs/481/cancel",
+                             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""")))
     @ApiResponse(
             responseCode = "404",
             description = "No such run",
@@ -275,7 +280,8 @@ class RunController {
                     examples = @ExampleObject(value = """
                             {"type": "about:blank", "title": "Conflict", "status": 409,
                              "detail": "Run 481 has already ended (COMPLETED); only a QUEUED or RUNNING run can be cancelled.",
-                             "instance": "/api/v1/runs/481/cancel"}""")))
+                             "instance": "/api/v1/runs/481/cancel",
+                             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""")))
     ResponseEntity<RunSummary> cancel(
             @Parameter(description = "Run id", example = "481") @PathVariable long id,
             @AuthenticationPrincipal AuthenticatedUser user) {
@@ -302,7 +308,8 @@ class RunController {
                     schema = @Schema(implementation = ProblemDetail.class),
                     examples = @ExampleObject(value = """
                             {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
-                             "instance": "/api/v1/runs", "errors": [{"field": "size", "message": "must be between 1 and 100"}]}""")))
+                             "instance": "/api/v1/runs",
+                             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61", "errors": [{"field": "size", "message": "must be between 1 and 100"}]}""")))
     RunPage list(
             @Parameter(description = "Only runs in this status", example = "RUNNING") @RequestParam(required = false)
                     RunStatus status,

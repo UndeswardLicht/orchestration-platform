@@ -95,6 +95,7 @@ class MetricsProtocolController {
                     examples = @ExampleObject(value = """
                             {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
                              "instance": "/internal/v1/segments/7/metrics",
+                             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
                              "errors": [{"field": "seconds[0].digest", "message": "must be a base64 t-digest (DigestCodec), 1 byte to 64 KB"}]}""")))
     @ApiResponse(
             responseCode = "403",
@@ -104,7 +105,8 @@ class MetricsProtocolController {
                     schema = @Schema(implementation = ProblemDetail.class),
                     examples = @ExampleObject(value = """
                             {"type": "about:blank", "title": "Forbidden", "status": 403,
-                             "detail": "Segment 7 belongs to another worker", "instance": "/internal/v1/segments/7/metrics"}""")))
+                             "detail": "Segment 7 belongs to another worker", "instance": "/internal/v1/segments/7/metrics",
+                             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""")))
     @ApiResponse(
             responseCode = "404",
             description = "No such segment",
@@ -113,7 +115,8 @@ class MetricsProtocolController {
                     schema = @Schema(implementation = ProblemDetail.class),
                     examples = @ExampleObject(value = """
                             {"type": "about:blank", "title": "Not Found", "status": 404,
-                             "detail": "No segment with id 7", "instance": "/internal/v1/segments/7/metrics"}""")))
+                             "detail": "No segment with id 7", "instance": "/internal/v1/segments/7/metrics",
+                             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""")))
     @ApiResponse(
             responseCode = "409",
             description = "The attempt is outdated, or the segment ended more than 60 s ago; the worker stops sending",
@@ -123,7 +126,8 @@ class MetricsProtocolController {
                     examples = @ExampleObject(value = """
                             {"type": "about:blank", "title": "Conflict", "status": 409,
                              "detail": "Segment 7 ended at 2026-11-30T10:02:03Z; its metrics are no longer accepted",
-                             "instance": "/internal/v1/segments/7/metrics"}""")))
+                             "instance": "/internal/v1/segments/7/metrics",
+                             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""")))
     ResponseEntity<Void> metrics(
             @Parameter(description = "Segment id", example = "7") @PathVariable long segmentId,
             @AuthenticationPrincipal WorkerPrincipal worker,

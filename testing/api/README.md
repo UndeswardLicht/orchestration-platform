@@ -6,7 +6,7 @@ or run it by hand, or run it with **Newman** (Postman's command-line runner) as 
 
 | File | What it is |
 |---|---|
-| [ltp.postman_collection.json](ltp.postman_collection.json) | The collection: 9 folders, 87 requests, 287 assertions per run |
+| [ltp.postman_collection.json](ltp.postman_collection.json) | The collection: 9 folders, 88 requests, 290 assertions per run |
 | [qa.postman_environment.json](qa.postman_environment.json) | Environment of the QA stack: `baseUrl`, `adminLogin`. `adminPassword` is empty on purpose |
 | [package.json](package.json) | Newman 6.2.3, pinned; `npm test` runs the collection with the CLI and JUnit reporters. No JSON reporter: it would write the environment, the password included, into the report |
 | `reports/` (not committed) | `newman-junit.xml` of the last run. The reports of each test cycle are copied to `testing/execution/cycle-N/` |
@@ -44,7 +44,7 @@ artifact `report-api-tests` and "API tests · Postman/Newman" in the run summary
   folders 6 and 7 start runs with (`scenarioId`), folder 3 creates the users of each role, and folder 6 adds the
   target (`targetId`) that folder 8 checks the rights on and folder 9 deletes. Waiting for a run uses
   `setNextRequest` with a try counter (`tries`), not fixed sleeps, so the suite is not timing-dependent;
-  this is why Newman executes about 96 requests for 87 in the collection.
+  this is why Newman executes about 97 requests for 88 in the collection.
 - **Design techniques** (see [test-design.md](../test-design.md)): boundary values for the password and login
   length (folder 3), max requests/s (folder 5) and the run limits (folder 6); a decision table of role × action
   for the roles (folder 8); state transitions of a run (start, cancel, finish) in folder 7; equivalence classes
@@ -52,7 +52,7 @@ artifact `report-api-tests` and "API tests · Postman/Newman" in the run summary
 
 | Folder | Requirements | What it checks |
 |---|---|---|
-| 1 · Security without sign-in | NFR-05, US-17 | Health check public; the OpenAPI document lists the API; anonymous API calls refused; the worker protocol not reachable from outside; sign-in without CSRF header refused; wrong password refused |
+| 1 · Security without sign-in | NFR-05, US-17 | Health check public; the OpenAPI document lists the API; anonymous API calls refused, every answer names its request in `X-Correlation-Id` (a caller's ID is kept); the worker protocol not reachable from outside; sign-in without CSRF header refused; wrong password refused |
 | 2 · Admin signs in | US-23 | CSRF cookie, sign-in, current user |
 | 3 · Users | US-23 | Password length 11 / 12 / 72 / 73 (BVA); login with a space and "!" refused; same login in other letter case refused |
 | 4 · Scenarios and immutable versions | US-01, US-02 | Name unique ignoring case, empty name refused; script of 1 MB accepted, 1 MB + 1 byte refused (BVA); new version, same script gives no new version, a save based on an old version refused (409), version 1 unchanged |

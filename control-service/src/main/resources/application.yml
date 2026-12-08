@@ -28,6 +28,19 @@ spring:
     # Tables, functions and Flyway's history table are owned by ltp_owner, not by the login
     init-sqls: SET ROLE ltp_owner
 
+logging:
+  structured:
+    # Compose sets LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs: one JSON object per line (Elastic Common Schema),
+    # every logging-context value (correlationId, runId, segmentId, workerId) a field of its own. Not set
+    # (IDE, tests, docker-compose.dev.yml): readable text. The fields below name the service in JSON lines.
+    ecs:
+      service:
+        version: ${ltp.version}
+        environment: ${LTP_ENVIRONMENT:local}
+  pattern:
+    # Readable text: the request's correlation ID in brackets before the logger name, if there is one
+    correlation: '%replace([%X{correlationId}] ){''\[\] '', ''''}'
+
 server:
   port: 8080
   shutdown: graceful

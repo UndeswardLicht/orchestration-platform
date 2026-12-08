@@ -45,7 +45,7 @@ public final class AuthenticatedUser implements UserDetails, CredentialsContaine
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(new SimpleGrantedAuthority("ROLE_" + role.name()));
+        return List.of(new SimpleGrantedAuthority(role.authority()));
     }
 
     @Override

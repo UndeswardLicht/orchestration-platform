@@ -55,7 +55,8 @@ class AuthController {
 
     private static final String BAD_LOGIN_EXAMPLE = """
             {"type": "about:blank", "title": "Unauthorized", "status": 401,
-             "detail": "Invalid login or password", "instance": "/api/v1/auth/login"}""";
+             "detail": "Invalid login or password", "instance": "/api/v1/auth/login",
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     @Schema(description = "Login and password")
     record LoginRequest(

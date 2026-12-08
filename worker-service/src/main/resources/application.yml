@@ -10,6 +10,19 @@ spring:
     virtual:
       enabled: true
 
+logging:
+  structured:
+    # Compose sets LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs: one JSON object per line (Elastic Common Schema),
+    # every logging-context value (correlationId, runId, segmentId, workerId) a field of its own. Not set
+    # (IDE, tests, docker-compose.dev.yml): readable text. The fields below name the service in JSON lines.
+    ecs:
+      service:
+        version: ${ltp.worker.version}
+        environment: ${LTP_ENVIRONMENT:local}
+  pattern:
+    # Readable text: the correlation ID of the current work in brackets before the logger name, if any
+    correlation: '%replace([%X{correlationId}] ){''\[\] '', ''''}'
+
 server:
   port: 8081
   shutdown: graceful

@@ -1,6 +1,7 @@
 package dev.ltp.control.admin;
 
 import dev.ltp.control.auth.AuthenticatedUser;
+import dev.ltp.control.auth.Role;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -40,12 +41,13 @@ class LimitsController {
 
     private static final String VALIDATION_EXAMPLE = """
             {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
-             "instance": "/api/v1/settings/limits",
+             "instance": "/api/v1/settings/limits", "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
              "errors": [{"field": "maxRps", "message": "must be less than or equal to 100000"}]}""";
 
     private static final String FORBIDDEN_EXAMPLE = """
             {"type": "about:blank", "title": "Forbidden", "status": 403,
-             "detail": "Your role does not allow this action.", "instance": "/api/v1/settings/limits"}""";
+             "detail": "Your role does not allow this action.", "instance": "/api/v1/settings/limits",
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"}""";
 
     @Schema(description = "New run limits, k6 container resources and warm-up; all five are required")
     record UpdateLimitsRequest(
@@ -129,7 +131,7 @@ class LimitsController {
     }
 
     @PutMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize(Role.IS_ADMIN)
     @Operation(
             operationId = "updateRunLimits",
             summary = "Change the run limits and k6 container resources",
