@@ -93,6 +93,56 @@ class K6JsonTailerTest {
         assertThat(tailer.malformedLines()).isEqualTo(1);
     }
 
+    // --- T-06 egress check: real k6 v2.4.0 lines with --system-tags status,expected_response,url ----------
+
+    private static final String REQ_TO_TARGET =
+            "{\"metric\":\"http_reqs\",\"type\":\"Point\",\"data\":{\"time\":\"2026-12-09T17:41:19.224588703Z\","
+                    + "\"value\":1,\"tags\":{\"expected_response\":\"true\",\"status\":\"200\","
+                    + "\"url\":\"http://demo-target:8090/cart\"}}}\n";
+    private static final String REQ_TO_OTHER =
+            "{\"metric\":\"http_reqs\",\"type\":\"Point\",\"data\":{\"time\":\"2026-12-09T17:41:19.251015532Z\","
+                    + "\"value\":1,\"tags\":{\"expected_response\":\"false\",\"status\":\"0\","
+                    + "\"url\":\"http://other.invalid/b\"}}}\n";
+    private static final String WS_TO_THIRD =
+            "{\"metric\":\"ws_sessions\",\"type\":\"Point\",\"data\":{\"time\":\"2026-12-09T17:53:44.211114212Z\","
+                    + "\"value\":1,\"tags\":{\"status\":\"404\",\"url\":\"ws://third/ws\"}}}\n";
+
+    @Test
+    void remembersTheFirstRequestToAnotherHostAndStillReadsTheMetrics() throws IOException {
+        Path file = dir.resolve("out.json");
+        Files.writeString(file, REQ_TO_TARGET + DURATION + REQ_TO_OTHER + WS_TO_THIRD + REQ_TO_OTHER);
+
+        K6JsonTailer tailer = new K6JsonTailer(file, new EgressCheck("demo-target"));
+
+        assertThat(tailer.poll()).as("ws_sessions is only checked, not used")
+                .extracting(K6Sample::metric).containsExactly("http_reqs", "http_req_duration", "http_reqs", "http_reqs");
+        assertThat(tailer.foreignHost()).isEqualTo("other.invalid");
+        assertThat(tailer.foreignRequests()).isEqualTo(3);
+    }
+
+    @Test
+    void requestsToTheVerifiedHostAreNoViolation() throws IOException {
+        Path file = dir.resolve("out.json");
+        Files.writeString(file, REQ_TO_TARGET + REQ_TO_TARGET);
+
+        K6JsonTailer tailer = new K6JsonTailer(file, new EgressCheck("demo-target"));
+        tailer.poll();
+
+        assertThat(tailer.foreignHost()).isNull();
+        assertThat(tailer.foreignRequests()).isZero();
+    }
+
+    @Test
+    void withoutACheckNoHostIsLookedAt() throws IOException {
+        Path file = dir.resolve("out.json");
+        Files.writeString(file, REQ_TO_OTHER + WS_TO_THIRD);
+
+        K6JsonTailer tailer = new K6JsonTailer(file);
+
+        assertThat(tailer.poll()).extracting(K6Sample::metric).containsExactly("http_reqs");
+        assertThat(tailer.foreignHost()).isNull();
+    }
+
     private static void append(Path file, String text) throws IOException {
         Files.writeString(
                 file, text, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);

@@ -20,7 +20,7 @@ class K6CommandTest {
                         "--quiet",
                         "--execution-segment", "1/4:2/4",
                         "--execution-segment-sequence", "0,1/4,2/4,3/4,1",
-                        "--system-tags", "status,expected_response",
+                        "--system-tags", "status,expected_response,url",
                         "--out", "json=/k6-io/run-7/seg-3-a1/out.json",
                         "--vus", "100",
                         "--rps", "250",

@@ -71,6 +71,12 @@ class WorkerProtocolTest {
         assertThat(new Cancel(2).segmentId()).isEqualTo(2);
         assertThat(new FinishRequest(1, -1, null, "script download failed").error())
                 .isEqualTo("script download failed");
+        // T-06: the short forms carry no egress check and no foreign host
+        assertThat(new FinishRequest(1, 0, null, null).foreignHost()).isNull();
+        assertThat(new FinishRequest(1, 105, null, "k6 sent a request to 'x'", "x").foreignHost()).isEqualTo("x");
+        assertThat(new Assign(1, 2, 1, "3", "0:1", "0,1", null, null, null, 0, 0, 0).allowedHost()).isNull();
+        assertThat(new Assign(1, 2, 1, "3", "0:1", "0,1", null, null, null, 0, 0, 0, "demo-target").allowedHost())
+                .isEqualTo("demo-target");
         assertThat(WorkerStatus.values())
                 .containsExactly(WorkerStatus.ONLINE, WorkerStatus.BUSY, WorkerStatus.LOST, WorkerStatus.OFFLINE);
     }

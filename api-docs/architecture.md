@@ -178,5 +178,6 @@ its part of the OpenAPI document, so code and contract cannot disagree.
 | Script | `GET /scenario-versions/{id}/script` only for a worker holding a segment of a run of that version |
 | Metrics | About once per second: whole UTC seconds from k6's timestamps, with a t-digest of the response times per second. Resending is safe (a stored second is kept); accepted up to 60 s after the segment ended; counts as a heartbeat |
 | End | `finish` once with k6's exit code; a repeat is ignored. A failing code fails the run with a reason naming the worker |
+| Egress | `ASSIGN` names the run's verified host (`allowedHost`). The worker reads the `url` of every request k6 reports; on the first other host it stops k6 and names that host in `finish` (`foreignHost`). The run fails and the audit log records `egress.violation`. Detective, not preventive: up to about a second of requests reaches the other host first |
 | Clock | Every time-out uses the Control Service's clock; worker clocks only label seconds |
 | Versioning | Both services are built from one commit and released together, so the protocol changes without a transition period; it follows the same compatibility rules otherwise ([versioning](guides/versioning.md)) |

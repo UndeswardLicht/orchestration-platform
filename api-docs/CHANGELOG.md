@@ -17,14 +17,24 @@ Not built yet. Each item is a minor version (additions only) unless it says othe
 | Item | Story | API change |
 |---|---|---|
 | API tokens | US-24 | `POST/GET/DELETE /api/v1/tokens`; `Authorization: Bearer <token>` on `/api/v1` as an alternative to the session (no CSRF needed with a token) |
-| Start a run from CI | US-15 | `POST /api/v1/runs` with a token; `source: CI` and the CI job's metadata on the run |
+| Start a run from CI | US-15 | `POST /api/v1/runs` with a token; `source: API` on runs started that way |
 | Baselines | US-11 | `POST /api/v1/runs/{id}/baseline`; `baseline` flag on runs |
 | Threshold rules | US-12 | `/api/v1/scenarios/{id}/rules`: limits relative to the baseline (p95 + 10 %, error rate) |
-| Verdicts and the quality gate | US-13, US-16 | `verdict` (`PASS`, `FAIL`, `INCONCLUSIVE`) on runs; `GET /api/v1/runs/{id}/verdict` for pipelines |
-| Run history filters | US-18 | More filters on `GET /api/v1/runs`: scenario, target, time, who started it |
+| Verdicts and the quality gate | US-13, US-14, US-16 | `verdict` (`PENDING`, `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR`) on runs with the result of every rule; `GET /api/v1/runs/{id}/gate` for pipelines: the gate value and the violated rules, `PENDING` while the run is active |
+| Run history filters | US-18 | The runs of a scenario, filtered by status, verdict and time, newest first, paged |
 | Compare two runs | US-19 | `GET /api/v1/runs/compare?a=&b=` |
 | `Idempotency-Key` on `POST /api/v1/runs` | — | A repeated call with the same key returns the first run instead of starting another |
 | Problem type URIs | — | `type` names the kind of problem instead of `about:blank` |
+
+## [1.1.0] – 2026-12-09
+
+### Added
+
+- **Egress control** (T-06), worker protocol only: the ASSIGN command names the run's verified host
+  (`allowedHost`). A worker whose k6 sends a request to any other host stops k6 and says so in its end
+  report (`foreignHost` on `POST /internal/v1/segments/{segmentId}/finish`). The run then fails with a
+  `failureReason` that names both hosts, and the audit log records `egress.violation`. No change for
+  `/api/v1` clients except that new failure reason ([errors](guides/errors.md#why-a-run-failed)).
 
 ## [1.0.0] – 2026-12-08
 

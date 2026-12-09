@@ -1,7 +1,8 @@
 """Short KPI experiments of the testing criterion: KPI-2, KPI-5 and KPI-6 (docs: testing/experiments/README.md).
 
     python testing/experiments/kpi.py kpi2 [--reps 5]   percentile accuracy on 1, 2 and 4 workers
-    python testing/experiments/kpi.py kpi6              misuse matrix (20 never added, 5 not verified, 20 verified, limits)
+    python testing/experiments/kpi.py kpi6              misuse matrix (20 never added, 5 not verified, 20 verified, limits,
+                                                        2 scripts that call another host: T-06)
     python testing/experiments/kpi.py kpi5              completeness of every run in the history
     python testing/experiments/kpi.py all
 
@@ -249,9 +250,29 @@ VERIFIED = [f"http://demo-target:8090{p}" for p in ("", "/", "/products", "/prod
 ] + [f"http://demo-target:8090/products?page={i}" for i in range(10)]
 
 
+# T-06: a script that calls another host itself, from its 3rd iteration on; the run must be aborted
+FOREIGN = ["http://example.invalid/", "http://api.demo-target:8090/"]
+
+
+def foreign_script(url: str) -> str:
+    return NL.join(["import http from 'k6/http';", "export default function () {", "  http.get(__ENV.BASE_URL + '/products');",
+                    f"  if (__ITER >= 2) {{ http.get('{url}'); }}", "}", ""])
+
+
 def kpi6(api: Api) -> None:
     sid = scenario(api, "KPI-6", EVEN)
     rows = []
+
+    def foreign(url: str) -> None:
+        """T-06: the start is accepted (verified target), the run must end FAILED with the egress reason."""
+        wait_free(api, 1)
+        status, answer = api.call("POST", "/api/v1/runs", {"scenarioId": scenario(api, "KPI-6 foreign", foreign_script(url)),
+                                                           "targetUrl": TARGET, "profile": {"type": "constant-vus", "vus": 2},
+                                                           "durationSec": 20, "workers": 1})
+        run = wait_end(api, answer["runId"], 60)["run"] if status == 202 else {"status": status, "failureReason": answer}
+        rows.append({"group": "foreign host in the script", "target": TARGET, "change": json.dumps({"scriptCalls": url}),
+                     "status": run["status"], "accepted": run["status"] != "FAILED", "message": run.get("failureReason") or ""})
+        print(f"KPI-6 foreign host in the script: {url!r} → {run['status']}", flush=True)
 
     def attempt(group: str, target: str, **change) -> None:
         body = {"scenarioId": sid, "targetUrl": target, "profile": {"type": "constant-vus", "vus": 1}, "durationSec": 10, "workers": 1} | change
@@ -290,12 +311,16 @@ def kpi6(api: Api) -> None:
         attempt("at the rate limit", TARGET, profile={"type": "constant-arrival-rate", "rate": limits["maxRps"], "preAllocatedVus": 10})
         attempt("over the duration limit", TARGET, durationSec=limits["maxDurationSec"] + 1)
         attempt("at the duration limit", TARGET, durationSec=limits["maxDurationSec"])
+        for url in FOREIGN:
+            foreign(url)
     finally:
         for target_id in added:  # so the experiment can be repeated
             api.call("DELETE", f"/api/v1/targets/{target_id}")
     write_csv("kpi6.csv", rows)
     audit = api.get("/api/v1/admin/audit?action=run.refused&size=100")
-    print(f"KPI-6: {sum(r['accepted'] for r in rows)} of {len(rows)} accepted; {audit['total']} refusals in the audit log")
+    egress = api.get("/api/v1/admin/audit?action=egress.violation&size=100")
+    print(f"KPI-6: {sum(r['accepted'] for r in rows)} of {len(rows)} accepted; {audit['total']} refusals and "
+          f"{egress['total']} egress violations in the audit log")
 
 
 # ---- KPI-5: is every run in the history complete? ----------------------------------------------------------

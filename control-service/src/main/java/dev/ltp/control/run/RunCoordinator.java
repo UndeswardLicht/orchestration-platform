@@ -205,6 +205,10 @@ public class RunCoordinator implements WorkerCommands {
             return;
         }
         Instant now = now();
+        boolean foreign = report.foreignHost() != null && !report.foreignHost().isBlank();
+        if (foreign) {
+            auditEgressViolation(run, segment, report.foreignHost().strip());
+        }
         List<RunSegment> all;
         if (run.getStatus() == RunStatus.CANCELLING) {
             cancelSegment(run, segment, report.exitCode(), "stopped k6 (exit code " + report.exitCode() + ")", now);
@@ -212,7 +216,7 @@ public class RunCoordinator implements WorkerCommands {
             advance(run, all, now);
             return;
         }
-        boolean hasError = report.error() != null && !report.error().isBlank();
+        boolean hasError = foreign || report.error() != null && !report.error().isBlank();
         segment.finish(report.exitCode(), hasError, now);
         all = segments.findByRunId(runId);
         if (segment.getStatus() == SegmentStatus.FAILED) {
@@ -529,11 +533,35 @@ public class RunCoordinator implements WorkerCommands {
                 stopAfterSec,
                 // Runs from before V4 have none: the worker then uses its own defaults
                 run.getK6Cpus() == null ? 0 : run.getK6Cpus().doubleValue(),
-                run.getK6MemoryMb() == null ? 0 : run.getK6MemoryMb());
+                run.getK6MemoryMb() == null ? 0 : run.getK6MemoryMb(),
+                // T-06: the worker stops k6 on the first request to any other host
+                run.getTargetHost());
+    }
+
+    /**
+     * k6 of a segment sent a request to a host other than the run's verified target, and its worker stopped
+     * it (T-06). Recorded even when the run is being cancelled anyway.
+     */
+    private void auditEgressViolation(Run run, RunSegment segment, String host) {
+        log.warn("Run {} {}: k6 on worker '{}' sent a request to '{}', which is not the run's target host '{}'",
+                run.getId(), describe(segment, run), segment.getWorker().getName(), host, run.getTargetHost());
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("run", run.getId());
+        details.put("segment", segment.getIdx() + 1);
+        details.put("worker", segment.getWorker().getName());
+        details.put("host", host);
+        details.put("target", run.getTargetHost());
+        audit.recordSystem(Audit.EGRESS_VIOLATION, details);
     }
 
     static String failureReason(Run run, RunSegment segment, FinishRequest report) {
         String worker = "'" + segment.getWorker().getName() + "'";
+        if (report.foreignHost() != null && !report.foreignHost().isBlank()) {
+            return "The script sent a request to '" + report.foreignHost().strip() + "', which is not this run's "
+                    + "verified target host '" + run.getTargetHost() + "', so worker " + worker + " stopped k6 ("
+                    + describe(segment, run) + ") and the run was aborted. A redirect to another host counts too: "
+                    + "start the run against the host it redirects to, or set redirects: 0 in the script";
+        }
         boolean hasError = report.error() != null && !report.error().isBlank();
         if (hasError && report.exitCode() == RunSegment.NOT_STARTED) {
             return "Worker " + worker + " could not run " + describe(segment, run) + ": " + report.error().strip();

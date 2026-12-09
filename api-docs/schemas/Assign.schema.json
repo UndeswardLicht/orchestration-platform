@@ -10,6 +10,16 @@
     {
       "type": "object",
       "properties": {
+        "allowedHost": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The run's verified target host, lower case. The worker stops k6 when k6 reports a request to any other host and names that host in its end report; null means no check",
+          "examples": [
+            "demo-target"
+          ]
+        },
         "attempt": {
           "type": "integer",
           "format": "int32",

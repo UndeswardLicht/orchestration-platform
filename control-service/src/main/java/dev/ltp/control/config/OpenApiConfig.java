@@ -35,7 +35,7 @@ public class OpenApiConfig {
      * Version of the API contract (semantic versioning, api-docs/guides/versioning.md), not of the build:
      * minor for additions, major (with a new /api/v2 path) for changes that break clients.
      */
-    public static final String API_VERSION = "1.0.0";
+    public static final String API_VERSION = "1.1.0";
 
     @Bean
     OpenAPI ltpOpenApi() {

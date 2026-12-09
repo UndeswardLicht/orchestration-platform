@@ -34,6 +34,9 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>Line format (k6 v2, same as v1): {@code {"metric":"http_req_duration","type":"Point",
  * "data":{"time":"2026-…Z","value":6.2,"tags":{…}}}}. {@code "type":"Metric"} lines only declare
  * metrics and are skipped.
+ *
+ * <p>With an {@link EgressCheck}, it also reads the {@code url} tag of every request point ({@link
+ * EgressCheck#REQUEST_METRICS}) and remembers the first host other than the run's verified one (T-06).
  */
 public final class K6JsonTailer {
 
@@ -45,13 +48,22 @@ public final class K6JsonTailer {
     private static final int CHUNK = 64 * 1024;
 
     private final Path file;
+    private final EgressCheck egress;
     private final ByteArrayOutputStream partialLine = new ByteArrayOutputStream();
     private long position;
     private long lines;
     private long malformedLines;
+    private String foreignHost;
+    private long foreignRequests;
 
     public K6JsonTailer(Path file) {
+        this(file, null);
+    }
+
+    /** @param egress checks where each request went; {@code null} checks nothing */
+    public K6JsonTailer(Path file, EgressCheck egress) {
         this.file = file;
+        this.egress = egress;
     }
 
     /** Returns the samples of all complete lines appended since the previous call. */
@@ -98,6 +110,20 @@ public final class K6JsonTailer {
         return malformedLines;
     }
 
+    /** The first host other than the verified one that k6 reported a request to, or {@code null}. */
+    public String foreignHost() {
+        return foreignHost;
+    }
+
+    /** Requests read so far that went to another host than the verified one. */
+    public long foreignRequests() {
+        return foreignRequests;
+    }
+
+    private boolean checks(String metric) {
+        return egress != null && EgressCheck.REQUEST_METRICS.contains(metric);
+    }
+
     private void parseLine(String line, List<K6Sample> samples) {
         if (line.isBlank()) {
             return;
@@ -107,7 +133,8 @@ public final class K6JsonTailer {
         // (9 of the 13 lines per request). Other shapes fall through to the full parse.
         if (line.startsWith(POINT_PREFIX)) {
             int end = line.indexOf('"', POINT_PREFIX.length());
-            if (end > 0 && !METRICS.contains(line.substring(POINT_PREFIX.length(), end))) {
+            String metric = end > 0 ? line.substring(POINT_PREFIX.length(), end) : null;
+            if (metric != null && !METRICS.contains(metric) && !checks(metric)) {
                 return;
             }
         }
@@ -117,10 +144,23 @@ public final class K6JsonTailer {
                 return;
             }
             String metric = node.path("metric").asString();
-            if (!METRICS.contains(metric)) {
+            boolean used = METRICS.contains(metric);
+            if (!used && !checks(metric)) {
                 return;
             }
             JsonNode data = node.path("data");
+            if (checks(metric)) {
+                JsonNode url = data.path("tags").path("url");
+                egress.foreignHost(metric, url.isString() ? url.asString() : null).ifPresent(host -> {
+                    foreignRequests++;
+                    if (foreignHost == null) {
+                        foreignHost = host;
+                    }
+                });
+            }
+            if (!used) {
+                return;
+            }
             samples.add(new K6Sample(metric, Instant.parse(data.path("time").asString()), data.path("value").asDouble()));
         } catch (JacksonException | DateTimeParseException e) {
             malformedLines++;

@@ -12,7 +12,7 @@ info:
     name: GPL-3.0
     url: https://www.gnu.org/licenses/gpl-3.0.html
   title: LTP Control Service API
-  version: 1.0.0
+  version: 1.1.0
 servers:
 - description: The host this document is served from
   url: /
@@ -3081,6 +3081,8 @@ paths:
       description: Sent once k6 of the segment has exited (or could not start). A
         repeated report is ignored. A failing exit code fails the run with a reason
         naming the worker; when every segment has finished normally the run is COMPLETED.
+        A `foreignHost` (k6 sent a request to a host other than the run's verified
+        target) fails the run and is audited as `egress.violation`.
       operationId: finishSegment
       parameters:
       - description: Segment id
@@ -3100,6 +3102,14 @@ paths:
                 value:
                   attempt: 1
                   exitCode: 0
+              foreign host:
+                description: foreign host
+                value:
+                  attempt: 1
+                  exitCode: 105
+                  error: "k6 sent a request to 'api.example.org', which is not the\
+                    \ run's target host 'demo-target'"
+                  foreignHost: api.example.org
               not started:
                 description: not started
                 value:
@@ -3556,6 +3566,13 @@ components:
       - $ref: "#/components/schemas/Command"
       - type: object
         properties:
+          allowedHost:
+            type: string
+            description: "The run's verified target host, lower case. The worker stops\
+              \ k6 when k6 reports a request to any other host and names that host\
+              \ in its end report; null means no check"
+            example: demo-target
+            nullable: true
           attempt:
             type: integer
             format: int32
@@ -5335,7 +5352,8 @@ components:
           minimum: 1
         error:
           type: string
-          description: Why the worker could not run the segment
+          description: "Why the worker could not run the segment, or why it stopped\
+            \ k6"
           example: "Cannot load the script: connection refused"
           maxLength: 2000
           minLength: 0
@@ -5347,6 +5365,15 @@ components:
             \ a normal end), other values fail the run; -1 if k6 could not be started"
           example: 0
           minimum: -1
+        foreignHost:
+          type: string
+          description: The first host other than the ASSIGN command's `allowedHost`
+            that k6 sent a request to; the worker then stopped k6. Fails the run (egress
+            control)
+          example: api.example.org
+          maxLength: 253
+          minLength: 0
+          nullable: true
         k6Summary:
           type: string
           description: "End-of-test summary of k6, if any"

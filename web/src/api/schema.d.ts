@@ -543,7 +543,7 @@ export interface paths {
         put?: never;
         /**
          * Report the end of a segment
-         * @description Sent once k6 of the segment has exited (or could not start). A repeated report is ignored. A failing exit code fails the run with a reason naming the worker; when every segment has finished normally the run is COMPLETED.
+         * @description Sent once k6 of the segment has exited (or could not start). A repeated report is ignored. A failing exit code fails the run with a reason naming the worker; when every segment has finished normally the run is COMPLETED. A `foreignHost` (k6 sent a request to a host other than the run's verified target) fails the run and is audited as `egress.violation`.
          */
         post: operations["finishSegment"];
         delete?: never;
@@ -638,6 +638,11 @@ export interface components {
     schemas: {
         /** @description ASSIGN: run one execution segment of a run in a new k6 container */
         Assign: Omit<components["schemas"]["Command"], "type"> & {
+            /**
+             * @description The run's verified target host, lower case. The worker stops k6 when k6 reports a request to any other host and names that host in its end report; null means no check
+             * @example demo-target
+             */
+            allowedHost?: string | null;
             /**
              * Format: int32
              * @description Attempt number; a reassigned segment gets the next one
@@ -2114,7 +2119,7 @@ export interface components {
              */
             attempt: number;
             /**
-             * @description Why the worker could not run the segment
+             * @description Why the worker could not run the segment, or why it stopped k6
              * @example Cannot load the script: connection refused
              */
             error?: string | null;
@@ -2124,6 +2129,11 @@ export interface components {
              * @example 0
              */
             exitCode: number;
+            /**
+             * @description The first host other than the ASSIGN command's `allowedHost` that k6 sent a request to; the worker then stopped k6. Fails the run (egress control)
+             * @example api.example.org
+             */
+            foreignHost?: string | null;
             /** @description End-of-test summary of k6, if any */
             k6Summary?: string | null;
         };

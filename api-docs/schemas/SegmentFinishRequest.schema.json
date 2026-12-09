@@ -19,7 +19,7 @@
         "string",
         "null"
       ],
-      "description": "Why the worker could not run the segment",
+      "description": "Why the worker could not run the segment, or why it stopped k6",
       "examples": [
         "Cannot load the script: connection refused"
       ],
@@ -34,6 +34,18 @@
         0
       ],
       "minimum": -1
+    },
+    "foreignHost": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The first host other than the ASSIGN command's `allowedHost` that k6 sent a request to; the worker then stopped k6. Fails the run (egress control)",
+      "examples": [
+        "api.example.org"
+      ],
+      "maxLength": 253,
+      "minLength": 0
     },
     "k6Summary": {
       "type": [

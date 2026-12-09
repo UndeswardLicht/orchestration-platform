@@ -6,6 +6,7 @@ import static org.awaitility.Awaitility.await;
 import dev.ltp.common.digest.DigestCodec;
 import dev.ltp.common.protocol.WorkerProtocol.MetricsBatch;
 import dev.ltp.common.protocol.WorkerProtocol.SecondMetrics;
+import dev.ltp.worker.tailer.EgressCheck;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -171,6 +172,47 @@ class MetricsReporterTest {
 
         assertThat(sent).isEmpty();
         assertThat(stats.sent()).isZero();
+    }
+
+    // T-06: the first request to another host is handed over once, while k6 still runs
+    @Test
+    void handsTheFirstForeignHostOverOnceWhileK6Runs() throws Exception {
+        Path out = dir.resolve("out.json");
+        append(out, request("http_reqs", T0.plusMillis(100), "http://demo-target:8090/"));
+        List<String> foreign = new CopyOnWriteArrayList<>();
+        MetricsReporter reporter = new MetricsReporter(
+                        sent::add, 7, 1, out, GRACE, new EgressCheck("demo-target"), foreign::add)
+                .start();
+
+        append(out, request("http_reqs", T0.plusMillis(300), "http://api.example.org/x")
+                + request("http_reqs", T0.plusMillis(400), "http://second.example.org/x"));
+        await().atMost(Duration.ofSeconds(5)).until(() -> !foreign.isEmpty());
+        MetricsReporter.Stats stats = reporter.finish();
+
+        assertThat(foreign).containsExactly("api.example.org");
+        assertThat(reporter.foreignHost()).isEqualTo("api.example.org");
+        assertThat(stats.foreignRequests()).isEqualTo(2);
+        assertThat(seconds()).as("the metrics still go out").extracting(SecondMetrics::reqs).containsExactly(3L);
+    }
+
+    @Test
+    void aForeignHostInK6sLastLinesIsKnownAfterTheEnd() throws Exception {
+        Path out = dir.resolve("out.json");
+        append(out, request("http_reqs", T0.plusMillis(100), "https://api.example.org/"));
+        List<String> foreign = new CopyOnWriteArrayList<>();
+        // Never started: finish() reads the lines k6 wrote last
+        MetricsReporter reporter =
+                new MetricsReporter(sent::add, 7, 1, out, GRACE, new EgressCheck("demo-target"), foreign::add);
+
+        reporter.finish();
+
+        assertThat(reporter.foreignHost()).isEqualTo("api.example.org");
+        assertThat(foreign).as("no one to stop any more").isEmpty();
+    }
+
+    private static String request(String metric, Instant time, String url) {
+        return "{\"metric\":\"" + metric + "\",\"type\":\"Point\",\"data\":{\"time\":\"" + time
+                + "\",\"value\":1,\"tags\":{\"status\":\"200\",\"url\":\"" + url + "\"}}}\n";
     }
 
     private List<SecondMetrics> seconds() {

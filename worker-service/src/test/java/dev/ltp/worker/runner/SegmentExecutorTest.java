@@ -40,7 +40,8 @@ import org.springframework.web.client.RestClient;
 /**
  * US-03 on the worker side: assigned segments run k6 one at a time, and their end is reported. US-22:
  * k6 that runs past the run's duration plus grace is stopped, and the run fails with the reason. US-04:
- * CANCEL stops k6, and the end is reported once the container is gone.
+ * CANCEL stops k6, and the end is reported once the container is gone. T-06: a request to another host
+ * than the run's verified one stops k6, and the end report names that host.
  */
 class SegmentExecutorTest {
 
@@ -303,6 +304,90 @@ class SegmentExecutorTest {
         await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
         assertThat(runner.stopped).isEmpty();
         control.verify();
+    }
+
+    // --- T-06 egress ---------------------------------------------------------------------------------
+
+    static final Assign CHECKED = new Assign(41, 7, 1, "31", "0:1/2", "0,1/2,1", List.of(),
+            Map.of("BASE_URL", "http://demo-target:8090"), "// entry\n", 180, 0, 0, "demo-target");
+
+    /** A WebSocket session point: checked for its host, but gives no metrics (no batch to expect). */
+    static String wsSession(String url) {
+        return "{\"metric\":\"ws_sessions\",\"type\":\"Point\",\"data\":{\"time\":\"2026-12-09T10:00:00.100Z\","
+                + "\"value\":1,\"tags\":{\"status\":\"101\",\"url\":\"" + url + "\"}}}\n";
+    }
+
+    @Test
+    void aRequestToAnotherHostStopsK6AndTheEndReportNamesTheHost(@TempDir Path dir) throws Exception {
+        Path out = dir.resolve("out.json");
+        java.nio.file.Files.writeString(out, wsSession("ws://demo-target:8090/ws") + wsSession("wss://chat.example.org/ws"));
+        runner.outputFile = out;
+        runner.exitOnStop = 105;
+        expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
+        expectFinish("{\"attempt\": 1, \"exitCode\": 105, \"foreignHost\": \"chat.example.org\", \"error\": \"k6 sent a "
+                        + "request to 'chat.example.org', which is not the run's target host 'demo-target'\"}")
+                .andRespond(withNoContent());
+
+        executor.handle(List.of(CHECKED), REGISTRATION);
+
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(control::verify);
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
+        assertThat(runner.stopped).as("stopped like on CANCEL").hasSize(1);
+        assertThat(runner.graces).containsExactly(SegmentExecutor.STOP_GRACE);
+        assertThat(runner.removed).hasSize(1);
+    }
+
+    @Test
+    void requestsToTheVerifiedHostLetK6RunToItsEnd(@TempDir Path dir) throws Exception {
+        Path out = dir.resolve("out.json");
+        java.nio.file.Files.writeString(out, wsSession("ws://DEMO-TARGET:8090/ws"));
+        runner.outputFile = out;
+        expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
+        expectFinish("{\"attempt\": 1, \"exitCode\": 0, \"error\": null, \"foreignHost\": null}").andRespond(withNoContent());
+
+        executor.handle(List.of(CHECKED), REGISTRATION);
+        await().atMost(Duration.ofSeconds(5)).until(() -> runner.started.size() == 1);
+        Thread.sleep(600); // a few polls of the output
+        runner.exit(0);
+
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
+        control.verify();
+        assertThat(runner.stopped).isEmpty();
+    }
+
+    @Test
+    void aRequestToAnotherHostInK6sLastLinesIsStillReported(@TempDir Path dir) throws Exception {
+        Path out = dir.resolve("out.json");
+        runner.outputFile = out;
+        expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
+        expectFinish("{\"attempt\": 1, \"exitCode\": 0, \"foreignHost\": \"api.example.org\"}").andRespond(withNoContent());
+
+        executor.handle(List.of(CHECKED), REGISTRATION);
+        await().atMost(Duration.ofSeconds(5)).until(() -> runner.started.size() == 1);
+        // k6 writes the request and exits right away (e.g. in teardown)
+        java.nio.file.Files.writeString(out, wsSession("https://api.example.org/"));
+        runner.exit(0);
+
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
+        control.verify();
+    }
+
+    @Test
+    void anAssignmentWithoutAnAllowedHostChecksNothing(@TempDir Path dir) throws Exception {
+        Path out = dir.resolve("out.json");
+        java.nio.file.Files.writeString(out, wsSession("ws://chat.example.org/ws"));
+        runner.outputFile = out;
+        expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
+        expectFinish("{\"attempt\": 1, \"exitCode\": 0, \"error\": null, \"foreignHost\": null}").andRespond(withNoContent());
+
+        executor.handle(List.of(ASSIGN), REGISTRATION);
+        await().atMost(Duration.ofSeconds(5)).until(() -> runner.started.size() == 1);
+        Thread.sleep(600);
+        runner.exit(0);
+
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
+        control.verify();
+        assertThat(runner.stopped).isEmpty();
     }
 
     private org.springframework.test.web.client.ResponseActions expectScript() {

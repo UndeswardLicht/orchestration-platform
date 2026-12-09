@@ -97,6 +97,8 @@ public final class WorkerProtocol {
      *     {@code 0} means the worker's own default
      * @param k6MemoryMb memory of the k6 container in MB, swap included; {@code 0} means the worker's own
      *     default
+     * @param allowedHost the run's verified target host (US-21), lower case. The worker stops k6 and fails
+     *     the segment when k6 reports a request to any other host (T-06). {@code null} means no check
      */
     @Schema(description = "ASSIGN: run one execution segment of a run in a new k6 container")
     public record Assign(
@@ -131,11 +133,36 @@ public final class WorkerProtocol {
                             description = "Memory of the k6 container in MB, swap included; 0 means the worker's "
                                     + "default",
                             example = "512")
-                    int k6MemoryMb)
+                    int k6MemoryMb,
+            @Schema(
+                            description = "The run's verified target host, lower case. The worker stops k6 when k6 "
+                                    + "reports a request to any other host and names that host in its end report; "
+                                    + "null means no check",
+                            example = "demo-target",
+                            nullable = true)
+                    String allowedHost)
             implements Command {
         public Assign {
             k6Args = k6Args == null ? List.of() : List.copyOf(k6Args);
             env = env == null ? Map.of() : Map.copyOf(env);
+        }
+
+        /** An assignment without the egress check (no {@link #allowedHost}). */
+        public Assign(
+                long runId,
+                long segmentId,
+                int attempt,
+                String scriptRef,
+                String segment,
+                String sequence,
+                List<String> k6Args,
+                Map<String, String> env,
+                String entryScript,
+                int stopAfterSec,
+                double k6Cpus,
+                int k6MemoryMb) {
+            this(runId, segmentId, attempt, scriptRef, segment, sequence, k6Args, env, entryScript, stopAfterSec,
+                    k6Cpus, k6MemoryMb, null);
         }
     }
 
@@ -175,8 +202,17 @@ public final class WorkerProtocol {
      * @param k6Summary optional end-of-test summary from k6
      * @param error why the segment failed in a way the exit code does not tell: the worker could not run
      *     it (script download or Docker failure, {@code exitCode} -1), or it stopped k6 because it ran past
-     *     {@link Assign#stopAfterSec} ({@code exitCode} is then k6's, usually 105); else {@code null}. A
+     *     {@link Assign#stopAfterSec} ({@code exitCode} is then k6's, usually 105), or it stopped k6 because
+     *     k6 reported a request to a host other than {@link Assign#allowedHost}; else {@code null}. A
      *     report with an error always fails the segment.
+     * @param foreignHost the first host other than {@link Assign#allowedHost} that k6 reported a request to;
+     *     the worker then stopped k6 and {@code error} says so (T-06). {@code null} if there was none
      */
-    public record FinishRequest(int attempt, int exitCode, String k6Summary, String error) {}
+    public record FinishRequest(int attempt, int exitCode, String k6Summary, String error, String foreignHost) {
+
+        /** A report without a foreign host. */
+        public FinishRequest(int attempt, int exitCode, String k6Summary, String error) {
+            this(attempt, exitCode, k6Summary, error, null);
+        }
+    }
 }

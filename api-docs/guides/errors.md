@@ -114,6 +114,21 @@ path also answers 404 (`No static resource …`): check the path against the [re
 | `Something went wrong on the server. If it happens again, report the correlationId of this answer.` | Retry once; if it repeats, report the `correlationId` |
 | `Too many live streams are open (at most 1000). …` | Retry the stream later; poll `GET /api/v1/runs/{id}` or `/api/v1/live/overview` meanwhile |
 
+## Why a run failed
+
+A run that started can still fail later. That is not an error answer: the run's `status` is `FAILED` and
+`failureReason` (on `GET /api/v1/runs/{id}` and in the live stream) says why, in words for people. The
+texts are not a contract; the common ones:
+
+| `failureReason` starts with | Meaning | What to do |
+|---|---|---|
+| `Not every worker started k6 within 30 s` | A worker did not start its part in time | Check the named workers (`GET /api/v1/workers`) and start again |
+| `k6 on worker '<w>' (segment <i> of <n>) ended with exit code <c>` | k6 itself failed, e.g. a script error | Read the exit code's meaning in the text; fix the script |
+| `Worker '<w>' could not run segment …` | The worker could not load the script or start k6 | Usually a worker or Docker problem: check the worker's log |
+| `Worker '<w>' was lost (no heartbeat) …` | A worker died and no free worker took its part over within 30 s | Start again when enough workers are free |
+| `The run did not end within …` | A worker never reported its end | Check the named workers |
+| `The script sent a request to '<host>', which is not this run's verified target host …` | Egress control (T-06): k6 called another host, so the worker stopped it and the run was aborted. A redirect to another host counts too | Call only the run's target host (use `__ENV.BASE_URL`); for a redirect, start the run against the host it redirects to, or set `redirects: 0` in the script. Every case is in the audit log as `egress.violation` |
+
 ## Handling errors in a client
 
 ```js

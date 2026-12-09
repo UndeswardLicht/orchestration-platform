@@ -96,10 +96,18 @@ public final class FakeWorker {
     }
 
     ResultActions finish(long segmentId, int attempt, int exitCode, String error) throws Exception {
+        return finish(segmentId, attempt, exitCode, error, null);
+    }
+
+    /** The end of a segment whose k6 sent a request to {@code foreignHost} (T-06), or none if null. */
+    ResultActions finish(long segmentId, int attempt, int exitCode, String error, String foreignHost) throws Exception {
         Map<String, Object> request = new HashMap<>();
         request.put("attempt", attempt);
         request.put("exitCode", exitCode);
         request.put("error", error);
+        if (foreignHost != null) {
+            request.put("foreignHost", foreignHost);
+        }
         return mvc.perform(post(WorkerProtocol.BASE_PATH + "/segments/" + segmentId + "/finish")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + secret)
                 .contentType(MediaType.APPLICATION_JSON)

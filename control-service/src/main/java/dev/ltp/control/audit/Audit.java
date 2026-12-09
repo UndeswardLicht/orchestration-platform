@@ -42,6 +42,9 @@ public class Audit {
 
     public static final String LOGGER = "ltp.audit";
 
+    /** k6 of a run sent a request to a host other than the run's verified target (T-06). */
+    public static final String EGRESS_VIOLATION = "egress.violation";
+
     /** Who acted: a signed-in user, someone not (yet) signed in, the platform itself, or an API token. */
     public enum ActorKind {
         USER,

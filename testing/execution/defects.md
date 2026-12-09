@@ -23,10 +23,11 @@ failing case passes) → Closed. If the retest fails, the defect goes back to Op
 | [DEF-04](#def-04) | "Must not be null." under *Scenario* after a broken link | Low | P3 | TC-21 (first try), exploratory ES-01 | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
 | [DEF-05](#def-05) | "1 VUs" in the split preview | Low | P4 | TC-20 | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
 | [DEF-06](#def-06) | Smoke test always prints "2 workers" | Low | P4 | Code review of test tooling | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
-| [DEF-07](#def-07) | A script can send load to any host; only *Target URL* is checked | High | P2 | Exploratory ES-01 (P3) | cycle 1 | **Deferred** (Sprint 3, US-21) | — | _#_ |
+| [DEF-07](#def-07) | A script can send load to any host; only *Target URL* is checked | High | P2 | Exploratory ES-01 (P3) | cycle 1 | **Fixed** (US-21 + T-06); retest in cycle 3 (TC-32, ES-02) | — | _#_ |
 | [DEF-08](#def-08) | A run in which every request failed looks like a good run | Medium | P2 | Exploratory ES-01 (P3) | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
 | [DEF-09](#def-09) | A start refused for an unusable target URL is not in the audit log | Medium | P2 | KPI-6 experiment (EP) | cycle 2 | **Closed** | cycle 2 (KPI-6 repeated): PASS | _#_ |
 | [DEF-10](#def-10) | A status or version badge is cut ("CANCE…") when a long cell squeezes its column | Low | P3 | TC-23 (evidence compared with cycle 1) | cycle 2 | **Closed** | cycle 2 (TC-23 repeated): PASS | _#_ |
+| [DEF-11](#def-11) | A viewer sees the login of every scenario's and version's author | Medium | P1 | API documentation review (known gaps) | after cycle 2 | **Open** (Sprint 3, task T-18) | — | _#_ |
 
 Write the issue number in the *Issue* column once the issue exists. Retest results: [cycle 2](cycle-2.md).
 DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt service.
@@ -143,6 +144,17 @@ DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt
   [strategy.md §5](../strategy.md#5-risk-analysis-and-priorities) (R4).
 - **Evidence:** [P3-other-host.png](../exploratory/evidence/session-01/P3-other-host.png), run #18, its k6
   output (`sh testing/qa-env.sh raw DIR`, file `run-18-*.json.gz`: 745 requests with status 0).
+- **Fix (Sprint 3):** US-21 lets runs load only verified hosts; T-06 makes the worker read the `url` of every
+  request k6 reports and stop k6 at the first host other than the run's verified one. The run fails with a
+  reason naming both hosts, and the audit log records `egress.violation`. Tests: `RunEgressApiTests`,
+  `SegmentExecutorTest`, `MetricsReporterTest`, `K6JsonTailerTest`, `EgressCheckTest`. Pre-check on a
+  throwaway stack (9 Dec, 2 workers, a second web server as the other host): the run was FAILED 0.84 s
+  after its first request to the other host, which received 20 requests in 0.5 s; the same script without
+  that call COMPLETED. Retest: TC-32 and ES-02 in cycle 3.
+- **Residual risk (accepted, T-06 decision "URL only"):** detection, not prevention: about a second of
+  requests reaches the other host before k6 stops. A request `name` tag that is not the real URL, or the
+  `hosts` option, hides where a request went. An egress proxy on an internal k6 network would close both; it
+  is future work.
 
 ## DEF-08
 **A run in which every request failed looks like a good run** · Medium · P2
@@ -199,6 +211,19 @@ DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt
 - **Why the automation missed it:** the e2e check looked at the badge colours only, not at their width. A
   layout problem that depends on the data is found by looking at real pages with real data; the check now
   covers it.
+
+## DEF-11
+**A viewer sees the login of every scenario's and version's author** · Medium · P1
+
+- **Found by:** the API documentation review (8 Dec), while listing what the API does not do yet
+  (`api-docs/guides/documentation-strategy.md#known-gaps`).
+- **Steps:** sign in as a VIEWER; `GET /api/v1/scenarios`, `GET /api/v1/scenarios/{id}` and
+  `GET /api/v1/scenarios/{id}/versions`; or open *Scenarios* in the web app.
+- **Expected:** logins are masked for viewers (`d***`), as on runs, the live view and targets.
+- **Actual:** `createdBy` is the full login, e.g. `dana`.
+- **Why it matters:** logins are personal data; the rule is that viewers see them masked everywhere.
+- **Planned fix:** mask `createdBy` with `RunMasking.login` in the scenario list, details and versions; a
+  masking test per endpoint and Postman checks in the roles folder.
 
 ---
 
@@ -342,5 +367,17 @@ Title: DEF-06 Smoke test always prints "2 workers"
 
 deploy/smoke/smoke.sh prints the fixed heading "Load test (10 s, 2 workers …)" although the run uses
 SMOKE_WORKERS workers (4 in the QA stack).
+```
+</details>
+
+<details><summary>DEF-11 · labels: defect, severity:medium</summary>
+
+```
+Title: DEF-11 A viewer sees the login of every scenario's and version's author
+
+GET /api/v1/scenarios, /scenarios/{id} and /scenarios/{id}/versions return createdBy in full
+(e.g. "dana") to a VIEWER. Runs, live view and targets mask logins for viewers ("d***").
+Expected: createdBy masked for VIEWER everywhere.
+Details: testing/execution/defects.md#def-11
 ```
 </details>

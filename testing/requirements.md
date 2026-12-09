@@ -27,6 +27,7 @@ web unit, e2e, Postman, manual, experiment.
 | E6 CI quality gate | US-15, 16; US-17 OpenAPI | not yet; US-17 partly (the OpenAPI document exists and is checked by Postman folder 1) | — | — |
 | E7 History and comparison | US-18–20 | not yet (a run list with a status filter exists, TC-23) | — | — |
 | E8 Misuse protection | US-21 Target ownership | done (Sprint 3) | US-21.1 file or DNS token verifies, runs allowed · .2 never added, wrong token, other sub-domain refused (exact host) · .3 reason per method, no redirects, size and time limits · .4 rights (creator or admin) · .5 never expires, delete keeps runs · .6 V11 rules and audit; refusal itself: US-03.3 | P1–P2 |
+| | T-06 Egress control (closes DEF-07) | done (Sprint 3) | T-06.1 a request to another host aborts the run with the reason, other workers stopped, audited · .2 the verified host on any port/scheme passes; sub-domain, its IP or a redirect to another host count as other hosts · .3 known gap: a request `name` tag or the `hosts` option hides the host (URL-only check, accepted; ES-02) | P1–P2 |
 | | US-22 Max RPS and duration | done | US-22.1 2 000 RPS refused naming the limit · .2 duration over the limit or 0 refused · .3 admin only, ranges · .4 later starts only | P1–P2 |
 | E9 Access | US-23 Sign-in and roles | done | US-23.1 viewer cannot start (403) · .2 sign-in, same message · .3 decision table of roles · .4 password and login rules · .5 sign-out, deep link | P1–P2 |
 | | US-24 API tokens | not yet | — | — |
