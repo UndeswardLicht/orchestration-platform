@@ -1,0 +1,20 @@
+# Lint rules for reference/openapi.yaml (npm run lint). Redocly's recommended set, stricter where the
+# project has a rule of its own (api-docs/guides/documentation-strategy.md#linting).
+extends:
+  - recommended-strict
+rules:
+  operation-operationId: error
+  operation-summary: error
+  operation-description: error
+  operation-4xx-response: error
+  tag-description: error
+  info-license: error
+  no-server-example.com: error
+  # Field names are camelCase in every body
+  rule/camel-case-fields:
+    subject:
+      type: Schema
+      property: properties
+    assertions:
+      casing: camelCase
+    severity: error

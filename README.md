@@ -20,6 +20,7 @@ SSE, run history, baseline comparison and a quality-gate REST API for CI.
 | `containerization/` | Container documentation: images, containers, environments, variables, architecture, resources, security, metrics |
 | `database/` | Database documentation: data dictionary, logical schema, integrity, indexes |
 | `.github/workflows/` | CI/CD pipeline (`pipeline.yml`) and a sample performance-gate pipeline; helper scripts in `.github/scripts/` |
+| `api-docs/` | API documentation: OpenAPI contract (`reference/openapi.yaml`, linted, kept equal to the code by a test), Markdown reference, getting started, tutorial, authentication, errors, conventions, versioning, architecture, changelog, example clients, documentation strategy |
 | `backend/` | Backend documentation: architecture, layers, SOLID, REST conventions, error handling, logging and request tracing, criteria table |
 | `frontend/` | Front-end documentation: architecture diagram, structure, state management, error handling and logging, user flows, API used by the UI, criteria table |
 | `adaptive-ui/` | Adaptive UI: breakpoints and grid, touch targets, zoom and orientation, contrast, navigation, the mockups PDF (screens in 3 device variants, states, component library), criteria table |
@@ -89,7 +90,7 @@ docker compose -f deploy/docker-compose.yml up -d                   # caddy + co
 docker compose -f deploy/docker-compose.yml --profile demo up -d    # + 2 workers + Demo Target
 ```
 
-UI: https://localhost · API docs: https://localhost/swagger-ui.html
+UI: https://localhost · Swagger UI: https://localhost/swagger-ui.html · API guides: [`api-docs/`](api-docs/README.md)
 
 The repository holds no passwords or tokens, not even defaults: they come only from `deploy/.env`, which
 is not in Git. Without them the services refuse to start (postgres on its first start, the Control Service,

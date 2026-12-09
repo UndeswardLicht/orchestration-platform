@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SaveVersionRequest.schema.json",
+  "title": "SaveVersionRequest",
+  "type": "object",
+  "description": "A changed script, and the version it was edited from",
+  "properties": {
+    "basedOnVersion": {
+      "type": "integer",
+      "format": "int32",
+      "description": "The version the user edited. If a newer version exists, the save is refused with 409, so nobody overwrites a colleague's change unseen.",
+      "examples": [
+        1
+      ],
+      "minimum": 1
+    },
+    "script": {
+      "type": "string",
+      "description": "k6 script (JavaScript), stored exactly as sent; at most 1 MB in UTF-8",
+      "examples": [
+        "import http from 'k6/http';\nexport default function () {\n  http.get(__ENV.BASE_URL + '/cart');\n}\n"
+      ],
+      "minLength": 1
+    }
+  },
+  "required": [
+    "basedOnVersion",
+    "script"
+  ]
+}

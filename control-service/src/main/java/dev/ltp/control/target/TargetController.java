@@ -104,6 +104,7 @@ class TargetController {
 
     @GetMapping
     @Operation(
+            operationId = "listTargets",
             summary = "List targets",
             description = "Live (not deleted) targets ordered by host. Token and instructions only for targets you may "
                     + "verify; for viewers the creator's login is masked.")
@@ -123,6 +124,7 @@ class TargetController {
     @PostMapping
     @PreAuthorize(Role.IS_DEVELOPER)
     @Operation(
+            operationId = "createTarget",
             summary = "Add a target",
             description = "Issues a random token for the host. Publish it as the file `filePath` on the host (HTTPS on "
                     + "port 443 or HTTP on port 80, content = the token) or as the TXT record `dnsName` = `dnsValue`, "
@@ -166,7 +168,11 @@ class TargetController {
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Get a target")
+    @Operation(
+            operationId = "getTarget",
+            summary = "Get a target",
+            description = "One target with its verification state. Visible to every signed-in user; the proof "
+                    + "(token and where to publish it) only to its creator and admins.")
     @ApiResponse(
             responseCode = "200",
             description = "The target",
@@ -189,6 +195,7 @@ class TargetController {
     @PostMapping("/{id}/verify")
     @PreAuthorize(Role.IS_DEVELOPER)
     @Operation(
+            operationId = "verifyTarget",
             summary = "Check the token now",
             description = "Looks for the token: the file over HTTPS (443), then HTTP (80), then the DNS TXT record, or "
                     + "only the method given. Redirects are not followed; each try has 5 s. The first success verifies "
@@ -228,6 +235,7 @@ class TargetController {
     @DeleteMapping("/{id}")
     @PreAuthorize(Role.IS_DEVELOPER)
     @Operation(
+            operationId = "deleteTarget",
             summary = "Delete a target",
             description = "Runs can no longer target the host; earlier runs keep their reference. Adding the host again "
                     + "issues a new token. Only the target's creator or an admin.")

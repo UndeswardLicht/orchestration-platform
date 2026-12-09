@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Assign.schema.json",
+  "title": "Assign",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "Command.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "attempt": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Attempt number; a reassigned segment gets the next one",
+          "examples": [
+            1
+          ]
+        },
+        "entryScript": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Generated k6 entry module that imports the script and sets the load profile; null runs the script itself"
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "description": "Environment variables of the k6 container",
+            "examples": [
+              "{\"BASE_URL\":\"http://demo-target:8090\"}"
+            ]
+          },
+          "description": "Environment variables of the k6 container",
+          "examples": [
+            {
+              "BASE_URL": "http://demo-target:8090"
+            }
+          ]
+        },
+        "k6Args": {
+          "type": "array",
+          "description": "Further k6 command-line flags",
+          "examples": [
+            [
+              "--no-usage-report"
+            ]
+          ],
+          "items": {
+            "type": "string",
+            "description": "Further k6 command-line flags",
+            "examples": [
+              "[\"--no-usage-report\"]"
+            ]
+          }
+        },
+        "k6Cpus": {
+          "type": "number",
+          "format": "double",
+          "description": "CPUs of the k6 container; 0 means the worker's default",
+          "examples": [
+            1
+          ]
+        },
+        "k6MemoryMb": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Memory of the k6 container in MB, swap included; 0 means the worker's default",
+          "examples": [
+            512
+          ]
+        },
+        "runId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Run the segment belongs to",
+          "examples": [
+            101
+          ]
+        },
+        "scriptRef": {
+          "type": "string",
+          "description": "Id of the scenario version whose script to load",
+          "examples": [
+            "12"
+          ]
+        },
+        "segment": {
+          "type": "string",
+          "description": "k6 --execution-segment value",
+          "examples": [
+            "1/4:2/4"
+          ]
+        },
+        "segmentId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Segment to run",
+          "examples": [
+            7
+          ]
+        },
+        "sequence": {
+          "type": "string",
+          "description": "k6 --execution-segment-sequence value",
+          "examples": [
+            "0,1/4,2/4,3/4,1"
+          ]
+        },
+        "stopAfterSec": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Stop k6 this many seconds after its start if it still runs: the run's duration plus a grace period; 0 means no limit",
+          "examples": [
+            120
+          ]
+        }
+      }
+    }
+  ],
+  "description": "ASSIGN: run one execution segment of a run in a new k6 container"
+}

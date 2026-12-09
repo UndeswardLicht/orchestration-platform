@@ -69,6 +69,7 @@ public class SecurityConfig {
     public static final List<String> PUBLIC_PATHS = List.of(
             "/actuator/health",
             "/actuator/health/**",
+            "/v3/api-docs.yaml",
             "/v3/api-docs/**",
             "/swagger-ui/**",
             "/swagger-ui.html",

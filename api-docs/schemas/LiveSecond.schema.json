@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "LiveSecond.schema.json",
+  "title": "LiveSecond",
+  "type": "object",
+  "description": "One cluster second of a run as it is pushed live",
+  "properties": {
+    "closedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the cluster second was written",
+      "examples": [
+        "2026-11-30T10:00:16.912Z"
+      ]
+    },
+    "emittedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the event left the Control Service",
+      "examples": [
+        "2026-11-30T10:00:16.925Z"
+      ]
+    },
+    "last10s": {
+      "$ref": "LiveWindow.schema.json"
+    },
+    "metrics": {
+      "$ref": "ClusterSecond.schema.json"
+    },
+    "segments": {
+      "type": "array",
+      "description": "Requests per segment in this second",
+      "items": {
+        "$ref": "LiveSegmentShare.schema.json"
+      }
+    },
+    "workerReportedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When the first worker's report of this second reached the Control Service",
+      "examples": [
+        "2026-11-30T10:00:16.31Z"
+      ]
+    }
+  },
+  "required": [
+    "closedAt",
+    "emittedAt",
+    "metrics",
+    "segments"
+  ]
+}

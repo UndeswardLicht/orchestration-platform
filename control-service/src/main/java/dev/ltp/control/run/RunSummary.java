@@ -7,16 +7,16 @@ import java.time.Instant;
 /** One row of the run list (US-03): every parameter of the run, without its segments. */
 @Schema(description = "A run with all its parameters")
 public record RunSummary(
-        @Schema(example = "481", requiredMode = Schema.RequiredMode.REQUIRED) long id,
-        @Schema(example = "12", requiredMode = Schema.RequiredMode.REQUIRED) long scenarioId,
-        @Schema(example = "Checkout API", requiredMode = Schema.RequiredMode.REQUIRED) String scenarioName,
+        @Schema(description = "Id of the run", example = "481", requiredMode = Schema.RequiredMode.REQUIRED) long id,
+        @Schema(description = "Id of the scenario", example = "12", requiredMode = Schema.RequiredMode.REQUIRED) long scenarioId,
+        @Schema(description = "Name of the scenario", example = "Checkout API", requiredMode = Schema.RequiredMode.REQUIRED) String scenarioName,
         @Schema(example = "3", description = "Version number within the scenario", requiredMode = Schema.RequiredMode.REQUIRED)
                 int scenarioVersion,
         @Schema(example = "31", description = "Id of the exact scenario version", requiredMode = Schema.RequiredMode.REQUIRED)
                 long scenarioVersionId,
-        @Schema(example = "http://demo-target:8090", requiredMode = Schema.RequiredMode.REQUIRED) String targetUrl,
+        @Schema(description = "Base URL of the system under test", example = "http://demo-target:8090", requiredMode = Schema.RequiredMode.REQUIRED) String targetUrl,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LoadProfile profile,
-        @Schema(example = "120", requiredMode = Schema.RequiredMode.REQUIRED) int durationSec,
+        @Schema(description = "Seconds of load", example = "120", requiredMode = Schema.RequiredMode.REQUIRED) int durationSec,
         @Schema(example = "4", description = "Number of workers (segments)", requiredMode = Schema.RequiredMode.REQUIRED)
                 int workers,
         @Schema(
@@ -43,7 +43,7 @@ public record RunSummary(
                         description = "Seconds after every worker started that the summary leaves out, the administrator's "
                                 + "setting when the run started (US-10). Null for runs from before this setting.")
                 Integer warmupSec,
-        @Schema(example = "RUNNING", requiredMode = Schema.RequiredMode.REQUIRED) RunStatus status,
+        @Schema(description = "QUEUED (waiting for workers), RUNNING, CANCELLING (stop requested); then COMPLETED, FAILED or CANCELLED", example = "RUNNING", requiredMode = Schema.RequiredMode.REQUIRED) RunStatus status,
         @Schema(
                         example = "k6 on worker 'worker-2' (segment 2 of 4) ended with exit code 107: the script threw an error",
                         nullable = true,
@@ -52,11 +52,11 @@ public record RunSummary(
                 String failureReason,
         @Schema(example = "dana", description = "Login of the user who started the run", requiredMode = Schema.RequiredMode.REQUIRED)
                 String startedBy,
-        @Schema(example = "UI", requiredMode = Schema.RequiredMode.REQUIRED) RunSource source,
-        @Schema(example = "2026-11-30T10:00:00Z", requiredMode = Schema.RequiredMode.REQUIRED) Instant createdAt,
+        @Schema(description = "Where the run was started: UI (web app) or API", example = "UI", requiredMode = Schema.RequiredMode.REQUIRED) RunSource source,
+        @Schema(description = "When the run was requested", example = "2026-11-30T10:00:00Z", requiredMode = Schema.RequiredMode.REQUIRED) Instant createdAt,
         @Schema(example = "2026-11-30T10:00:03Z", nullable = true, description = "When every worker had started k6")
                 Instant startedAt,
-        @Schema(example = "2026-11-30T10:02:04Z", nullable = true) Instant finishedAt,
+        @Schema(description = "When the run ended; null while it goes", example = "2026-11-30T10:02:04Z", nullable = true) Instant finishedAt,
         @Schema(example = "dana", nullable = true, description = "Login of the user who cancelled the run (US-04)")
                 String cancelledBy,
         @Schema(example = "2026-11-30T10:01:10Z", nullable = true, description = "When Cancel was pressed (US-04)")

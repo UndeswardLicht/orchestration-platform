@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "LoadProfile.schema.json",
+  "title": "LoadProfile",
+  "description": "Load profile; `type` picks the kind",
+  "discriminator": {
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "ConstantVusProfile.schema.json"
+    },
+    {
+      "$ref": "ConstantArrivalRateProfile.schema.json"
+    }
+  ]
+}

@@ -5,15 +5,20 @@ import dev.ltp.common.protocol.WorkerProtocol;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.info.License;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
-import org.springframework.beans.factory.annotation.Value;
+import io.swagger.v3.oas.models.servers.Server;
+import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * OpenAPI 3.0 document (US-17). Every public endpoint must carry {@code @Operation} and an
- * {@code @ExampleObject}. Endpoints need the session cookie unless they declare otherwise.
+ * OpenAPI 3.0 document (US-17). Every public endpoint must carry {@code @Operation} with an {@code
+ * operationId} and an {@code @ExampleObject}; every schema field a description ({@code
+ * OpenApiDocumentTests}). Endpoints need the session cookie unless they declare otherwise. The document
+ * is committed as {@code api-docs/reference/openapi.yaml}; answers every operation shares are added by
+ * {@link StandardResponses}.
  */
 @Configuration
 public class OpenApiConfig {
@@ -26,14 +31,26 @@ public class OpenApiConfig {
     /** Worker protocol (US-06): the per-worker secret from registration. */
     public static final String WORKER_SECRET_SCHEME = "workerSecret";
 
+    /**
+     * Version of the API contract (semantic versioning, api-docs/guides/versioning.md), not of the build:
+     * minor for additions, major (with a new /api/v2 path) for changes that break clients.
+     */
+    public static final String API_VERSION = "1.0.0";
+
     @Bean
-    OpenAPI ltpOpenApi(@Value("${ltp.version:dev}") String version) {
+    OpenAPI ltpOpenApi() {
         return new OpenAPI()
+                // Relative: Swagger UI and clients call the host the document came from (local stack,
+                // test environment, production); api-docs/guides/getting-started.md names the addresses
+                .servers(List.of(new Server().url("/").description("The host this document is served from")))
                 .info(new Info()
                         .title("LTP Control Service API")
-                        .version(version)
-                        .description("Distributed load testing orchestration platform: scenarios, runs, "
-                                + "live metrics, regression verdicts and the CI quality gate.\n\n"
+                        .version(API_VERSION)
+                        .license(new License().name("GPL-3.0").url("https://www.gnu.org/licenses/gpl-3.0.html"))
+                        .description("Distributed load testing orchestration platform: k6 scenarios with "
+                                + "immutable versions, verified targets, runs split over many workers, live metrics "
+                                + "and results.\n\nGuides, tutorials and the changelog: the api-docs/ folder of the "
+                                + "repository.\n\n"
                                 + "Sign in with `POST /api/v1/auth/login`. Changes (POST, PATCH, PUT, DELETE) also "
                                 + "need the value of the `" + SecurityConfig.CSRF_COOKIE + "` cookie in the `"
                                 + SecurityConfig.CSRF_HEADER + "` header; Swagger UI sends it automatically.\n\n"

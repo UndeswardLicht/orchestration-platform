@@ -1,0 +1,10 @@
+# Lint exceptions (npm run lint). Each one is deliberate; see guides/documentation-strategy.md#linting.
+reference/openapi.yaml:
+  # GET /api/v1/auth/csrf only sets a cookie: it has no 4xx answer to document (500 is documented).
+  operation-4xx-response:
+    - '#/paths/~1api~1v1~1auth~1csrf/get/responses'
+  # OpenAPI 3.0 cannot describe a server-sent event stream. The schema describes the JSON `data` of each
+  # event; the example shows the raw stream (event names, ids, :ping), which is what a client must parse.
+  no-invalid-media-type-examples:
+    - '#/paths/~1api~1v1~1live~1overview~1stream/get/responses/200/content/text~1event-stream/example'
+    - '#/paths/~1api~1v1~1runs~1{id}~1stream/get/responses/200/content/text~1event-stream/example'

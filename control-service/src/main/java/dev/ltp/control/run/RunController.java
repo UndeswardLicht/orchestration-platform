@@ -139,7 +139,7 @@ class RunController {
 
     @Schema(description = "What to run, against which target, how hard, how long and on how many workers")
     record StartRunRequest(
-            @Schema(example = "12") @NotNull Long scenarioId,
+            @Schema(description = "Id of the scenario to run", example = "12") @NotNull Long scenarioId,
             @Schema(example = "3", nullable = true, description = "Version number of the scenario; omitted = the latest")
                     @Min(1)
                     Integer scenarioVersion,
@@ -170,6 +170,7 @@ class RunController {
     @PostMapping
     @PreAuthorize(Role.IS_DEVELOPER)
     @Operation(
+            operationId = "startRun",
             summary = "Start a run",
             description = "Checks the scenario version, the target, the load profile, the administrator's limits "
                     + "(max requests/s and duration, US-22) and that enough workers are free, then saves the run as "
@@ -241,6 +242,7 @@ class RunController {
     @PostMapping("/{id}/cancel")
     @PreAuthorize(Role.IS_DEVELOPER)
     @Operation(
+            operationId = "cancelRun",
             summary = "Cancel a run",
             description = "Stops a QUEUED or RUNNING run (US-04). The run is CANCELLING at once; each of its workers "
                     + "gets CANCEL with its next heartbeat (every 2 s), stops k6 (3 s to end, then killed), removes the "
@@ -290,6 +292,7 @@ class RunController {
 
     @GetMapping
     @Operation(
+            operationId = "listRuns",
             summary = "List runs",
             description = "Runs of every scenario, newest first, optionally of one status. For a VIEWER, logins are "
                     + "masked (`d***`) and target URLs lose user-info, query and fragment.")
@@ -322,6 +325,7 @@ class RunController {
 
     @GetMapping("/{id}")
     @Operation(
+            operationId = "getRun",
             summary = "Get a run",
             description = "Every parameter of the run and its segments: which worker runs which part, and how far it is. "
                     + "The summary (US-10) covers the steady seconds; it is final (`done`) once the run has ended. "
@@ -348,7 +352,7 @@ class RunController {
 
     @GetMapping("/{id}/metrics")
     @Operation(
-            operationId = "getRunSeconds",
+            operationId = "getRunMetrics",
             summary = "Get a run's cluster seconds",
             description = "Every UTC second of the run for the whole cluster, oldest first: the workers' t-digests merged "
                     + "(US-10), never their percentiles averaged. A second appears as soon as every worker has reported it, "

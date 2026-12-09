@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "CurrentUserResponse.schema.json",
+  "title": "CurrentUserResponse",
+  "type": "object",
+  "description": "The signed-in user",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the user",
+      "examples": [
+        1
+      ]
+    },
+    "login": {
+      "type": "string",
+      "description": "Login of the user",
+      "examples": [
+        "admin"
+      ]
+    },
+    "role": {
+      "type": "string",
+      "description": "What the user may do: VIEWER, DEVELOPER or ADMIN",
+      "enum": [
+        "ADMIN",
+        "DEVELOPER",
+        "VIEWER"
+      ]
+    }
+  }
+}

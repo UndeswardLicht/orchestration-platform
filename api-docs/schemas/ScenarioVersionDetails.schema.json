@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ScenarioVersionDetails.schema.json",
+  "title": "ScenarioVersionDetails",
+  "type": "object",
+  "description": "One immutable version of a scenario's script",
+  "properties": {
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When this version was saved",
+      "examples": [
+        "2026-11-26T09:30:00Z"
+      ]
+    },
+    "createdBy": {
+      "type": "string",
+      "description": "Login of the user who saved this version",
+      "examples": [
+        "dana"
+      ]
+    },
+    "id": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the version (runs reference it)",
+      "examples": [
+        31
+      ]
+    },
+    "script": {
+      "type": "string",
+      "description": "The k6 script (JavaScript); never changes once saved",
+      "examples": [
+        "import http from 'k6/http';\nexport default function () {\n  http.get(__ENV.BASE_URL + '/');\n}\n"
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "description": "SHA-256 of the script (UTF-8), lower-case hex",
+      "examples": [
+        "b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240"
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Version number within the scenario, from 1",
+      "examples": [
+        1
+      ]
+    }
+  },
+  "required": [
+    "createdAt",
+    "createdBy",
+    "id",
+    "script",
+    "sha256",
+    "version"
+  ]
+}

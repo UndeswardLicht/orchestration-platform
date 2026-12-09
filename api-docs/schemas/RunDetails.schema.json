@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RunDetails.schema.json",
+  "title": "RunDetails",
+  "type": "object",
+  "description": "A run with its parameters, segments and summary",
+  "properties": {
+    "run": {
+      "$ref": "RunSummary.schema.json"
+    },
+    "segments": {
+      "type": "array",
+      "description": "Execution segments, one per worker, in segment order",
+      "items": {
+        "$ref": "RunSegment.schema.json"
+      }
+    },
+    "summary": {
+      "$ref": "MetricsSummary.schema.json"
+    }
+  },
+  "required": [
+    "run",
+    "segments"
+  ]
+}

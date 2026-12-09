@@ -13,7 +13,7 @@ how.
 | Format | JSON in and out; errors are `application/problem+json` (RFC 9457) |
 | Authentication | Session cookie set by `POST /api/v1/auth/login`; sent with every call and every stream (`credentials: 'include'`) |
 | CSRF | Every change (POST, PUT, PATCH, DELETE) sends the `XSRF-TOKEN` cookie's value as `X-XSRF-TOKEN`; the client adds it in a middleware |
-| Types | `src/api/schema.d.ts`, generated from the OpenAPI description with `npm run api:gen` |
+| Types | `src/api/schema.d.ts`, generated from [`api-docs/reference/openapi.yaml`](../api-docs/reference/openapi.yaml) with `npm run api:gen`; the pipeline fails when it is out of date |
 | Lists | `?page=0&size=20` → `{ "items": [...], "page": 0, "size": 20, "total": 57 }` |
 | Tracing | Every answer carries `X-Correlation-Id`; error bodies carry the same `correlationId`, which the UI logs and shows in server-error toasts |
 

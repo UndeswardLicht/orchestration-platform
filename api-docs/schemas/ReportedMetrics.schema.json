@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ReportedMetrics.schema.json",
+  "title": "ReportedMetrics",
+  "type": "object",
+  "description": "Per-second metrics a worker reported for its segment, added up (T-05). Percentiles come with the cluster view (US-10).",
+  "properties": {
+    "failed": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Of those, the failed ones",
+      "examples": [
+        0
+      ]
+    },
+    "lastSecond": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "The latest second received",
+      "examples": [
+        "2026-11-30T10:00:59Z"
+      ]
+    },
+    "peakVus": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Most VUs in any second (k6's vus metric)",
+      "examples": [
+        100
+      ]
+    },
+    "requests": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Requests that ended",
+      "examples": [
+        5812
+      ]
+    },
+    "seconds": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Seconds received",
+      "examples": [
+        58
+      ]
+    }
+  },
+  "required": [
+    "failed",
+    "peakVus",
+    "requests",
+    "seconds"
+  ]
+}

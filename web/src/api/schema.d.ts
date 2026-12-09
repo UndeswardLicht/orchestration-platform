@@ -4,591 +4,6 @@
  */
 
 export interface paths {
-    "/api/v1/settings/limits": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get the run limits
-         * @description Maximum request rate and duration of one run, and the CPU and memory each of its k6 containers gets. Every signed-in role may read them.
-         */
-        get: operations["getRunLimits"];
-        /**
-         * Change the run limits and k6 container resources
-         * @description Applies to runs started afterwards; running runs keep the limits they started with. Every change is written to the audit log. Admins only.
-         */
-        put: operations["updateRunLimits"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/internal/v1/workers/{id}/heartbeat": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Send a heartbeat
-         * @description Every 2 s. Updates the last heartbeat time (Control Service clock) and the status; a LOST or OFFLINE worker becomes ONLINE again. A worker without a heartbeat for more than 15 s is marked LOST. The answer carries commands for the worker: ASSIGN (run a segment; repeated until the worker reports it as `activeSegment`) and CANCEL (stop the k6 container of a segment that no longer counts as running). On 401 the worker registers again.
-         */
-        post: operations["heartbeat"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/internal/v1/workers/{id}/deregister": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stop cleanly
-         * @description Called when the worker shuts down. It shows OFFLINE at once instead of LOST after the heartbeat timeout. A later heartbeat or registration makes it ONLINE again.
-         */
-        post: operations["deregister"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/internal/v1/workers/register": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Register a worker
-         * @description Exchanges the shared registration token for a worker id and a per-worker secret, which every later call sends as `Authorization: Bearer <secret>`. The secret is returned only here; registering again (after a restart) gives a new one and the old one stops working. The worker is ONLINE at once.
-         */
-        post: operations["register"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/internal/v1/segments/{segmentId}/metrics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Send per-second metrics of a segment
-         * @description About once per second while k6 runs, and the rest right before the end is reported. Seconds are whole UTC seconds from k6's own timestamps, so the seconds of all workers line up. Resending is safe: a second that is already stored is kept. Accepted while the segment runs and up to 60 s after it ended. Also counts as a heartbeat.
-         */
-        post: operations["metrics"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/internal/v1/segments/{segmentId}/finish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Report the end of a segment
-         * @description Sent once k6 of the segment has exited (or could not start). A repeated report is ignored. A failing exit code fails the run with a reason naming the worker; when every segment has finished normally the run is COMPLETED.
-         */
-        post: operations["finish"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List users
-         * @description All active accounts, ordered by login.
-         */
-        get: operations["list"];
-        put?: never;
-        /**
-         * Create a user
-         * @description Creates an account with an initial password and a role.
-         */
-        post: operations["create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/targets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List targets
-         * @description Live (not deleted) targets ordered by host. Token and instructions only for targets you may verify; for viewers the creator's login is masked.
-         */
-        get: operations["list_1"];
-        put?: never;
-        /**
-         * Add a target
-         * @description Issues a random token for the host. Publish it as the file `filePath` on the host (HTTPS on port 443 or HTTP on port 80, content = the token) or as the TXT record `dnsName` = `dnsValue`, then call verify. Needs the DEVELOPER or ADMIN role.
-         */
-        post: operations["create_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/targets/{id}/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Check the token now
-         * @description Looks for the token: the file over HTTPS (443), then HTTP (80), then the DNS TXT record, or only the method given. Redirects are not followed; each try has 5 s. The first success verifies the target for good; a failure is stored in `lastError` (a verified target stays verified). Answers 200 with the target either way: look at `status`. Only the target's creator or an admin.
-         */
-        post: operations["verify"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/scenarios": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List scenarios
-         * @description Every scenario with its newest version number, ordered by name. Scripts are left out.
-         */
-        get: operations["list_2"];
-        put?: never;
-        /**
-         * Create a scenario
-         * @description Saves the scenario and version 1 of its k6 script. Needs the DEVELOPER or ADMIN role.
-         */
-        post: operations["create_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/scenarios/{id}/versions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List versions
-         * @description Every version of the scenario, newest first, without scripts.
-         */
-        get: operations["listVersions"];
-        put?: never;
-        /**
-         * Save a new version
-         * @description Saves a changed script as the next version; earlier versions never change. A script identical to the latest version (same SHA-256) saves nothing: the answer is 200 with `created: false` and the latest version. Needs the DEVELOPER or ADMIN role.
-         */
-        post: operations["saveVersion"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List runs
-         * @description Runs of every scenario, newest first, optionally of one status. For a VIEWER, logins are masked (`d***`) and target URLs lose user-info, query and fragment.
-         */
-        get: operations["list_3"];
-        put?: never;
-        /**
-         * Start a run
-         * @description Checks the scenario version, the target, the load profile, the administrator's limits (max requests/s and duration, US-22) and that enough workers are free, then saves the run as QUEUED with one execution segment per worker. k6 caps every worker at its share of the RPS limit and is stopped if it still runs 60 s (ltp.runs.stop-grace) after the duration. Each worker gets its segment with its next heartbeat (every 2 s); the run is RUNNING once every worker has started k6, and COMPLETED once all have finished. If not every worker starts within 30 s, the run FAILED. Needs the DEVELOPER or ADMIN role.
-         */
-        post: operations["start"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/runs/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Cancel a run
-         * @description Stops a QUEUED or RUNNING run (US-04). The run is CANCELLING at once; each of its workers gets CANCEL with its next heartbeat (every 2 s), stops k6 (3 s to end, then killed), removes the container and confirms. The run is CANCELLED when every worker has confirmed, or 10 s after the cancel at the latest (ltp.runs.cancel-timeout), then naming the workers that did not confirm. What was measured until then stays, and the summary is marked partial. Cancelling a CANCELLING run again changes nothing. Any DEVELOPER or ADMIN may cancel any run; the audit log records who.
-         */
-        post: operations["cancel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/logout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Sign out
-         * @description Ends the session and deletes the session and CSRF cookies. Succeeds also when not signed in.
-         */
-        post: operations["logout"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Sign in
-         * @description Checks login and password. On success the response sets the HTTP-only session cookie LTP_SESSION and a new XSRF-TOKEN cookie.
-         */
-        post: operations["login"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Change a user's role
-         * @description The user's open sessions end at once, so the new role applies on the next sign-in. The last admin cannot lose the ADMIN role.
-         */
-        patch: operations["changeRole"];
-        trace?: never;
-    };
-    "/internal/v1/scenario-versions/{id}/script": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Load the script of a segment
-         * @description The k6 script of a scenario version, as plain text. Only for a worker that holds an ASSIGNED or RUNNING segment of a run of this version (`scriptRef` of the ASSIGN command).
-         */
-        get: operations["script"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/workers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List workers
-         * @description Every registered worker with its status and last heartbeat, ordered by name. Statuses: ONLINE (free), BUSY (runs a segment), LOST (no heartbeat for more than 15 s), OFFLINE (stopped cleanly).
-         */
-        get: operations["list_4"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/targets/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get a target */
-        get: operations["get"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete a target
-         * @description Runs can no longer target the host; earlier runs keep their reference. Adding the host again issues a new token. Only the target's creator or an admin.
-         */
-        delete: operations["delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/scenarios/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get a scenario
-         * @description The scenario with its newest version, script included.
-         */
-        get: operations["get_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/scenarios/{id}/versions/{version}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get a version
-         * @description One version with its script, by its number (1, 2, ...). Versions never change.
-         */
-        get: operations["getVersion"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/runs/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get a run
-         * @description Every parameter of the run and its segments: which worker runs which part, and how far it is. The summary (US-10) covers the steady seconds; it is final (`done`) once the run has ended. For a VIEWER, logins are masked (`d***`) and the target URL loses user-info, query and fragment. Live updates of the same data: `GET /api/v1/runs/{id}/stream`.
-         */
-        get: operations["get_2"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/runs/{id}/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Stream a run live
-         * @description Server-sent events of one run (US-09). On connect: a `status` event with the run as `GET /api/v1/runs/{id}` shows it, then every cluster second stored so far (or only those after `Last-Event-ID`). Then, as they happen: `second` (a new cluster second, `id` = its epoch second, with the run's rolling 10-second window), `second-updated` (a second merged again after a late worker row), `status` (the run, a segment or a worker changed: QUEUED → RUNNING, cancel, reassignment; and at most every 5 s while seconds arrive, with the summary so far) and finally `summary` (the run ended and its summary is stored), after which the server ends the stream. A second is pushed about 1 s after the first worker's report of it, at most about 1.25 s (NFR-01: 2 s). A comment line `:ping` every 15 s keeps proxies from closing the stream; it is closed after 30 min and the browser reconnects with `Last-Event-ID`.
-         */
-        get: operations["runStream"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/runs/{id}/metrics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get a run's cluster seconds
-         * @description Every UTC second of the run for the whole cluster, oldest first: the workers' t-digests merged (US-10), never their percentiles averaged. A second appears as soon as every worker has reported it, or 1 s after the first worker's report (a late worker's second is merged in later). Every role may read it. Live: the `second` events of `GET /api/v1/runs/{id}/stream`.
-         */
-        get: operations["getRunSeconds"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/live/overview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get the live overview
-         * @description The current state of the whole platform: workers by status, the active runs with their newest second, and rolling windows over the last 10 and 60 seconds of all runs (requests/s, error rate, p95 from the merged t-digests). The same object the overview stream pushes.
-         */
-        get: operations["overview"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/live/overview/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Stream the live overview
-         * @description Server-sent `overview` events with the object of `GET /api/v1/live/overview`: one on connect, then when something changes (at most every 0.5 s), and once a second while the windows still hold data, as they slide with time. Nothing is sent while nothing changes, except `:ping` every 15 s.
-         */
-        get: operations["overviewStream"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Who am I
-         * @description The signed-in user and role. The web app calls it after a page reload.
-         */
-        get: operations["me"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/csrf": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Issue a CSRF token
-         * @description Sets the XSRF-TOKEN cookie. Send its value in the X-XSRF-TOKEN header with every POST, PATCH, PUT and DELETE, including the login itself. Call it once before signing in.
-         */
-        get: operations["csrf"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/admin/audit": {
         parameters: {
             query?: never;
@@ -629,789 +44,727 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/csrf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Issue a CSRF token
+         * @description Sets the XSRF-TOKEN cookie. Send its value in the X-XSRF-TOKEN header with every POST, PATCH, PUT and DELETE, including the login itself. Call it once before signing in.
+         */
+        get: operations["getCsrfToken"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in
+         * @description Checks login and password. On success the response sets the HTTP-only session cookie LTP_SESSION and a new XSRF-TOKEN cookie.
+         */
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign out
+         * @description Ends the session and deletes the session and CSRF cookies. Succeeds also when not signed in.
+         */
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who am I
+         * @description The signed-in user and role. The web app calls it after a page reload.
+         */
+        get: operations["getCurrentUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the live overview
+         * @description The current state of the whole platform: workers by status, the active runs with their newest second, and rolling windows over the last 10 and 60 seconds of all runs (requests/s, error rate, p95 from the merged t-digests). The same object the overview stream pushes.
+         */
+        get: operations["getLiveOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/overview/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream the live overview
+         * @description Server-sent `overview` events with the object of `GET /api/v1/live/overview`: one on connect, then when something changes (at most every 0.5 s), and once a second while the windows still hold data, as they slide with time. Nothing is sent while nothing changes, except `:ping` every 15 s.
+         */
+        get: operations["streamLiveOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List runs
+         * @description Runs of every scenario, newest first, optionally of one status. For a VIEWER, logins are masked (`d***`) and target URLs lose user-info, query and fragment.
+         */
+        get: operations["listRuns"];
+        put?: never;
+        /**
+         * Start a run
+         * @description Checks the scenario version, the target, the load profile, the administrator's limits (max requests/s and duration, US-22) and that enough workers are free, then saves the run as QUEUED with one execution segment per worker. k6 caps every worker at its share of the RPS limit and is stopped if it still runs 60 s (ltp.runs.stop-grace) after the duration. Each worker gets its segment with its next heartbeat (every 2 s); the run is RUNNING once every worker has started k6, and COMPLETED once all have finished. If not every worker starts within 30 s, the run FAILED. Needs the DEVELOPER or ADMIN role.
+         */
+        post: operations["startRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a run
+         * @description Every parameter of the run and its segments: which worker runs which part, and how far it is. The summary (US-10) covers the steady seconds; it is final (`done`) once the run has ended. For a VIEWER, logins are masked (`d***`) and the target URL loses user-info, query and fragment. Live updates of the same data: `GET /api/v1/runs/{id}/stream`.
+         */
+        get: operations["getRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a run
+         * @description Stops a QUEUED or RUNNING run (US-04). The run is CANCELLING at once; each of its workers gets CANCEL with its next heartbeat (every 2 s), stops k6 (3 s to end, then killed), removes the container and confirms. The run is CANCELLED when every worker has confirmed, or 10 s after the cancel at the latest (ltp.runs.cancel-timeout), then naming the workers that did not confirm. What was measured until then stays, and the summary is marked partial. Cancelling a CANCELLING run again changes nothing. Any DEVELOPER or ADMIN may cancel any run; the audit log records who.
+         */
+        post: operations["cancelRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{id}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a run's cluster seconds
+         * @description Every UTC second of the run for the whole cluster, oldest first: the workers' t-digests merged (US-10), never their percentiles averaged. A second appears as soon as every worker has reported it, or 1 s after the first worker's report (a late worker's second is merged in later). Every role may read it. Live: the `second` events of `GET /api/v1/runs/{id}/stream`.
+         */
+        get: operations["getRunMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{id}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream a run live
+         * @description Server-sent events of one run (US-09). On connect: a `status` event with the run as `GET /api/v1/runs/{id}` shows it, then every cluster second stored so far (or only those after `Last-Event-ID`). Then, as they happen: `second` (a new cluster second, `id` = its epoch second, with the run's rolling 10-second window), `second-updated` (a second merged again after a late worker row), `status` (the run, a segment or a worker changed: QUEUED → RUNNING, cancel, reassignment; and at most every 5 s while seconds arrive, with the summary so far) and finally `summary` (the run ended and its summary is stored), after which the server ends the stream. A second is pushed about 1 s after the first worker's report of it, at most about 1.25 s (NFR-01: 2 s). A comment line `:ping` every 15 s keeps proxies from closing the stream; it is closed after 30 min and the browser reconnects with `Last-Event-ID`.
+         */
+        get: operations["streamRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List scenarios
+         * @description Every scenario with its newest version number, ordered by name. Scripts are left out.
+         */
+        get: operations["listScenarios"];
+        put?: never;
+        /**
+         * Create a scenario
+         * @description Saves the scenario and version 1 of its k6 script. Needs the DEVELOPER or ADMIN role.
+         */
+        post: operations["createScenario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenarios/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a scenario
+         * @description The scenario with its newest version, script included.
+         */
+        get: operations["getScenario"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenarios/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List versions
+         * @description Every version of the scenario, newest first, without scripts.
+         */
+        get: operations["listScenarioVersions"];
+        put?: never;
+        /**
+         * Save a new version
+         * @description Saves a changed script as the next version; earlier versions never change. A script identical to the latest version (same SHA-256) saves nothing: the answer is 200 with `created: false` and the latest version. Needs the DEVELOPER or ADMIN role.
+         */
+        post: operations["saveScenarioVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenarios/{id}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a version
+         * @description One version with its script, by its number (1, 2, ...). Versions never change.
+         */
+        get: operations["getScenarioVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the run limits
+         * @description Maximum request rate and duration of one run, and the CPU and memory each of its k6 containers gets. Every signed-in role may read them.
+         */
+        get: operations["getRunLimits"];
+        /**
+         * Change the run limits and k6 container resources
+         * @description Applies to runs started afterwards; running runs keep the limits they started with. Every change is written to the audit log. Admins only.
+         */
+        put: operations["updateRunLimits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List targets
+         * @description Live (not deleted) targets ordered by host. Token and instructions only for targets you may verify; for viewers the creator's login is masked.
+         */
+        get: operations["listTargets"];
+        put?: never;
+        /**
+         * Add a target
+         * @description Issues a random token for the host. Publish it as the file `filePath` on the host (HTTPS on port 443 or HTTP on port 80, content = the token) or as the TXT record `dnsName` = `dnsValue`, then call verify. Needs the DEVELOPER or ADMIN role.
+         */
+        post: operations["createTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/targets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a target
+         * @description One target with its verification state. Visible to every signed-in user; the proof (token and where to publish it) only to its creator and admins.
+         */
+        get: operations["getTarget"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a target
+         * @description Runs can no longer target the host; earlier runs keep their reference. Adding the host again issues a new token. Only the target's creator or an admin.
+         */
+        delete: operations["deleteTarget"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/targets/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the token now
+         * @description Looks for the token: the file over HTTPS (443), then HTTP (80), then the DNS TXT record, or only the method given. Redirects are not followed; each try has 5 s. The first success verifies the target for good; a failure is stored in `lastError` (a verified target stays verified). Answers 200 with the target either way: look at `status`. Only the target's creator or an admin.
+         */
+        post: operations["verifyTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List users
+         * @description All active accounts, ordered by login.
+         */
+        get: operations["listUsers"];
+        put?: never;
+        /**
+         * Create a user
+         * @description Creates an account with an initial password and a role.
+         */
+        post: operations["createUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a user's role
+         * @description The user's open sessions end at once, so the new role applies on the next sign-in. The last admin cannot lose the ADMIN role.
+         */
+        patch: operations["changeUserRole"];
+        trace?: never;
+    };
+    "/api/v1/workers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List workers
+         * @description Every registered worker with its status and last heartbeat, ordered by name. Statuses: ONLINE (free), BUSY (runs a segment), LOST (no heartbeat for more than 15 s), OFFLINE (stopped cleanly).
+         */
+        get: operations["listWorkers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/scenario-versions/{id}/script": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Load the script of a segment
+         * @description The k6 script of a scenario version, as plain text. Only for a worker that holds an ASSIGNED or RUNNING segment of a run of this version (`scriptRef` of the ASSIGN command).
+         */
+        get: operations["getScenarioScript"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/segments/{segmentId}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report the end of a segment
+         * @description Sent once k6 of the segment has exited (or could not start). A repeated report is ignored. A failing exit code fails the run with a reason naming the worker; when every segment has finished normally the run is COMPLETED.
+         */
+        post: operations["finishSegment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/segments/{segmentId}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send per-second metrics of a segment
+         * @description About once per second while k6 runs, and the rest right before the end is reported. Seconds are whole UTC seconds from k6's own timestamps, so the seconds of all workers line up. Resending is safe: a second that is already stored is kept. Accepted while the segment runs and up to 60 s after it ended. Also counts as a heartbeat.
+         */
+        post: operations["sendSegmentMetrics"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/workers/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register a worker
+         * @description Exchanges the shared registration token for a worker id and a per-worker secret, which every later call sends as `Authorization: Bearer <secret>`. The secret is returned only here; registering again (after a restart) gives a new one and the old one stops working. The worker is ONLINE at once.
+         */
+        post: operations["registerWorker"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/workers/{id}/deregister": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop cleanly
+         * @description Called when the worker shuts down. It shows OFFLINE at once instead of LOST after the heartbeat timeout. A later heartbeat or registration makes it ONLINE again.
+         */
+        post: operations["deregisterWorker"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/workers/{id}/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a heartbeat
+         * @description Every 2 s. Updates the last heartbeat time (Control Service clock) and the status; a LOST or OFFLINE worker becomes ONLINE again. A worker without a heartbeat for more than 15 s is marked LOST. The answer carries commands for the worker: ASSIGN (run a segment; repeated until the worker reports it as `activeSegment`) and CANCEL (stop the k6 container of a segment that no longer counts as running). On 401 the worker registers again.
+         */
+        post: operations["sendHeartbeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description New run limits, k6 container resources and warm-up; all five are required */
-        UpdateLimitsRequest: {
+        /** @description ASSIGN: run one execution segment of a run in a new k6 container */
+        Assign: Omit<components["schemas"]["Command"], "type"> & {
             /**
              * Format: int32
-             * @description Most HTTP requests per second of one run, over all its workers
-             * @example 1000
-             */
-            maxRps: number;
-            /**
-             * Format: int32
-             * @description Longest duration of one run in seconds (10 s to 24 h)
-             * @example 1800
-             */
-            maxDurationSec: number;
-            /**
-             * @description CPUs of each k6 container (0.1 to 16, at most two decimals)
+             * @description Attempt number; a reassigned segment gets the next one
              * @example 1
              */
-            k6Cpus: number;
-            /**
-             * Format: int32
-             * @description Memory of each k6 container in MB, swap included (128 MB to 64 GB)
-             * @example 512
-             */
-            k6MemoryMb: number;
-            /**
-             * Format: int32
-             * @description Seconds after every worker started that the run summary leaves out (0 to 600)
-             * @example 10
-             */
-            warmupSec: number;
-        };
-        /** @description The run limits and k6 container resources in force */
-        LimitsResponse: {
-            /**
-             * Format: int32
-             * @description Most HTTP requests per second of one run, over all its workers
-             * @example 1000
-             */
-            maxRps: number;
-            /**
-             * Format: int32
-             * @description Longest duration of one run in seconds
-             * @example 1800
-             */
-            maxDurationSec: number;
-            /**
-             * @description CPUs of each k6 container
-             * @example 1
-             */
-            k6Cpus: number;
-            /**
-             * Format: int32
-             * @description Memory of each k6 container in MB, swap included
-             * @example 512
-             */
-            k6MemoryMb: number;
-            /**
-             * Format: int32
-             * @description Seconds after every worker started that the run summary leaves out
-             * @example 10
-             */
-            warmupSec: number;
-            /**
-             * Format: date-time
-             * @description Last change
-             * @example 2026-11-29T09:15:00Z
-             */
-            updatedAt: string;
-            /**
-             * @description Who changed them last; null = the defaults
-             * @example admin
-             */
-            updatedBy?: string | null;
-        };
-        ProblemDetail: {
-            /** Format: uri */
-            type?: string;
-            title?: string;
-            /** Format: int32 */
-            status?: number;
-            detail?: string;
-            /** Format: uri */
-            instance?: string;
-            properties?: {
-                [key: string]: Record<string, never>;
-            };
-        };
-        /** @description The worker's own state */
-        HeartbeatRequest: {
-            /**
-             * @description ONLINE (free) or BUSY (runs a segment)
-             * @example ONLINE
-             * @enum {string}
-             */
-            status: "ONLINE" | "BUSY" | "LOST" | "OFFLINE" | "ONLINE" | "BUSY";
-            /**
-             * Format: int64
-             * @description Segment whose k6 container the worker runs. Reporting an ASSIGNED segment here confirms that k6 started.
-             * @example 7
-             */
-            activeSegment?: number | null;
-        };
-        Assign: {
-            type: "Assign";
-        } & (Omit<components["schemas"]["Command"], "type"> & {
-            /** Format: int64 */
-            runId?: number;
-            /** Format: int64 */
-            segmentId?: number;
-            /** Format: int32 */
             attempt?: number;
-            scriptRef?: string;
-            segment?: string;
-            sequence?: string;
-            k6Args?: string[];
+            /** @description Generated k6 entry module that imports the script and sets the load profile; null runs the script itself */
+            entryScript?: string | null;
+            /**
+             * @description Environment variables of the k6 container
+             * @example {
+             *       "BASE_URL": "http://demo-target:8090"
+             *     }
+             */
             env?: {
                 [key: string]: string;
             };
-            entryScript?: string;
-            /** Format: int32 */
-            stopAfterSec?: number;
-            /** Format: double */
-            k6Cpus?: number;
-            /** Format: int32 */
-            k6MemoryMb?: number;
-        });
-        Cancel: {
-            type: "Cancel";
-        } & (Omit<components["schemas"]["Command"], "type"> & {
-            /** Format: int64 */
-            segmentId?: number;
-        });
-        Command: {
-            type: string;
-        };
-        HeartbeatResponse: {
-            commands?: (components["schemas"]["Assign"] | components["schemas"]["Cancel"])[];
-        };
-        /** @description Who the worker is and what it can use */
-        RegisterWorkerRequest: {
             /**
-             * @description Unique worker name (the container host name by default). A known name reuses its record: a restarted worker keeps its id.
-             * @example worker-1
+             * @description Further k6 command-line flags
+             * @example [
+             *       "--no-usage-report"
+             *     ]
              */
-            name: string;
-            /**
-             * @description Worker software version
-             * @example 0.1.0
-             */
-            version: string;
-            /**
-             * Format: int32
-             * @description CPUs the worker can use
-             * @example 2
-             */
-            cpus: number;
-            /**
-             * Format: int64
-             * @description Memory the worker can use, MB
-             * @example 4096
-             */
-            memMb: number;
-        };
-        RegisterResponse: {
-            /** Format: int64 */
-            workerId?: number;
-            workerSecret?: string;
-        };
-        /** @description Seconds of one segment attempt, oldest first */
-        MetricsBatch: {
-            /**
-             * Format: int32
-             * @description Attempt from the ASSIGN command
-             * @example 1
-             */
-            attempt: number;
-            /** @description At most 600 seconds; a second already stored is kept as it is */
-            seconds: components["schemas"]["SecondMetrics"][];
-        };
-        /** @description One UTC second of one worker */
-        SecondMetrics: {
-            /**
-             * Format: int64
-             * @description The whole UTC second (Unix time) the samples belong to
-             * @example 1796032807
-             */
-            epochSecond: number;
-            /** @description Base64 t-digest of http_req_duration in ms (DigestCodec) */
-            digest: string;
-            /**
-             * Format: int64
-             * @description Requests that ended in this second
-             * @example 412
-             */
-            reqs: number;
-            /**
-             * Format: int64
-             * @description Of those, the failed ones
-             * @example 0
-             */
-            failed: number;
-            /**
-             * Format: int32
-             * @description Most active VUs in this second
-             * @example 100
-             */
-            vus: number;
-        };
-        /** @description How k6 of the segment ended */
-        SegmentFinishRequest: {
-            /**
-             * Format: int32
-             * @description Attempt from the ASSIGN command
-             * @example 1
-             */
-            attempt: number;
-            /**
-             * Format: int32
-             * @description k6 exit code: 0 ok, 99 the script's thresholds failed (still a normal end), other values fail the run; -1 if k6 could not be started
-             * @example 0
-             */
-            exitCode: number;
-            /** @description End-of-test summary of k6, if any */
-            k6Summary?: string | null;
-            /**
-             * @description Why the worker could not run the segment
-             * @example Cannot load the script: connection refused
-             */
-            error?: string | null;
-        };
-        /** @description A new account */
-        CreateUserRequest: {
-            /**
-             * @description Letters, digits and . _ @ -; unique ignoring case
-             * @example dana
-             */
-            login: string;
-            /**
-             * Format: email
-             * @example dana@example.org
-             */
-            email?: string | null;
-            /**
-             * @description 12 to 72 characters (at most 72 bytes)
-             * @example a-long-initial-password
-             */
-            password: string;
-            /**
-             * @example DEVELOPER
-             * @enum {string}
-             */
-            role: "ADMIN" | "DEVELOPER" | "VIEWER";
-        };
-        /** @description An account */
-        UserResponse: {
-            /**
-             * Format: int64
-             * @example 2
-             */
-            id?: number;
-            /** @example dana */
-            login?: string;
-            /** @example dana@example.org */
-            email?: string | null;
-            /** @enum {string} */
-            role?: "ADMIN" | "DEVELOPER" | "VIEWER";
-            /**
-             * Format: date-time
-             * @example 2026-11-25T09:30:00Z
-             */
-            createdAt?: string;
-        };
-        /** @description A host to prove ownership of */
-        CreateTargetRequest: {
-            /**
-             * @description Host name or IPv4 address. A URL is accepted; only its host is kept. Exact host: a sub-domain needs a target of its own; the port does not matter.
-             * @example api.example.com
-             */
-            host: string;
-        };
-        /** @description Publish one of the two; the token is fixed for this target */
-        Proof: {
-            /** @example Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU */
-            token: string;
-            /**
-             * @description Serve the token as the content of this path on port 443 (HTTPS) or 80 (HTTP); redirects are not followed
-             * @example /.well-known/ltp-verification/Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU
-             */
-            filePath: string;
-            /**
-             * @description Or: a TXT record with this name
-             * @example _ltp-challenge.api.example.com
-             */
-            dnsName: string;
-            /**
-             * @description … and this value
-             * @example ltp-verify=Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU
-             */
-            dnsValue: string;
-        } | null;
-        /** @description A host whose owner proves control of it; runs may target it once it is VERIFIED */
-        TargetView: {
-            /**
-             * Format: int64
-             * @example 7
-             */
-            id: number;
-            /**
-             * @description Exact host; a sub-domain is another target, the port does not matter
-             * @example api.example.com
-             */
-            host: string;
-            /**
-             * @description PENDING: never checked; FAILED: checked, token not found; VERIFIED: runs allowed (never expires)
-             * @enum {string}
-             */
-            status: "PENDING" | "FAILED" | "VERIFIED";
-            /**
-             * @description Who added it (masked for viewers)
-             * @example dana
-             */
-            createdBy: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            verifiedAt?: string | null;
-            /**
-             * @description How it was verified
-             * @enum {string|null}
-             */
-            verifiedBy?: "HTTP" | "DNS" | null;
-            /** Format: date-time */
-            lastCheckAt?: string | null;
-            /**
-             * @description Why the latest check failed; a verified target stays verified
-             * @example HTTPS: connection refused or unreachable; HTTP: status 404; DNS: no TXT record at _ltp-challenge.api.example.com
-             */
-            lastError?: string | null;
-            /** @description Whether you may verify and delete it (its creator or an admin) */
-            canManage: boolean;
-            proof?: components["schemas"]["Proof"];
-        };
-        /** @description A new scenario and the script of its version 1 */
-        CreateScenarioRequest: {
-            /**
-             * @description Unique ignoring case; surrounding spaces are removed
-             * @example Checkout API
-             */
-            name: string;
-            /** @example Browse, add to cart, pay */
-            description?: string | null;
-            /**
-             * @description k6 script (JavaScript), stored exactly as sent; at most 1 MB in UTF-8. The run's target URL is passed to it as the BASE_URL environment variable.
-             * @example import http from 'k6/http';
-             *     export default function () {
-             *       http.get(__ENV.BASE_URL + '/');
-             *     }
-             */
-            script: string;
-        };
-        /** @description A scenario in the list, without its script */
-        ScenarioSummary: {
-            /**
-             * Format: int64
-             * @example 12
-             */
-            id: number;
-            /** @example Checkout API */
-            name: string;
-            /** @example Browse, add to cart, pay */
-            description?: string | null;
-            /**
-             * Format: int32
-             * @description Number of the newest version
-             * @example 1
-             */
-            latestVersion: number;
-            /**
-             * @description Login of the user who created the scenario
-             * @example dana
-             */
-            createdBy: string;
-            /**
-             * Format: date-time
-             * @example 2026-11-26T09:30:00Z
-             */
-            createdAt: string;
-            /**
-             * Format: date-time
-             * @description When the newest version was saved
-             * @example 2026-11-26T09:30:00Z
-             */
-            updatedAt: string;
-        };
-        /** @description A changed script, and the version it was edited from */
-        SaveVersionRequest: {
-            /**
-             * @description k6 script (JavaScript), stored exactly as sent; at most 1 MB in UTF-8
-             * @example import http from 'k6/http';
-             *     export default function () {
-             *       http.get(__ENV.BASE_URL + '/cart');
-             *     }
-             */
-            script: string;
-            /**
-             * Format: int32
-             * @description The version the user edited. If a newer version exists, the save is refused with 409, so nobody overwrites a colleague's change unseen.
-             * @example 1
-             */
-            basedOnVersion: number;
-        };
-        /** @description Result of saving a script */
-        SavedVersion: {
-            /**
-             * @description true: a new version was saved; false: the script equals the latest version, nothing was saved and `version` is that latest version
-             * @example true
-             */
-            created: boolean;
-            version: components["schemas"]["ScenarioVersionDetails"];
-        };
-        /** @description One immutable version of a scenario's script */
-        ScenarioVersionDetails: {
-            /**
-             * Format: int64
-             * @description Id of the version (runs reference it)
-             * @example 31
-             */
-            id: number;
-            /**
-             * Format: int32
-             * @example 1
-             */
-            version: number;
-            /**
-             * @example import http from 'k6/http';
-             *     export default function () {
-             *       http.get(__ENV.BASE_URL + '/');
-             *     }
-             */
-            script: string;
-            /**
-             * @description SHA-256 of the script (UTF-8), lower-case hex
-             * @example b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240
-             */
-            sha256: string;
-            /** @example dana */
-            createdBy: string;
-            /**
-             * Format: date-time
-             * @example 2026-11-26T09:30:00Z
-             */
-            createdAt: string;
-        };
-        /** @description Starts a fixed number of script iterations per second, whatever the response times */
-        ConstantArrivalRateProfile: {
-            /**
-             * Format: int32
-             * @description Iterations per second of the whole run
-             * @example 400
-             */
-            rate: number;
-            /**
-             * Format: int32
-             * @description VUs prepared before the start, at least one per worker
-             * @example 100
-             */
-            preAllocatedVus: number;
-            /**
-             * Format: int32
-             * @description Most VUs k6 may use when responses slow down; at least preAllocatedVus. Default: preAllocatedVus
-             * @example 200
-             */
-            maxVus?: number | null;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "constant-arrival-rate";
-        };
-        /** @description A fixed number of virtual users loop the script for the whole duration */
-        ConstantVusProfile: {
-            /**
-             * Format: int32
-             * @description Virtual users of the whole run, at least one per worker
-             * @example 200
-             */
-            vus: number;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "constant-vus";
-        };
-        /** @description Load profile; `type` picks the kind */
-        LoadProfile: {
-            type: string;
-        } & (components["schemas"]["ConstantVusProfile"] | components["schemas"]["ConstantArrivalRateProfile"]);
-        /** @description What to run, against which target, how hard, how long and on how many workers */
-        StartRunRequest: {
-            /**
-             * Format: int64
-             * @example 12
-             */
-            scenarioId: number;
-            /**
-             * Format: int32
-             * @description Version number of the scenario; omitted = the latest
-             * @example 3
-             */
-            scenarioVersion?: number | null;
-            /**
-             * @description Base URL of the system under test, passed to the script as BASE_URL. Only http/https; its host must be a verified target (exactly this host, any port).
-             * @example http://demo-target:8090
-             */
-            targetUrl: string;
-            profile: components["schemas"]["LoadProfile"];
-            /**
-             * Format: int32
-             * @description Seconds of load; at most the administrator's limit (default 30 min)
-             * @example 120
-             */
-            durationSec: number;
-            /**
-             * Format: int32
-             * @description Number of workers that share the load; each must be free
-             * @example 4
-             */
-            workers: number;
-        };
-        /** @description The accepted run */
-        RunStarted: {
-            /**
-             * Format: int64
-             * @example 481
-             */
-            runId: number;
-            /**
-             * @example QUEUED
-             * @enum {string}
-             */
-            status: "QUEUED" | "RUNNING" | "CANCELLING" | "COMPLETED" | "FAILED" | "CANCELLED";
-        };
-        /** @description A run with all its parameters */
-        RunSummary: {
-            /**
-             * Format: int64
-             * @example 481
-             */
-            id: number;
-            /**
-             * Format: int64
-             * @example 12
-             */
-            scenarioId: number;
-            /** @example Checkout API */
-            scenarioName: string;
-            /**
-             * Format: int32
-             * @description Version number within the scenario
-             * @example 3
-             */
-            scenarioVersion: number;
-            /**
-             * Format: int64
-             * @description Id of the exact scenario version
-             * @example 31
-             */
-            scenarioVersionId: number;
-            /** @example http://demo-target:8090 */
-            targetUrl: string;
-            profile: components["schemas"]["LoadProfile"];
-            /**
-             * Format: int32
-             * @example 120
-             */
-            durationSec: number;
-            /**
-             * Format: int32
-             * @description Number of workers (segments)
-             * @example 4
-             */
-            workers: number;
-            /**
-             * Format: int32
-             * @description Most requests per second of the whole run, the administrator's limit when it started (US-22); each worker gets an equal share. Null for runs from before the limits.
-             * @example 1000
-             */
-            rpsLimit?: number | null;
-            /**
-             * @description CPUs each k6 container of the run got, the administrator's setting when it started (US-08). Null for runs from before this setting.
-             * @example 1
-             */
-            k6Cpus?: number | null;
-            /**
-             * Format: int32
-             * @description Memory in MB each k6 container of the run got, swap included (US-08). Null for runs from before this setting.
-             * @example 512
-             */
-            k6MemoryMb?: number | null;
-            /**
-             * Format: int32
-             * @description Seconds after every worker started that the summary leaves out, the administrator's setting when the run started (US-10). Null for runs from before this setting.
-             * @example 10
-             */
-            warmupSec?: number | null;
-            /**
-             * @example RUNNING
-             * @enum {string}
-             */
-            status: "QUEUED" | "RUNNING" | "CANCELLING" | "COMPLETED" | "FAILED" | "CANCELLED";
-            /**
-             * @description Why the run FAILED; for a CANCELLED run, which workers did not confirm in time that k6 stopped (null if all did)
-             * @example k6 on worker 'worker-2' (segment 2 of 4) ended with exit code 107: the script threw an error
-             */
-            failureReason?: string | null;
-            /**
-             * @description Login of the user who started the run
-             * @example dana
-             */
-            startedBy: string;
-            /**
-             * @example UI
-             * @enum {string}
-             */
-            source: "UI" | "API";
-            /**
-             * Format: date-time
-             * @example 2026-11-30T10:00:00Z
-             */
-            createdAt: string;
-            /**
-             * Format: date-time
-             * @description When every worker had started k6
-             * @example 2026-11-30T10:00:03Z
-             */
-            startedAt?: string | null;
-            /**
-             * Format: date-time
-             * @example 2026-11-30T10:02:04Z
-             */
-            finishedAt?: string | null;
-            /**
-             * @description Login of the user who cancelled the run (US-04)
-             * @example dana
-             */
-            cancelledBy?: string | null;
-            /**
-             * Format: date-time
-             * @description When Cancel was pressed (US-04)
-             * @example 2026-11-30T10:01:10Z
-             */
-            cancelRequestedAt?: string | null;
-            /**
-             * @description A worker was lost during the run: a segment was reissued to another worker, or ended LOST shortly before the planned end (US-07)
-             * @example false
-             */
-            reassigned: boolean;
-        };
-        /** @description Login and password */
-        LoginRequest: {
-            /** @example admin */
-            login: string;
-            /** @example correct-horse-battery-staple */
-            password: string;
-        };
-        /** @description The signed-in user */
-        CurrentUserResponse: {
-            /**
-             * Format: int64
-             * @example 1
-             */
-            id?: number;
-            /** @example admin */
-            login?: string;
-            /** @enum {string} */
-            role?: "ADMIN" | "DEVELOPER" | "VIEWER";
-        };
-        /** @description The new role */
-        ChangeRoleRequest: {
-            /**
-             * @example VIEWER
-             * @enum {string}
-             */
-            role: "ADMIN" | "DEVELOPER" | "VIEWER";
-        };
-        /** @description A registered worker and its status */
-        WorkerSummary: {
-            /**
-             * Format: int64
-             * @example 3
-             */
-            id: number;
-            /** @example worker-1 */
-            name: string;
-            /**
-             * @description ONLINE: free; BUSY: runs a segment; LOST: no heartbeat for more than 15 s; OFFLINE: stopped cleanly
-             * @example ONLINE
-             * @enum {string}
-             */
-            status: "ONLINE" | "BUSY" | "LOST" | "OFFLINE";
+            k6Args?: string[];
             /**
              * Format: double
-             * @description CPUs the worker can use
-             * @example 2
+             * @description CPUs of the k6 container; 0 means the worker's default
+             * @example 1
              */
-            cpus: number;
+            k6Cpus?: number;
             /**
              * Format: int32
-             * @description Memory the worker can use, MB
-             * @example 4096
+             * @description Memory of the k6 container in MB, swap included; 0 means the worker's default
+             * @example 512
              */
-            memMb: number;
-            /**
-             * @description Worker software version
-             * @example 0.1.0
-             */
-            version: string;
-            /**
-             * Format: date-time
-             * @example 2026-11-27T10:15:02Z
-             */
-            lastHeartbeatAt: string;
-            /**
-             * Format: date-time
-             * @description First registration
-             * @example 2026-11-27T08:00:00Z
-             */
-            registeredAt: string;
-        };
-        /** @description A scenario with its newest version */
-        ScenarioDetails: {
+            k6MemoryMb?: number;
             /**
              * Format: int64
+             * @description Run the segment belongs to
+             * @example 101
+             */
+            runId?: number;
+            /**
+             * @description Id of the scenario version whose script to load
              * @example 12
              */
-            id: number;
-            /** @example Checkout API */
-            name: string;
-            /** @example Browse, add to cart, pay */
-            description?: string | null;
-            /** @example dana */
-            createdBy: string;
+            scriptRef?: string;
             /**
-             * Format: date-time
-             * @example 2026-11-26T09:30:00Z
+             * @description k6 --execution-segment value
+             * @example 1/4:2/4
              */
-            createdAt: string;
-            latestVersion: components["schemas"]["ScenarioVersionDetails"];
-        };
-        /** @description A version of a scenario, without its script */
-        ScenarioVersionSummary: {
+            segment?: string;
             /**
              * Format: int64
-             * @description Id of the version (runs reference it)
-             * @example 32
+             * @description Segment to run
+             * @example 7
+             */
+            segmentId?: number;
+            /**
+             * @description k6 --execution-segment-sequence value
+             * @example 0,1/4,2/4,3/4,1
+             */
+            sequence?: string;
+            /**
+             * Format: int32
+             * @description Stop k6 this many seconds after its start if it still runs: the run's duration plus a grace period; 0 means no limit
+             * @example 120
+             */
+            stopAfterSec?: number;
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ASSIGN";
+        };
+        /** @description One audit log entry */
+        AuditEntry: {
+            /**
+             * @description What happened, as `area.verb`
+             * @example run.refused
+             */
+            action: string;
+            /**
+             * @description Login as it was then (for ANONYMOUS the login that was tried); null for SYSTEM
+             * @example dana
+             */
+            actor?: string | null;
+            /**
+             * @description USER: a signed-in user; ANONYMOUS: someone not signed in (failed sign-in); SYSTEM: the platform itself; TOKEN: reserved for API tokens, not written yet
+             * @example USER
+             * @enum {string}
+             */
+            actorKind: "USER" | "ANONYMOUS" | "SYSTEM" | "TOKEN";
+            /**
+             * Format: date-time
+             * @description When the action happened (microseconds)
+             * @example 2026-12-03T10:15:30.123456Z
+             */
+            at: string;
+            /**
+             * @description Facts of the action, in the order they were written; values are strings, numbers or booleans
+             * @example {
+             *       "limit": 1000,
+             *       "reason": "max_rps",
+             *       "requested": 2000
+             *     }
+             */
+            details: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: int64
+             * @description Id of the entry
+             * @example 812
              */
             id: number;
             /**
-             * Format: int32
-             * @example 2
+             * @description Client address; null for actions without a request
+             * @example 203.0.113.7
              */
-            version: number;
-            /**
-             * @description SHA-256 of the script (UTF-8), lower-case hex
-             * @example b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240
-             */
-            sha256: string;
-            /** @example dana */
-            createdBy: string;
-            /**
-             * Format: date-time
-             * @example 2026-11-27T10:15:00Z
-             */
-            createdAt: string;
+            ip?: string | null;
         };
-        /** @description One page of runs, newest first */
-        RunPage: {
-            items: components["schemas"]["RunSummary"][];
+        /** @description One page of audit entries, newest first */
+        AuditPage: {
+            /** @description Entries of this page, newest first */
+            items: components["schemas"]["AuditEntry"][];
             /**
              * Format: int32
              * @description 0-based page number
@@ -1420,327 +773,55 @@ export interface components {
             page: number;
             /**
              * Format: int32
-             * @example 20
+             * @description Page size that was asked for
+             * @example 50
              */
             size: number;
             /**
              * Format: int64
-             * @description Runs on all pages
-             * @example 57
+             * @description Entries on all pages
+             * @example 312
              */
             total: number;
         };
-        /** @description The part of the run's arrival rate that this worker starts */
-        ConstantArrivalRateSegmentLoad: {
+        /** @description CANCEL: stop the k6 container of this segment */
+        Cancel: Omit<components["schemas"]["Command"], "type"> & {
             /**
-             * Format: double
-             * @description Iterations per second of this worker on average: the run's rate / workers
-             * @example 100
+             * Format: int64
+             * @description Segment to stop
+             * @example 7
              */
-            rate: number;
-            /**
-             * Format: int32
-             * @example 25
-             */
-            preAllocatedVus: number;
-            /**
-             * Format: int32
-             * @example 50
-             */
-            maxVus: number;
+            segmentId?: number;
+        } & {
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            type: "constant-arrival-rate";
+            type: "CANCEL";
         };
-        /** @description The VUs of the run that this worker runs */
-        ConstantVusSegmentLoad: {
+        /** @description The new role */
+        ChangeRoleRequest: {
             /**
-             * Format: int32
-             * @description VUs of this worker: the run's VUs / workers, the first workers one more
-             * @example 100
-             */
-            vus: number;
-            /**
-             * @description discriminator enum property added by openapi-typescript
+             * @description The new role; takes effect at the user's next request
+             * @example VIEWER
              * @enum {string}
              */
-            type: "constant-vus";
+            role: "ADMIN" | "DEVELOPER" | "VIEWER";
         };
-        /** @description The run's numbers over its steady seconds: from every worker started + warm-up to every worker started + duration. Percentiles come from the merged t-digests of all workers, never from averaging. */
-        MetricsSummary: {
-            /**
-             * Format: double
-             * @description Median response time, ms
-             * @example 38.2
-             */
-            p50?: number | null;
-            /**
-             * Format: double
-             * @description 95th percentile of the response time, ms
-             * @example 77.4
-             */
-            p95?: number | null;
-            /**
-             * Format: double
-             * @description 99th percentile of the response time, ms
-             * @example 301.9
-             */
-            p99?: number | null;
-            /**
-             * Format: double
-             * @description Mean response time, ms
-             * @example 47.1
-             */
-            mean?: number | null;
-            /**
-             * Format: double
-             * @description Slowest response, ms
-             * @example 1210.5
-             */
-            max?: number | null;
-            /**
-             * Format: double
-             * @description Requests per second over the window
-             * @example 398.6
-             */
-            rps: number;
-            /**
-             * Format: double
-             * @description Failed requests / requests, 0 to 1
-             * @example 0.002
-             */
-            errorRate: number;
-            /**
-             * Format: int64
-             * @example 19930
-             */
-            requests: number;
-            /**
-             * Format: int64
-             * @example 40
-             */
-            failed: number;
-            /**
-             * Format: int32
-             * @description Cluster seconds summed up
-             * @example 50
-             */
-            seconds: number;
-            /**
-             * Format: date-time
-             * @description First second of the window
-             * @example 2026-11-30T10:00:13Z
-             */
-            from: string;
-            /**
-             * Format: date-time
-             * @description Last second of the window
-             * @example 2026-11-30T10:01:02Z
-             */
-            to: string;
-            /**
-             * Format: int32
-             * @description Warm-up of the run in seconds
-             * @example 10
-             */
-            warmupSec?: number | null;
-            /**
-             * @description False when there were no steady seconds (the run ended during its warm-up, or never had every worker started): then all its seconds are summed up
-             * @example true
-             */
-            warmupLeftOut: boolean;
-            /**
-             * Format: int32
-             * @description Seconds of the window left out because a worker was missing in them: the gap between a lost worker and its replacement (US-07)
-             * @example 0
-             */
-            gapSeconds: number;
-            /**
-             * @description The run did not COMPLETE
-             * @example false
-             */
-            partial: boolean;
-            /**
-             * @description Computed after the run ended and kept; false while the run is going
-             * @example true
-             */
-            done: boolean;
-        } | null;
-        /** @description Per-second metrics a worker reported for its segment, added up (T-05). Percentiles come with the cluster view (US-10). */
-        ReportedMetrics: {
-            /**
-             * Format: int32
-             * @description Seconds received
-             * @example 58
-             */
-            seconds: number;
-            /**
-             * Format: int64
-             * @description Requests that ended
-             * @example 5812
-             */
-            requests: number;
-            /**
-             * Format: int64
-             * @description Of those, the failed ones
-             * @example 0
-             */
-            failed: number;
-            /**
-             * Format: int32
-             * @description Most VUs in any second (k6's vus metric)
-             * @example 100
-             */
-            peakVus: number;
-            /**
-             * Format: date-time
-             * @description The latest second received
-             * @example 2026-11-30T10:00:59Z
-             */
-            lastSecond?: string | null;
-        };
-        /** @description A run with its parameters, segments and summary */
-        RunDetails: {
-            run: components["schemas"]["RunSummary"];
-            segments: components["schemas"]["RunSegment"][];
-            summary?: components["schemas"]["MetricsSummary"];
-        };
-        /** @description One k6 execution segment of the run, the worker that runs it, its share of the load and what it reported */
-        RunSegment: {
-            /**
-             * Format: int32
-             * @description 0-based position
-             * @example 0
-             */
-            index: number;
-            /**
-             * @description k6 --execution-segment
-             * @example 0:1/4
-             */
-            segment: string;
-            /**
-             * Format: int64
-             * @example 3
-             */
-            workerId: number;
-            /** @example worker-1 */
-            workerName: string;
-            /**
-             * Format: int32
-             * @description Above 1 once the segment was reissued (US-07)
-             * @example 1
-             */
-            attempt: number;
-            /**
-             * @example RUNNING
-             * @enum {string}
-             */
-            status: "ASSIGNED" | "RUNNING" | "FINISHED" | "FAILED" | "CANCELLED" | "LOST";
-            /**
-             * Format: date-time
-             * @example 2026-11-30T10:00:00Z
-             */
-            assignedAt: string;
-            /**
-             * Format: date-time
-             * @example 2026-11-30T10:00:02Z
-             */
-            startedAt?: string | null;
-            /**
-             * Format: date-time
-             * @example 2026-11-30T10:02:03Z
-             */
-            finishedAt?: string | null;
-            /**
-             * Format: int32
-             * @description k6 exit code; -1 if k6 could not be started
-             * @example 0
-             */
-            exitCode?: number | null;
-            load: components["schemas"]["SegmentLoad"];
-            /**
-             * Format: int32
-             * @description k6 --rps of this worker: its share of the run's request rate cap (US-22); null for runs from before the cap
-             * @example 250
-             */
-            rpsLimit?: number | null;
-            metrics: components["schemas"]["ReportedMetrics"];
-            /** @description Earlier attempts on workers that were lost, oldest first; empty if never reissued (US-07) */
-            previousAttempts: components["schemas"]["SegmentAttempt"][];
-        };
-        /** @description An earlier attempt of a segment, taken away from its worker (US-07) */
-        SegmentAttempt: {
-            /**
-             * Format: int32
-             * @example 1
-             */
-            attempt: number;
-            /**
-             * Format: int64
-             * @example 2
-             */
-            workerId: number;
-            /** @example worker-2 */
-            workerName: string;
-            /**
-             * Format: date-time
-             * @example 2026-11-30T10:00:00Z
-             */
-            assignedAt: string;
-            /**
-             * Format: date-time
-             * @example 2026-11-30T10:00:02Z
-             */
-            startedAt?: string | null;
-            /**
-             * Format: date-time
-             * @description When it was reissued
-             * @example 2026-11-30T10:00:48Z
-             */
-            endedAt: string;
-            /**
-             * @description LOST: no heartbeat for the timeout; OFFLINE: the worker shut down; RESTARTED: the worker came back idle without reporting the end
-             * @example LOST
-             * @enum {string}
-             */
-            endedBecause: "LOST" | "OFFLINE" | "RESTARTED";
-        };
-        /** @description What this worker runs of the run's load profile; `type` is the profile's */
-        SegmentLoad: {
-            type: string;
-        } & (components["schemas"]["ConstantVusSegmentLoad"] | components["schemas"]["ConstantArrivalRateSegmentLoad"]);
         /** @description One UTC second of the whole cluster: the workers' digests merged */
         ClusterSecond: {
             /**
-             * Format: date-time
-             * @example 2026-11-30T10:00:15Z
-             */
-            second: string;
-            /**
-             * Format: int32
-             * @description Workers whose values it holds
-             * @example 4
-             */
-            workers: number;
-            /**
              * Format: int64
-             * @description Requests that ended in this second
-             * @example 401
-             */
-            requests: number;
-            /**
-             * Format: int64
+             * @description Of those, the failed ones
              * @example 1
              */
             failed: number;
             /**
-             * Format: int32
-             * @description Active VUs of all workers
-             * @example 400
+             * Format: double
+             * @description ms
+             * @example 46.8
              */
-            vus: number;
+            mean?: number | null;
             /**
              * Format: double
              * @description ms; null when no request ended
@@ -1760,23 +841,383 @@ export interface components {
              */
             p99?: number | null;
             /**
-             * Format: double
-             * @description ms
-             * @example 46.8
+             * Format: int64
+             * @description Requests that ended in this second
+             * @example 401
              */
-            mean?: number | null;
+            requests: number;
+            /**
+             * Format: date-time
+             * @description The UTC second
+             * @example 2026-11-30T10:00:15Z
+             */
+            second: string;
+            /**
+             * Format: int32
+             * @description Active VUs of all workers
+             * @example 400
+             */
+            vus: number;
+            /**
+             * Format: int32
+             * @description Workers whose values it holds
+             * @example 4
+             */
+            workers: number;
+        };
+        /** @description A command for the worker; `type` tells which one */
+        Command: {
+            /**
+             * @description Kind: ASSIGN or CANCEL
+             * @enum {string}
+             */
+            type: "ASSIGN" | "CANCEL";
+        };
+        /** @description Starts a fixed number of script iterations per second, whatever the response times */
+        ConstantArrivalRateProfile: {
+            /**
+             * Format: int32
+             * @description Most VUs k6 may use when responses slow down; at least preAllocatedVus. Default: preAllocatedVus
+             * @example 200
+             */
+            maxVus?: number | null;
+            /**
+             * Format: int32
+             * @description VUs prepared before the start, at least one per worker
+             * @example 100
+             */
+            preAllocatedVus: number;
+            /**
+             * Format: int32
+             * @description Iterations per second of the whole run
+             * @example 400
+             */
+            rate: number;
+            /**
+             * @description Kind: always constant-arrival-rate (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: "constant-arrival-rate";
+        };
+        /** @description The part of the run's arrival rate that this worker starts */
+        ConstantArrivalRateSegmentLoad: {
+            /**
+             * Format: int32
+             * @description Most VUs this worker may use: its share of the run's maxVus
+             * @example 50
+             */
+            maxVus: number;
+            /**
+             * Format: int32
+             * @description VUs this worker starts with: its share of the run's preAllocatedVus
+             * @example 25
+             */
+            preAllocatedVus: number;
+            /**
+             * Format: double
+             * @description Iterations per second of this worker on average: the run's rate / workers
+             * @example 100
+             */
+            rate: number;
+            /**
+             * @description Kind: always constant-arrival-rate (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: "constant-arrival-rate";
+        };
+        /** @description A fixed number of virtual users loop the script for the whole duration */
+        ConstantVusProfile: {
+            /**
+             * @description Kind: always constant-vus (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: "constant-vus";
+            /**
+             * Format: int32
+             * @description Virtual users of the whole run, at least one per worker
+             * @example 200
+             */
+            vus: number;
+        };
+        /** @description The VUs of the run that this worker runs */
+        ConstantVusSegmentLoad: {
+            /**
+             * @description Kind: always constant-vus (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: "constant-vus";
+            /**
+             * Format: int32
+             * @description VUs of this worker: the run's VUs / workers, the first workers one more
+             * @example 100
+             */
+            vus: number;
+        };
+        /** @description A new scenario and the script of its version 1 */
+        CreateScenarioRequest: {
+            /**
+             * @description Optional free text about the scenario
+             * @example Browse, add to cart, pay
+             */
+            description?: string | null;
+            /**
+             * @description Unique ignoring case; surrounding spaces are removed
+             * @example Checkout API
+             */
+            name: string;
+            /**
+             * @description k6 script (JavaScript), stored exactly as sent; at most 1 MB in UTF-8. The run's target URL is passed to it as the BASE_URL environment variable.
+             * @example import http from 'k6/http';
+             *     export default function () {
+             *       http.get(__ENV.BASE_URL + '/');
+             *     }
+             */
+            script: string;
+        };
+        /** @description A host to prove ownership of */
+        CreateTargetRequest: {
+            /**
+             * @description Host name or IPv4 address. A URL is accepted; only its host is kept. Exact host: a sub-domain needs a target of its own; the port does not matter.
+             * @example api.example.com
+             */
+            host: string;
+        };
+        /** @description A new account */
+        CreateUserRequest: {
+            /**
+             * Format: email
+             * @description Optional e-mail address, kept for the administrators
+             * @example dana@example.org
+             */
+            email?: string | null;
+            /**
+             * @description Letters, digits and . _ @ -; unique ignoring case
+             * @example dana
+             */
+            login: string;
+            /**
+             * @description 12 to 72 characters (at most 72 bytes)
+             * @example a-long-initial-password
+             */
+            password: string;
+            /**
+             * @description VIEWER reads everything; DEVELOPER also manages scenarios, targets and runs; ADMIN also manages users, limits and reads the audit log
+             * @example DEVELOPER
+             * @enum {string}
+             */
+            role: "ADMIN" | "DEVELOPER" | "VIEWER";
+        };
+        /** @description The signed-in user */
+        CurrentUserResponse: {
+            /**
+             * Format: int64
+             * @description Id of the user
+             * @example 1
+             */
+            id?: number;
+            /**
+             * @description Login of the user
+             * @example admin
+             */
+            login?: string;
+            /**
+             * @description What the user may do: VIEWER, DEVELOPER or ADMIN
+             * @enum {string}
+             */
+            role?: "ADMIN" | "DEVELOPER" | "VIEWER";
+        };
+        /** @description The worker's own state */
+        HeartbeatRequest: {
+            /**
+             * Format: int64
+             * @description Segment whose k6 container the worker runs. Reporting an ASSIGNED segment here confirms that k6 started.
+             * @example 7
+             */
+            activeSegment?: number | null;
+            /**
+             * @description ONLINE (free) or BUSY (runs a segment); any other value is refused with 400
+             * @example ONLINE
+             * @enum {string}
+             */
+            status: "ONLINE" | "BUSY";
+        };
+        /** @description What the worker must do now */
+        HeartbeatResponse: {
+            /** @description Commands to carry out, in order; empty when there is nothing to do */
+            commands?: (components["schemas"]["Assign"] | components["schemas"]["Cancel"])[];
+        };
+        /** @description The run limits and k6 container resources in force */
+        LimitsResponse: {
+            /**
+             * @description CPUs of each k6 container
+             * @example 1
+             */
+            k6Cpus: number;
+            /**
+             * Format: int32
+             * @description Memory of each k6 container in MB, swap included
+             * @example 512
+             */
+            k6MemoryMb: number;
+            /**
+             * Format: int32
+             * @description Longest duration of one run in seconds
+             * @example 1800
+             */
+            maxDurationSec: number;
+            /**
+             * Format: int32
+             * @description Most HTTP requests per second of one run, over all its workers
+             * @example 1000
+             */
+            maxRps: number;
+            /**
+             * Format: date-time
+             * @description Last change
+             * @example 2026-11-29T09:15:00Z
+             */
+            updatedAt: string;
+            /**
+             * @description Who changed them last; null = the defaults
+             * @example admin
+             */
+            updatedBy?: string | null;
+            /**
+             * Format: int32
+             * @description Seconds after every worker started that the run summary leaves out
+             * @example 10
+             */
+            warmupSec: number;
+        };
+        /** @description A run that is going, with its newest cluster second */
+        LiveActiveRun: {
+            /**
+             * Format: int32
+             * @description Seconds of load
+             * @example 120
+             */
+            durationSec: number;
+            /**
+             * Format: double
+             * @description Failed share in its newest second
+             * @example 0.0025
+             */
+            errorRate?: number | null;
+            /**
+             * Format: int64
+             * @description Id of the run
+             * @example 481
+             */
+            id: number;
+            /**
+             * Format: date-time
+             * @description Its newest cluster second
+             * @example 2026-11-30T10:00:17Z
+             */
+            lastSecond?: string | null;
+            /**
+             * Format: double
+             * @description p95 in ms of its newest second
+             * @example 77.4
+             */
+            p95?: number | null;
+            /**
+             * Format: int64
+             * @description Requests in its newest second
+             * @example 398
+             */
+            requests?: number | null;
+            /**
+             * @description Name of the scenario
+             * @example Checkout API
+             */
+            scenarioName: string;
+            /**
+             * Format: date-time
+             * @description When every worker had started k6; null while QUEUED
+             * @example 2026-11-30T10:00:03Z
+             */
+            startedAt?: string | null;
+            /**
+             * @description Masked for a VIEWER: d***
+             * @example dana
+             */
+            startedBy: string;
+            /**
+             * @description QUEUED, RUNNING or CANCELLING
+             * @example RUNNING
+             * @enum {string}
+             */
+            status: "QUEUED" | "RUNNING" | "CANCELLING" | "COMPLETED" | "FAILED" | "CANCELLED";
+            /**
+             * @description Scheme, host and port only
+             * @example http://demo-target:8090
+             */
+            target: string;
+            /**
+             * Format: int32
+             * @description Number of workers (segments)
+             * @example 4
+             */
+            workers: number;
+        };
+        /** @description Workers, active runs and rolling windows over all runs */
+        LiveOverview: {
+            /**
+             * Format: date-time
+             * @description When it was computed
+             * @example 2026-11-30T10:00:20.104Z
+             */
+            at: string;
+            /**
+             * Format: double
+             * @description Live signals this instance processed per second, over the last 10 s
+             * @example 6.4
+             */
+            eventsPerSecond: number;
+            /** @description The 60 seconds up to `upTo`, oldest first */
+            history: components["schemas"]["LivePoint"][];
+            last10s: components["schemas"]["LiveWindow"];
+            last60s: components["schemas"]["LiveWindow"];
+            /** @description QUEUED, RUNNING and CANCELLING runs, oldest first */
+            runs: components["schemas"]["LiveActiveRun"][];
+            /**
+             * Format: date-time
+             * @description The newest second the windows include (the newest closed second, or 3 s ago)
+             * @example 2026-11-30T10:00:17Z
+             */
+            upTo: string;
+            workers: components["schemas"]["LiveWorkerCounts"];
+        };
+        /** @description One second of all runs together */
+        LivePoint: {
+            /**
+             * Format: int64
+             * @description Of those, the failed ones
+             * @example 1
+             */
+            failed: number;
+            /**
+             * Format: double
+             * @description ms; null without requests
+             * @example 77.4
+             */
+            p95?: number | null;
+            /**
+             * Format: int64
+             * @description Requests of all runs that ended in this second
+             * @example 398
+             */
+            requests: number;
+            /**
+             * Format: date-time
+             * @description The UTC second
+             * @example 2026-11-30T10:00:17Z
+             */
+            second: string;
         };
         /** @description One cluster second of a run as it is pushed live */
         LiveSecond: {
-            metrics: components["schemas"]["ClusterSecond"];
-            /** @description Requests per segment in this second */
-            segments: components["schemas"]["LiveSegmentShare"][];
-            /**
-             * Format: date-time
-             * @description When the first worker's report of this second reached the Control Service
-             * @example 2026-11-30T10:00:16.31Z
-             */
-            workerReportedAt?: string | null;
             /**
              * Format: date-time
              * @description When the cluster second was written
@@ -1790,48 +1231,39 @@ export interface components {
              */
             emittedAt: string;
             last10s?: components["schemas"]["LiveWindow"];
+            metrics: components["schemas"]["ClusterSecond"];
+            /** @description Requests per segment in this second */
+            segments: components["schemas"]["LiveSegmentShare"][];
+            /**
+             * Format: date-time
+             * @description When the first worker's report of this second reached the Control Service
+             * @example 2026-11-30T10:00:16.31Z
+             */
+            workerReportedAt?: string | null;
         };
         /** @description What one segment's workers sent in the second */
         LiveSegmentShare: {
             /**
+             * Format: int64
+             * @description Of those, the failed ones
+             * @example 0
+             */
+            failed: number;
+            /**
              * Format: int32
+             * @description 0-based segment position
              * @example 0
              */
             index: number;
             /**
              * Format: int64
+             * @description Requests of this segment that ended in the second
              * @example 101
              */
             requests: number;
-            /**
-             * Format: int64
-             * @example 0
-             */
-            failed: number;
         };
         /** @description All runs together over a rolling window */
         LiveWindow: {
-            /**
-             * Format: int32
-             * @example 10
-             */
-            seconds: number;
-            /**
-             * Format: int64
-             * @example 3981
-             */
-            requests: number;
-            /**
-             * Format: int64
-             * @example 8
-             */
-            failed: number;
-            /**
-             * Format: double
-             * @description requests / seconds
-             * @example 398.1
-             */
-            rps: number;
             /**
              * Format: double
              * @description failed / requests; null without requests
@@ -1839,204 +1271,364 @@ export interface components {
              */
             errorRate?: number | null;
             /**
+             * Format: int64
+             * @description Of those, the failed ones
+             * @example 8
+             */
+            failed: number;
+            /**
              * Format: double
              * @description ms, from the merged digests; null without requests
              * @example 77.9
              */
             p95?: number | null;
-        };
-        /** @description A run that is going, with its newest cluster second */
-        LiveActiveRun: {
             /**
              * Format: int64
-             * @example 481
-             */
-            id: number;
-            /** @example Checkout API */
-            scenarioName: string;
-            /**
-             * @example RUNNING
-             * @enum {string}
-             */
-            status: "QUEUED" | "RUNNING" | "CANCELLING" | "COMPLETED" | "FAILED" | "CANCELLED";
-            /**
-             * Format: int32
-             * @example 4
-             */
-            workers: number;
-            /**
-             * @description Masked for a VIEWER: d***
-             * @example dana
-             */
-            startedBy: string;
-            /**
-             * @description Scheme, host and port only
-             * @example http://demo-target:8090
-             */
-            target: string;
-            /**
-             * Format: date-time
-             * @example 2026-11-30T10:00:03Z
-             */
-            startedAt?: string | null;
-            /**
-             * Format: int32
-             * @example 120
-             */
-            durationSec: number;
-            /**
-             * Format: date-time
-             * @description Its newest cluster second
-             * @example 2026-11-30T10:00:17Z
-             */
-            lastSecond?: string | null;
-            /**
-             * Format: int64
-             * @description Requests in its newest second
-             * @example 398
-             */
-            requests?: number | null;
-            /**
-             * Format: double
-             * @description Failed share in its newest second
-             * @example 0.0025
-             */
-            errorRate?: number | null;
-            /**
-             * Format: double
-             * @description p95 in ms of its newest second
-             * @example 77.4
-             */
-            p95?: number | null;
-        };
-        /** @description Workers, active runs and rolling windows over all runs */
-        LiveOverview: {
-            /**
-             * Format: date-time
-             * @description When it was computed
-             * @example 2026-11-30T10:00:20.104Z
-             */
-            at: string;
-            /**
-             * Format: date-time
-             * @description The newest second the windows include (the newest closed second, or 3 s ago)
-             * @example 2026-11-30T10:00:17Z
-             */
-            upTo: string;
-            workers: components["schemas"]["LiveWorkerCounts"];
-            /** @description QUEUED, RUNNING and CANCELLING runs, oldest first */
-            runs: components["schemas"]["LiveActiveRun"][];
-            last10s: components["schemas"]["LiveWindow"];
-            last60s: components["schemas"]["LiveWindow"];
-            /**
-             * Format: double
-             * @description Live signals this instance processed per second, over the last 10 s
-             * @example 6.4
-             */
-            eventsPerSecond: number;
-            /** @description The 60 seconds up to `upTo`, oldest first */
-            history: components["schemas"]["LivePoint"][];
-        };
-        /** @description One second of all runs together */
-        LivePoint: {
-            /**
-             * Format: date-time
-             * @example 2026-11-30T10:00:17Z
-             */
-            second: string;
-            /**
-             * Format: int64
-             * @example 398
+             * @description Requests of all runs that ended in the window
+             * @example 3981
              */
             requests: number;
             /**
-             * Format: int64
-             * @example 1
-             */
-            failed: number;
-            /**
              * Format: double
-             * @description ms; null without requests
-             * @example 77.4
+             * @description requests / seconds
+             * @example 398.1
              */
-            p95?: number | null;
+            rps: number;
+            /**
+             * Format: int32
+             * @description Length of the window in seconds
+             * @example 10
+             */
+            seconds: number;
         };
         /** @description Workers by status */
         LiveWorkerCounts: {
             /**
              * Format: int32
-             * @example 1
-             */
-            online: number;
-            /**
-             * Format: int32
+             * @description Workers running a segment
              * @example 4
              */
             busy: number;
             /**
              * Format: int32
+             * @description Workers without a heartbeat for more than 15 s
              * @example 0
              */
             lost: number;
             /**
              * Format: int32
+             * @description Workers that stopped cleanly
              * @example 2
              */
             offline: number;
+            /**
+             * Format: int32
+             * @description Free workers
+             * @example 1
+             */
+            online: number;
         };
-        CsrfToken: {
-            headerName?: string;
-            token?: string;
-            parameterName?: string;
+        /** @description Load profile; `type` picks the kind */
+        LoadProfile: components["schemas"]["ConstantVusProfile"] | components["schemas"]["ConstantArrivalRateProfile"];
+        /** @description Login and password */
+        LoginRequest: {
+            /**
+             * @description Login of the user; surrounding spaces are ignored
+             * @example admin
+             */
+            login: string;
+            /**
+             * @description The user's password
+             * @example correct-horse-battery-staple
+             */
+            password: string;
         };
-        /** @description One audit log entry */
-        AuditEntry: {
+        /** @description Seconds of one segment attempt, oldest first */
+        MetricsBatch: {
+            /**
+             * Format: int32
+             * @description Attempt from the ASSIGN command
+             * @example 1
+             */
+            attempt: number;
+            /** @description At most 600 seconds; a second already stored is kept as it is */
+            seconds: components["schemas"]["SecondMetrics"][];
+        };
+        /** @description The run's numbers over its steady seconds: from every worker started + warm-up to every worker started + duration. Percentiles come from the merged t-digests of all workers, never from averaging. */
+        MetricsSummary: {
+            /**
+             * @description Computed after the run ended and kept; false while the run is going
+             * @example true
+             */
+            done: boolean;
+            /**
+             * Format: double
+             * @description Failed requests / requests, 0 to 1
+             * @example 0.002
+             */
+            errorRate: number;
             /**
              * Format: int64
-             * @example 812
+             * @description Of those, the failed ones
+             * @example 40
              */
-            id: number;
+            failed: number;
             /**
              * Format: date-time
-             * @example 2026-12-03T10:15:30.123456Z
+             * @description First second of the window
+             * @example 2026-11-30T10:00:13Z
              */
-            at: string;
+            from: string;
             /**
-             * @description What happened, as `area.verb`
-             * @example run.refused
+             * Format: int32
+             * @description Seconds of the window left out because a worker was missing in them: the gap between a lost worker and its replacement (US-07)
+             * @example 0
              */
-            action: string;
+            gapSeconds: number;
             /**
-             * @description USER: a signed-in user; ANONYMOUS: someone not signed in (failed sign-in); SYSTEM: the platform itself; TOKEN: an API token (from US-15)
-             * @example USER
-             * @enum {string}
+             * Format: double
+             * @description Slowest response, ms
+             * @example 1210.5
              */
-            actorKind: "USER" | "ANONYMOUS" | "SYSTEM" | "TOKEN";
+            max?: number | null;
             /**
-             * @description Login as it was then (for ANONYMOUS the login that was tried); null for SYSTEM
-             * @example dana
+             * Format: double
+             * @description Mean response time, ms
+             * @example 47.1
              */
-            actor?: string | null;
+            mean?: number | null;
             /**
-             * @description Client address; null for actions without a request
-             * @example 203.0.113.7
+             * Format: double
+             * @description Median response time, ms
+             * @example 38.2
              */
-            ip?: string | null;
+            p50?: number | null;
             /**
-             * @description Facts of the action, in the order they were written; values are strings, numbers or booleans
-             * @example {
-             *       "reason": "max_rps",
-             *       "requested": 2000,
-             *       "limit": 1000
-             *     }
+             * Format: double
+             * @description 95th percentile of the response time, ms
+             * @example 77.4
              */
-            details: {
-                [key: string]: unknown;
+            p95?: number | null;
+            /**
+             * Format: double
+             * @description 99th percentile of the response time, ms
+             * @example 301.9
+             */
+            p99?: number | null;
+            /**
+             * @description The run did not COMPLETE
+             * @example false
+             */
+            partial: boolean;
+            /**
+             * Format: int64
+             * @description Requests that ended in the window
+             * @example 19930
+             */
+            requests: number;
+            /**
+             * Format: double
+             * @description Requests per second over the window
+             * @example 398.6
+             */
+            rps: number;
+            /**
+             * Format: int32
+             * @description Cluster seconds summed up
+             * @example 50
+             */
+            seconds: number;
+            /**
+             * Format: date-time
+             * @description Last second of the window
+             * @example 2026-11-30T10:01:02Z
+             */
+            to: string;
+            /**
+             * @description False when there were no steady seconds (the run ended during its warm-up, or never had every worker started): then all its seconds are summed up
+             * @example true
+             */
+            warmupLeftOut: boolean;
+            /**
+             * Format: int32
+             * @description Warm-up of the run in seconds
+             * @example 10
+             */
+            warmupSec?: number | null;
+        } | null;
+        /** @description Error answer: RFC 9457 problem details, sent as application/problem+json. Show `detail` to the user; fix the fields in `errors`; quote `correlationId` when reporting a problem. */
+        ProblemDetail: {
+            /**
+             * @description Names this request in the server's logs; the same value as the X-Correlation-Id header
+             * @example 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+             */
+            correlationId?: string;
+            /**
+             * @description What went wrong, in words a user can act on
+             * @example Validation failed
+             */
+            detail: string;
+            /** @description Validation errors only (400): one item per wrong field */
+            errors?: {
+                /**
+                 * @description Name of the field
+                 * @example durationSec
+                 */
+                field: string;
+                /**
+                 * @description What is wrong with it
+                 * @example must be at most 600 s (10 min), the longest run an administrator allows
+                 */
+                message: string;
+            }[];
+            /**
+             * @description The path that was called
+             * @example /api/v1/runs
+             */
+            instance: string;
+            /** @description Run limits only (400): the limit the run went over */
+            limit?: {
+                /**
+                 * @description Name of the limit: max_duration_sec or max_rps
+                 * @example max_duration_sec
+                 */
+                name: string;
+                /**
+                 * Format: int32
+                 * @description What the request asked for
+                 * @example 900
+                 */
+                requested: number;
+                /**
+                 * Format: int32
+                 * @description The limit's current value
+                 * @example 600
+                 */
+                value: number;
             };
+            /**
+             * Format: int32
+             * @description HTTP status code, the same as the answer's
+             * @example 400
+             */
+            status: number;
+            /**
+             * @description Standard name of the HTTP status
+             * @example Bad Request
+             */
+            title: string;
+            /**
+             * @description Always about:blank: `status` tells the kind of problem
+             * @example about:blank
+             */
+            type: string;
         };
-        /** @description One page of audit entries, newest first */
-        AuditPage: {
-            items: components["schemas"]["AuditEntry"][];
+        /** @description Publish one of the two; the token is fixed for this target */
+        Proof: {
+            /**
+             * @description Or: a TXT record with this name
+             * @example _ltp-challenge.api.example.com
+             */
+            dnsName: string;
+            /**
+             * @description … and this value
+             * @example ltp-verify=Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU
+             */
+            dnsValue: string;
+            /**
+             * @description Serve the token as the content of this path on port 443 (HTTPS) or 80 (HTTP); redirects are not followed
+             * @example /.well-known/ltp-verification/Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU
+             */
+            filePath: string;
+            /**
+             * @description Random token that proves control of the host
+             * @example Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU
+             */
+            token: string;
+        } | null;
+        /** @description The worker's id and its own secret for every later call */
+        RegisterResponse: {
+            /**
+             * Format: int64
+             * @description Id of the worker; the same name gets the same id again
+             * @example 3
+             */
+            workerId?: number;
+            /**
+             * @description Secret for the Authorization: Bearer header of every later call. Shown only here; a new registration replaces it
+             * @example 9f2c4e7a1b8d4c3f8e6a5b2d1c0f9e8a
+             */
+            workerSecret?: string;
+        };
+        /** @description Who the worker is and what it can use */
+        RegisterWorkerRequest: {
+            /**
+             * Format: int32
+             * @description CPUs the worker can use
+             * @example 2
+             */
+            cpus: number;
+            /**
+             * Format: int64
+             * @description Memory the worker can use, MB
+             * @example 4096
+             */
+            memMb: number;
+            /**
+             * @description Unique worker name (the container host name by default). A known name reuses its record: a restarted worker keeps its id.
+             * @example worker-1
+             */
+            name: string;
+            /**
+             * @description Worker software version
+             * @example 0.1.0
+             */
+            version: string;
+        };
+        /** @description Per-second metrics a worker reported for its segment, added up (T-05). Percentiles come with the cluster view (US-10). */
+        ReportedMetrics: {
+            /**
+             * Format: int64
+             * @description Of those, the failed ones
+             * @example 0
+             */
+            failed: number;
+            /**
+             * Format: date-time
+             * @description The latest second received
+             * @example 2026-11-30T10:00:59Z
+             */
+            lastSecond?: string | null;
+            /**
+             * Format: int32
+             * @description Most VUs in any second (k6's vus metric)
+             * @example 100
+             */
+            peakVus: number;
+            /**
+             * Format: int64
+             * @description Requests that ended
+             * @example 5812
+             */
+            requests: number;
+            /**
+             * Format: int32
+             * @description Seconds received
+             * @example 58
+             */
+            seconds: number;
+        };
+        /** @description A run with its parameters, segments and summary */
+        RunDetails: {
+            run: components["schemas"]["RunSummary"];
+            /** @description Execution segments, one per worker, in segment order */
+            segments: components["schemas"]["RunSegment"][];
+            summary?: components["schemas"]["MetricsSummary"];
+        };
+        /** @description One page of runs, newest first */
+        RunPage: {
+            /** @description Runs of this page, newest first */
+            items: components["schemas"]["RunSummary"][];
             /**
              * Format: int32
              * @description 0-based page number
@@ -2045,15 +1637,693 @@ export interface components {
             page: number;
             /**
              * Format: int32
-             * @example 50
+             * @description Page size that was asked for
+             * @example 20
              */
             size: number;
             /**
              * Format: int64
-             * @description Entries on all pages
-             * @example 312
+             * @description Runs on all pages
+             * @example 57
              */
             total: number;
+        };
+        /** @description One k6 execution segment of the run, the worker that runs it, its share of the load and what it reported */
+        RunSegment: {
+            /**
+             * Format: date-time
+             * @description When it was given to the worker
+             * @example 2026-11-30T10:00:00Z
+             */
+            assignedAt: string;
+            /**
+             * Format: int32
+             * @description Above 1 once the segment was reissued (US-07)
+             * @example 1
+             */
+            attempt: number;
+            /**
+             * Format: int32
+             * @description k6 exit code; -1 if k6 could not be started
+             * @example 0
+             */
+            exitCode?: number | null;
+            /**
+             * Format: date-time
+             * @description When it ended; null while it goes
+             * @example 2026-11-30T10:02:03Z
+             */
+            finishedAt?: string | null;
+            /**
+             * Format: int32
+             * @description 0-based position
+             * @example 0
+             */
+            index: number;
+            load: components["schemas"]["SegmentLoad"];
+            metrics: components["schemas"]["ReportedMetrics"];
+            /** @description Earlier attempts on workers that were lost, oldest first; empty if never reissued (US-07) */
+            previousAttempts: components["schemas"]["SegmentAttempt"][];
+            /**
+             * Format: int32
+             * @description k6 --rps of this worker: its share of the run's request rate cap (US-22); null for runs from before the cap
+             * @example 250
+             */
+            rpsLimit?: number | null;
+            /**
+             * @description k6 --execution-segment
+             * @example 0:1/4
+             */
+            segment: string;
+            /**
+             * Format: date-time
+             * @description When the worker confirmed that k6 started; null until then
+             * @example 2026-11-30T10:00:02Z
+             */
+            startedAt?: string | null;
+            /**
+             * @description ASSIGNED, RUNNING; then FINISHED, FAILED, CANCELLED or LOST (its worker stopped answering)
+             * @example RUNNING
+             * @enum {string}
+             */
+            status: "ASSIGNED" | "RUNNING" | "FINISHED" | "FAILED" | "CANCELLED" | "LOST";
+            /**
+             * Format: int64
+             * @description Id of the worker that runs it (the latest attempt)
+             * @example 3
+             */
+            workerId: number;
+            /**
+             * @description Name of that worker
+             * @example worker-1
+             */
+            workerName: string;
+        };
+        /** @description The accepted run */
+        RunStarted: {
+            /**
+             * Format: int64
+             * @description Id of the new run
+             * @example 481
+             */
+            runId: number;
+            /**
+             * @description Status of the new run: QUEUED until its workers have started k6
+             * @example QUEUED
+             * @enum {string}
+             */
+            status: "QUEUED" | "RUNNING" | "CANCELLING" | "COMPLETED" | "FAILED" | "CANCELLED";
+        };
+        /** @description A run with all its parameters */
+        RunSummary: {
+            /**
+             * Format: date-time
+             * @description When Cancel was pressed (US-04)
+             * @example 2026-11-30T10:01:10Z
+             */
+            cancelRequestedAt?: string | null;
+            /**
+             * @description Login of the user who cancelled the run (US-04)
+             * @example dana
+             */
+            cancelledBy?: string | null;
+            /**
+             * Format: date-time
+             * @description When the run was requested
+             * @example 2026-11-30T10:00:00Z
+             */
+            createdAt: string;
+            /**
+             * Format: int32
+             * @description Seconds of load
+             * @example 120
+             */
+            durationSec: number;
+            /**
+             * @description Why the run FAILED; for a CANCELLED run, which workers did not confirm in time that k6 stopped (null if all did)
+             * @example k6 on worker 'worker-2' (segment 2 of 4) ended with exit code 107: the script threw an error
+             */
+            failureReason?: string | null;
+            /**
+             * Format: date-time
+             * @description When the run ended; null while it goes
+             * @example 2026-11-30T10:02:04Z
+             */
+            finishedAt?: string | null;
+            /**
+             * Format: int64
+             * @description Id of the run
+             * @example 481
+             */
+            id: number;
+            /**
+             * @description CPUs each k6 container of the run got, the administrator's setting when it started (US-08). Null for runs from before this setting.
+             * @example 1
+             */
+            k6Cpus?: number | null;
+            /**
+             * Format: int32
+             * @description Memory in MB each k6 container of the run got, swap included (US-08). Null for runs from before this setting.
+             * @example 512
+             */
+            k6MemoryMb?: number | null;
+            profile: components["schemas"]["LoadProfile"];
+            /**
+             * @description A worker was lost during the run: a segment was reissued to another worker, or ended LOST shortly before the planned end (US-07)
+             * @example false
+             */
+            reassigned: boolean;
+            /**
+             * Format: int32
+             * @description Most requests per second of the whole run, the administrator's limit when it started (US-22); each worker gets an equal share. Null for runs from before the limits.
+             * @example 1000
+             */
+            rpsLimit?: number | null;
+            /**
+             * Format: int64
+             * @description Id of the scenario
+             * @example 12
+             */
+            scenarioId: number;
+            /**
+             * @description Name of the scenario
+             * @example Checkout API
+             */
+            scenarioName: string;
+            /**
+             * Format: int32
+             * @description Version number within the scenario
+             * @example 3
+             */
+            scenarioVersion: number;
+            /**
+             * Format: int64
+             * @description Id of the exact scenario version
+             * @example 31
+             */
+            scenarioVersionId: number;
+            /**
+             * @description Where the run was started: UI (web app) or API
+             * @example UI
+             * @enum {string}
+             */
+            source: "UI" | "API";
+            /**
+             * Format: date-time
+             * @description When every worker had started k6
+             * @example 2026-11-30T10:00:03Z
+             */
+            startedAt?: string | null;
+            /**
+             * @description Login of the user who started the run
+             * @example dana
+             */
+            startedBy: string;
+            /**
+             * @description QUEUED (waiting for workers), RUNNING, CANCELLING (stop requested); then COMPLETED, FAILED or CANCELLED
+             * @example RUNNING
+             * @enum {string}
+             */
+            status: "QUEUED" | "RUNNING" | "CANCELLING" | "COMPLETED" | "FAILED" | "CANCELLED";
+            /**
+             * @description Base URL of the system under test
+             * @example http://demo-target:8090
+             */
+            targetUrl: string;
+            /**
+             * Format: int32
+             * @description Seconds after every worker started that the summary leaves out, the administrator's setting when the run started (US-10). Null for runs from before this setting.
+             * @example 10
+             */
+            warmupSec?: number | null;
+            /**
+             * Format: int32
+             * @description Number of workers (segments)
+             * @example 4
+             */
+            workers: number;
+        };
+        /** @description A changed script, and the version it was edited from */
+        SaveVersionRequest: {
+            /**
+             * Format: int32
+             * @description The version the user edited. If a newer version exists, the save is refused with 409, so nobody overwrites a colleague's change unseen.
+             * @example 1
+             */
+            basedOnVersion: number;
+            /**
+             * @description k6 script (JavaScript), stored exactly as sent; at most 1 MB in UTF-8
+             * @example import http from 'k6/http';
+             *     export default function () {
+             *       http.get(__ENV.BASE_URL + '/cart');
+             *     }
+             */
+            script: string;
+        };
+        /** @description Result of saving a script */
+        SavedVersion: {
+            /**
+             * @description true: a new version was saved; false: the script equals the latest version, nothing was saved and `version` is that latest version
+             * @example true
+             */
+            created: boolean;
+            version: components["schemas"]["ScenarioVersionDetails"];
+        };
+        /** @description A scenario with its newest version */
+        ScenarioDetails: {
+            /**
+             * Format: date-time
+             * @description When the scenario was created
+             * @example 2026-11-26T09:30:00Z
+             */
+            createdAt: string;
+            /**
+             * @description Login of the user who created the scenario
+             * @example dana
+             */
+            createdBy: string;
+            /**
+             * @description Free text, if any
+             * @example Browse, add to cart, pay
+             */
+            description?: string | null;
+            /**
+             * Format: int64
+             * @description Id of the scenario
+             * @example 12
+             */
+            id: number;
+            latestVersion: components["schemas"]["ScenarioVersionDetails"];
+            /**
+             * @description Name, unique ignoring case
+             * @example Checkout API
+             */
+            name: string;
+        };
+        /** @description A scenario in the list, without its script */
+        ScenarioSummary: {
+            /**
+             * Format: date-time
+             * @description When the scenario was created
+             * @example 2026-11-26T09:30:00Z
+             */
+            createdAt: string;
+            /**
+             * @description Login of the user who created the scenario
+             * @example dana
+             */
+            createdBy: string;
+            /**
+             * @description Free text, if any
+             * @example Browse, add to cart, pay
+             */
+            description?: string | null;
+            /**
+             * Format: int64
+             * @description Id of the scenario
+             * @example 12
+             */
+            id: number;
+            /**
+             * Format: int32
+             * @description Number of the newest version
+             * @example 1
+             */
+            latestVersion: number;
+            /**
+             * @description Name, unique ignoring case
+             * @example Checkout API
+             */
+            name: string;
+            /**
+             * Format: date-time
+             * @description When the newest version was saved
+             * @example 2026-11-26T09:30:00Z
+             */
+            updatedAt: string;
+        };
+        /** @description One immutable version of a scenario's script */
+        ScenarioVersionDetails: {
+            /**
+             * Format: date-time
+             * @description When this version was saved
+             * @example 2026-11-26T09:30:00Z
+             */
+            createdAt: string;
+            /**
+             * @description Login of the user who saved this version
+             * @example dana
+             */
+            createdBy: string;
+            /**
+             * Format: int64
+             * @description Id of the version (runs reference it)
+             * @example 31
+             */
+            id: number;
+            /**
+             * @description The k6 script (JavaScript); never changes once saved
+             * @example import http from 'k6/http';
+             *     export default function () {
+             *       http.get(__ENV.BASE_URL + '/');
+             *     }
+             */
+            script: string;
+            /**
+             * @description SHA-256 of the script (UTF-8), lower-case hex
+             * @example b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240
+             */
+            sha256: string;
+            /**
+             * Format: int32
+             * @description Version number within the scenario, from 1
+             * @example 1
+             */
+            version: number;
+        };
+        /** @description A version of a scenario, without its script */
+        ScenarioVersionSummary: {
+            /**
+             * Format: date-time
+             * @description When this version was saved
+             * @example 2026-11-27T10:15:00Z
+             */
+            createdAt: string;
+            /**
+             * @description Login of the user who saved this version
+             * @example dana
+             */
+            createdBy: string;
+            /**
+             * Format: int64
+             * @description Id of the version (runs reference it)
+             * @example 32
+             */
+            id: number;
+            /**
+             * @description SHA-256 of the script (UTF-8), lower-case hex
+             * @example b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240
+             */
+            sha256: string;
+            /**
+             * Format: int32
+             * @description Version number within the scenario, from 1
+             * @example 2
+             */
+            version: number;
+        };
+        /** @description One UTC second of one worker */
+        SecondMetrics: {
+            /** @description Base64 t-digest of http_req_duration in ms (DigestCodec) */
+            digest: string;
+            /**
+             * Format: int64
+             * @description The whole UTC second (Unix time) the samples belong to
+             * @example 1796032807
+             */
+            epochSecond: number;
+            /**
+             * Format: int64
+             * @description Of those, the failed ones
+             * @example 0
+             */
+            failed: number;
+            /**
+             * Format: int64
+             * @description Requests that ended in this second
+             * @example 412
+             */
+            reqs: number;
+            /**
+             * Format: int32
+             * @description Most active VUs in this second
+             * @example 100
+             */
+            vus: number;
+        };
+        /** @description An earlier attempt of a segment, taken away from its worker (US-07) */
+        SegmentAttempt: {
+            /**
+             * Format: date-time
+             * @description When it was given to that worker
+             * @example 2026-11-30T10:00:00Z
+             */
+            assignedAt: string;
+            /**
+             * Format: int32
+             * @description Attempt number
+             * @example 1
+             */
+            attempt: number;
+            /**
+             * Format: date-time
+             * @description When it was reissued
+             * @example 2026-11-30T10:00:48Z
+             */
+            endedAt: string;
+            /**
+             * @description LOST: no heartbeat for the timeout; OFFLINE: the worker shut down; RESTARTED: the worker came back idle without reporting the end
+             * @example LOST
+             * @enum {string}
+             */
+            endedBecause: "LOST" | "OFFLINE" | "RESTARTED";
+            /**
+             * Format: date-time
+             * @description When k6 started on that worker; null if it never did
+             * @example 2026-11-30T10:00:02Z
+             */
+            startedAt?: string | null;
+            /**
+             * Format: int64
+             * @description Id of the worker that had it
+             * @example 2
+             */
+            workerId: number;
+            /**
+             * @description Name of that worker
+             * @example worker-2
+             */
+            workerName: string;
+        };
+        /** @description How k6 of the segment ended */
+        SegmentFinishRequest: {
+            /**
+             * Format: int32
+             * @description Attempt from the ASSIGN command
+             * @example 1
+             */
+            attempt: number;
+            /**
+             * @description Why the worker could not run the segment
+             * @example Cannot load the script: connection refused
+             */
+            error?: string | null;
+            /**
+             * Format: int32
+             * @description k6 exit code: 0 ok, 99 the script's thresholds failed (still a normal end), other values fail the run; -1 if k6 could not be started
+             * @example 0
+             */
+            exitCode: number;
+            /** @description End-of-test summary of k6, if any */
+            k6Summary?: string | null;
+        };
+        /** @description What this worker runs of the run's load profile; `type` is the profile's */
+        SegmentLoad: components["schemas"]["ConstantVusSegmentLoad"] | components["schemas"]["ConstantArrivalRateSegmentLoad"];
+        /** @description What to run, against which target, how hard, how long and on how many workers */
+        StartRunRequest: {
+            /**
+             * Format: int32
+             * @description Seconds of load; at most the administrator's limit (default 30 min)
+             * @example 120
+             */
+            durationSec: number;
+            profile: components["schemas"]["LoadProfile"];
+            /**
+             * Format: int64
+             * @description Id of the scenario to run
+             * @example 12
+             */
+            scenarioId: number;
+            /**
+             * Format: int32
+             * @description Version number of the scenario; omitted = the latest
+             * @example 3
+             */
+            scenarioVersion?: number | null;
+            /**
+             * @description Base URL of the system under test, passed to the script as BASE_URL. Only http/https; its host must be a verified target (exactly this host, any port).
+             * @example http://demo-target:8090
+             */
+            targetUrl: string;
+            /**
+             * Format: int32
+             * @description Number of workers that share the load; each must be free
+             * @example 4
+             */
+            workers: number;
+        };
+        /** @description A host whose owner proves control of it; runs may target it once it is VERIFIED */
+        TargetView: {
+            /** @description Whether you may verify and delete it (its creator or an admin) */
+            canManage: boolean;
+            /**
+             * Format: date-time
+             * @description When it was added
+             */
+            createdAt: string;
+            /**
+             * @description Who added it (masked for viewers)
+             * @example dana
+             */
+            createdBy: string;
+            /**
+             * @description Exact host; a sub-domain is another target, the port does not matter
+             * @example api.example.com
+             */
+            host: string;
+            /**
+             * Format: int64
+             * @description Id of the target
+             * @example 7
+             */
+            id: number;
+            /**
+             * Format: date-time
+             * @description When it was last checked; null if never
+             */
+            lastCheckAt?: string | null;
+            /**
+             * @description Why the latest check failed; a verified target stays verified
+             * @example HTTPS: connection refused or unreachable; HTTP: status 404; DNS: no TXT record at _ltp-challenge.api.example.com
+             */
+            lastError?: string | null;
+            proof?: components["schemas"]["Proof"];
+            /**
+             * @description PENDING: never checked; FAILED: checked, token not found; VERIFIED: runs allowed (never expires)
+             * @enum {string}
+             */
+            status: "PENDING" | "FAILED" | "VERIFIED";
+            /**
+             * Format: date-time
+             * @description When it was verified; null until then
+             */
+            verifiedAt?: string | null;
+            /**
+             * @description How it was verified
+             * @enum {string|null}
+             */
+            verifiedBy?: "HTTP" | "DNS" | null;
+        };
+        /** @description New run limits, k6 container resources and warm-up; all five are required */
+        UpdateLimitsRequest: {
+            /**
+             * @description CPUs of each k6 container (0.1 to 16, at most two decimals)
+             * @example 1
+             */
+            k6Cpus: number;
+            /**
+             * Format: int32
+             * @description Memory of each k6 container in MB, swap included (128 MB to 64 GB)
+             * @example 512
+             */
+            k6MemoryMb: number;
+            /**
+             * Format: int32
+             * @description Longest duration of one run in seconds (10 s to 24 h)
+             * @example 1800
+             */
+            maxDurationSec: number;
+            /**
+             * Format: int32
+             * @description Most HTTP requests per second of one run, over all its workers
+             * @example 1000
+             */
+            maxRps: number;
+            /**
+             * Format: int32
+             * @description Seconds after every worker started that the run summary leaves out (0 to 600)
+             * @example 10
+             */
+            warmupSec: number;
+        };
+        /** @description An account */
+        UserResponse: {
+            /**
+             * Format: date-time
+             * @description When the account was created
+             * @example 2026-11-25T09:30:00Z
+             */
+            createdAt?: string;
+            /**
+             * @description E-mail address, if one was given
+             * @example dana@example.org
+             */
+            email?: string | null;
+            /**
+             * Format: int64
+             * @description Id of the user
+             * @example 2
+             */
+            id?: number;
+            /**
+             * @description Login, as it was written when the user was created
+             * @example dana
+             */
+            login?: string;
+            /**
+             * @description What the user may do: VIEWER, DEVELOPER or ADMIN
+             * @enum {string}
+             */
+            role?: "ADMIN" | "DEVELOPER" | "VIEWER";
+        };
+        /** @description A registered worker and its status */
+        WorkerSummary: {
+            /**
+             * Format: double
+             * @description CPUs the worker can use
+             * @example 2
+             */
+            cpus: number;
+            /**
+             * Format: int64
+             * @description Id of the worker
+             * @example 3
+             */
+            id: number;
+            /**
+             * Format: date-time
+             * @description When its latest heartbeat arrived (Control Service clock)
+             * @example 2026-11-27T10:15:02Z
+             */
+            lastHeartbeatAt: string;
+            /**
+             * Format: int32
+             * @description Memory the worker can use, MB
+             * @example 4096
+             */
+            memMb: number;
+            /**
+             * @description Unique worker name
+             * @example worker-1
+             */
+            name: string;
+            /**
+             * Format: date-time
+             * @description First registration
+             * @example 2026-11-27T08:00:00Z
+             */
+            registeredAt: string;
+            /**
+             * @description ONLINE: free; BUSY: runs a segment; LOST: no heartbeat for more than 15 s; OFFLINE: stopped cleanly
+             * @example ONLINE
+             * @enum {string}
+             */
+            status: "ONLINE" | "BUSY" | "LOST" | "OFFLINE";
+            /**
+             * @description Worker software version
+             * @example 0.1.0
+             */
+            version: string;
         };
     };
     responses: never;
@@ -2064,903 +2334,89 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    getRunLimits: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The limits */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "maxRps": 1000,
-                     *       "maxDurationSec": 1800,
-                     *       "k6Cpus": 1,
-                     *       "k6MemoryMb": 512,
-                     *       "warmupSec": 10,
-                     *       "updatedAt": "2026-11-29T09:15:00Z",
-                     *       "updatedBy": "admin"
-                     *     }
-                     */
-                    "*/*": components["schemas"]["LimitsResponse"];
-                };
-            };
-        };
-    };
-    updateRunLimits: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "maxRps": 500,
-                 *       "maxDurationSec": 900,
-                 *       "k6Cpus": 2,
-                 *       "k6MemoryMb": 1024,
-                 *       "warmupSec": 15
-                 *     }
-                 */
-                "application/json": components["schemas"]["UpdateLimitsRequest"];
-            };
-        };
-        responses: {
-            /** @description The new limits */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "maxRps": 500,
-                     *       "maxDurationSec": 900,
-                     *       "k6Cpus": 2,
-                     *       "k6MemoryMb": 1024,
-                     *       "warmupSec": 15,
-                     *       "updatedAt": "2026-11-29T09:15:00Z",
-                     *       "updatedBy": "admin"
-                     *     }
-                     */
-                    "*/*": components["schemas"]["LimitsResponse"];
-                };
-            };
-            /** @description A value is missing or out of range; `errors` names it */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Bad Request",
-                     *       "status": 400,
-                     *       "detail": "Validation failed",
-                     *       "instance": "/api/v1/settings/limits",
-                     *       "errors": [
-                     *         {
-                     *           "field": "maxRps",
-                     *           "message": "must be less than or equal to 100000"
-                     *         }
-                     *       ]
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Not an admin; nothing is changed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Forbidden",
-                     *       "status": 403,
-                     *       "detail": "Your role does not allow this action.",
-                     *       "instance": "/api/v1/settings/limits"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    heartbeat: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @example 3 */
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["HeartbeatRequest"];
-            };
-        };
-        responses: {
-            /** @description Heartbeat recorded */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["HeartbeatResponse"];
-                };
-            };
-            /** @description Missing, unknown or replaced secret */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Unauthorized",
-                     *       "status": 401,
-                     *       "detail": "Missing, unknown or replaced worker secret. Register again.",
-                     *       "instance": "/internal/v1/workers/3/heartbeat"
-                     *     }
-                     */
-                    "*/*": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description The secret belongs to another worker */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Forbidden",
-                     *       "status": 403,
-                     *       "detail": "This secret belongs to worker 4, not 3",
-                     *       "instance": "/internal/v1/workers/3/heartbeat"
-                     *     }
-                     */
-                    "*/*": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    deregister: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @example 3 */
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The worker is OFFLINE */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Missing, unknown or replaced secret */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Unauthorized",
-                     *       "status": 401,
-                     *       "detail": "Missing, unknown or replaced worker secret. Register again.",
-                     *       "instance": "/internal/v1/workers/3/heartbeat"
-                     *     }
-                     */
-                    "*/*": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description The secret belongs to another worker */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Forbidden",
-                     *       "status": 403,
-                     *       "detail": "This secret belongs to worker 4, not 3",
-                     *       "instance": "/internal/v1/workers/3/heartbeat"
-                     *     }
-                     */
-                    "*/*": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    register: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RegisterWorkerRequest"];
-            };
-        };
-        responses: {
-            /** @description Registered */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "workerId": 3,
-                     *       "workerSecret": "q8V1o2m3J5f4pYbW0wK9xZt7sLr6cNd2eHgUaQiE1Ok"
-                     *     }
-                     */
-                    "*/*": components["schemas"]["RegisterResponse"];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Bad Request",
-                     *       "status": 400,
-                     *       "detail": "Validation failed",
-                     *       "instance": "/internal/v1/workers/register",
-                     *       "errors": [
-                     *         {
-                     *           "field": "cpus",
-                     *           "message": "must be greater than or equal to 1"
-                     *         }
-                     *       ]
-                     *     }
-                     */
-                    "*/*": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Missing or wrong registration token; no worker is created */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Unauthorized",
-                     *       "status": 401,
-                     *       "detail": "Missing or wrong registration token in the X-Registration-Token header.",
-                     *       "instance": "/internal/v1/workers/register"
-                     *     }
-                     */
-                    "*/*": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    metrics: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description Segment id
-                 * @example 7
-                 */
-                segmentId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "attempt": 1,
-                 *       "seconds": [
-                 *         {
-                 *           "epochSecond": 1796032807,
-                 *           "digest": "AAAAAkApAAAAAAAAQEQMzMzMzM1CyAAAANIEGgAEP4AAAEFIAAA/gAAAQZAAAD+AAABB+ZmaP4AAAEIgZmY=",
-                 *           "reqs": 412,
-                 *           "failed": 0,
-                 *           "vus": 100
-                 *         },
-                 *         {
-                 *           "epochSecond": 1796032808,
-                 *           "digest": "AAAAAkApAAAAAAAAQEQMzMzMzM1CyAAAANIEGgAEP4AAAEFIAAA/gAAAQZAAAD+AAABB+ZmaP4AAAEIgZmY=",
-                 *           "reqs": 398,
-                 *           "failed": 2,
-                 *           "vus": 100
-                 *         }
-                 *       ]
-                 *     }
-                 */
-                "application/json": components["schemas"]["MetricsBatch"];
-            };
-        };
-        responses: {
-            /** @description Stored (seconds already there are left as they were) */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description A second lies outside the segment's time (a worker clock off by more than 60 s), its digest is unreadable, a count is negative, or the batch has more than 600 seconds */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Bad Request",
-                     *       "status": 400,
-                     *       "detail": "Validation failed",
-                     *       "instance": "/internal/v1/segments/7/metrics",
-                     *       "errors": [
-                     *         {
-                     *           "field": "seconds[0].digest",
-                     *           "message": "must be a base64 t-digest (DigestCodec), 1 byte to 64 KB"
-                     *         }
-                     *       ]
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description The segment belongs to another worker */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Forbidden",
-                     *       "status": 403,
-                     *       "detail": "Segment 7 belongs to another worker",
-                     *       "instance": "/internal/v1/segments/7/metrics"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description No such segment */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Not Found",
-                     *       "status": 404,
-                     *       "detail": "No segment with id 7",
-                     *       "instance": "/internal/v1/segments/7/metrics"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description The attempt is outdated, or the segment ended more than 60 s ago; the worker stops sending */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Conflict",
-                     *       "status": 409,
-                     *       "detail": "Segment 7 ended at 2026-11-30T10:02:03Z; its metrics are no longer accepted",
-                     *       "instance": "/internal/v1/segments/7/metrics"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    finish: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description Segment id
-                 * @example 7
-                 */
-                segmentId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SegmentFinishRequest"];
-            };
-        };
-        responses: {
-            /** @description Recorded */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The segment belongs to another worker */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Forbidden",
-                     *       "status": 403,
-                     *       "detail": "Segment 7 belongs to another worker",
-                     *       "instance": "/internal/v1/segments/7/finish"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description No such segment */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Not Found",
-                     *       "status": 404,
-                     *       "detail": "No segment with id 7",
-                     *       "instance": "/internal/v1/segments/7/finish"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description The attempt is outdated (the segment was given to another worker) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Conflict",
-                     *       "status": 409,
-                     *       "detail": "Attempt 1 of segment 7 is outdated; the current attempt is 2",
-                     *       "instance": "/internal/v1/segments/7/finish"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Users */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example [
-                     *       {
-                     *         "id": 2,
-                     *         "login": "dana",
-                     *         "email": "dana@example.org",
-                     *         "role": "DEVELOPER",
-                     *         "createdAt": "2026-11-25T09:30:00Z"
-                     *       }
-                     *     ]
-                     */
-                    "*/*": components["schemas"]["UserResponse"][];
-                };
-            };
-            /** @description Not an admin */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Forbidden",
-                     *       "status": 403,
-                     *       "detail": "Your role does not allow this action.",
-                     *       "instance": "/api/v1/users"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateUserRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 2,
-                     *       "login": "dana",
-                     *       "email": "dana@example.org",
-                     *       "role": "DEVELOPER",
-                     *       "createdAt": "2026-11-25T09:30:00Z"
-                     *     }
-                     */
-                    "*/*": components["schemas"]["UserResponse"];
-                };
-            };
-            /** @description A field is missing or invalid; `errors` names it */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Bad Request",
-                     *       "status": 400,
-                     *       "detail": "Validation failed",
-                     *       "instance": "/api/v1/users",
-                     *       "errors": [
-                     *         {
-                     *           "field": "password",
-                     *           "message": "size must be between 12 and 72"
-                     *         }
-                     *       ]
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Not an admin */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The login is taken */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    list_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Targets */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["TargetView"][];
-                };
-            };
-        };
-    };
-    create_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateTargetRequest"];
-            };
-        };
-        responses: {
-            /** @description Added; not verified yet */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 7,
-                     *       "host": "api.example.com",
-                     *       "status": "PENDING",
-                     *       "createdBy": "dana",
-                     *       "createdAt": "2026-12-06T09:00:00Z",
-                     *       "verifiedAt": null,
-                     *       "verifiedBy": null,
-                     *       "lastCheckAt": null,
-                     *       "lastError": null,
-                     *       "canManage": true,
-                     *       "proof": {
-                     *         "token": "Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU",
-                     *         "filePath": "/.well-known/ltp-verification/Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU",
-                     *         "dnsName": "_ltp-challenge.api.example.com",
-                     *         "dnsValue": "ltp-verify=Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU"
-                     *       }
-                     *     }
-                     */
-                    "*/*": components["schemas"]["TargetView"];
-                };
-            };
-            /** @description Not a host name or IPv4 address; `errors` names the field */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Bad Request",
-                     *       "status": 400,
-                     *       "detail": "Validation failed",
-                     *       "instance": "/api/v1/targets",
-                     *       "errors": [
-                     *         {
-                     *           "field": "host",
-                     *           "message": "must be a host name or IPv4 address without port; IPv6 addresses are not supported"
-                     *         }
-                     *       ]
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Viewers cannot add targets */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Forbidden",
-                     *       "status": 403,
-                     *       "detail": "Your role does not allow this action.",
-                     *       "instance": "/api/v1/targets"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description The host already has a target */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Conflict",
-                     *       "status": 409,
-                     *       "detail": "Host 'api.example.com' is already added (target 7). Verify it there, or ask the user who added it or an administrator.",
-                     *       "instance": "/api/v1/targets"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    verify: {
+    listAuditEntries: {
         parameters: {
             query?: {
                 /**
-                 * @description Only this method; both when left out
-                 * @example HTTP
+                 * @description Only this action
+                 * @example run.refused
                  */
-                method?: "HTTP" | "DNS";
-            };
-            header?: never;
-            path: {
+                action?: string;
                 /**
-                 * @description Target id
-                 * @example 7
+                 * @description Only this login (exact, ignoring case)
+                 * @example dana
                  */
-                id: number;
+                actor?: string;
+                /**
+                 * @description Entries at or after this time (ISO-8601)
+                 * @example 2026-12-01T00:00:00Z
+                 */
+                from?: string;
+                /**
+                 * @description Entries before this time (ISO-8601)
+                 * @example 2026-12-04T00:00:00Z
+                 */
+                to?: string;
+                /**
+                 * @description 0-based page
+                 * @example 0
+                 */
+                page?: number;
+                /**
+                 * @description Entries per page, 1 to 200
+                 * @example 50
+                 */
+                size?: number;
             };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Checked; `status` says whether it is verified */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["TargetView"];
-                };
-            };
-            /** @description Not the target's creator or an admin */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Forbidden",
-                     *       "status": 403,
-                     *       "detail": "Only the user who added host 'api.example.com', or an administrator, may verify it.",
-                     *       "instance": "/api/v1/targets/7/verify"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description No such target, or it was deleted */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Not Found",
-                     *       "status": 404,
-                     *       "detail": "No target with id 7",
-                     *       "instance": "/api/v1/targets/7"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    list_2: {
-        parameters: {
-            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Scenarios */
+            /** @description One page of entries */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     /**
-                     * @example [
-                     *       {
-                     *         "id": 12,
-                     *         "name": "Checkout API",
-                     *         "description": "Browse, add to cart, pay",
-                     *         "latestVersion": 1,
-                     *         "createdBy": "dana",
-                     *         "createdAt": "2026-11-26T09:30:00Z",
-                     *         "updatedAt": "2026-11-26T09:30:00Z"
-                     *       }
-                     *     ]
-                     */
-                    "*/*": components["schemas"]["ScenarioSummary"][];
-                };
-            };
-        };
-    };
-    create_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateScenarioRequest"];
-            };
-        };
-        responses: {
-            /** @description Created with version 1 */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
                      * @example {
-                     *       "id": 12,
-                     *       "name": "Checkout API",
-                     *       "description": "Browse, add to cart, pay",
-                     *       "latestVersion": 1,
-                     *       "createdBy": "dana",
-                     *       "createdAt": "2026-11-26T09:30:00Z",
-                     *       "updatedAt": "2026-11-26T09:30:00Z"
+                     *       "items": [
+                     *         {
+                     *           "id": 812,
+                     *           "at": "2026-12-03T10:15:30.123456Z",
+                     *           "action": "run.refused",
+                     *           "actorKind": "USER",
+                     *           "actor": "dana",
+                     *           "ip": "203.0.113.7",
+                     *           "details": {
+                     *             "reason": "max_rps",
+                     *             "requested": 2000,
+                     *             "limit": 1000
+                     *           }
+                     *         },
+                     *         {
+                     *           "id": 811,
+                     *           "at": "2026-12-03T10:14:02.5Z",
+                     *           "action": "auth.sign_in_failed",
+                     *           "actorKind": "ANONYMOUS",
+                     *           "actor": "dnaa",
+                     *           "ip": "203.0.113.7",
+                     *           "details": {
+                     *             "reason": "bad_credentials"
+                     *           }
+                     *         }
+                     *       ],
+                     *       "page": 0,
+                     *       "size": 50,
+                     *       "total": 2
                      *     }
                      */
-                    "*/*": components["schemas"]["ScenarioSummary"];
+                    "application/json": components["schemas"]["AuditPage"];
                 };
             };
-            /** @description Name or script is empty, too long or too large; `errors` names the field */
+            /** @description page/size out of range, a time that is not ISO-8601, or 'to' not after 'from' */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2972,11 +2428,12 @@ export interface operations {
                      *       "title": "Bad Request",
                      *       "status": 400,
                      *       "detail": "Validation failed",
-                     *       "instance": "/api/v1/scenarios",
+                     *       "instance": "/api/v1/admin/audit",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
                      *       "errors": [
                      *         {
-                     *           "field": "script",
-                     *           "message": "must not be blank"
+                     *           "field": "size",
+                     *           "message": "must be between 1 and 200"
                      *         }
                      *       ]
                      *     }
@@ -2984,7 +2441,26 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Viewers cannot create scenarios */
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/admin/audit",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not an admin */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2996,25 +2472,27 @@ export interface operations {
                      *       "title": "Forbidden",
                      *       "status": 403,
                      *       "detail": "Your role does not allow this action.",
-                     *       "instance": "/api/v1/scenarios"
+                     *       "instance": "/api/v1/admin/audit",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description A scenario with this name exists */
-            409: {
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     /**
                      * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Conflict",
-                     *       "status": 409,
-                     *       "detail": "A scenario named 'Checkout API' already exists",
-                     *       "instance": "/api/v1/scenarios"
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/admin/audit",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["ProblemDetail"];
@@ -3022,22 +2500,16 @@ export interface operations {
             };
         };
     };
-    listVersions: {
+    listAuditActions: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                /**
-                 * @description Scenario id
-                 * @example 12
-                 */
-                id: number;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Versions */
+            /** @description The actions */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3045,38 +2517,431 @@ export interface operations {
                 content: {
                     /**
                      * @example [
-                     *       {
-                     *         "id": 32,
-                     *         "version": 2,
-                     *         "sha256": "ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e",
-                     *         "createdBy": "dana",
-                     *         "createdAt": "2026-11-27T10:15:00Z"
+                     *       "auth.sign_in_failed",
+                     *       "limits.changed",
+                     *       "run.refused",
+                     *       "run.started",
+                     *       "user.created"
+                     *     ]
+                     */
+                    "application/json": string[];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/admin/audit/actions",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Your role does not allow this action.",
+                     *       "instance": "/api/v1/admin/audit",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/admin/audit/actions",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getCsrfToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cookie set */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/auth/csrf",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "login": "admin",
+                     *       "role": "ADMIN"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CurrentUserResponse"];
+                };
+            };
+            /** @description Wrong login or password (the same answer for both) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Invalid login or password",
+                     *       "instance": "/api/v1/auth/login",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Missing or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Missing or invalid CSRF token. Send the XSRF-TOKEN cookie value in the X-XSRF-TOKEN header.",
+                     *       "instance": "/api/v1/auth/login",
+                     *       "status": 403,
+                     *       "title": "Forbidden",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/auth/login",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed out */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Missing or invalid CSRF token. Send the XSRF-TOKEN cookie value in the X-XSRF-TOKEN header.",
+                     *       "instance": "/api/v1/auth/logout",
+                     *       "status": 403,
+                     *       "title": "Forbidden",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/auth/logout",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getCurrentUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "login": "admin",
+                     *       "role": "ADMIN"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CurrentUserResponse"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/auth/me",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/auth/me",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getLiveOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "at": "2026-11-30T10:00:20.104Z",
+                     *       "upTo": "2026-11-30T10:00:17Z",
+                     *       "workers": {
+                     *         "online": 1,
+                     *         "busy": 4,
+                     *         "lost": 0,
+                     *         "offline": 2
                      *       },
-                     *       {
-                     *         "id": 31,
-                     *         "version": 1,
-                     *         "sha256": "b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240",
-                     *         "createdBy": "dana",
-                     *         "createdAt": "2026-11-26T09:30:00Z"
-                     *       }
-                     *     ]
+                     *       "runs": [
+                     *         {
+                     *           "id": 481,
+                     *           "scenarioName": "Checkout API",
+                     *           "status": "RUNNING",
+                     *           "workers": 4,
+                     *           "startedBy": "dana",
+                     *           "target": "http://demo-target:8090",
+                     *           "startedAt": "2026-11-30T10:00:03Z",
+                     *           "durationSec": 120,
+                     *           "lastSecond": "2026-11-30T10:00:17Z",
+                     *           "requests": 398,
+                     *           "errorRate": 0.0025,
+                     *           "p95": 77.4
+                     *         }
+                     *       ],
+                     *       "last10s": {
+                     *         "seconds": 10,
+                     *         "requests": 3981,
+                     *         "failed": 8,
+                     *         "rps": 398.1,
+                     *         "errorRate": 0.002,
+                     *         "p95": 77.9
+                     *       },
+                     *       "last60s": {
+                     *         "seconds": 60,
+                     *         "requests": 5570,
+                     *         "failed": 11,
+                     *         "rps": 92.8,
+                     *         "errorRate": 0.002,
+                     *         "p95": 78.3
+                     *       },
+                     *       "eventsPerSecond": 6.4,
+                     *       "history": [
+                     *         {
+                     *           "second": "2026-11-30T10:00:16Z",
+                     *           "requests": 401,
+                     *           "failed": 1,
+                     *           "p95": 76.9
+                     *         },
+                     *         {
+                     *           "second": "2026-11-30T10:00:17Z",
+                     *           "requests": 398,
+                     *           "failed": 0,
+                     *           "p95": 78.1
+                     *         }
+                     *       ]
+                     *     }
                      */
-                    "*/*": components["schemas"]["ScenarioVersionSummary"][];
+                    "application/json": components["schemas"]["LiveOverview"];
                 };
             };
-            /** @description No such scenario */
-            404: {
+            /** @description Not signed in, or the session has ended */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     /**
                      * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Not Found",
-                     *       "status": 404,
-                     *       "detail": "No scenario with id 12",
-                     *       "instance": "/api/v1/scenarios/12"
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/live/overview",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/live/overview",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["ProblemDetail"];
@@ -3084,113 +2949,71 @@ export interface operations {
             };
         };
     };
-    saveVersion: {
+    streamLiveOverview: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                /**
-                 * @description Scenario id
-                 * @example 12
-                 */
-                id: number;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SaveVersionRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Identical to the latest version; nothing saved */
+            /** @description The event stream */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     /**
-                     * @example {
-                     *       "created": false,
-                     *       "version": {
-                     *         "id": 32,
-                     *         "version": 2,
-                     *         "script": "import http from 'k6/http';\nexport default function () {\n  http.get(__ENV.BASE_URL + '/cart');\n}\n",
-                     *         "sha256": "ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e",
-                     *         "createdBy": "dana",
-                     *         "createdAt": "2026-11-27T10:15:00Z"
-                     *       }
-                     *     }
+                     * @example retry: 2000
+                     *     event: overview
+                     *     data: {"at": "2026-11-30T10:00:20.104Z", "upTo": "2026-11-30T10:00:17Z", "workers": {"online": 1, "busy": 4, "lost": 0, "offline": 2}, "runs": [...], "last10s": {"seconds": 10, "requests": 3981, "failed": 8, "rps": 398.1, "errorRate": 0.002, "p95": 77.9}, "last60s": {...}, "eventsPerSecond": 6.4, "history": [...]}
+                     *
+                     *     :ping
                      */
-                    "*/*": components["schemas"]["SavedVersion"];
+                    "text/event-stream": components["schemas"]["LiveOverview"];
                 };
             };
-            /** @description Saved as a new version */
-            201: {
+            /** @description Not signed in, or the session has ended */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     /**
                      * @example {
-                     *       "created": true,
-                     *       "version": {
-                     *         "id": 32,
-                     *         "version": 2,
-                     *         "script": "import http from 'k6/http';\nexport default function () {\n  http.get(__ENV.BASE_URL + '/cart');\n}\n",
-                     *         "sha256": "ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e",
-                     *         "createdBy": "dana",
-                     *         "createdAt": "2026-11-27T10:15:00Z"
-                     *       }
-                     *     }
-                     */
-                    "*/*": components["schemas"]["SavedVersion"];
-                };
-            };
-            /** @description Script empty or larger than 1 MB, or no `basedOnVersion`; `errors` names the field */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Bad Request",
-                     *       "status": 400,
-                     *       "detail": "Validation failed",
-                     *       "instance": "/api/v1/scenarios",
-                     *       "errors": [
-                     *         {
-                     *           "field": "script",
-                     *           "message": "must not be blank"
-                     *         }
-                     *       ]
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/live/overview/stream",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Viewers cannot save versions */
-            403: {
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     /**
                      * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Forbidden",
-                     *       "status": 403,
-                     *       "detail": "Your role does not allow this action.",
-                     *       "instance": "/api/v1/scenarios"
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/live/overview/stream",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description No such scenario */
-            404: {
+            /** @description Too many open streams on this instance */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3198,28 +3021,11 @@ export interface operations {
                     /**
                      * @example {
                      *       "type": "about:blank",
-                     *       "title": "Not Found",
-                     *       "status": 404,
-                     *       "detail": "No scenario with id 12",
-                     *       "instance": "/api/v1/scenarios/12"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description A newer version than `basedOnVersion` exists */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Conflict",
-                     *       "status": 409,
-                     *       "detail": "Your changes are based on version 1, but version 2 is the latest. Load it and apply your changes again.",
-                     *       "instance": "/api/v1/scenarios/12/versions"
+                     *       "title": "Service Unavailable",
+                     *       "status": 503,
+                     *       "detail": "Too many live streams are open (at most 1000). Reload the page later; until then it shows the values as they were read.",
+                     *       "instance": "/api/v1/runs/481/stream",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["ProblemDetail"];
@@ -3227,7 +3033,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    listRuns: {
         parameters: {
             query?: {
                 /**
@@ -3295,7 +3101,7 @@ export interface operations {
                      *       "total": 1
                      *     }
                      */
-                    "*/*": components["schemas"]["RunPage"];
+                    "application/json": components["schemas"]["RunPage"];
                 };
             };
             /** @description Unknown status, or page/size out of range */
@@ -3311,6 +3117,7 @@ export interface operations {
                      *       "status": 400,
                      *       "detail": "Validation failed",
                      *       "instance": "/api/v1/runs",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
                      *       "errors": [
                      *         {
                      *           "field": "size",
@@ -3322,9 +3129,47 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/runs",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/runs",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
         };
     };
-    start: {
+    startRun: {
         parameters: {
             query?: never;
             header?: never;
@@ -3349,7 +3194,7 @@ export interface operations {
                      *       "status": "QUEUED"
                      *     }
                      */
-                    "*/*": components["schemas"]["RunStarted"];
+                    "application/json": components["schemas"]["RunStarted"];
                 };
             };
             /** @description A field is missing or wrong, the target host is not a verified target, or a limit is exceeded; `errors` names the field, and `limit` names the exceeded limit */
@@ -3361,21 +3206,31 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Viewers cannot start runs; no run is created */
-            403: {
+            /** @description Not signed in, or the session has ended */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     /**
                      * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Forbidden",
-                     *       "status": 403,
-                     *       "detail": "Your role does not allow this action.",
-                     *       "instance": "/api/v1/runs"
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/runs",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
                      *     }
                      */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Viewers cannot start runs; no run is created; or a missing or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
@@ -3391,7 +3246,8 @@ export interface operations {
                      *       "title": "Not Found",
                      *       "status": 404,
                      *       "detail": "Scenario 12 has no version 5",
-                     *       "instance": "/api/v1/runs"
+                     *       "instance": "/api/v1/runs",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["ProblemDetail"];
@@ -3409,7 +3265,27 @@ export interface operations {
                      *       "title": "Conflict",
                      *       "status": 409,
                      *       "detail": "4 workers were requested, but only 2 are free (ONLINE and not running another test). Start more workers or ask for fewer.",
-                     *       "instance": "/api/v1/runs"
+                     *       "instance": "/api/v1/runs",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/runs",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["ProblemDetail"];
@@ -3417,582 +3293,7 @@ export interface operations {
             };
         };
     };
-    cancel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description Run id
-                 * @example 481
-                 */
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Accepted: the run is CANCELLING */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 481,
-                     *       "scenarioId": 12,
-                     *       "scenarioName": "Checkout API",
-                     *       "scenarioVersion": 3,
-                     *       "scenarioVersionId": 31,
-                     *       "targetUrl": "http://demo-target:8090",
-                     *       "profile": {
-                     *         "type": "constant-vus",
-                     *         "vus": 200
-                     *       },
-                     *       "durationSec": 120,
-                     *       "workers": 4,
-                     *       "rpsLimit": 1000,
-                     *       "k6Cpus": 1,
-                     *       "k6MemoryMb": 512,
-                     *       "warmupSec": 10,
-                     *       "status": "CANCELLING",
-                     *       "failureReason": null,
-                     *       "startedBy": "dana",
-                     *       "source": "UI",
-                     *       "createdAt": "2026-11-30T10:00:00Z",
-                     *       "startedAt": "2026-11-30T10:00:03Z",
-                     *       "finishedAt": null,
-                     *       "cancelledBy": "vera",
-                     *       "cancelRequestedAt": "2026-11-30T10:01:10Z",
-                     *       "reassigned": false
-                     *     }
-                     */
-                    "*/*": components["schemas"]["RunSummary"];
-                };
-            };
-            /** @description Viewers cannot cancel runs; nothing changes */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Forbidden",
-                     *       "status": 403,
-                     *       "detail": "Your role does not allow this action.",
-                     *       "instance": "/api/v1/runs/481/cancel"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description No such run */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Not Found",
-                     *       "status": 404,
-                     *       "detail": "No run with id 481",
-                     *       "instance": "/api/v1/runs/481"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description The run has already ended */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Conflict",
-                     *       "status": 409,
-                     *       "detail": "Run 481 has already ended (COMPLETED); only a QUEUED or RUNNING run can be cancelled.",
-                     *       "instance": "/api/v1/runs/481/cancel"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    logout: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Signed out */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    login: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoginRequest"];
-            };
-        };
-        responses: {
-            /** @description Signed in */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 1,
-                     *       "login": "admin",
-                     *       "role": "ADMIN"
-                     *     }
-                     */
-                    "*/*": components["schemas"]["CurrentUserResponse"];
-                };
-            };
-            /** @description Wrong login or password (the same answer for both) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Unauthorized",
-                     *       "status": 401,
-                     *       "detail": "Invalid login or password",
-                     *       "instance": "/api/v1/auth/login"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    changeRole: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description User id
-                 * @example 2
-                 */
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChangeRoleRequest"];
-            };
-        };
-        responses: {
-            /** @description Role changed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 2,
-                     *       "login": "dana",
-                     *       "email": "dana@example.org",
-                     *       "role": "DEVELOPER",
-                     *       "createdAt": "2026-11-25T09:30:00Z"
-                     *     }
-                     */
-                    "*/*": components["schemas"]["UserResponse"];
-                };
-            };
-            /** @description Not an admin */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description No such active user */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The user is the last admin */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    script: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description Scenario version id
-                 * @example 31
-                 */
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The script */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example import http from 'k6/http';
-                     *     export default function () {
-                     *       http.get(__ENV.BASE_URL + '/');
-                     *     }
-                     */
-                    "text/plain": unknown;
-                };
-            };
-            /** @description This worker runs no segment of this version */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Forbidden",
-                     *       "status": 403,
-                     *       "detail": "No active segment of this worker uses scenario version 31",
-                     *       "instance": "/internal/v1/scenario-versions/31/script"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    list_4: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Workers */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example [
-                     *       {
-                     *         "id": 3,
-                     *         "name": "worker-1",
-                     *         "status": "ONLINE",
-                     *         "cpus": 2,
-                     *         "memMb": 4096,
-                     *         "version": "0.1.0",
-                     *         "lastHeartbeatAt": "2026-11-27T10:15:02Z",
-                     *         "registeredAt": "2026-11-27T08:00:00Z"
-                     *       },
-                     *       {
-                     *         "id": 4,
-                     *         "name": "worker-2",
-                     *         "status": "LOST",
-                     *         "cpus": 2,
-                     *         "memMb": 4096,
-                     *         "version": "0.1.0",
-                     *         "lastHeartbeatAt": "2026-11-27T10:12:40Z",
-                     *         "registeredAt": "2026-11-27T08:00:01Z"
-                     *       }
-                     *     ]
-                     */
-                    "*/*": components["schemas"]["WorkerSummary"][];
-                };
-            };
-        };
-    };
-    get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description Target id
-                 * @example 7
-                 */
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The target */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 7,
-                     *       "host": "api.example.com",
-                     *       "status": "VERIFIED",
-                     *       "createdBy": "dana",
-                     *       "createdAt": "2026-12-06T09:00:00Z",
-                     *       "verifiedAt": "2026-12-06T09:04:12Z",
-                     *       "verifiedBy": "HTTP",
-                     *       "lastCheckAt": "2026-12-06T09:04:12Z",
-                     *       "lastError": null,
-                     *       "canManage": true,
-                     *       "proof": {
-                     *         "token": "Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU",
-                     *         "filePath": "/.well-known/ltp-verification/Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU",
-                     *         "dnsName": "_ltp-challenge.api.example.com",
-                     *         "dnsValue": "ltp-verify=Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU"
-                     *       }
-                     *     }
-                     */
-                    "*/*": components["schemas"]["TargetView"];
-                };
-            };
-            /** @description No such target, or it was deleted */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Not Found",
-                     *       "status": 404,
-                     *       "detail": "No target with id 7",
-                     *       "instance": "/api/v1/targets/7"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description Target id
-                 * @example 7
-                 */
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Deleted */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not the target's creator or an admin */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Forbidden",
-                     *       "status": 403,
-                     *       "detail": "Only the user who added host 'api.example.com', or an administrator, may delete it.",
-                     *       "instance": "/api/v1/targets/7"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description No such target, or it was deleted */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Not Found",
-                     *       "status": 404,
-                     *       "detail": "No target with id 7",
-                     *       "instance": "/api/v1/targets/7"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    get_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description Scenario id
-                 * @example 12
-                 */
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The scenario */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 12,
-                     *       "name": "Checkout API",
-                     *       "description": "Browse, add to cart, pay",
-                     *       "createdBy": "dana",
-                     *       "createdAt": "2026-11-26T09:30:00Z",
-                     *       "latestVersion": {
-                     *         "id": 31,
-                     *         "version": 1,
-                     *         "script": "import http from 'k6/http';\nexport default function () {\n  http.get(__ENV.BASE_URL + '/');\n}\n",
-                     *         "sha256": "b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240",
-                     *         "createdBy": "dana",
-                     *         "createdAt": "2026-11-26T09:30:00Z"
-                     *       }
-                     *     }
-                     */
-                    "*/*": components["schemas"]["ScenarioDetails"];
-                };
-            };
-            /** @description No such scenario */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Not Found",
-                     *       "status": 404,
-                     *       "detail": "No scenario with id 12",
-                     *       "instance": "/api/v1/scenarios/12"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    getVersion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description Scenario id
-                 * @example 12
-                 */
-                id: number;
-                /**
-                 * @description Version number
-                 * @example 2
-                 */
-                version: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The version */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 32,
-                     *       "version": 2,
-                     *       "script": "import http from 'k6/http';\nexport default function () {\n  http.get(__ENV.BASE_URL + '/cart');\n}\n",
-                     *       "sha256": "ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e",
-                     *       "createdBy": "dana",
-                     *       "createdAt": "2026-11-27T10:15:00Z"
-                     *     }
-                     */
-                    "*/*": components["schemas"]["ScenarioVersionDetails"];
-                };
-            };
-            /** @description No such scenario or version */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Not Found",
-                     *       "status": 404,
-                     *       "detail": "Scenario 12 has no version 5",
-                     *       "instance": "/api/v1/scenarios/12/versions/5"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    get_2: {
+    getRun: {
         parameters: {
             query?: never;
             header?: never;
@@ -4176,7 +3477,26 @@ export interface operations {
                      *       }
                      *     }
                      */
-                    "*/*": components["schemas"]["RunDetails"];
+                    "application/json": components["schemas"]["RunDetails"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/runs/1",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description No such run */
@@ -4191,7 +3511,27 @@ export interface operations {
                      *       "title": "Not Found",
                      *       "status": 404,
                      *       "detail": "No run with id 481",
-                     *       "instance": "/api/v1/runs/481"
+                     *       "instance": "/api/v1/runs/481",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/runs/1",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["ProblemDetail"];
@@ -4199,16 +3539,10 @@ export interface operations {
             };
         };
     };
-    runStream: {
+    cancelRun: {
         parameters: {
             query?: never;
-            header?: {
-                /**
-                 * @description Sent by the browser on reconnect: the epoch second of the last `second` it got
-                 * @example 1764496815
-                 */
-                "Last-Event-ID"?: string;
-            };
+            header?: never;
             path: {
                 /**
                  * @description Run id
@@ -4220,30 +3554,71 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The event stream */
-            200: {
+            /** @description Accepted: the run is CANCELLING */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     /**
-                     * @example retry: 2000
-                     *     event: status
-                     *     data: {"run": {"id": 481, "status": "RUNNING", "startedBy": "dana", "...": "..."}, "segments": [...], "summary": {...}}
-                     *
-                     *     id: 1764496815
-                     *     event: second
-                     *     data: {"metrics": {"second": "2026-11-30T10:00:15Z", "workers": 4, "requests": 401, "failed": 1, "vus": 400, "p50": 38.0, "p95": 76.9, "p99": 290.4, "mean": 46.8}, "segments": [{"index": 0, "requests": 101, "failed": 0}, {"index": 1, "requests": 99, "failed": 1}, {"index": 2, "requests": 100, "failed": 0}, {"index": 3, "requests": 101, "failed": 0}], "workerReportedAt": "2026-11-30T10:00:16.310Z", "closedAt": "2026-11-30T10:00:16.912Z", "emittedAt": "2026-11-30T10:00:16.925Z", "last10s": {"seconds": 10, "requests": 3990, "failed": 7, "rps": 399.0, "errorRate": 0.0018, "p95": 77.2}}
-                     *
-                     *     event: second-updated
-                     *     data: {"metrics": {"second": "2026-11-30T10:00:14Z", "workers": 4, "...": "..."}, "...": "..."}
-                     *
-                     *     :ping
-                     *
-                     *     event: summary
-                     *     data: {"run": {"id": 481, "status": "COMPLETED", "...": "..."}, "segments": [...], "summary": {"p95": 77.4, "done": true, "...": "..."}}
+                     * @example {
+                     *       "id": 481,
+                     *       "scenarioId": 12,
+                     *       "scenarioName": "Checkout API",
+                     *       "scenarioVersion": 3,
+                     *       "scenarioVersionId": 31,
+                     *       "targetUrl": "http://demo-target:8090",
+                     *       "profile": {
+                     *         "type": "constant-vus",
+                     *         "vus": 200
+                     *       },
+                     *       "durationSec": 120,
+                     *       "workers": 4,
+                     *       "rpsLimit": 1000,
+                     *       "k6Cpus": 1,
+                     *       "k6MemoryMb": 512,
+                     *       "warmupSec": 10,
+                     *       "status": "CANCELLING",
+                     *       "failureReason": null,
+                     *       "startedBy": "dana",
+                     *       "source": "UI",
+                     *       "createdAt": "2026-11-30T10:00:00Z",
+                     *       "startedAt": "2026-11-30T10:00:03Z",
+                     *       "finishedAt": null,
+                     *       "cancelledBy": "vera",
+                     *       "cancelRequestedAt": "2026-11-30T10:01:10Z",
+                     *       "reassigned": false
+                     *     }
                      */
-                    "text/event-stream": components["schemas"]["LiveSecond"];
+                    "application/json": components["schemas"]["RunSummary"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/runs/1/cancel",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Viewers cannot cancel runs; nothing changes; or a missing or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description No such run */
@@ -4258,14 +3633,15 @@ export interface operations {
                      *       "title": "Not Found",
                      *       "status": 404,
                      *       "detail": "No run with id 481",
-                     *       "instance": "/api/v1/runs/481/stream"
+                     *       "instance": "/api/v1/runs/481",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Too many open streams on this instance */
-            503: {
+            /** @description The run has already ended */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4273,10 +3649,30 @@ export interface operations {
                     /**
                      * @example {
                      *       "type": "about:blank",
-                     *       "title": "Service Unavailable",
-                     *       "status": 503,
-                     *       "detail": "Too many live streams are open (at most 1000). Reload the page later; until then it shows the values as they were read.",
-                     *       "instance": "/api/v1/runs/481/stream"
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Run 481 has already ended (COMPLETED); only a QUEUED or RUNNING run can be cancelled.",
+                     *       "instance": "/api/v1/runs/481/cancel",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/runs/1/cancel",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["ProblemDetail"];
@@ -4284,7 +3680,7 @@ export interface operations {
             };
         };
     };
-    getRunSeconds: {
+    getRunMetrics: {
         parameters: {
             query?: never;
             header?: never;
@@ -4331,7 +3727,26 @@ export interface operations {
                      *       }
                      *     ]
                      */
-                    "*/*": components["schemas"]["ClusterSecond"][];
+                    "application/json": components["schemas"]["ClusterSecond"][];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/runs/1/metrics",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description No such run */
@@ -4346,7 +3761,27 @@ export interface operations {
                      *       "title": "Not Found",
                      *       "status": 404,
                      *       "detail": "No run with id 481",
-                     *       "instance": "/api/v1/runs/481"
+                     *       "instance": "/api/v1/runs/481",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/runs/1/metrics",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["ProblemDetail"];
@@ -4354,90 +3789,23 @@ export interface operations {
             };
         };
     };
-    overview: {
+    streamRun: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The overview */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "at": "2026-11-30T10:00:20.104Z",
-                     *       "upTo": "2026-11-30T10:00:17Z",
-                     *       "workers": {
-                     *         "online": 1,
-                     *         "busy": 4,
-                     *         "lost": 0,
-                     *         "offline": 2
-                     *       },
-                     *       "runs": [
-                     *         {
-                     *           "id": 481,
-                     *           "scenarioName": "Checkout API",
-                     *           "status": "RUNNING",
-                     *           "workers": 4,
-                     *           "startedBy": "dana",
-                     *           "target": "http://demo-target:8090",
-                     *           "startedAt": "2026-11-30T10:00:03Z",
-                     *           "durationSec": 120,
-                     *           "lastSecond": "2026-11-30T10:00:17Z",
-                     *           "requests": 398,
-                     *           "errorRate": 0.0025,
-                     *           "p95": 77.4
-                     *         }
-                     *       ],
-                     *       "last10s": {
-                     *         "seconds": 10,
-                     *         "requests": 3981,
-                     *         "failed": 8,
-                     *         "rps": 398.1,
-                     *         "errorRate": 0.002,
-                     *         "p95": 77.9
-                     *       },
-                     *       "last60s": {
-                     *         "seconds": 60,
-                     *         "requests": 5570,
-                     *         "failed": 11,
-                     *         "rps": 92.8,
-                     *         "errorRate": 0.002,
-                     *         "p95": 78.3
-                     *       },
-                     *       "eventsPerSecond": 6.4,
-                     *       "history": [
-                     *         {
-                     *           "second": "2026-11-30T10:00:16Z",
-                     *           "requests": 401,
-                     *           "failed": 1,
-                     *           "p95": 76.9
-                     *         },
-                     *         {
-                     *           "second": "2026-11-30T10:00:17Z",
-                     *           "requests": 398,
-                     *           "failed": 0,
-                     *           "p95": 78.1
-                     *         }
-                     *       ]
-                     *     }
-                     */
-                    "*/*": components["schemas"]["LiveOverview"];
-                };
+            header?: {
+                /**
+                 * @description Sent by the browser on reconnect: the epoch second of the last `second` it got
+                 * @example 1764496815
+                 */
+                "Last-Event-ID"?: string;
             };
-        };
-    };
-    overviewStream: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
+            path: {
+                /**
+                 * @description Run id
+                 * @example 481
+                 */
+                id: number;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -4450,12 +3818,79 @@ export interface operations {
                 content: {
                     /**
                      * @example retry: 2000
-                     *     event: overview
-                     *     data: {"at": "2026-11-30T10:00:20.104Z", "upTo": "2026-11-30T10:00:17Z", "workers": {"online": 1, "busy": 4, "lost": 0, "offline": 2}, "runs": [...], "last10s": {"seconds": 10, "requests": 3981, "failed": 8, "rps": 398.1, "errorRate": 0.002, "p95": 77.9}, "last60s": {...}, "eventsPerSecond": 6.4, "history": [...]}
+                     *     event: status
+                     *     data: {"run": {"id": 481, "status": "RUNNING", "startedBy": "dana", "...": "..."}, "segments": [...], "summary": {...}}
+                     *
+                     *     id: 1764496815
+                     *     event: second
+                     *     data: {"metrics": {"second": "2026-11-30T10:00:15Z", "workers": 4, "requests": 401, "failed": 1, "vus": 400, "p50": 38.0, "p95": 76.9, "p99": 290.4, "mean": 46.8}, "segments": [{"index": 0, "requests": 101, "failed": 0}, {"index": 1, "requests": 99, "failed": 1}, {"index": 2, "requests": 100, "failed": 0}, {"index": 3, "requests": 101, "failed": 0}], "workerReportedAt": "2026-11-30T10:00:16.310Z", "closedAt": "2026-11-30T10:00:16.912Z", "emittedAt": "2026-11-30T10:00:16.925Z", "last10s": {"seconds": 10, "requests": 3990, "failed": 7, "rps": 399.0, "errorRate": 0.0018, "p95": 77.2}}
+                     *
+                     *     event: second-updated
+                     *     data: {"metrics": {"second": "2026-11-30T10:00:14Z", "workers": 4, "...": "..."}, "...": "..."}
                      *
                      *     :ping
+                     *
+                     *     event: summary
+                     *     data: {"run": {"id": 481, "status": "COMPLETED", "...": "..."}, "segments": [...], "summary": {"p95": 77.4, "done": true, "...": "..."}}
                      */
-                    "text/event-stream": components["schemas"]["LiveOverview"];
+                    "text/event-stream": components["schemas"]["LiveSecond"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/runs/1/stream",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such run */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No run with id 481",
+                     *       "instance": "/api/v1/runs/481/stream",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/runs/1/stream",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Too many open streams on this instance */
@@ -4470,7 +3905,8 @@ export interface operations {
                      *       "title": "Service Unavailable",
                      *       "status": 503,
                      *       "detail": "Too many live streams are open (at most 1000). Reload the page later; until then it shows the values as they were read.",
-                     *       "instance": "/api/v1/runs/481/stream"
+                     *       "instance": "/api/v1/runs/481/stream",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["ProblemDetail"];
@@ -4478,7 +3914,7 @@ export interface operations {
             };
         };
     };
-    me: {
+    listScenarios: {
         parameters: {
             query?: never;
             header?: never;
@@ -4487,134 +3923,102 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Signed in */
+            /** @description Scenarios */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     /**
-                     * @example {
-                     *       "id": 1,
-                     *       "login": "admin",
-                     *       "role": "ADMIN"
-                     *     }
+                     * @example [
+                     *       {
+                     *         "id": 12,
+                     *         "name": "Checkout API",
+                     *         "description": "Browse, add to cart, pay",
+                     *         "latestVersion": 1,
+                     *         "createdBy": "dana",
+                     *         "createdAt": "2026-11-26T09:30:00Z",
+                     *         "updatedAt": "2026-11-26T09:30:00Z"
+                     *       }
+                     *     ]
                      */
-                    "*/*": components["schemas"]["CurrentUserResponse"];
+                    "application/json": components["schemas"]["ScenarioSummary"][];
                 };
             };
-            /** @description Not signed in */
+            /** @description Not signed in, or the session has ended */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
-            };
-        };
-    };
-    csrf: {
-        parameters: {
-            query: {
-                token: components["schemas"]["CsrfToken"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Cookie set */
-            204: {
-                headers: {
-                    [name: string]: unknown;
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/scenarios",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
-                content?: never;
             };
-        };
-    };
-    listAuditEntries: {
-        parameters: {
-            query?: {
-                /**
-                 * @description Only this action
-                 * @example run.refused
-                 */
-                action?: string;
-                /**
-                 * @description Only this login (exact, ignoring case)
-                 * @example dana
-                 */
-                actor?: string;
-                /**
-                 * @description Entries at or after this time (ISO-8601)
-                 * @example 2026-12-01T00:00:00Z
-                 */
-                from?: string;
-                /**
-                 * @description Entries before this time (ISO-8601)
-                 * @example 2026-12-04T00:00:00Z
-                 */
-                to?: string;
-                /**
-                 * @description 0-based page
-                 * @example 0
-                 */
-                page?: number;
-                /**
-                 * @description Entries per page, 1 to 200
-                 * @example 50
-                 */
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description One page of entries */
-            200: {
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     /**
                      * @example {
-                     *       "items": [
-                     *         {
-                     *           "id": 812,
-                     *           "at": "2026-12-03T10:15:30.123456Z",
-                     *           "action": "run.refused",
-                     *           "actorKind": "USER",
-                     *           "actor": "dana",
-                     *           "ip": "203.0.113.7",
-                     *           "details": {
-                     *             "reason": "max_rps",
-                     *             "requested": 2000,
-                     *             "limit": 1000
-                     *           }
-                     *         },
-                     *         {
-                     *           "id": 811,
-                     *           "at": "2026-12-03T10:14:02.5Z",
-                     *           "action": "auth.sign_in_failed",
-                     *           "actorKind": "ANONYMOUS",
-                     *           "actor": "dnaa",
-                     *           "ip": "203.0.113.7",
-                     *           "details": {
-                     *             "reason": "bad_credentials"
-                     *           }
-                     *         }
-                     *       ],
-                     *       "page": 0,
-                     *       "size": 50,
-                     *       "total": 2
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/scenarios",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
                      *     }
                      */
-                    "*/*": components["schemas"]["AuditPage"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description page/size out of range, a time that is not ISO-8601, or 'to' not after 'from' */
+        };
+    };
+    createScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateScenarioRequest"];
+            };
+        };
+        responses: {
+            /** @description Created with version 1 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 12,
+                     *       "name": "Checkout API",
+                     *       "description": "Browse, add to cart, pay",
+                     *       "latestVersion": 1,
+                     *       "createdBy": "dana",
+                     *       "createdAt": "2026-11-26T09:30:00Z",
+                     *       "updatedAt": "2026-11-26T09:30:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ScenarioSummary"];
+                };
+            };
+            /** @description Name or script is empty, too long or too large; `errors` names the field */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4626,11 +4030,12 @@ export interface operations {
                      *       "title": "Bad Request",
                      *       "status": 400,
                      *       "detail": "Validation failed",
-                     *       "instance": "/api/v1/admin/audit",
+                     *       "instance": "/api/v1/scenarios",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
                      *       "errors": [
                      *         {
-                     *           "field": "size",
-                     *           "message": "must be between 1 and 200"
+                     *           "field": "script",
+                     *           "message": "must not be blank"
                      *         }
                      *       ]
                      *     }
@@ -4638,8 +4043,36 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Not an admin */
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/scenarios",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Viewers cannot create scenarios; or a missing or invalid CSRF token */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A scenario with this name exists */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4647,10 +4080,30 @@ export interface operations {
                     /**
                      * @example {
                      *       "type": "about:blank",
-                     *       "title": "Forbidden",
-                     *       "status": 403,
-                     *       "detail": "Your role does not allow this action.",
-                     *       "instance": "/api/v1/admin/audit"
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "A scenario named 'Checkout API' already exists",
+                     *       "instance": "/api/v1/scenarios",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/scenarios",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["ProblemDetail"];
@@ -4658,7 +4111,481 @@ export interface operations {
             };
         };
     };
-    listAuditActions: {
+    getScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Scenario id
+                 * @example 12
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scenario */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 12,
+                     *       "name": "Checkout API",
+                     *       "description": "Browse, add to cart, pay",
+                     *       "createdBy": "dana",
+                     *       "createdAt": "2026-11-26T09:30:00Z",
+                     *       "latestVersion": {
+                     *         "id": 31,
+                     *         "version": 1,
+                     *         "script": "import http from 'k6/http';\nexport default function () {\n  http.get(__ENV.BASE_URL + '/');\n}\n",
+                     *         "sha256": "b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240",
+                     *         "createdBy": "dana",
+                     *         "createdAt": "2026-11-26T09:30:00Z"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ScenarioDetails"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/scenarios/1",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such scenario */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No scenario with id 12",
+                     *       "instance": "/api/v1/scenarios/12",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/scenarios/1",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listScenarioVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Scenario id
+                 * @example 12
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "id": 32,
+                     *         "version": 2,
+                     *         "sha256": "ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e",
+                     *         "createdBy": "dana",
+                     *         "createdAt": "2026-11-27T10:15:00Z"
+                     *       },
+                     *       {
+                     *         "id": 31,
+                     *         "version": 1,
+                     *         "sha256": "b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240",
+                     *         "createdBy": "dana",
+                     *         "createdAt": "2026-11-26T09:30:00Z"
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["ScenarioVersionSummary"][];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/scenarios/1/versions",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such scenario */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No scenario with id 12",
+                     *       "instance": "/api/v1/scenarios/12",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/scenarios/1/versions",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    saveScenarioVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Scenario id
+                 * @example 12
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Identical to the latest version; nothing saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "created": false,
+                     *       "version": {
+                     *         "id": 32,
+                     *         "version": 2,
+                     *         "script": "import http from 'k6/http';\nexport default function () {\n  http.get(__ENV.BASE_URL + '/cart');\n}\n",
+                     *         "sha256": "ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e",
+                     *         "createdBy": "dana",
+                     *         "createdAt": "2026-11-27T10:15:00Z"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SavedVersion"];
+                };
+            };
+            /** @description Saved as a new version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "created": true,
+                     *       "version": {
+                     *         "id": 32,
+                     *         "version": 2,
+                     *         "script": "import http from 'k6/http';\nexport default function () {\n  http.get(__ENV.BASE_URL + '/cart');\n}\n",
+                     *         "sha256": "ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e",
+                     *         "createdBy": "dana",
+                     *         "createdAt": "2026-11-27T10:15:00Z"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SavedVersion"];
+                };
+            };
+            /** @description Script empty or larger than 1 MB, or no `basedOnVersion`; `errors` names the field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Bad Request",
+                     *       "status": 400,
+                     *       "detail": "Validation failed",
+                     *       "instance": "/api/v1/scenarios",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "errors": [
+                     *         {
+                     *           "field": "script",
+                     *           "message": "must not be blank"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/scenarios/1/versions",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Viewers cannot save versions; or a missing or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such scenario */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No scenario with id 12",
+                     *       "instance": "/api/v1/scenarios/12",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A newer version than `basedOnVersion` exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Your changes are based on version 1, but version 2 is the latest. Load it and apply your changes again.",
+                     *       "instance": "/api/v1/scenarios/12/versions",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/scenarios/1/versions",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getScenarioVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Scenario id
+                 * @example 12
+                 */
+                id: number;
+                /**
+                 * @description Version number
+                 * @example 2
+                 */
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 32,
+                     *       "version": 2,
+                     *       "script": "import http from 'k6/http';\nexport default function () {\n  http.get(__ENV.BASE_URL + '/cart');\n}\n",
+                     *       "sha256": "ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e",
+                     *       "createdBy": "dana",
+                     *       "createdAt": "2026-11-27T10:15:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ScenarioVersionDetails"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/scenarios/1/versions/1",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such scenario or version */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Scenario 12 has no version 5",
+                     *       "instance": "/api/v1/scenarios/12/versions/5",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/scenarios/1/versions/1",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getRunLimits: {
         parameters: {
             query?: never;
             header?: never;
@@ -4667,7 +4594,676 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The actions */
+            /** @description The limits */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "maxRps": 1000,
+                     *       "maxDurationSec": 1800,
+                     *       "k6Cpus": 1,
+                     *       "k6MemoryMb": 512,
+                     *       "warmupSec": 10,
+                     *       "updatedAt": "2026-11-29T09:15:00Z",
+                     *       "updatedBy": "admin"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["LimitsResponse"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/settings/limits",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/settings/limits",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    updateRunLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "maxRps": 500,
+                 *       "maxDurationSec": 900,
+                 *       "k6Cpus": 2,
+                 *       "k6MemoryMb": 1024,
+                 *       "warmupSec": 15
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateLimitsRequest"];
+            };
+        };
+        responses: {
+            /** @description The new limits */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "maxRps": 500,
+                     *       "maxDurationSec": 900,
+                     *       "k6Cpus": 2,
+                     *       "k6MemoryMb": 1024,
+                     *       "warmupSec": 15,
+                     *       "updatedAt": "2026-11-29T09:15:00Z",
+                     *       "updatedBy": "admin"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["LimitsResponse"];
+                };
+            };
+            /** @description A value is missing or out of range; `errors` names it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Bad Request",
+                     *       "status": 400,
+                     *       "detail": "Validation failed",
+                     *       "instance": "/api/v1/settings/limits",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "errors": [
+                     *         {
+                     *           "field": "maxRps",
+                     *           "message": "must be less than or equal to 100000"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/settings/limits",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not an admin; nothing is changed; or a missing or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/settings/limits",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Targets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetView"][];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/targets",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/targets",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    createTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTargetRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; not verified yet */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 7,
+                     *       "host": "api.example.com",
+                     *       "status": "PENDING",
+                     *       "createdBy": "dana",
+                     *       "createdAt": "2026-12-06T09:00:00Z",
+                     *       "verifiedAt": null,
+                     *       "verifiedBy": null,
+                     *       "lastCheckAt": null,
+                     *       "lastError": null,
+                     *       "canManage": true,
+                     *       "proof": {
+                     *         "token": "Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU",
+                     *         "filePath": "/.well-known/ltp-verification/Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU",
+                     *         "dnsName": "_ltp-challenge.api.example.com",
+                     *         "dnsValue": "ltp-verify=Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TargetView"];
+                };
+            };
+            /** @description Not a host name or IPv4 address; `errors` names the field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Bad Request",
+                     *       "status": 400,
+                     *       "detail": "Validation failed",
+                     *       "instance": "/api/v1/targets",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "errors": [
+                     *         {
+                     *           "field": "host",
+                     *           "message": "must be a host name or IPv4 address without port; IPv6 addresses are not supported"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/targets",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Viewers cannot add targets; or a missing or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The host already has a target */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Host 'api.example.com' is already added (target 7). Verify it there, or ask the user who added it or an administrator.",
+                     *       "instance": "/api/v1/targets",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/targets",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Target id
+                 * @example 7
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The target */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 7,
+                     *       "host": "api.example.com",
+                     *       "status": "VERIFIED",
+                     *       "createdBy": "dana",
+                     *       "createdAt": "2026-12-06T09:00:00Z",
+                     *       "verifiedAt": "2026-12-06T09:04:12Z",
+                     *       "verifiedBy": "HTTP",
+                     *       "lastCheckAt": "2026-12-06T09:04:12Z",
+                     *       "lastError": null,
+                     *       "canManage": true,
+                     *       "proof": {
+                     *         "token": "Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU",
+                     *         "filePath": "/.well-known/ltp-verification/Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU",
+                     *         "dnsName": "_ltp-challenge.api.example.com",
+                     *         "dnsValue": "ltp-verify=Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TargetView"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/targets/1",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such target, or it was deleted */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No target with id 7",
+                     *       "instance": "/api/v1/targets/7",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/targets/1",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    deleteTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Target id
+                 * @example 7
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/targets/1",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not the target's creator or an admin; or a missing or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such target, or it was deleted */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No target with id 7",
+                     *       "instance": "/api/v1/targets/7",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/targets/1",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    verifyTarget: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only this method; both when left out
+                 * @example HTTP
+                 */
+                method?: "HTTP" | "DNS";
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description Target id
+                 * @example 7
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Checked; `status` says whether it is verified */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetView"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/targets/1/verify",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not the target's creator or an admin; or a missing or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such target, or it was deleted */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No target with id 7",
+                     *       "instance": "/api/v1/targets/7",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/targets/1/verify",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Users */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4675,14 +5271,35 @@ export interface operations {
                 content: {
                     /**
                      * @example [
-                     *       "auth.sign_in_failed",
-                     *       "limits.changed",
-                     *       "run.refused",
-                     *       "run.started",
-                     *       "user.created"
+                     *       {
+                     *         "id": 2,
+                     *         "login": "dana",
+                     *         "email": "dana@example.org",
+                     *         "role": "DEVELOPER",
+                     *         "createdAt": "2026-11-25T09:30:00Z"
+                     *       }
                      *     ]
                      */
-                    "*/*": string[];
+                    "application/json": components["schemas"]["UserResponse"][];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/users",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Not an admin */
@@ -4697,7 +5314,951 @@ export interface operations {
                      *       "title": "Forbidden",
                      *       "status": 403,
                      *       "detail": "Your role does not allow this action.",
-                     *       "instance": "/api/v1/admin/audit"
+                     *       "instance": "/api/v1/users",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/users",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    createUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateUserRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 2,
+                     *       "login": "dana",
+                     *       "email": "dana@example.org",
+                     *       "role": "DEVELOPER",
+                     *       "createdAt": "2026-11-25T09:30:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description A field is missing or invalid; `errors` names it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Bad Request",
+                     *       "status": 400,
+                     *       "detail": "Validation failed",
+                     *       "instance": "/api/v1/users",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "errors": [
+                     *         {
+                     *           "field": "password",
+                     *           "message": "size must be between 12 and 72"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/users",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not an admin; or a missing or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Missing or invalid CSRF token. Send the XSRF-TOKEN cookie value in the X-XSRF-TOKEN header.",
+                     *       "instance": "/api/v1/users",
+                     *       "status": 403,
+                     *       "title": "Forbidden",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The login is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/users",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    changeUserRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description User id
+                 * @example 2
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description Role changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 2,
+                     *       "login": "dana",
+                     *       "email": "dana@example.org",
+                     *       "role": "DEVELOPER",
+                     *       "createdAt": "2026-11-25T09:30:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/users/1",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not an admin; or a missing or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Missing or invalid CSRF token. Send the XSRF-TOKEN cookie value in the X-XSRF-TOKEN header.",
+                     *       "instance": "/api/v1/users/1",
+                     *       "status": 403,
+                     *       "title": "Forbidden",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such active user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The user is the last admin */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/users/1",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listWorkers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "id": 3,
+                     *         "name": "worker-1",
+                     *         "status": "ONLINE",
+                     *         "cpus": 2,
+                     *         "memMb": 4096,
+                     *         "version": "0.1.0",
+                     *         "lastHeartbeatAt": "2026-11-27T10:15:02Z",
+                     *         "registeredAt": "2026-11-27T08:00:00Z"
+                     *       },
+                     *       {
+                     *         "id": 4,
+                     *         "name": "worker-2",
+                     *         "status": "LOST",
+                     *         "cpus": 2,
+                     *         "memMb": 4096,
+                     *         "version": "0.1.0",
+                     *         "lastHeartbeatAt": "2026-11-27T10:12:40Z",
+                     *         "registeredAt": "2026-11-27T08:00:01Z"
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["WorkerSummary"][];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/workers",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/workers",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getScenarioScript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Scenario version id
+                 * @example 31
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The script */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example import http from 'k6/http';
+                     *     export default function () {
+                     *       http.get(__ENV.BASE_URL + '/');
+                     *     }
+                     */
+                    "text/plain": unknown;
+                };
+            };
+            /** @description This worker runs no segment of this version */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "No active segment of this worker uses scenario version 31",
+                     *       "instance": "/internal/v1/scenario-versions/31/script",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); retried by the worker */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/internal/v1/scenario-versions/1/script",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    finishSegment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Segment id
+                 * @example 7
+                 */
+                segmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SegmentFinishRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The segment belongs to another worker */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Segment 7 belongs to another worker",
+                     *       "instance": "/internal/v1/segments/7/finish",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such segment */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No segment with id 7",
+                     *       "instance": "/internal/v1/segments/7/finish",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The attempt is outdated (the segment was given to another worker) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Attempt 1 of segment 7 is outdated; the current attempt is 2",
+                     *       "instance": "/internal/v1/segments/7/finish",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); retried by the worker */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/internal/v1/segments/1/finish",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    sendSegmentMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Segment id
+                 * @example 7
+                 */
+                segmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "attempt": 1,
+                 *       "seconds": [
+                 *         {
+                 *           "epochSecond": 1796032807,
+                 *           "digest": "AAAAAkApAAAAAAAAQEQMzMzMzM1CyAAAANIEGgAEP4AAAEFIAAA/gAAAQZAAAD+AAABB+ZmaP4AAAEIgZmY=",
+                 *           "reqs": 412,
+                 *           "failed": 0,
+                 *           "vus": 100
+                 *         },
+                 *         {
+                 *           "epochSecond": 1796032808,
+                 *           "digest": "AAAAAkApAAAAAAAAQEQMzMzMzM1CyAAAANIEGgAEP4AAAEFIAAA/gAAAQZAAAD+AAABB+ZmaP4AAAEIgZmY=",
+                 *           "reqs": 398,
+                 *           "failed": 2,
+                 *           "vus": 100
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["MetricsBatch"];
+            };
+        };
+        responses: {
+            /** @description Stored (seconds already there are left as they were) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A second lies outside the segment's time (a worker clock off by more than 60 s), its digest is unreadable, a count is negative, or the batch has more than 600 seconds */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Bad Request",
+                     *       "status": 400,
+                     *       "detail": "Validation failed",
+                     *       "instance": "/internal/v1/segments/7/metrics",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "errors": [
+                     *         {
+                     *           "field": "seconds[0].digest",
+                     *           "message": "must be a base64 t-digest (DigestCodec), 1 byte to 64 KB"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The segment belongs to another worker */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Segment 7 belongs to another worker",
+                     *       "instance": "/internal/v1/segments/7/metrics",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such segment */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No segment with id 7",
+                     *       "instance": "/internal/v1/segments/7/metrics",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The attempt is outdated, or the segment ended more than 60 s ago; the worker stops sending */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Segment 7 ended at 2026-11-30T10:02:03Z; its metrics are no longer accepted",
+                     *       "instance": "/internal/v1/segments/7/metrics",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); retried by the worker */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/internal/v1/segments/1/metrics",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    registerWorker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterWorkerRequest"];
+            };
+        };
+        responses: {
+            /** @description Registered */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "workerId": 3,
+                     *       "workerSecret": "q8V1o2m3J5f4pYbW0wK9xZt7sLr6cNd2eHgUaQiE1Ok"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RegisterResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Bad Request",
+                     *       "status": 400,
+                     *       "detail": "Validation failed",
+                     *       "instance": "/internal/v1/workers/register",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "errors": [
+                     *         {
+                     *           "field": "cpus",
+                     *           "message": "must be greater than or equal to 1"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Missing or wrong registration token; no worker is created */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Missing or wrong registration token in the X-Registration-Token header.",
+                     *       "instance": "/internal/v1/workers/register",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); retried by the worker */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/internal/v1/workers/register",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    deregisterWorker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Worker id from the registration
+                 * @example 3
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The worker is OFFLINE */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, unknown or replaced secret */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Missing, unknown or replaced worker secret. Register again.",
+                     *       "instance": "/internal/v1/workers/3/heartbeat",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The secret belongs to another worker */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "This secret belongs to worker 4, not 3",
+                     *       "instance": "/internal/v1/workers/3/heartbeat",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); retried by the worker */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/internal/v1/workers/1/deregister",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    sendHeartbeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Worker id from the registration
+                 * @example 3
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HeartbeatRequest"];
+            };
+        };
+        responses: {
+            /** @description Heartbeat recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeartbeatResponse"];
+                };
+            };
+            /** @description Status other than ONLINE or BUSY */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Bad Request",
+                     *       "status": 400,
+                     *       "detail": "Validation failed",
+                     *       "instance": "/internal/v1/workers/3/heartbeat",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "errors": [
+                     *         {
+                     *           "field": "status",
+                     *           "message": "must be ONLINE or BUSY"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Missing, unknown or replaced secret */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Missing, unknown or replaced worker secret. Register again.",
+                     *       "instance": "/internal/v1/workers/3/heartbeat",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The secret belongs to another worker */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "This secret belongs to worker 4, not 3",
+                     *       "instance": "/internal/v1/workers/3/heartbeat",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); retried by the worker */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/internal/v1/workers/1/heartbeat",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["ProblemDetail"];

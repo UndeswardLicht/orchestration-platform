@@ -66,6 +66,11 @@ class WorkerProtocolController {
              "instance": "/internal/v1/workers/register",
              "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61", "errors": [{"field": "cpus", "message": "must be greater than or equal to 1"}]}""";
 
+    private static final String BAD_STATUS_EXAMPLE = """
+            {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
+             "instance": "/internal/v1/workers/3/heartbeat", "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+             "errors": [{"field": "status", "message": "must be ONLINE or BUSY"}]}""";
+
     private static final String ASSIGN_EXAMPLE = """
             {"commands": [{"type": "ASSIGN", "runId": 481, "segmentId": 7, "attempt": 1, "scriptRef": "31",
               "segment": "0:1/2", "sequence": "0,1/2,1", "k6Args": [], "env": {"BASE_URL": "http://demo-target:8090"},
@@ -88,7 +93,11 @@ class WorkerProtocolController {
 
     @Schema(description = "The worker's own state")
     record HeartbeatRequest(
-            @Schema(example = "ONLINE", description = "ONLINE (free) or BUSY (runs a segment)", allowableValues = {"ONLINE", "BUSY"})
+            @Schema(
+                            implementation = String.class,
+                            example = "ONLINE",
+                            description = "ONLINE (free) or BUSY (runs a segment); any other value is refused with 400",
+                            allowableValues = {"ONLINE", "BUSY"})
                     @NotNull
                     WorkerStatus status,
             @Schema(
@@ -108,12 +117,18 @@ class WorkerProtocolController {
 
     @PostMapping("/register")
     @Operation(
+            operationId = "registerWorker",
             summary = "Register a worker",
             description = "Exchanges the shared registration token for a worker id and a per-worker secret, which "
                     + "every later call sends as `Authorization: Bearer <secret>`. The secret is returned only "
                     + "here; registering again (after a restart) gives a new one and the old one stops working. "
                     + "The worker is ONLINE at once.",
-            security = @SecurityRequirement(name = REGISTRATION_TOKEN))
+            security = @SecurityRequirement(name = REGISTRATION_TOKEN),
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    content = @Content(examples = @ExampleObject(
+                            name = "worker container",
+                            value = """
+                                    {"name": "worker-1", "version": "0.1.0", "cpus": 2, "memMb": 4096}"""))))
     @ApiResponse(
             responseCode = "200",
             description = "Registered",
@@ -140,13 +155,20 @@ class WorkerProtocolController {
 
     @PostMapping("/{id}/heartbeat")
     @Operation(
+            operationId = "sendHeartbeat",
             summary = "Send a heartbeat",
             description = "Every 2 s. Updates the last heartbeat time (Control Service clock) and the status; a "
                     + "LOST or OFFLINE worker becomes ONLINE again. A worker without a heartbeat for more than "
                     + "15 s is marked LOST. The answer carries commands for the worker: ASSIGN (run a segment; "
                     + "repeated until the worker reports it as `activeSegment`) and CANCEL (stop the k6 container "
                     + "of a segment that no longer counts as running). On 401 the worker registers again.",
-            security = @SecurityRequirement(name = WORKER_SECRET))
+            security = @SecurityRequirement(name = WORKER_SECRET),
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    content = @Content(
+                            examples = {
+                                @ExampleObject(name = "free", value = "{\"status\": \"ONLINE\", \"activeSegment\": null}"),
+                                @ExampleObject(name = "running a segment", value = "{\"status\": \"BUSY\", \"activeSegment\": 7}")
+                            })))
     @ApiResponse(
             responseCode = "200",
             description = "Heartbeat recorded",
@@ -156,6 +178,12 @@ class WorkerProtocolController {
                         @ExampleObject(name = "nothing to do", value = "{\"commands\": []}"),
                         @ExampleObject(name = "run a segment", value = ASSIGN_EXAMPLE)
                     }))
+    @ApiResponse(
+            responseCode = "400",
+            description = "Status other than ONLINE or BUSY",
+            content = @Content(
+                    schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(value = BAD_STATUS_EXAMPLE)))
     @ApiResponse(
             responseCode = "401",
             description = "Missing, unknown or replaced secret",
@@ -169,7 +197,7 @@ class WorkerProtocolController {
                     schema = @Schema(implementation = ProblemDetail.class),
                     examples = @ExampleObject(value = OTHER_WORKER_EXAMPLE)))
     HeartbeatResponse heartbeat(
-            @Parameter(in = ParameterIn.PATH, example = "3") @PathVariable long id,
+            @Parameter(in = ParameterIn.PATH, description = "Worker id from the registration", example = "3") @PathVariable long id,
             @AuthenticationPrincipal WorkerPrincipal worker,
             @Valid @RequestBody HeartbeatRequest request) {
         workerService.heartbeat(worker, id, request.status());
@@ -178,6 +206,7 @@ class WorkerProtocolController {
 
     @PostMapping("/{id}/deregister")
     @Operation(
+            operationId = "deregisterWorker",
             summary = "Stop cleanly",
             description = "Called when the worker shuts down. It shows OFFLINE at once instead of LOST after the "
                     + "heartbeat timeout. A later heartbeat or registration makes it ONLINE again.",
@@ -196,7 +225,7 @@ class WorkerProtocolController {
                     schema = @Schema(implementation = ProblemDetail.class),
                     examples = @ExampleObject(value = OTHER_WORKER_EXAMPLE)))
     ResponseEntity<Void> deregister(
-            @Parameter(in = ParameterIn.PATH, example = "3") @PathVariable long id,
+            @Parameter(in = ParameterIn.PATH, description = "Worker id from the registration", example = "3") @PathVariable long id,
             @AuthenticationPrincipal WorkerPrincipal worker) {
         workerService.deregister(worker, id);
         return ResponseEntity.noContent().build();

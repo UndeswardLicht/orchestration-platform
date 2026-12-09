@@ -38,8 +38,8 @@ public sealed interface SegmentLoad permits SegmentLoad.ConstantVus, SegmentLoad
             @Schema(example = "100.0", description = "Iterations per second of this worker on average: the run's rate / workers",
                             requiredMode = Schema.RequiredMode.REQUIRED)
                     double rate,
-            @Schema(example = "25", requiredMode = Schema.RequiredMode.REQUIRED) int preAllocatedVus,
-            @Schema(example = "50", requiredMode = Schema.RequiredMode.REQUIRED) int maxVus)
+            @Schema(description = "VUs this worker starts with: its share of the run's preAllocatedVus", example = "25", requiredMode = Schema.RequiredMode.REQUIRED) int preAllocatedVus,
+            @Schema(description = "Most VUs this worker may use: its share of the run's maxVus", example = "50", requiredMode = Schema.RequiredMode.REQUIRED) int maxVus)
             implements SegmentLoad {}
 
     /** The load of segment {@code index} of {@code workers} when the whole run has {@code profile}. */

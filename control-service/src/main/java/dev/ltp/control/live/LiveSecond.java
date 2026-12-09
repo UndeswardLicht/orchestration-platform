@@ -34,7 +34,7 @@ public record LiveSecond(
 
     @Schema(name = "LiveSegmentShare", description = "What one segment's workers sent in the second")
     public record SegmentShare(
-            @Schema(example = "0", requiredMode = Schema.RequiredMode.REQUIRED) int index,
-            @Schema(example = "101", requiredMode = Schema.RequiredMode.REQUIRED) long requests,
-            @Schema(example = "0", requiredMode = Schema.RequiredMode.REQUIRED) long failed) {}
+            @Schema(description = "0-based segment position", example = "0", requiredMode = Schema.RequiredMode.REQUIRED) int index,
+            @Schema(description = "Requests of this segment that ended in the second", example = "101", requiredMode = Schema.RequiredMode.REQUIRED) long requests,
+            @Schema(description = "Of those, the failed ones", example = "0", requiredMode = Schema.RequiredMode.REQUIRED) long failed) {}
 }

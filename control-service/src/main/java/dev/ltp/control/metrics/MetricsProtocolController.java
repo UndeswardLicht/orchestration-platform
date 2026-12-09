@@ -76,6 +76,7 @@ class MetricsProtocolController {
 
     @PostMapping(WorkerProtocol.BASE_PATH + "/segments/{segmentId}/metrics")
     @Operation(
+            operationId = "sendSegmentMetrics",
             summary = "Send per-second metrics of a segment",
             description = "About once per second while k6 runs, and the rest right before the end is reported. "
                     + "Seconds are whole UTC seconds from k6's own timestamps, so the seconds of all workers line "

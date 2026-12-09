@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TargetView.schema.json",
+  "title": "TargetView",
+  "type": "object",
+  "description": "A host whose owner proves control of it; runs may target it once it is VERIFIED",
+  "properties": {
+    "canManage": {
+      "type": "boolean",
+      "description": "Whether you may verify and delete it (its creator or an admin)"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was added"
+    },
+    "createdBy": {
+      "type": "string",
+      "description": "Who added it (masked for viewers)",
+      "examples": [
+        "dana"
+      ]
+    },
+    "host": {
+      "type": "string",
+      "description": "Exact host; a sub-domain is another target, the port does not matter",
+      "examples": [
+        "api.example.com"
+      ]
+    },
+    "id": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the target",
+      "examples": [
+        7
+      ]
+    },
+    "lastCheckAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When it was last checked; null if never"
+    },
+    "lastError": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Why the latest check failed; a verified target stays verified",
+      "examples": [
+        "HTTPS: connection refused or unreachable; HTTP: status 404; DNS: no TXT record at _ltp-challenge.api.example.com"
+      ]
+    },
+    "proof": {
+      "$ref": "Proof.schema.json"
+    },
+    "status": {
+      "type": "string",
+      "description": "PENDING: never checked; FAILED: checked, token not found; VERIFIED: runs allowed (never expires)",
+      "enum": [
+        "PENDING",
+        "FAILED",
+        "VERIFIED"
+      ]
+    },
+    "verifiedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When it was verified; null until then"
+    },
+    "verifiedBy": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "How it was verified",
+      "enum": [
+        "HTTP",
+        "DNS",
+        null
+      ]
+    }
+  },
+  "required": [
+    "canManage",
+    "createdAt",
+    "createdBy",
+    "host",
+    "id",
+    "status"
+  ]
+}

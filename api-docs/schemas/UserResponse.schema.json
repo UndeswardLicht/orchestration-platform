@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "UserResponse.schema.json",
+  "title": "UserResponse",
+  "type": "object",
+  "description": "An account",
+  "properties": {
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the account was created",
+      "examples": [
+        "2026-11-25T09:30:00Z"
+      ]
+    },
+    "email": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "E-mail address, if one was given",
+      "examples": [
+        "dana@example.org"
+      ]
+    },
+    "id": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the user",
+      "examples": [
+        2
+      ]
+    },
+    "login": {
+      "type": "string",
+      "description": "Login, as it was written when the user was created",
+      "examples": [
+        "dana"
+      ]
+    },
+    "role": {
+      "type": "string",
+      "description": "What the user may do: VIEWER, DEVELOPER or ADMIN",
+      "enum": [
+        "ADMIN",
+        "DEVELOPER",
+        "VIEWER"
+      ]
+    }
+  }
+}

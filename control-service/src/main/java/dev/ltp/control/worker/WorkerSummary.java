@@ -7,8 +7,8 @@ import java.time.Instant;
 /** A registered worker as the Workers page shows it (US-06). */
 @Schema(description = "A registered worker and its status")
 public record WorkerSummary(
-        @Schema(example = "3", requiredMode = RequiredMode.REQUIRED) long id,
-        @Schema(example = "worker-1", requiredMode = RequiredMode.REQUIRED) String name,
+        @Schema(description = "Id of the worker", example = "3", requiredMode = RequiredMode.REQUIRED) long id,
+        @Schema(description = "Unique worker name", example = "worker-1", requiredMode = RequiredMode.REQUIRED) String name,
         @Schema(
                         example = "ONLINE",
                         requiredMode = RequiredMode.REQUIRED,
@@ -21,7 +21,7 @@ public record WorkerSummary(
                 int memMb,
         @Schema(example = "0.1.0", requiredMode = RequiredMode.REQUIRED, description = "Worker software version")
                 String version,
-        @Schema(example = "2026-11-27T10:15:02Z", requiredMode = RequiredMode.REQUIRED) Instant lastHeartbeatAt,
+        @Schema(description = "When its latest heartbeat arrived (Control Service clock)", example = "2026-11-27T10:15:02Z", requiredMode = RequiredMode.REQUIRED) Instant lastHeartbeatAt,
         @Schema(example = "2026-11-27T08:00:00Z", requiredMode = RequiredMode.REQUIRED, description = "First registration")
                 Instant registeredAt) {
 

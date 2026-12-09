@@ -76,7 +76,7 @@ class ScenarioController {
                     @NotBlank
                     @Size(max = 200)
                     String name,
-            @Schema(example = "Browse, add to cart, pay", nullable = true) @Size(max = 2000) String description,
+            @Schema(description = "Optional free text about the scenario", example = "Browse, add to cart, pay", nullable = true) @Size(max = 2000) String description,
             @Schema(
                             example = "import http from 'k6/http';\nexport default function () {\n"
                                     + "  http.get(__ENV.BASE_URL + '/');\n}\n",
@@ -131,6 +131,7 @@ class ScenarioController {
 
     @GetMapping
     @Operation(
+            operationId = "listScenarios",
             summary = "List scenarios",
             description = "Every scenario with its newest version number, ordered by name. Scripts are left out.")
     @ApiResponse(
@@ -146,6 +147,7 @@ class ScenarioController {
     @PostMapping
     @PreAuthorize(Role.IS_DEVELOPER)
     @Operation(
+            operationId = "createScenario",
             summary = "Create a scenario",
             description = "Saves the scenario and version 1 of its k6 script. Needs the DEVELOPER or ADMIN role.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
@@ -188,7 +190,9 @@ class ScenarioController {
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Get a scenario", description = "The scenario with its newest version, script included.")
+    @Operation(
+            operationId = "getScenario",
+            summary = "Get a scenario", description = "The scenario with its newest version, script included.")
     @ApiResponse(
             responseCode = "200",
             description = "The scenario",
@@ -209,6 +213,7 @@ class ScenarioController {
     @PostMapping("/{id}/versions")
     @PreAuthorize(Role.IS_DEVELOPER)
     @Operation(
+            operationId = "saveScenarioVersion",
             summary = "Save a new version",
             description = "Saves a changed script as the next version; earlier versions never change. A script "
                     + "identical to the latest version (same SHA-256) saves nothing: the answer is 200 with "
@@ -272,7 +277,9 @@ class ScenarioController {
     }
 
     @GetMapping("/{id}/versions")
-    @Operation(summary = "List versions", description = "Every version of the scenario, newest first, without scripts.")
+    @Operation(
+            operationId = "listScenarioVersions",
+            summary = "List versions", description = "Every version of the scenario, newest first, without scripts.")
     @ApiResponse(
             responseCode = "200",
             description = "Versions",
@@ -293,6 +300,7 @@ class ScenarioController {
 
     @GetMapping("/{id}/versions/{version}")
     @Operation(
+            operationId = "getScenarioVersion",
             summary = "Get a version",
             description = "One version with its script, by its number (1, 2, ...). Versions never change.")
     @ApiResponse(

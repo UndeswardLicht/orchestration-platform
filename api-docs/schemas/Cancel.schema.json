@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Cancel.schema.json",
+  "title": "Cancel",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "Command.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "segmentId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Segment to stop",
+          "examples": [
+            7
+          ]
+        }
+      }
+    }
+  ],
+  "description": "CANCEL: stop the k6 container of this segment"
+}

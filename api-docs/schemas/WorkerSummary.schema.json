@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "WorkerSummary.schema.json",
+  "title": "WorkerSummary",
+  "type": "object",
+  "description": "A registered worker and its status",
+  "properties": {
+    "cpus": {
+      "type": "number",
+      "format": "double",
+      "description": "CPUs the worker can use",
+      "examples": [
+        2
+      ]
+    },
+    "id": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the worker",
+      "examples": [
+        3
+      ]
+    },
+    "lastHeartbeatAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When its latest heartbeat arrived (Control Service clock)",
+      "examples": [
+        "2026-11-27T10:15:02Z"
+      ]
+    },
+    "memMb": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Memory the worker can use, MB",
+      "examples": [
+        4096
+      ]
+    },
+    "name": {
+      "type": "string",
+      "description": "Unique worker name",
+      "examples": [
+        "worker-1"
+      ]
+    },
+    "registeredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "First registration",
+      "examples": [
+        "2026-11-27T08:00:00Z"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "description": "ONLINE: free; BUSY: runs a segment; LOST: no heartbeat for more than 15 s; OFFLINE: stopped cleanly",
+      "enum": [
+        "ONLINE",
+        "BUSY",
+        "LOST",
+        "OFFLINE"
+      ],
+      "examples": [
+        "ONLINE"
+      ]
+    },
+    "version": {
+      "type": "string",
+      "description": "Worker software version",
+      "examples": [
+        "0.1.0"
+      ]
+    }
+  },
+  "required": [
+    "cpus",
+    "id",
+    "lastHeartbeatAt",
+    "memMb",
+    "name",
+    "registeredAt",
+    "status",
+    "version"
+  ]
+}

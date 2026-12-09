@@ -38,10 +38,10 @@ final class LiveOverview {
 
     @Schema(name = "LiveWorkerCounts", description = "Workers by status")
     public record WorkerCounts(
-            @Schema(example = "1", requiredMode = Schema.RequiredMode.REQUIRED) int online,
-            @Schema(example = "4", requiredMode = Schema.RequiredMode.REQUIRED) int busy,
-            @Schema(example = "0", requiredMode = Schema.RequiredMode.REQUIRED) int lost,
-            @Schema(example = "2", requiredMode = Schema.RequiredMode.REQUIRED) int offline) {
+            @Schema(description = "Free workers", example = "1", requiredMode = Schema.RequiredMode.REQUIRED) int online,
+            @Schema(description = "Workers running a segment", example = "4", requiredMode = Schema.RequiredMode.REQUIRED) int busy,
+            @Schema(description = "Workers without a heartbeat for more than 15 s", example = "0", requiredMode = Schema.RequiredMode.REQUIRED) int lost,
+            @Schema(description = "Workers that stopped cleanly", example = "2", requiredMode = Schema.RequiredMode.REQUIRED) int offline) {
 
         static final WorkerCounts NONE = new WorkerCounts(0, 0, 0, 0);
     }

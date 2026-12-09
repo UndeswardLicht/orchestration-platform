@@ -81,6 +81,7 @@ never cut off halfway.
 | Stage · job | What it does | Why | Fails when |
 |---|---|---|---|
 | **1 · Checks · web** | `prettier --check`, `oxlint --deny-warnings`, `tsc -b` | Style and obvious mistakes are found in seconds, before the long jobs start; reviews do not discuss formatting | A file is not formatted, any lint warning or error, a type error |
+| **1 · Checks · API docs** | Redocly lint of `api-docs/reference/openapi.yaml`; regenerates the Markdown reference, the JSON Schemas and the web app's API types and fails on any difference | The documented API is valid and the generated docs and types match the committed contract ([api-docs strategy](../api-docs/guides/documentation-strategy.md#how-the-reference-stays-true)) | A lint rule fails, or `reference/`, `schemas/` or `schema.d.ts` was not regenerated |
 | **2 · Build · backend** | `mvn package -DskipTests` for all modules; uploads the three service jars | Compile errors in any module stop the run early; the jars are the backend's build output | Compilation or packaging fails |
 | **2 · Build · web** | `npm run build` (tsc + Vite); uploads `dist/` | The production UI bundle, as it goes into the web image | Build fails |
 | **3 · Tests · backend** | `mvn verify`: unit tests and integration tests against real PostgreSQL and k6 (Testcontainers); JaCoCo coverage with a gate of 70 % of lines per module | The main safety net: the API, the database migrations, the worker protocol and the metrics maths | Any test fails, or a module's tests cover less than 70 % of its lines |
@@ -239,8 +240,8 @@ Without these secrets the job only notes that e-mail is not configured and stays
 | Require status checks to pass (and branches to be up to date) | The merge button stays disabled until the jobs of stages 1–3 are green |
 | Block force pushes, restrict deletions | The history of `main` cannot be rewritten or lost |
 
-Required checks: `1 · Checks · web (format, lint, types)`, `2 · Build · backend (mvn package)`,
-`2 · Build · web (vite build)`, `3 · Tests · backend (unit + integration)`, `3 · Tests · web unit (Vitest)`,
+Required checks: `1 · Checks · web (format, lint, types)`, `1 · Checks · API docs (lint, reference, types)`,
+`2 · Build · backend (mvn package)`, `2 · Build · web (vite build)`, `3 · Tests · backend (unit + integration)`, `3 · Tests · web unit (Vitest)`,
 `3 · Tests · web e2e (360/768/1280 px + axe)`, `3 · Security · dependencies (npm audit, Trivy)`.
 
 This is a one-person project and GitHub does not let an author approve their own pull request, so the
@@ -253,6 +254,7 @@ cd web && npm ci
 npm run format:check && npm run lint && npm run typecheck   # stage 1 (npm run format fixes formatting)
 npm run build && npm run test && npm run e2e                # stages 2–3, web
 cd .. && ./mvnw verify                                      # stages 2–3, backend
+(cd api-docs && npm ci && npm run check)                   # stage 1, API docs
 export LTP_WORKER_REPLICAS=4                               # the API tests start a run on 4 workers
 F="-f deploy/docker-compose.yml -f deploy/docker-compose.test.yml --profile demo"
 docker compose $F up -d --build --wait && docker compose $F run --rm --no-deps smoke   # stage 5

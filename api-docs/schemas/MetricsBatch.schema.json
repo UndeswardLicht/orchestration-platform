@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "MetricsBatch.schema.json",
+  "title": "MetricsBatch",
+  "type": "object",
+  "description": "Seconds of one segment attempt, oldest first",
+  "properties": {
+    "attempt": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Attempt from the ASSIGN command",
+      "examples": [
+        1
+      ],
+      "minimum": 1
+    },
+    "seconds": {
+      "type": "array",
+      "description": "At most 600 seconds; a second already stored is kept as it is",
+      "items": {
+        "$ref": "SecondMetrics.schema.json"
+      },
+      "maxItems": 600,
+      "minItems": 0
+    }
+  },
+  "required": [
+    "attempt",
+    "seconds"
+  ]
+}

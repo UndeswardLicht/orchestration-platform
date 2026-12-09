@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "AuditPage.schema.json",
+  "title": "AuditPage",
+  "type": "object",
+  "description": "One page of audit entries, newest first",
+  "properties": {
+    "items": {
+      "type": "array",
+      "description": "Entries of this page, newest first",
+      "items": {
+        "$ref": "AuditEntry.schema.json"
+      }
+    },
+    "page": {
+      "type": "integer",
+      "format": "int32",
+      "description": "0-based page number",
+      "examples": [
+        0
+      ]
+    },
+    "size": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Page size that was asked for",
+      "examples": [
+        50
+      ]
+    },
+    "total": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Entries on all pages",
+      "examples": [
+        312
+      ]
+    }
+  },
+  "required": [
+    "items",
+    "page",
+    "size",
+    "total"
+  ]
+}

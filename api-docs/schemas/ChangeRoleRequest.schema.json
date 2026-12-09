@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ChangeRoleRequest.schema.json",
+  "title": "ChangeRoleRequest",
+  "type": "object",
+  "description": "The new role",
+  "properties": {
+    "role": {
+      "type": "string",
+      "description": "The new role; takes effect at the user's next request",
+      "enum": [
+        "ADMIN",
+        "DEVELOPER",
+        "VIEWER"
+      ],
+      "examples": [
+        "VIEWER"
+      ]
+    }
+  },
+  "required": [
+    "role"
+  ]
+}

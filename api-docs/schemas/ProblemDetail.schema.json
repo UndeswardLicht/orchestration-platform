@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ProblemDetail.schema.json",
+  "title": "ProblemDetail",
+  "type": "object",
+  "description": "Error answer: RFC 9457 problem details, sent as application/problem+json. Show `detail` to the user; fix the fields in `errors`; quote `correlationId` when reporting a problem.",
+  "properties": {
+    "correlationId": {
+      "type": "string",
+      "description": "Names this request in the server's logs; the same value as the X-Correlation-Id header",
+      "examples": [
+        "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+      ]
+    },
+    "detail": {
+      "type": "string",
+      "description": "What went wrong, in words a user can act on",
+      "examples": [
+        "Validation failed"
+      ]
+    },
+    "errors": {
+      "type": "array",
+      "description": "Validation errors only (400): one item per wrong field",
+      "items": {
+        "type": "object",
+        "description": "One wrong request field",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "Name of the field",
+            "examples": [
+              "durationSec"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "What is wrong with it",
+            "examples": [
+              "must be at most 600 s (10 min), the longest run an administrator allows"
+            ]
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ]
+      }
+    },
+    "instance": {
+      "type": "string",
+      "description": "The path that was called",
+      "examples": [
+        "/api/v1/runs"
+      ]
+    },
+    "limit": {
+      "type": "object",
+      "description": "Run limits only (400): the limit the run went over",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name of the limit: max_duration_sec or max_rps",
+          "examples": [
+            "max_duration_sec"
+          ]
+        },
+        "requested": {
+          "type": "integer",
+          "format": "int32",
+          "description": "What the request asked for",
+          "examples": [
+            900
+          ]
+        },
+        "value": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The limit's current value",
+          "examples": [
+            600
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "requested",
+        "value"
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "HTTP status code, the same as the answer's",
+      "examples": [
+        400
+      ]
+    },
+    "title": {
+      "type": "string",
+      "description": "Standard name of the HTTP status",
+      "examples": [
+        "Bad Request"
+      ]
+    },
+    "type": {
+      "type": "string",
+      "description": "Always about:blank: `status` tells the kind of problem",
+      "examples": [
+        "about:blank"
+      ]
+    }
+  },
+  "required": [
+    "detail",
+    "instance",
+    "status",
+    "title",
+    "type"
+  ]
+}

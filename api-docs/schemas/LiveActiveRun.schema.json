@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "LiveActiveRun.schema.json",
+  "title": "LiveActiveRun",
+  "type": "object",
+  "description": "A run that is going, with its newest cluster second",
+  "properties": {
+    "durationSec": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Seconds of load",
+      "examples": [
+        120
+      ]
+    },
+    "errorRate": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double",
+      "description": "Failed share in its newest second",
+      "examples": [
+        0.0025
+      ]
+    },
+    "id": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the run",
+      "examples": [
+        481
+      ]
+    },
+    "lastSecond": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "Its newest cluster second",
+      "examples": [
+        "2026-11-30T10:00:17Z"
+      ]
+    },
+    "p95": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double",
+      "description": "p95 in ms of its newest second",
+      "examples": [
+        77.4
+      ]
+    },
+    "requests": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64",
+      "description": "Requests in its newest second",
+      "examples": [
+        398
+      ]
+    },
+    "scenarioName": {
+      "type": "string",
+      "description": "Name of the scenario",
+      "examples": [
+        "Checkout API"
+      ]
+    },
+    "startedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When every worker had started k6; null while QUEUED",
+      "examples": [
+        "2026-11-30T10:00:03Z"
+      ]
+    },
+    "startedBy": {
+      "type": "string",
+      "description": "Masked for a VIEWER: d***",
+      "examples": [
+        "dana"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "description": "QUEUED, RUNNING or CANCELLING",
+      "enum": [
+        "QUEUED",
+        "RUNNING",
+        "CANCELLING",
+        "COMPLETED",
+        "FAILED",
+        "CANCELLED"
+      ],
+      "examples": [
+        "RUNNING"
+      ]
+    },
+    "target": {
+      "type": "string",
+      "description": "Scheme, host and port only",
+      "examples": [
+        "http://demo-target:8090"
+      ]
+    },
+    "workers": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Number of workers (segments)",
+      "examples": [
+        4
+      ]
+    }
+  },
+  "required": [
+    "durationSec",
+    "id",
+    "scenarioName",
+    "startedBy",
+    "status",
+    "target",
+    "workers"
+  ]
+}

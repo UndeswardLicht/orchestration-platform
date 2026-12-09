@@ -16,6 +16,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 
 /**
@@ -67,10 +69,28 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
-    void outsideARequestTheBodyHasNoCorrelationId() {
-        ProblemDetail problem = ApiExceptionHandler.withCorrelationId(ProblemDetail.forStatus(HttpStatus.CONFLICT));
+    void outsideARequestTheBodyHasNoCorrelationIdAndNoInstance() {
+        ProblemDetail problem = ApiExceptionHandler.complete(ProblemDetail.forStatus(HttpStatus.CONFLICT));
 
         assertThat(problem.getProperties()).isNull();
+        assertThat(problem.getInstance()).isNull();
+        assertThat(problem.getType()).hasToString("about:blank");
+    }
+
+    /** The documented body (api-docs/guides/errors.md): Spring itself leaves type and instance out. */
+    @Test
+    void anApiRefusalNamesItsTypeAndThePathCalled() {
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        ProblemDetail problem;
+        try {
+            problem = handler.handleApiException(ApiException.conflict("A scenario named 'Checkout API' already exists"));
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+
+        assertThat(problem.getType()).hasToString("about:blank");
+        assertThat(problem.getInstance()).hasToString("/api/v1/runs");
+        assertThat(problem.getTitle()).isEqualTo("Conflict");
     }
 
     @Test

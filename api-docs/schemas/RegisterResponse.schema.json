@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RegisterResponse.schema.json",
+  "title": "RegisterResponse",
+  "type": "object",
+  "description": "The worker's id and its own secret for every later call",
+  "properties": {
+    "workerId": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the worker; the same name gets the same id again",
+      "examples": [
+        3
+      ]
+    },
+    "workerSecret": {
+      "type": "string",
+      "description": "Secret for the Authorization: Bearer header of every later call. Shown only here; a new registration replaces it",
+      "examples": [
+        "9f2c4e7a1b8d4c3f8e6a5b2d1c0f9e8a"
+      ]
+    }
+  }
+}

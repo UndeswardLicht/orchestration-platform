@@ -14,7 +14,7 @@ import java.time.Instant;
  */
 @Schema(description = "A host whose owner proves control of it; runs may target it once it is VERIFIED")
 public record TargetView(
-        @Schema(example = "7", requiredMode = RequiredMode.REQUIRED) long id,
+        @Schema(description = "Id of the target", example = "7", requiredMode = RequiredMode.REQUIRED) long id,
         @Schema(
                         example = "api.example.com",
                         requiredMode = RequiredMode.REQUIRED,
@@ -25,10 +25,10 @@ public record TargetView(
                         description = "PENDING: never checked; FAILED: checked, token not found; VERIFIED: runs allowed (never expires)")
                 Status status,
         @Schema(example = "dana", requiredMode = RequiredMode.REQUIRED, description = "Who added it (masked for viewers)") String createdBy,
-        @Schema(requiredMode = RequiredMode.REQUIRED) Instant createdAt,
-        @Schema(nullable = true) Instant verifiedAt,
+        @Schema(description = "When it was added", requiredMode = RequiredMode.REQUIRED) Instant createdAt,
+        @Schema(description = "When it was verified; null until then", nullable = true) Instant verifiedAt,
         @Schema(nullable = true, description = "How it was verified") VerificationMethod verifiedBy,
-        @Schema(nullable = true) Instant lastCheckAt,
+        @Schema(description = "When it was last checked; null if never", nullable = true) Instant lastCheckAt,
         @Schema(
                         nullable = true,
                         example = "HTTPS: connection refused or unreachable; HTTP: status 404; DNS: no TXT record at _ltp-challenge.api.example.com",
@@ -47,7 +47,7 @@ public record TargetView(
 
     @Schema(description = "Publish one of the two; the token is fixed for this target")
     public record Proof(
-            @Schema(example = "Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU", requiredMode = RequiredMode.REQUIRED) String token,
+            @Schema(description = "Random token that proves control of the host", example = "Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU", requiredMode = RequiredMode.REQUIRED) String token,
             @Schema(
                             example = "/.well-known/ltp-verification/Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU",
                             requiredMode = RequiredMode.REQUIRED,

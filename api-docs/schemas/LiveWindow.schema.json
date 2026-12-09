@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "LiveWindow.schema.json",
+  "title": "LiveWindow",
+  "type": "object",
+  "description": "All runs together over a rolling window",
+  "properties": {
+    "errorRate": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double",
+      "description": "failed / requests; null without requests",
+      "examples": [
+        0.002
+      ]
+    },
+    "failed": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Of those, the failed ones",
+      "examples": [
+        8
+      ]
+    },
+    "p95": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double",
+      "description": "ms, from the merged digests; null without requests",
+      "examples": [
+        77.9
+      ]
+    },
+    "requests": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Requests of all runs that ended in the window",
+      "examples": [
+        3981
+      ]
+    },
+    "rps": {
+      "type": "number",
+      "format": "double",
+      "description": "requests / seconds",
+      "examples": [
+        398.1
+      ]
+    },
+    "seconds": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Length of the window in seconds",
+      "examples": [
+        10
+      ]
+    }
+  },
+  "required": [
+    "failed",
+    "requests",
+    "rps",
+    "seconds"
+  ]
+}

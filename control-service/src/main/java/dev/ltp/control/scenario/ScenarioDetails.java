@@ -6,11 +6,11 @@ import java.time.Instant;
 /** One scenario with its newest version and script (US-01; US-02 adds the list of versions). */
 @Schema(description = "A scenario with its newest version")
 public record ScenarioDetails(
-        @Schema(example = "12", requiredMode = Schema.RequiredMode.REQUIRED) long id,
-        @Schema(example = "Checkout API", requiredMode = Schema.RequiredMode.REQUIRED) String name,
-        @Schema(example = "Browse, add to cart, pay", nullable = true) String description,
-        @Schema(example = "dana", requiredMode = Schema.RequiredMode.REQUIRED) String createdBy,
-        @Schema(example = "2026-11-26T09:30:00Z", requiredMode = Schema.RequiredMode.REQUIRED) Instant createdAt,
+        @Schema(description = "Id of the scenario", example = "12", requiredMode = Schema.RequiredMode.REQUIRED) long id,
+        @Schema(description = "Name, unique ignoring case", example = "Checkout API", requiredMode = Schema.RequiredMode.REQUIRED) String name,
+        @Schema(description = "Free text, if any", example = "Browse, add to cart, pay", nullable = true) String description,
+        @Schema(description = "Login of the user who created the scenario", example = "dana", requiredMode = Schema.RequiredMode.REQUIRED) String createdBy,
+        @Schema(description = "When the scenario was created", example = "2026-11-26T09:30:00Z", requiredMode = Schema.RequiredMode.REQUIRED) Instant createdAt,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Version latestVersion) {
 
     /** One immutable version of the script. */
@@ -19,8 +19,8 @@ public record ScenarioDetails(
             @Schema(example = "31", description = "Id of the version (runs reference it)",
                             requiredMode = Schema.RequiredMode.REQUIRED)
                     long id,
-            @Schema(example = "1", requiredMode = Schema.RequiredMode.REQUIRED) int version,
-            @Schema(
+            @Schema(description = "Version number within the scenario, from 1", example = "1", requiredMode = Schema.RequiredMode.REQUIRED) int version,
+            @Schema(description = "The k6 script (JavaScript); never changes once saved", 
                             example = "import http from 'k6/http';\nexport default function () {\n"
                                     + "  http.get(__ENV.BASE_URL + '/');\n}\n",
                             requiredMode = Schema.RequiredMode.REQUIRED)
@@ -30,8 +30,8 @@ public record ScenarioDetails(
                             description = "SHA-256 of the script (UTF-8), lower-case hex",
                             requiredMode = Schema.RequiredMode.REQUIRED)
                     String sha256,
-            @Schema(example = "dana", requiredMode = Schema.RequiredMode.REQUIRED) String createdBy,
-            @Schema(example = "2026-11-26T09:30:00Z", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Schema(description = "Login of the user who saved this version", example = "dana", requiredMode = Schema.RequiredMode.REQUIRED) String createdBy,
+            @Schema(description = "When this version was saved", example = "2026-11-26T09:30:00Z", requiredMode = Schema.RequiredMode.REQUIRED)
                     Instant createdAt) {
 
         static Version of(ScenarioVersion version) {

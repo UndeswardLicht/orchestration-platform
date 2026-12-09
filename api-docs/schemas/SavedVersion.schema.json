@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SavedVersion.schema.json",
+  "title": "SavedVersion",
+  "type": "object",
+  "description": "Result of saving a script",
+  "properties": {
+    "created": {
+      "type": "boolean",
+      "description": "true: a new version was saved; false: the script equals the latest version, nothing was saved and `version` is that latest version",
+      "examples": [
+        true
+      ]
+    },
+    "version": {
+      "$ref": "ScenarioVersionDetails.schema.json"
+    }
+  },
+  "required": [
+    "created",
+    "version"
+  ]
+}
