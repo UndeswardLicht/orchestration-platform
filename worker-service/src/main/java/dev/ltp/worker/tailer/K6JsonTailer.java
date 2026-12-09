@@ -3,6 +3,7 @@ package dev.ltp.worker.tailer;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.channels.ClosedByInterruptException;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -24,6 +25,11 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>Each call to {@link #poll()} reads the bytes appended since the previous call and returns the
  * points of the metrics the platform uses. An incomplete last line is kept until its newline arrives.
  * The file may not exist yet when k6 is still starting.
+ *
+ * <p>An interrupt of the reading thread (the reporter stopping its loop) closes the channel; {@code poll()}
+ * then returns the samples of the lines it has read so far and keeps the thread's interrupt status. Its
+ * position covers exactly those lines, so the next call goes on where this one stopped: nothing is lost
+ * or read twice.
  *
  * <p>Line format (k6 v2, same as v1): {@code {"metric":"http_req_duration","type":"Point",
  * "data":{"time":"2026-…Z","value":6.2,"tags":{…}}}}. {@code "type":"Metric"} lines only declare
@@ -75,6 +81,9 @@ public final class K6JsonTailer {
             }
         } catch (NoSuchFileException e) {
             // deleted between exists() and open(): nothing to read
+        } catch (ClosedByInterruptException e) {
+            // Interrupted between two reads: the read that was cut off consumed nothing, the earlier ones are
+            // in samples. The interrupt status is still set, so the caller sees it.
         }
         return samples;
     }
