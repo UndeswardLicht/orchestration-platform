@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "LiveWorkerCounts.schema.json",
+  "title": "LiveWorkerCounts",
+  "type": "object",
+  "description": "Workers by status",
+  "properties": {
+    "busy": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Workers running a segment",
+      "examples": [
+        4
+      ]
+    },
+    "lost": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Workers without a heartbeat for more than 15 s",
+      "examples": [
+        0
+      ]
+    },
+    "offline": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Workers that stopped cleanly",
+      "examples": [
+        2
+      ]
+    },
+    "online": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Free workers",
+      "examples": [
+        1
+      ]
+    }
+  },
+  "required": [
+    "busy",
+    "lost",
+    "offline",
+    "online"
+  ]
+}

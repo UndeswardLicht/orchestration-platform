@@ -2,6 +2,8 @@ package dev.ltp.common.protocol;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import io.swagger.v3.oas.annotations.media.DiscriminatorMapping;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
 
@@ -36,11 +38,22 @@ public final class WorkerProtocol {
 
     public record RegisterRequest(String name, String version, int cpus, long memMb) {}
 
-    public record RegisterResponse(long workerId, String workerSecret) {}
+    @Schema(description = "The worker's id and its own secret for every later call")
+    public record RegisterResponse(
+            @Schema(description = "Id of the worker; the same name gets the same id again", example = "3")
+                    long workerId,
+            @Schema(
+                            description = "Secret for the Authorization: Bearer header of every later call. Shown "
+                                    + "only here; a new registration replaces it",
+                            example = "9f2c4e7a1b8d4c3f8e6a5b2d1c0f9e8a")
+                    String workerSecret) {}
 
     public record HeartbeatRequest(WorkerStatus status, Long activeSegment) {}
 
-    public record HeartbeatResponse(List<Command> commands) {
+    @Schema(description = "What the worker must do now")
+    public record HeartbeatResponse(
+            @Schema(description = "Commands to carry out, in order; empty when there is nothing to do")
+                    List<Command> commands) {
         public HeartbeatResponse {
             commands = commands == null ? List.of() : List.copyOf(commands);
         }
@@ -55,6 +68,14 @@ public final class WorkerProtocol {
         @JsonSubTypes.Type(value = Assign.class, name = "ASSIGN"),
         @JsonSubTypes.Type(value = Cancel.class, name = "CANCEL")
     })
+    @Schema(
+            description = "A command for the worker; `type` tells which one",
+            discriminatorProperty = "type",
+            discriminatorMapping = {
+                @DiscriminatorMapping(value = "ASSIGN", schema = Assign.class),
+                @DiscriminatorMapping(value = "CANCEL", schema = Cancel.class)
+            },
+            subTypes = {Assign.class, Cancel.class})
     public sealed interface Command permits Assign, Cancel {}
 
     /**
@@ -77,19 +98,40 @@ public final class WorkerProtocol {
      * @param k6MemoryMb memory of the k6 container in MB, swap included; {@code 0} means the worker's own
      *     default
      */
+    @Schema(description = "ASSIGN: run one execution segment of a run in a new k6 container")
     public record Assign(
-            long runId,
-            long segmentId,
-            int attempt,
-            String scriptRef,
-            String segment,
-            String sequence,
-            List<String> k6Args,
-            Map<String, String> env,
-            String entryScript,
-            int stopAfterSec,
-            double k6Cpus,
-            int k6MemoryMb)
+            @Schema(description = "Run the segment belongs to", example = "101") long runId,
+            @Schema(description = "Segment to run", example = "7") long segmentId,
+            @Schema(description = "Attempt number; a reassigned segment gets the next one", example = "1")
+                    int attempt,
+            @Schema(description = "Id of the scenario version whose script to load", example = "12")
+                    String scriptRef,
+            @Schema(description = "k6 --execution-segment value", example = "1/4:2/4") String segment,
+            @Schema(description = "k6 --execution-segment-sequence value", example = "0,1/4,2/4,3/4,1")
+                    String sequence,
+            @Schema(description = "Further k6 command-line flags", example = "[\"--no-usage-report\"]")
+                    List<String> k6Args,
+            @Schema(
+                            description = "Environment variables of the k6 container",
+                            example = "{\"BASE_URL\": \"http://demo-target:8090\"}")
+                    Map<String, String> env,
+            @Schema(
+                            description = "Generated k6 entry module that imports the script and sets the load "
+                                    + "profile; null runs the script itself",
+                            nullable = true)
+                    String entryScript,
+            @Schema(
+                            description = "Stop k6 this many seconds after its start if it still runs: the run's "
+                                    + "duration plus a grace period; 0 means no limit",
+                            example = "120")
+                    int stopAfterSec,
+            @Schema(description = "CPUs of the k6 container; 0 means the worker's default", example = "1.0")
+                    double k6Cpus,
+            @Schema(
+                            description = "Memory of the k6 container in MB, swap included; 0 means the worker's "
+                                    + "default",
+                            example = "512")
+                    int k6MemoryMb)
             implements Command {
         public Assign {
             k6Args = k6Args == null ? List.of() : List.copyOf(k6Args);
@@ -98,7 +140,9 @@ public final class WorkerProtocol {
     }
 
     /** Stop the k6 container of this segment: the Control Service no longer counts it as running. */
-    public record Cancel(long segmentId) implements Command {}
+    @Schema(description = "CANCEL: stop the k6 container of this segment")
+    public record Cancel(@Schema(description = "Segment to stop", example = "7") long segmentId)
+            implements Command {}
 
     /**
      * One second of metrics from one worker (T-05).

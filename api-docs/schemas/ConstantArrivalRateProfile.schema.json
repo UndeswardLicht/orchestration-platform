@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ConstantArrivalRateProfile.schema.json",
+  "title": "ConstantArrivalRateProfile",
+  "type": "object",
+  "description": "Starts a fixed number of script iterations per second, whatever the response times",
+  "properties": {
+    "maxVus": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int32",
+      "description": "Most VUs k6 may use when responses slow down; at least preAllocatedVus. Default: preAllocatedVus",
+      "examples": [
+        200
+      ],
+      "maximum": 100000,
+      "minimum": 1
+    },
+    "preAllocatedVus": {
+      "type": "integer",
+      "format": "int32",
+      "description": "VUs prepared before the start, at least one per worker",
+      "examples": [
+        100
+      ],
+      "maximum": 100000,
+      "minimum": 1
+    },
+    "rate": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Iterations per second of the whole run",
+      "examples": [
+        400
+      ],
+      "maximum": 100000,
+      "minimum": 1
+    },
+    "type": {
+      "type": "string",
+      "description": "Kind: always constant-arrival-rate",
+      "enum": [
+        "constant-arrival-rate"
+      ]
+    }
+  },
+  "required": [
+    "preAllocatedVus",
+    "rate",
+    "type"
+  ]
+}

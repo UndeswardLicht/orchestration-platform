@@ -100,6 +100,7 @@ class LiveController {
 
     @GetMapping(value = "/runs/{id}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(
+            operationId = "streamRun",
             summary = "Stream a run live",
             description = """
                     Server-sent events of one run (US-09). On connect: a `status` event with the run as `GET /api/v1/runs/{id}` \
@@ -178,6 +179,7 @@ class LiveController {
 
     @GetMapping("/live/overview")
     @Operation(
+            operationId = "getLiveOverview",
             summary = "Get the live overview",
             description = """
                     The current state of the whole platform: workers by status, the active runs with their newest second, \
@@ -195,6 +197,7 @@ class LiveController {
 
     @GetMapping(value = "/live/overview/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(
+            operationId = "streamLiveOverview",
             summary = "Stream the live overview",
             description = """
                     Server-sent `overview` events with the object of `GET /api/v1/live/overview`: one on connect, then when \

@@ -70,6 +70,11 @@ management:
         enabled: true
 
 springdoc:
+  # Answers without an explicit media type are JSON (not */*); errors are moved to
+  # application/problem+json by StandardResponses
+  default-produces-media-type: application/json
+  # Keys sorted, so the document is the same on every start (the committed copy is compared with it)
+  writer-with-order-by-keys: true
   api-docs:
     version: openapi_3_0
   swagger-ui:

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "HeartbeatRequest.schema.json",
+  "title": "HeartbeatRequest",
+  "type": "object",
+  "description": "The worker's own state",
+  "properties": {
+    "activeSegment": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64",
+      "description": "Segment whose k6 container the worker runs. Reporting an ASSIGNED segment here confirms that k6 started.",
+      "examples": [
+        7
+      ]
+    },
+    "status": {
+      "type": "string",
+      "description": "ONLINE (free) or BUSY (runs a segment); any other value is refused with 400",
+      "enum": [
+        "ONLINE",
+        "BUSY"
+      ],
+      "examples": [
+        "ONLINE"
+      ]
+    }
+  },
+  "required": [
+    "status"
+  ]
+}

@@ -4,6 +4,7 @@ import dev.ltp.control.audit.Audit;
 import dev.ltp.control.config.ApiException;
 import dev.ltp.control.config.SecurityConfig;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -60,12 +61,12 @@ class AuthController {
 
     @Schema(description = "Login and password")
     record LoginRequest(
-            @Schema(example = "admin") @NotBlank String login,
-            @Schema(example = "correct-horse-battery-staple") @NotBlank String password) {}
+            @Schema(description = "Login of the user; surrounding spaces are ignored", example = "admin") @NotBlank String login,
+            @Schema(description = "The user's password", example = "correct-horse-battery-staple") @NotBlank String password) {}
 
     @Schema(description = "The signed-in user")
     record CurrentUserResponse(
-            @Schema(example = "1") long id, @Schema(example = "admin") String login, Role role) {
+            @Schema(description = "Id of the user", example = "1") long id, @Schema(description = "Login of the user", example = "admin") String login, @Schema(description = "What the user may do: VIEWER, DEVELOPER or ADMIN") Role role) {
 
         static CurrentUserResponse of(AuthenticatedUser user) {
             return new CurrentUserResponse(user.id(), user.login(), user.role());
@@ -95,11 +96,12 @@ class AuthController {
     @GetMapping("/csrf")
     @SecurityRequirements
     @Operation(
+            operationId = "getCsrfToken",
             summary = "Issue a CSRF token",
             description = "Sets the XSRF-TOKEN cookie. Send its value in the X-XSRF-TOKEN header with every "
                     + "POST, PATCH, PUT and DELETE, including the login itself. Call it once before signing in.")
     @ApiResponse(responseCode = "204", description = "Cookie set")
-    ResponseEntity<Void> csrf(CsrfToken token) {
+    ResponseEntity<Void> csrf(@Parameter(hidden = true) CsrfToken token) {
         token.getToken(); // loading the deferred token writes the cookie
         return ResponseEntity.noContent().build();
     }
@@ -107,6 +109,7 @@ class AuthController {
     @PostMapping("/login")
     @SecurityRequirements
     @Operation(
+            operationId = "login",
             summary = "Sign in",
             description = "Checks login and password. On success the response sets the HTTP-only session cookie "
                     + SecurityConfig.SESSION_COOKIE + " and a new XSRF-TOKEN cookie.",
@@ -152,6 +155,7 @@ class AuthController {
     @PostMapping("/logout")
     @SecurityRequirements
     @Operation(
+            operationId = "logout",
             summary = "Sign out",
             description = "Ends the session and deletes the session and CSRF cookies. Succeeds also when "
                     + "not signed in.")
@@ -166,6 +170,7 @@ class AuthController {
 
     @GetMapping("/me")
     @Operation(
+            operationId = "getCurrentUser",
             summary = "Who am I",
             description = "The signed-in user and role. The web app calls it after a page reload.")
     @ApiResponse(

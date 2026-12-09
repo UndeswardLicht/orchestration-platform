@@ -18,7 +18,7 @@ check it.
 | Language, framework | Java 25, Spring Boot 4.2 (Web MVC, Security, Validation, Data JPA, Actuator) | Virtual threads for many open SSE streams and blocking Docker calls; mature security (sessions, CSRF, method security); one framework for API, scheduling, persistence |
 | Database | PostgreSQL 18, Flyway | Relational data with constraints (runs, segments, versions), `LISTEN/NOTIFY` for the live view, partial and expression indexes ([database](../database/README.md)) |
 | ORM | Hibernate via Spring Data JPA; `JdbcClient` for bulk metrics | [Data access](architecture.md#data-access) |
-| API description | springdoc-openapi (OpenAPI 3.0), Swagger UI | Generated from the code, so it cannot drift; examples on every operation |
+| API description | springdoc-openapi (OpenAPI 3.0), Swagger UI | Generated from the code; a committed copy with guides in [`api-docs/`](../api-docs/README.md), kept equal by a test |
 | Metrics maths | t-digest (`com.tdunning`) | Percentiles of many workers are merged, never averaged |
 | Load generator | k6 (pinned image, separate containers) | Run by workers, never linked into our code |
 | Tests | JUnit 5, Spring Boot Test, Testcontainers, JaCoCo | Integration tests against real PostgreSQL, Docker and k6 |
@@ -43,7 +43,7 @@ Legend: ✅ met · ◐ partly · ✗ not done
 | ORM | ✅ | Spring Data JPA / Hibernate entities and repositories; `ddl-auto: validate` ([data access](architecture.md#data-access)) | `*Repository.java`, `EntityMappingTests` |
 | Layered architecture, modularity | ✅ | 3 services + library; per feature: controller → service → repository ([layers](architecture.md#layers-inside-the-control-service)) | Package tables in architecture.md |
 | SOLID | ✅ | [Examples per principle](architecture.md#solid-with-examples-from-the-code) | Classes named there |
-| API description | ✅ | OpenAPI 3.0 with an example for every operation and every error; Swagger UI | https://localhost/swagger-ui.html; `AllEndpointsRequireSignInTests` reads the document |
+| API description | ✅ | OpenAPI 3.0 with an example for every operation and every error; Swagger UI | https://localhost/swagger-ui.html; [`api-docs/`](../api-docs/README.md); `OpenApiDocumentTests`, `AllEndpointsRequireSignInTests` read the document |
 | Global error handling | ✅ | `ApiExceptionHandler` (catch-all included), `ProblemResponseWriter` ([error handling](error-handling.md)) | `ApiExceptionHandlerTest`, `CorrelationIdTests` |
 | Structured logging | ✅ | JSON lines (ECS) with correlation, run, segment and worker IDs ([logging](logging.md)) | `docker compose … logs control` |
 | Production deployment, reachable by external users | ◐ | Ready, not live: images in GHCR, production override, SSH deploy job with a public check, Azure runbook and scripts ([deploy/azure](../deploy/azure/README.md)). The VM is not created yet | After the VM exists: the production job's run page, `sh deploy/smoke/public-check.sh <url>` |
@@ -82,7 +82,7 @@ Legend: ✅ met · ◐ partly · ✗ not done
 | Missing error handling | none | [Error handling](error-handling.md) |
 | Wrong HTTP status codes | none | [Status codes](error-handling.md#status-codes); every code is tested in the API tests and Postman |
 | Database inconsistency | none | `ddl-auto: validate`; schema tests per migration; [data dictionary](../database/data-dictionary.md) |
-| Missing API documentation | none | OpenAPI + Swagger UI |
+| Missing API documentation | none | OpenAPI + Swagger UI; reference, guides and changelog in [`api-docs/`](../api-docs/README.md) |
 | Poor code quality, no comments | none | Javadoc on every class; readable names; oxlint/Prettier/tsc for the web part |
 | Inefficient queries | none | Lazy relations + `join fetch`, batch inserts, an index for every query path ([indexes](../database/indexes.md)) |
 | Hardcoded configuration | none | [Configuration](architecture.md#configuration) |

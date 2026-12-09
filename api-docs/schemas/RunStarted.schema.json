@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RunStarted.schema.json",
+  "title": "RunStarted",
+  "type": "object",
+  "description": "The accepted run",
+  "properties": {
+    "runId": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the new run",
+      "examples": [
+        481
+      ]
+    },
+    "status": {
+      "type": "string",
+      "description": "Status of the new run: QUEUED until its workers have started k6",
+      "enum": [
+        "QUEUED",
+        "RUNNING",
+        "CANCELLING",
+        "COMPLETED",
+        "FAILED",
+        "CANCELLED"
+      ],
+      "examples": [
+        "QUEUED"
+      ]
+    }
+  },
+  "required": [
+    "runId",
+    "status"
+  ]
+}

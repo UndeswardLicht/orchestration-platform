@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "CreateScenarioRequest.schema.json",
+  "title": "CreateScenarioRequest",
+  "type": "object",
+  "description": "A new scenario and the script of its version 1",
+  "properties": {
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Optional free text about the scenario",
+      "examples": [
+        "Browse, add to cart, pay"
+      ],
+      "maxLength": 2000,
+      "minLength": 0
+    },
+    "name": {
+      "type": "string",
+      "description": "Unique ignoring case; surrounding spaces are removed",
+      "examples": [
+        "Checkout API"
+      ],
+      "maxLength": 200,
+      "minLength": 0
+    },
+    "script": {
+      "type": "string",
+      "description": "k6 script (JavaScript), stored exactly as sent; at most 1 MB in UTF-8. The run's target URL is passed to it as the BASE_URL environment variable.",
+      "examples": [
+        "import http from 'k6/http';\nexport default function () {\n  http.get(__ENV.BASE_URL + '/');\n}\n"
+      ],
+      "minLength": 1
+    }
+  },
+  "required": [
+    "name",
+    "script"
+  ]
+}

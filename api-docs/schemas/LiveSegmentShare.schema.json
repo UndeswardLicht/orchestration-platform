@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "LiveSegmentShare.schema.json",
+  "title": "LiveSegmentShare",
+  "type": "object",
+  "description": "What one segment's workers sent in the second",
+  "properties": {
+    "failed": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Of those, the failed ones",
+      "examples": [
+        0
+      ]
+    },
+    "index": {
+      "type": "integer",
+      "format": "int32",
+      "description": "0-based segment position",
+      "examples": [
+        0
+      ]
+    },
+    "requests": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Requests of this segment that ended in the second",
+      "examples": [
+        101
+      ]
+    }
+  },
+  "required": [
+    "failed",
+    "index",
+    "requests"
+  ]
+}

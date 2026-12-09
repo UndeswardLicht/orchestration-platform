@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "StartRunRequest.schema.json",
+  "title": "StartRunRequest",
+  "type": "object",
+  "description": "What to run, against which target, how hard, how long and on how many workers",
+  "properties": {
+    "durationSec": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Seconds of load; at most the administrator's limit (default 30 min)",
+      "examples": [
+        120
+      ],
+      "maximum": 86400,
+      "minimum": 1
+    },
+    "profile": {
+      "$ref": "LoadProfile.schema.json"
+    },
+    "scenarioId": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the scenario to run",
+      "examples": [
+        12
+      ]
+    },
+    "scenarioVersion": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int32",
+      "description": "Version number of the scenario; omitted = the latest",
+      "examples": [
+        3
+      ],
+      "minimum": 1
+    },
+    "targetUrl": {
+      "type": "string",
+      "description": "Base URL of the system under test, passed to the script as BASE_URL. Only http/https; its host must be a verified target (exactly this host, any port).",
+      "examples": [
+        "http://demo-target:8090"
+      ],
+      "minLength": 1
+    },
+    "workers": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Number of workers that share the load; each must be free",
+      "examples": [
+        4
+      ],
+      "maximum": 1000,
+      "minimum": 1
+    }
+  },
+  "required": [
+    "durationSec",
+    "profile",
+    "scenarioId",
+    "targetUrl",
+    "workers"
+  ]
+}

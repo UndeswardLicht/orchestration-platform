@@ -7,14 +7,14 @@ import java.util.Map;
 /** One audit log entry. */
 @Schema(description = "One audit log entry")
 public record AuditEntry(
-        @Schema(example = "812", requiredMode = Schema.RequiredMode.REQUIRED) long id,
-        @Schema(example = "2026-12-03T10:15:30.123456Z", requiredMode = Schema.RequiredMode.REQUIRED) Instant at,
+        @Schema(description = "Id of the entry", example = "812", requiredMode = Schema.RequiredMode.REQUIRED) long id,
+        @Schema(description = "When the action happened (microseconds)", example = "2026-12-03T10:15:30.123456Z", requiredMode = Schema.RequiredMode.REQUIRED) Instant at,
         @Schema(example = "run.refused", description = "What happened, as `area.verb`", requiredMode = Schema.RequiredMode.REQUIRED)
                 String action,
         @Schema(
                         example = "USER",
                         description = "USER: a signed-in user; ANONYMOUS: someone not signed in (failed sign-in); "
-                                + "SYSTEM: the platform itself; TOKEN: an API token (from US-15)",
+                                + "SYSTEM: the platform itself; TOKEN: reserved for API tokens, not written yet",
                         requiredMode = Schema.RequiredMode.REQUIRED)
                 Audit.ActorKind actorKind,
         @Schema(

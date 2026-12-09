@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "LivePoint.schema.json",
+  "title": "LivePoint",
+  "type": "object",
+  "description": "One second of all runs together",
+  "properties": {
+    "failed": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Of those, the failed ones",
+      "examples": [
+        1
+      ]
+    },
+    "p95": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double",
+      "description": "ms; null without requests",
+      "examples": [
+        77.4
+      ]
+    },
+    "requests": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Requests of all runs that ended in this second",
+      "examples": [
+        398
+      ]
+    },
+    "second": {
+      "type": "string",
+      "format": "date-time",
+      "description": "The UTC second",
+      "examples": [
+        "2026-11-30T10:00:17Z"
+      ]
+    }
+  },
+  "required": [
+    "failed",
+    "requests",
+    "second"
+  ]
+}

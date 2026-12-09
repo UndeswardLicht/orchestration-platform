@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Proof.schema.json",
+  "title": "Proof",
+  "type": [
+    "object",
+    "null"
+  ],
+  "description": "Publish one of the two; the token is fixed for this target",
+  "properties": {
+    "dnsName": {
+      "type": "string",
+      "description": "Or: a TXT record with this name",
+      "examples": [
+        "_ltp-challenge.api.example.com"
+      ]
+    },
+    "dnsValue": {
+      "type": "string",
+      "description": "… and this value",
+      "examples": [
+        "ltp-verify=Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU"
+      ]
+    },
+    "filePath": {
+      "type": "string",
+      "description": "Serve the token as the content of this path on port 443 (HTTPS) or 80 (HTTP); redirects are not followed",
+      "examples": [
+        "/.well-known/ltp-verification/Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU"
+      ]
+    },
+    "token": {
+      "type": "string",
+      "description": "Random token that proves control of the host",
+      "examples": [
+        "Hk3n0x8VtqgJ2W1bYc9sR4uZ7eQaLmPdFfE6iOw5TyU"
+      ]
+    }
+  },
+  "required": [
+    "dnsName",
+    "dnsValue",
+    "filePath",
+    "token"
+  ]
+}

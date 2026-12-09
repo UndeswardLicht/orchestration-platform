@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SegmentAttempt.schema.json",
+  "title": "SegmentAttempt",
+  "type": "object",
+  "description": "An earlier attempt of a segment, taken away from its worker (US-07)",
+  "properties": {
+    "assignedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was given to that worker",
+      "examples": [
+        "2026-11-30T10:00:00Z"
+      ]
+    },
+    "attempt": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Attempt number",
+      "examples": [
+        1
+      ]
+    },
+    "endedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was reissued",
+      "examples": [
+        "2026-11-30T10:00:48Z"
+      ]
+    },
+    "endedBecause": {
+      "type": "string",
+      "description": "LOST: no heartbeat for the timeout; OFFLINE: the worker shut down; RESTARTED: the worker came back idle without reporting the end",
+      "enum": [
+        "LOST",
+        "OFFLINE",
+        "RESTARTED"
+      ],
+      "examples": [
+        "LOST"
+      ]
+    },
+    "startedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When k6 started on that worker; null if it never did",
+      "examples": [
+        "2026-11-30T10:00:02Z"
+      ]
+    },
+    "workerId": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the worker that had it",
+      "examples": [
+        2
+      ]
+    },
+    "workerName": {
+      "type": "string",
+      "description": "Name of that worker",
+      "examples": [
+        "worker-2"
+      ]
+    }
+  },
+  "required": [
+    "assignedAt",
+    "attempt",
+    "endedAt",
+    "endedBecause",
+    "workerId",
+    "workerName"
+  ]
+}

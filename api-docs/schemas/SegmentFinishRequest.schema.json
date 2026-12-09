@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SegmentFinishRequest.schema.json",
+  "title": "SegmentFinishRequest",
+  "type": "object",
+  "description": "How k6 of the segment ended",
+  "properties": {
+    "attempt": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Attempt from the ASSIGN command",
+      "examples": [
+        1
+      ],
+      "minimum": 1
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Why the worker could not run the segment",
+      "examples": [
+        "Cannot load the script: connection refused"
+      ],
+      "maxLength": 2000,
+      "minLength": 0
+    },
+    "exitCode": {
+      "type": "integer",
+      "format": "int32",
+      "description": "k6 exit code: 0 ok, 99 the script's thresholds failed (still a normal end), other values fail the run; -1 if k6 could not be started",
+      "examples": [
+        0
+      ],
+      "minimum": -1
+    },
+    "k6Summary": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "End-of-test summary of k6, if any",
+      "maxLength": 65536,
+      "minLength": 0
+    }
+  },
+  "required": [
+    "attempt",
+    "exitCode"
+  ]
+}

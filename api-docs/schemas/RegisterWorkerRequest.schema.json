@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RegisterWorkerRequest.schema.json",
+  "title": "RegisterWorkerRequest",
+  "type": "object",
+  "description": "Who the worker is and what it can use",
+  "properties": {
+    "cpus": {
+      "type": "integer",
+      "format": "int32",
+      "description": "CPUs the worker can use",
+      "examples": [
+        2
+      ],
+      "maximum": 1024,
+      "minimum": 1
+    },
+    "memMb": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Memory the worker can use, MB",
+      "examples": [
+        4096
+      ],
+      "maximum": 2147483647,
+      "minimum": 1
+    },
+    "name": {
+      "type": "string",
+      "description": "Unique worker name (the container host name by default). A known name reuses its record: a restarted worker keeps its id.",
+      "examples": [
+        "worker-1"
+      ],
+      "maxLength": 100,
+      "minLength": 0,
+      "pattern": "[A-Za-z0-9][A-Za-z0-9._-]*"
+    },
+    "version": {
+      "type": "string",
+      "description": "Worker software version",
+      "examples": [
+        "0.1.0"
+      ],
+      "maxLength": 64,
+      "minLength": 0
+    }
+  },
+  "required": [
+    "cpus",
+    "memMb",
+    "name",
+    "version"
+  ]
+}

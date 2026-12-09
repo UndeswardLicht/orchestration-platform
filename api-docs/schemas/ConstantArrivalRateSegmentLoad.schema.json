@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ConstantArrivalRateSegmentLoad.schema.json",
+  "title": "ConstantArrivalRateSegmentLoad",
+  "type": "object",
+  "description": "The part of the run's arrival rate that this worker starts",
+  "properties": {
+    "maxVus": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Most VUs this worker may use: its share of the run's maxVus",
+      "examples": [
+        50
+      ]
+    },
+    "preAllocatedVus": {
+      "type": "integer",
+      "format": "int32",
+      "description": "VUs this worker starts with: its share of the run's preAllocatedVus",
+      "examples": [
+        25
+      ]
+    },
+    "rate": {
+      "type": "number",
+      "format": "double",
+      "description": "Iterations per second of this worker on average: the run's rate / workers",
+      "examples": [
+        100
+      ]
+    },
+    "type": {
+      "type": "string",
+      "description": "Kind: always constant-arrival-rate",
+      "enum": [
+        "constant-arrival-rate"
+      ]
+    }
+  },
+  "required": [
+    "maxVus",
+    "preAllocatedVus",
+    "rate",
+    "type"
+  ]
+}

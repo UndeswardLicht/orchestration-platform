@@ -104,6 +104,34 @@ class MetricsReporterTest {
     }
 
     @Test
+    void finishingWhileTheLoopStillReadsLosesNoSecond() throws Exception {
+        // Several 64 KB chunks of output, finished at once: finish() interrupts the loop while it is in the
+        // middle of reading. The seconds of the chunks it already read must not be lost (CI failure of
+        // keepsAtMostTenMinutesAndCountsWhatItDrops: 579 of 650 seconds vanished).
+        Path out = dir.resolve("out.json");
+        StringBuilder lines = new StringBuilder();
+        for (int i = 0; i < 500; i++) {
+            for (int request = 0; request < 10; request++) {
+                lines.append(line("http_req_duration", T0.plusSeconds(i), 10 + request))
+                        .append(line("http_reqs", T0.plusSeconds(i), 1));
+            }
+        }
+        Files.writeString(out, lines);
+
+        for (int round = 0; round < 20; round++) {
+            sent.clear();
+            MetricsReporter reporter = new MetricsReporter(sent::add, 7, 1, out, GRACE).start();
+            Thread.sleep(round); // 0 to 19 ms: the interrupt lands at a different point of the reading each round
+            MetricsReporter.Stats stats = reporter.finish();
+
+            assertThat(seconds()).as("round %d", round).hasSize(500);
+            assertThat(seconds()).as("round %d", round).allSatisfy(second -> assertThat(second.reqs()).isEqualTo(10));
+            assertThat(stats.sent()).isEqualTo(500);
+            assertThat(stats.dropped()).isZero();
+        }
+    }
+
+    @Test
     void sendsABacklogInSeveralBatches() throws Exception {
         Path out = dir.resolve("out.json");
         StringBuilder lines = new StringBuilder();

@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ScenarioSummary.schema.json",
+  "title": "ScenarioSummary",
+  "type": "object",
+  "description": "A scenario in the list, without its script",
+  "properties": {
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the scenario was created",
+      "examples": [
+        "2026-11-26T09:30:00Z"
+      ]
+    },
+    "createdBy": {
+      "type": "string",
+      "description": "Login of the user who created the scenario",
+      "examples": [
+        "dana"
+      ]
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Free text, if any",
+      "examples": [
+        "Browse, add to cart, pay"
+      ]
+    },
+    "id": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the scenario",
+      "examples": [
+        12
+      ]
+    },
+    "latestVersion": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Number of the newest version",
+      "examples": [
+        1
+      ]
+    },
+    "name": {
+      "type": "string",
+      "description": "Name, unique ignoring case",
+      "examples": [
+        "Checkout API"
+      ]
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the newest version was saved",
+      "examples": [
+        "2026-11-26T09:30:00Z"
+      ]
+    }
+  },
+  "required": [
+    "createdAt",
+    "createdBy",
+    "id",
+    "latestVersion",
+    "name",
+    "updatedAt"
+  ]
+}

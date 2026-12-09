@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SecondMetrics.schema.json",
+  "title": "SecondMetrics",
+  "type": "object",
+  "description": "One UTC second of one worker",
+  "properties": {
+    "digest": {
+      "type": "string",
+      "description": "Base64 t-digest of http_req_duration in ms (DigestCodec)",
+      "minLength": 1
+    },
+    "epochSecond": {
+      "type": "integer",
+      "format": "int64",
+      "description": "The whole UTC second (Unix time) the samples belong to",
+      "examples": [
+        1796032807
+      ]
+    },
+    "failed": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Of those, the failed ones",
+      "examples": [
+        0
+      ],
+      "minimum": 0
+    },
+    "reqs": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Requests that ended in this second",
+      "examples": [
+        412
+      ],
+      "minimum": 0
+    },
+    "vus": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Most active VUs in this second",
+      "examples": [
+        100
+      ],
+      "minimum": 0
+    }
+  },
+  "required": [
+    "digest",
+    "epochSecond",
+    "failed",
+    "reqs",
+    "vus"
+  ]
+}

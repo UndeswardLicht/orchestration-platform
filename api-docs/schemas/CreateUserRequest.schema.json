@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "CreateUserRequest.schema.json",
+  "title": "CreateUserRequest",
+  "type": "object",
+  "description": "A new account",
+  "properties": {
+    "email": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "email",
+      "description": "Optional e-mail address, kept for the administrators",
+      "examples": [
+        "dana@example.org"
+      ],
+      "maxLength": 254,
+      "minLength": 0
+    },
+    "login": {
+      "type": "string",
+      "description": "Letters, digits and . _ @ -; unique ignoring case",
+      "examples": [
+        "dana"
+      ],
+      "maxLength": 64,
+      "minLength": 0,
+      "pattern": "^\\s*[A-Za-z0-9._@-]+\\s*$"
+    },
+    "password": {
+      "type": "string",
+      "description": "12 to 72 characters (at most 72 bytes)",
+      "examples": [
+        "a-long-initial-password"
+      ],
+      "maxLength": 72,
+      "minLength": 12
+    },
+    "role": {
+      "type": "string",
+      "description": "VIEWER reads everything; DEVELOPER also manages scenarios, targets and runs; ADMIN also manages users, limits and reads the audit log",
+      "enum": [
+        "ADMIN",
+        "DEVELOPER",
+        "VIEWER"
+      ],
+      "examples": [
+        "DEVELOPER"
+      ]
+    }
+  },
+  "required": [
+    "login",
+    "password",
+    "role"
+  ]
+}

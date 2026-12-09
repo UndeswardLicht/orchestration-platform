@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RunPage.schema.json",
+  "title": "RunPage",
+  "type": "object",
+  "description": "One page of runs, newest first",
+  "properties": {
+    "items": {
+      "type": "array",
+      "description": "Runs of this page, newest first",
+      "items": {
+        "$ref": "RunSummary.schema.json"
+      }
+    },
+    "page": {
+      "type": "integer",
+      "format": "int32",
+      "description": "0-based page number",
+      "examples": [
+        0
+      ]
+    },
+    "size": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Page size that was asked for",
+      "examples": [
+        20
+      ]
+    },
+    "total": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Runs on all pages",
+      "examples": [
+        57
+      ]
+    }
+  },
+  "required": [
+    "items",
+    "page",
+    "size",
+    "total"
+  ]
+}

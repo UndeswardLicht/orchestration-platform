@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ScenarioVersionSummary.schema.json",
+  "title": "ScenarioVersionSummary",
+  "type": "object",
+  "description": "A version of a scenario, without its script",
+  "properties": {
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When this version was saved",
+      "examples": [
+        "2026-11-27T10:15:00Z"
+      ]
+    },
+    "createdBy": {
+      "type": "string",
+      "description": "Login of the user who saved this version",
+      "examples": [
+        "dana"
+      ]
+    },
+    "id": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the version (runs reference it)",
+      "examples": [
+        32
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "description": "SHA-256 of the script (UTF-8), lower-case hex",
+      "examples": [
+        "b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240"
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Version number within the scenario, from 1",
+      "examples": [
+        2
+      ]
+    }
+  },
+  "required": [
+    "createdAt",
+    "createdBy",
+    "id",
+    "sha256",
+    "version"
+  ]
+}

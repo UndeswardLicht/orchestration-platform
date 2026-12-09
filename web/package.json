@@ -16,7 +16,7 @@
     "e2e": "playwright test",
     "mockups": "playwright test --config playwright.mockups.config.ts",
     "preview": "vite preview",
-    "api:gen": "openapi-typescript http://localhost:8080/v3/api-docs -o src/api/schema.d.ts"
+    "api:gen": "openapi-typescript ../api-docs/reference/openapi.yaml -o src/api/schema.d.ts"
   },
   "dependencies": {
     "@codemirror/lang-javascript": "^6.2.5",

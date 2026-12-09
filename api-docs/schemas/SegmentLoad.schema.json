@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SegmentLoad.schema.json",
+  "title": "SegmentLoad",
+  "description": "What this worker runs of the run's load profile; `type` is the profile's",
+  "discriminator": {
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "ConstantVusSegmentLoad.schema.json"
+    },
+    {
+      "$ref": "ConstantArrivalRateSegmentLoad.schema.json"
+    }
+  ]
+}

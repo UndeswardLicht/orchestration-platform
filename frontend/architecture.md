@@ -75,8 +75,9 @@ flowchart TB
 | `src/test/` | Tests | Fake API, render helper, test data |
 | `e2e/` | Tests | Playwright end-to-end tests with a fake API |
 
-Data models are not written by hand: `npm run api:gen` generates `schema.d.ts` from the Control
-Service's OpenAPI description, and each feature's `api.ts` names the types it uses
+Data models are not written by hand: `npm run api:gen` generates `schema.d.ts` from the committed OpenAPI
+document ([`api-docs/reference/openapi.yaml`](../api-docs/reference/openapi.yaml), kept equal to the code by a
+backend test; no running server needed), and each feature's `api.ts` names the types it uses
 (`export type RunSummary = components['schemas']['RunSummary']`). When the API changes, the build fails
 where the UI no longer fits.
 

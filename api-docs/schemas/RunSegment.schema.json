@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RunSegment.schema.json",
+  "title": "RunSegment",
+  "type": "object",
+  "description": "One k6 execution segment of the run, the worker that runs it, its share of the load and what it reported",
+  "properties": {
+    "assignedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was given to the worker",
+      "examples": [
+        "2026-11-30T10:00:00Z"
+      ]
+    },
+    "attempt": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Above 1 once the segment was reissued (US-07)",
+      "examples": [
+        1
+      ]
+    },
+    "exitCode": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int32",
+      "description": "k6 exit code; -1 if k6 could not be started",
+      "examples": [
+        0
+      ]
+    },
+    "finishedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When it ended; null while it goes",
+      "examples": [
+        "2026-11-30T10:02:03Z"
+      ]
+    },
+    "index": {
+      "type": "integer",
+      "format": "int32",
+      "description": "0-based position",
+      "examples": [
+        0
+      ]
+    },
+    "load": {
+      "$ref": "SegmentLoad.schema.json"
+    },
+    "metrics": {
+      "$ref": "ReportedMetrics.schema.json"
+    },
+    "previousAttempts": {
+      "type": "array",
+      "description": "Earlier attempts on workers that were lost, oldest first; empty if never reissued (US-07)",
+      "items": {
+        "$ref": "SegmentAttempt.schema.json"
+      }
+    },
+    "rpsLimit": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int32",
+      "description": "k6 --rps of this worker: its share of the run's request rate cap (US-22); null for runs from before the cap",
+      "examples": [
+        250
+      ]
+    },
+    "segment": {
+      "type": "string",
+      "description": "k6 --execution-segment",
+      "examples": [
+        "0:1/4"
+      ]
+    },
+    "startedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When the worker confirmed that k6 started; null until then",
+      "examples": [
+        "2026-11-30T10:00:02Z"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "description": "ASSIGNED, RUNNING; then FINISHED, FAILED, CANCELLED or LOST (its worker stopped answering)",
+      "enum": [
+        "ASSIGNED",
+        "RUNNING",
+        "FINISHED",
+        "FAILED",
+        "CANCELLED",
+        "LOST"
+      ],
+      "examples": [
+        "RUNNING"
+      ]
+    },
+    "workerId": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the worker that runs it (the latest attempt)",
+      "examples": [
+        3
+      ]
+    },
+    "workerName": {
+      "type": "string",
+      "description": "Name of that worker",
+      "examples": [
+        "worker-1"
+      ]
+    }
+  },
+  "required": [
+    "assignedAt",
+    "attempt",
+    "index",
+    "load",
+    "metrics",
+    "previousAttempts",
+    "segment",
+    "status",
+    "workerId",
+    "workerName"
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Command.schema.json",
+  "title": "Command",
+  "type": "object",
+  "description": "A command for the worker; `type` tells which one",
+  "discriminator": {
+    "propertyName": "type"
+  },
+  "properties": {
+    "type": {
+      "type": "string",
+      "description": "Kind: ASSIGN or CANCEL",
+      "enum": [
+        "ASSIGN",
+        "CANCEL"
+      ]
+    }
+  },
+  "required": [
+    "type"
+  ]
+}

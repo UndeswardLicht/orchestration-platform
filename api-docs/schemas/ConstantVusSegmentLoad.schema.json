@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ConstantVusSegmentLoad.schema.json",
+  "title": "ConstantVusSegmentLoad",
+  "type": "object",
+  "description": "The VUs of the run that this worker runs",
+  "properties": {
+    "type": {
+      "type": "string",
+      "description": "Kind: always constant-vus",
+      "enum": [
+        "constant-vus"
+      ]
+    },
+    "vus": {
+      "type": "integer",
+      "format": "int32",
+      "description": "VUs of this worker: the run's VUs / workers, the first workers one more",
+      "examples": [
+        100
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "vus"
+  ]
+}

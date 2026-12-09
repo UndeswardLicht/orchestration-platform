@@ -23,8 +23,8 @@ public final class RunResults {
                     double rps,
             @Schema(example = "0.002", description = "Failed requests / requests, 0 to 1", requiredMode = Schema.RequiredMode.REQUIRED)
                     double errorRate,
-            @Schema(example = "19930", requiredMode = Schema.RequiredMode.REQUIRED) long requests,
-            @Schema(example = "40", requiredMode = Schema.RequiredMode.REQUIRED) long failed,
+            @Schema(description = "Requests that ended in the window", example = "19930", requiredMode = Schema.RequiredMode.REQUIRED) long requests,
+            @Schema(description = "Of those, the failed ones", example = "40", requiredMode = Schema.RequiredMode.REQUIRED) long failed,
             @Schema(example = "50", description = "Cluster seconds summed up", requiredMode = Schema.RequiredMode.REQUIRED) int seconds,
             @Schema(example = "2026-11-30T10:00:13Z", description = "First second of the window", requiredMode = Schema.RequiredMode.REQUIRED)
                     Instant from,
@@ -62,12 +62,12 @@ public final class RunResults {
 
     @Schema(name = "ClusterSecond", description = "One UTC second of the whole cluster: the workers' digests merged")
     public record Second(
-            @Schema(example = "2026-11-30T10:00:15Z", requiredMode = Schema.RequiredMode.REQUIRED) Instant second,
+            @Schema(description = "The UTC second", example = "2026-11-30T10:00:15Z", requiredMode = Schema.RequiredMode.REQUIRED) Instant second,
             @Schema(example = "4", description = "Workers whose values it holds", requiredMode = Schema.RequiredMode.REQUIRED)
                     int workers,
             @Schema(example = "401", description = "Requests that ended in this second", requiredMode = Schema.RequiredMode.REQUIRED)
                     long requests,
-            @Schema(example = "1", requiredMode = Schema.RequiredMode.REQUIRED) long failed,
+            @Schema(description = "Of those, the failed ones", example = "1", requiredMode = Schema.RequiredMode.REQUIRED) long failed,
             @Schema(example = "400", description = "Active VUs of all workers", requiredMode = Schema.RequiredMode.REQUIRED) int vus,
             @Schema(example = "38.0", nullable = true, description = "ms; null when no request ended") Double p50,
             @Schema(example = "76.9", nullable = true, description = "ms") Double p95,

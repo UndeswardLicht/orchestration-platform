@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "LoginRequest.schema.json",
+  "title": "LoginRequest",
+  "type": "object",
+  "description": "Login and password",
+  "properties": {
+    "login": {
+      "type": "string",
+      "description": "Login of the user; surrounding spaces are ignored",
+      "examples": [
+        "admin"
+      ],
+      "minLength": 1
+    },
+    "password": {
+      "type": "string",
+      "description": "The user's password",
+      "examples": [
+        "correct-horse-battery-staple"
+      ],
+      "minLength": 1
+    }
+  },
+  "required": [
+    "login",
+    "password"
+  ]
+}

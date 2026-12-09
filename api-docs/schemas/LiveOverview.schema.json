@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "LiveOverview.schema.json",
+  "title": "LiveOverview",
+  "type": "object",
+  "description": "Workers, active runs and rolling windows over all runs",
+  "properties": {
+    "at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was computed",
+      "examples": [
+        "2026-11-30T10:00:20.104Z"
+      ]
+    },
+    "eventsPerSecond": {
+      "type": "number",
+      "format": "double",
+      "description": "Live signals this instance processed per second, over the last 10 s",
+      "examples": [
+        6.4
+      ]
+    },
+    "history": {
+      "type": "array",
+      "description": "The 60 seconds up to `upTo`, oldest first",
+      "items": {
+        "$ref": "LivePoint.schema.json"
+      }
+    },
+    "last10s": {
+      "$ref": "LiveWindow.schema.json"
+    },
+    "last60s": {
+      "$ref": "LiveWindow.schema.json"
+    },
+    "runs": {
+      "type": "array",
+      "description": "QUEUED, RUNNING and CANCELLING runs, oldest first",
+      "items": {
+        "$ref": "LiveActiveRun.schema.json"
+      }
+    },
+    "upTo": {
+      "type": "string",
+      "format": "date-time",
+      "description": "The newest second the windows include (the newest closed second, or 3 s ago)",
+      "examples": [
+        "2026-11-30T10:00:17Z"
+      ]
+    },
+    "workers": {
+      "$ref": "LiveWorkerCounts.schema.json"
+    }
+  },
+  "required": [
+    "at",
+    "eventsPerSecond",
+    "history",
+    "last10s",
+    "last60s",
+    "runs",
+    "upTo",
+    "workers"
+  ]
+}

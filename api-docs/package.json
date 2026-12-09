@@ -1,0 +1,14 @@
+{
+  "name": "ltp-api-docs",
+  "private": true,
+  "description": "Lints the OpenAPI document and builds the Markdown reference and JSON Schemas (api-docs/README.md)",
+  "type": "module",
+  "scripts": {
+    "lint": "redocly lint reference/openapi.yaml",
+    "reference": "redocly bundle reference/openapi.yaml --ext json --output build/openapi.json && node scripts/build-reference.mjs build/openapi.json reference schemas",
+    "check": "npm run lint && npm run reference && node scripts/check-generated.mjs reference schemas"
+  },
+  "devDependencies": {
+    "@redocly/cli": "2.88.0"
+  }
+}

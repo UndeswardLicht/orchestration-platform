@@ -1,0 +1,144 @@
+# Errors
+
+Every error of the API has the same shape, the right HTTP status, and a message a person can act on. This
+page explains the shape, lists every kind of error with what to do about it, and shows how a client
+should handle them.
+
+## The error body
+
+[RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details, `Content-Type: application/problem+json`
+([ProblemDetail](../reference/data-models.md#problemdetail)):
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Validation failed",
+  "instance": "/api/v1/runs",
+  "correlationId": "6e0e80ac-e8b0-4ec4-a360-e9832353feb4",
+  "errors": [
+    {"field": "targetUrl", "message": "host 'api.example.com' is added (target 2) but not verified yet. Publish its token as a file or DNS record and verify it on the Targets page."}
+  ]
+}
+```
+
+| Member | Present | Use it to |
+|---|---|---|
+| `status` | always | Branch your code (same as the HTTP status) |
+| `title` | always | Log it; it is the standard name of the status |
+| `detail` | always | Show it to the user: it says what happened and usually what to do |
+| `type` | always, `about:blank` | Nothing yet; the status tells the kind of problem. A future version may add problem type URIs ([versioning](versioning.md)) |
+| `instance` | always | The path that was called |
+| `correlationId` | always | Report problems with it: it finds every log line of the request on every service |
+| `errors` | validation errors (400) | Show each `message` next to its `field`; nested fields use dots (`profile.rate`) |
+| `limit` | run limits (400) | `{name, value, requested}`: which administrator limit the run went over |
+
+The `X-Correlation-Id` response header carries the same value as `correlationId`, on successful answers
+too. Send your own (1–64 characters of `A–Z a–z 0–9 . _ -`) to tie the calls of one job together in the
+logs; otherwise the server makes one.
+
+**Security.** An error never reveals internals: no stack traces, SQL, class names or server paths. A 500
+says only that something went wrong; the details are in the server log under its `correlationId`. A
+failed sign-in says the same whether the login or the password was wrong.
+
+## Status codes
+
+| Status | Category | When | Retry? |
+|---|---|---|---|
+| 200 OK, 201 Created, 202 Accepted, 204 No Content | Success | 201 has a `Location` header; 202 means "started, not finished" (runs, cancel) | — |
+| 400 Bad Request | Client: input | A field is missing or wrong, a value is out of range, unreadable JSON, a run over a limit | No: fix the request |
+| 401 Unauthorized | Client: identity | Not signed in, the session expired (8 h idle) or ended because your role changed, wrong login or password | Sign in again, then repeat |
+| 403 Forbidden | Client: permission | Your role does not allow the action, you are not the owner of the target, or the CSRF token is missing | No (role, owner); for CSRF: get the token and repeat |
+| 404 Not Found | Client: identity of a resource | The id does not exist (or was deleted), or the path is unknown | No |
+| 409 Conflict | State | The request is valid but the current state forbids it: a name is taken, too few free workers, the run already ended, the script changed meanwhile | After the state changes (see below) |
+| 500 Internal Server Error | Server: bug | Never on purpose | Once is fine; if it repeats, report the `correlationId` |
+| 503 Service Unavailable | Server: capacity | Too many live streams on this instance (more than 1000) | Yes, later; meanwhile poll the non-stream endpoint |
+
+The worker protocol (`/internal/v1`) uses the same body and codes; its 401 means "register again".
+
+## Error catalogue
+
+Every refusal the API gives on purpose, with its `detail` (values in angle brackets vary) and the way out.
+
+### 400: fix the request
+
+| Where | `detail` / `errors` | What to do |
+|---|---|---|
+| Any body or query parameter | `Validation failed` + `errors[]` (`must not be blank`, `must be between 1 and 100`, …) | Correct each named field |
+| Any body | `Failed to read request` | Send valid JSON with `Content-Type: application/json` |
+| Any path id | `Failed to convert 'id' with value: '<abc>'` | Ids are numbers |
+| `POST /api/v1/runs` | `errors[].field = targetUrl`: not a verified target / not http(s) | Verify the host ([tutorial step 3](tutorial-first-load-test.md#step-3-make-sure-the-target-is-verified)) |
+| `POST /api/v1/runs` | `The run is longer than the limit of <30 min> …` + `limit` | Shorten the run, or ask an admin to raise `maxDurationSec` |
+| `POST /api/v1/runs` | `The run asks for <2000> requests/s, more than the limit …` + `limit` | Lower the rate or the workers, or ask an admin to raise `maxRps` |
+| `GET /api/v1/runs`, `GET /api/v1/admin/audit` | `errors[].field = page / size / status / from / to` | Use a value from the parameter's range |
+
+### 401: sign in
+
+| `detail` | Meaning |
+|---|---|
+| `Sign in first.` | No session cookie, or the session timed out |
+| `Your access has changed. Sign in again.` | An admin changed your role: every session of yours ended at once |
+| `Invalid login or password` | Wrong credentials (`POST /api/v1/auth/login`); recorded in the audit log |
+
+### 403: you may not
+
+| `detail` | Meaning | What to do |
+|---|---|---|
+| `Missing or invalid CSRF token. Send the XSRF-TOKEN cookie value in the X-XSRF-TOKEN header.` | A change without the CSRF header | `GET /api/v1/auth/csrf`, then repeat with the header ([authentication](authentication.md#csrf-token)) |
+| `Your role does not allow this action.` | A VIEWER tried a change, or a non-admin an admin operation | Ask an admin for the role |
+| `Only the user who added host '<host>', or an administrator, may verify it.` (or `delete it`) | Targets belong to the user who added them | Ask that user or an admin |
+
+### 404: no such thing
+
+`No run with id <id>`, `No scenario with id <id>`, `Scenario <id> has no version <n>`, `No target with id
+<id>`. Check the id; lists (`GET /api/v1/runs`, `/scenarios`, `/targets`) show the existing ones. An unknown
+path also answers 404 (`No static resource …`): check the path against the [reference](../reference/README.md).
+
+### 409: not now
+
+| `detail` | What to do |
+|---|---|
+| `A scenario named '<name>' already exists` | Choose another name, or save a new version of that scenario |
+| `Host '<host>' is already added (target <id>). …` | Use the existing target |
+| `<n> workers were requested, but only <m> are free …` | Wait for runs to end (`GET /api/v1/workers`), or ask for fewer workers |
+| `Run <id> has already ended (<status>); only a QUEUED or RUNNING run can be cancelled.` | Nothing: the run is over |
+| `Your changes are based on version <n>, but version <m> is the latest. …` | Someone saved a newer version: load it, apply your change again, save with `basedOnVersion` set to it ([conventions](conventions.md#concurrent-changes)) |
+| `A user with the login '<login>' already exists` | Choose another login |
+| `'<login>' is the last admin and must keep the ADMIN role` | Make another user an admin first |
+
+### 5xx: not your fault
+
+| `detail` | What to do |
+|---|---|
+| `Something went wrong on the server. If it happens again, report the correlationId of this answer.` | Retry once; if it repeats, report the `correlationId` |
+| `Too many live streams are open (at most 1000). …` | Retry the stream later; poll `GET /api/v1/runs/{id}` or `/api/v1/live/overview` meanwhile |
+
+## Handling errors in a client
+
+```js
+const res = await fetch('/api/v1/runs', { method: 'POST', headers, body, credentials: 'include' })
+if (!res.ok) {
+  const problem = await res.json()            // application/problem+json
+  switch (res.status) {
+    case 400: showFieldErrors(problem.errors ?? []); break
+    case 401: redirectToSignIn(); break
+    case 403: problem.detail.startsWith('Missing or invalid CSRF') ? await refreshCsrfAndRetry() : showMessage(problem.detail); break
+    case 409: showMessage(problem.detail); break   // state: tell the user, do not retry blindly
+    default:  showMessage(`${problem.detail} (reference ${problem.correlationId})`)
+  }
+}
+```
+
+The web app does exactly this in `web/src/api/` ([frontend API notes](../../frontend/api.md)).
+
+**Rules for scripts and CI jobs**
+
+1. Treat 4xx as final unless the table says otherwise: repeating the same request gives the same answer.
+2. Repeat on 401 only after signing in again; on 403 CSRF only after `GET /api/v1/auth/csrf`.
+3. Retry 409 "too few free workers" and 503 with a pause (for example 10 s, 30 s, 60 s), not in a loop.
+4. Retry a 500 at most once. Before retrying a `POST /api/v1/runs`, check whether the first one created
+   the run ([idempotency](conventions.md#retries-and-idempotency)).
+5. Always log `correlationId`.
+
+How the server produces these answers: [backend/error-handling.md](../../backend/error-handling.md).

@@ -39,6 +39,8 @@
 
         <!-- Pinned versions (not managed by the Spring Boot BOM) -->
         <springdoc.version>3.2.1</springdoc.version>
+        <!-- The version springdoc brings (swagger-core); used alone by common for the protocol's API docs -->
+        <swagger-annotations.version>3.0.0</swagger-annotations.version>
         <t-digest.version>3.3</t-digest.version>
         <docker-java.version>3.7.1</docker-java.version>
         <jacoco.version>0.8.16</jacoco.version>
@@ -64,6 +66,11 @@
                 <groupId>org.springdoc</groupId>
                 <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
                 <version>${springdoc.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.swagger.core.v3</groupId>
+                <artifactId>swagger-annotations</artifactId>
+                <version>${swagger-annotations.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.tdunning</groupId>

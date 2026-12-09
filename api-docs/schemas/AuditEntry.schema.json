@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "AuditEntry.schema.json",
+  "title": "AuditEntry",
+  "type": "object",
+  "description": "One audit log entry",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "What happened, as `area.verb`",
+      "examples": [
+        "run.refused"
+      ]
+    },
+    "actor": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Login as it was then (for ANONYMOUS the login that was tried); null for SYSTEM",
+      "examples": [
+        "dana"
+      ]
+    },
+    "actorKind": {
+      "type": "string",
+      "description": "USER: a signed-in user; ANONYMOUS: someone not signed in (failed sign-in); SYSTEM: the platform itself; TOKEN: reserved for API tokens, not written yet",
+      "enum": [
+        "USER",
+        "ANONYMOUS",
+        "SYSTEM",
+        "TOKEN"
+      ],
+      "examples": [
+        "USER"
+      ]
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the action happened (microseconds)",
+      "examples": [
+        "2026-12-03T10:15:30.123456Z"
+      ]
+    },
+    "details": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Facts of the action, in the order they were written; values are strings, numbers or booleans",
+      "examples": [
+        {
+          "limit": 1000,
+          "reason": "max_rps",
+          "requested": 2000
+        }
+      ]
+    },
+    "id": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the entry",
+      "examples": [
+        812
+      ]
+    },
+    "ip": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Client address; null for actions without a request",
+      "examples": [
+        "203.0.113.7"
+      ]
+    }
+  },
+  "required": [
+    "action",
+    "actorKind",
+    "at",
+    "details",
+    "id"
+  ]
+}

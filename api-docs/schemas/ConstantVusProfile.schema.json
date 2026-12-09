@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ConstantVusProfile.schema.json",
+  "title": "ConstantVusProfile",
+  "type": "object",
+  "description": "A fixed number of virtual users loop the script for the whole duration",
+  "properties": {
+    "type": {
+      "type": "string",
+      "description": "Kind: always constant-vus",
+      "enum": [
+        "constant-vus"
+      ]
+    },
+    "vus": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Virtual users of the whole run, at least one per worker",
+      "examples": [
+        200
+      ],
+      "maximum": 100000,
+      "minimum": 1
+    }
+  },
+  "required": [
+    "type",
+    "vus"
+  ]
+}

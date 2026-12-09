@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ClusterSecond.schema.json",
+  "title": "ClusterSecond",
+  "type": "object",
+  "description": "One UTC second of the whole cluster: the workers' digests merged",
+  "properties": {
+    "failed": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Of those, the failed ones",
+      "examples": [
+        1
+      ]
+    },
+    "mean": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double",
+      "description": "ms",
+      "examples": [
+        46.8
+      ]
+    },
+    "p50": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double",
+      "description": "ms; null when no request ended",
+      "examples": [
+        38
+      ]
+    },
+    "p95": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double",
+      "description": "ms",
+      "examples": [
+        76.9
+      ]
+    },
+    "p99": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double",
+      "description": "ms; a single second's p99 rests on few samples",
+      "examples": [
+        290.4
+      ]
+    },
+    "requests": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Requests that ended in this second",
+      "examples": [
+        401
+      ]
+    },
+    "second": {
+      "type": "string",
+      "format": "date-time",
+      "description": "The UTC second",
+      "examples": [
+        "2026-11-30T10:00:15Z"
+      ]
+    },
+    "vus": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Active VUs of all workers",
+      "examples": [
+        400
+      ]
+    },
+    "workers": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Workers whose values it holds",
+      "examples": [
+        4
+      ]
+    }
+  },
+  "required": [
+    "failed",
+    "requests",
+    "second",
+    "vus",
+    "workers"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "CreateTargetRequest.schema.json",
+  "title": "CreateTargetRequest",
+  "type": "object",
+  "description": "A host to prove ownership of",
+  "properties": {
+    "host": {
+      "type": "string",
+      "description": "Host name or IPv4 address. A URL is accepted; only its host is kept. Exact host: a sub-domain needs a target of its own; the port does not matter.",
+      "examples": [
+        "api.example.com"
+      ],
+      "maxLength": 2048,
+      "minLength": 0
+    }
+  },
+  "required": [
+    "host"
+  ]
+}

@@ -56,23 +56,23 @@ class UserController {
                     @Size(max = 64)
                     @Pattern(regexp = "^\\s*[A-Za-z0-9._@-]+\\s*$", message = "may contain only letters, digits and . _ @ -")
                     String login,
-            @Schema(example = "dana@example.org", nullable = true) @Email @Size(max = 254) String email,
+            @Schema(description = "Optional e-mail address, kept for the administrators", example = "dana@example.org", nullable = true) @Email @Size(max = 254) String email,
             @Schema(example = "a-long-initial-password", description = "12 to 72 characters (at most 72 bytes)")
                     @NotNull
                     @Size(min = UserService.MIN_PASSWORD_LENGTH, max = UserService.MAX_PASSWORD_BYTES)
                     String password,
-            @Schema(example = "DEVELOPER") @NotNull Role role) {}
+            @Schema(description = "VIEWER reads everything; DEVELOPER also manages scenarios, targets and runs; ADMIN also manages users, limits and reads the audit log", example = "DEVELOPER") @NotNull Role role) {}
 
     @Schema(description = "The new role")
-    record ChangeRoleRequest(@Schema(example = "VIEWER") @NotNull Role role) {}
+    record ChangeRoleRequest(@Schema(description = "The new role; takes effect at the user's next request", example = "VIEWER") @NotNull Role role) {}
 
     @Schema(description = "An account")
     record UserResponse(
-            @Schema(example = "2") long id,
-            @Schema(example = "dana") String login,
-            @Schema(example = "dana@example.org", nullable = true) String email,
-            Role role,
-            @Schema(example = "2026-11-25T09:30:00Z") Instant createdAt) {
+            @Schema(description = "Id of the user", example = "2") long id,
+            @Schema(description = "Login, as it was written when the user was created", example = "dana") String login,
+            @Schema(description = "E-mail address, if one was given", example = "dana@example.org", nullable = true) String email,
+            @Schema(description = "What the user may do: VIEWER, DEVELOPER or ADMIN") Role role,
+            @Schema(description = "When the account was created", example = "2026-11-25T09:30:00Z") Instant createdAt) {
 
         static UserResponse of(User user) {
             return new UserResponse(
@@ -87,7 +87,9 @@ class UserController {
     }
 
     @GetMapping
-    @Operation(summary = "List users", description = "All active accounts, ordered by login.")
+    @Operation(
+            operationId = "listUsers",
+            summary = "List users", description = "All active accounts, ordered by login.")
     @ApiResponse(
             responseCode = "200",
             description = "Users",
@@ -107,6 +109,7 @@ class UserController {
 
     @PostMapping
     @Operation(
+            operationId = "createUser",
             summary = "Create a user",
             description = "Creates an account with an initial password and a role.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
@@ -137,6 +140,7 @@ class UserController {
 
     @PatchMapping("/{id}")
     @Operation(
+            operationId = "changeUserRole",
             summary = "Change a user's role",
             description = "The user's open sessions end at once, so the new role applies on the next sign-in. "
                     + "The last admin cannot lose the ADMIN role.",

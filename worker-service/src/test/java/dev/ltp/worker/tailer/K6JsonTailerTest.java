@@ -35,6 +35,23 @@ class K6JsonTailerTest {
     }
 
     @Test
+    void anInterruptStopsTheReadingWithoutLosingLines() throws IOException {
+        Path file = dir.resolve("out.json");
+        Files.writeString(file, DURATION + VUS);
+        K6JsonTailer tailer = new K6JsonTailer(file);
+
+        Thread.currentThread().interrupt();
+        try {
+            assertThat(tailer.poll()).as("the interrupted read consumed nothing").isEmpty();
+            assertThat(Thread.currentThread().isInterrupted()).as("the caller still sees the interrupt").isTrue();
+        } finally {
+            Thread.interrupted();
+        }
+
+        assertThat(tailer.poll()).as("the next read starts where the interrupted one stopped").hasSize(2);
+    }
+
+    @Test
     void readsOnlyPointsOfUsedMetrics() throws IOException {
         Path file = dir.resolve("out.json");
         Files.writeString(file, METRIC_DECLARATION + DURATION + BLOCKED + VUS);

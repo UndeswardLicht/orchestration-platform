@@ -26,6 +26,7 @@ class WorkerController {
 
     @GetMapping
     @Operation(
+            operationId = "listWorkers",
             summary = "List workers",
             description = "Every registered worker with its status and last heartbeat, ordered by name. "
                     + "Statuses: ONLINE (free), BUSY (runs a segment), LOST (no heartbeat for more than 15 s), "

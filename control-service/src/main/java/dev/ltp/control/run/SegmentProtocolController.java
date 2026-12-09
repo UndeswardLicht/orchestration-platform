@@ -64,6 +64,7 @@ class SegmentProtocolController {
 
     @GetMapping(value = WorkerProtocol.BASE_PATH + "/scenario-versions/{id}/script", produces = MediaType.TEXT_PLAIN_VALUE)
     @Operation(
+            operationId = "getScenarioScript",
             summary = "Load the script of a segment",
             description = "The k6 script of a scenario version, as plain text. Only for a worker that holds an "
                     + "ASSIGNED or RUNNING segment of a run of this version (`scriptRef` of the ASSIGN command).",
@@ -90,6 +91,7 @@ class SegmentProtocolController {
 
     @PostMapping(WorkerProtocol.BASE_PATH + "/segments/{segmentId}/finish")
     @Operation(
+            operationId = "finishSegment",
             summary = "Report the end of a segment",
             description = "Sent once k6 of the segment has exited (or could not start). A repeated report is "
                     + "ignored. A failing exit code fails the run with a reason naming the worker; when every "

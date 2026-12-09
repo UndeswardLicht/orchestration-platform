@@ -87,10 +87,39 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  checks-api-docs:
+    name: 1 · Checks · API docs (lint, reference, types)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            api-docs/package-lock.json
+            web/package-lock.json
+      - name: Install the pinned tools (Redocly CLI)
+        working-directory: api-docs
+        run: npm ci --no-audit --no-fund
+      - name: Lint the OpenAPI document (Redocly, recommended-strict + own rules)
+        working-directory: api-docs
+        run: npx redocly lint reference/openapi.yaml --format=github-actions
+      - name: Markdown reference and JSON Schemas are up to date (regenerate, no diff)
+        if: success() || failure()
+        working-directory: api-docs
+        run: npm run --silent reference && node scripts/check-generated.mjs reference schemas
+      - name: Web API types are up to date (openapi-typescript, no diff)
+        # The drift test in stage 3 (OpenApiDocumentTests) keeps openapi.yaml equal to the code
+        if: success() || failure()
+        working-directory: web
+        run: npm ci --no-audit --no-fund && npm run --silent api:gen && node ../api-docs/scripts/check-generated.mjs src/api/schema.d.ts
+
   # ======================================================================================= 2 · Build
   build-backend:
     name: 2 · Build · backend (mvn package)
-    needs: checks-web
+    needs: [checks-web, checks-api-docs]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -115,7 +144,7 @@ jobs:
 
   build-web:
     name: 2 · Build · web (vite build)
-    needs: checks-web
+    needs: [checks-web, checks-api-docs]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -628,7 +657,7 @@ jobs:
   # ===================================================================================== Notification
   notify:
     name: Notify · e-mail
-    needs: [checks-web, build-backend, build-web, test-backend, test-web, test-e2e, security, images, deploy-test, deploy-production, release, test-metrics]
+    needs: [checks-web, checks-api-docs, build-backend, build-web, test-backend, test-web, test-e2e, security, images, deploy-test, deploy-production, release, test-metrics]
     # Every run of main, tags and manual runs; pull requests only when something failed
     if: always() && (github.event_name != 'pull_request' || contains(needs.*.result, 'failure'))
     runs-on: ubuntu-latest
