@@ -52,9 +52,17 @@ class SegmentProtocolController {
             @Schema(
                             example = "Cannot load the script: connection refused",
                             nullable = true,
-                            description = "Why the worker could not run the segment")
+                            description = "Why the worker could not run the segment, or why it stopped k6")
                     @Size(max = 2000)
-                    String error) {}
+                    String error,
+            @Schema(
+                            example = "api.example.org",
+                            nullable = true,
+                            description = "The first host other than the ASSIGN command's `allowedHost` that k6 "
+                                    + "sent a request to; the worker then stopped k6. Fails the run (egress "
+                                    + "control)")
+                    @Size(max = 253)
+                    String foreignHost) {}
 
     private final RunCoordinator coordinator;
 
@@ -95,14 +103,21 @@ class SegmentProtocolController {
             summary = "Report the end of a segment",
             description = "Sent once k6 of the segment has exited (or could not start). A repeated report is "
                     + "ignored. A failing exit code fails the run with a reason naming the worker; when every "
-                    + "segment has finished normally the run is COMPLETED.",
+                    + "segment has finished normally the run is COMPLETED. A `foreignHost` (k6 sent a request "
+                    + "to a host other than the run's verified target) fails the run and is audited as "
+                    + "`egress.violation`.",
             security = @SecurityRequirement(name = OpenApiConfig.WORKER_SECRET_SCHEME),
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     content = @Content(examples = {
                         @ExampleObject(name = "ended", value = "{\"attempt\": 1, \"exitCode\": 0}"),
                         @ExampleObject(
                                 name = "not started",
-                                value = "{\"attempt\": 1, \"exitCode\": -1, \"error\": \"Cannot load the script: connection refused\"}")
+                                value = "{\"attempt\": 1, \"exitCode\": -1, \"error\": \"Cannot load the script: connection refused\"}"),
+                        @ExampleObject(
+                                name = "foreign host",
+                                value = "{\"attempt\": 1, \"exitCode\": 105, \"error\": \"k6 sent a request to "
+                                        + "'api.example.org', which is not the run's target host 'demo-target'\", "
+                                        + "\"foreignHost\": \"api.example.org\"}")
                     })))
     @ApiResponse(responseCode = "204", description = "Recorded")
     @ApiResponse(
@@ -143,7 +158,7 @@ class SegmentProtocolController {
         coordinator.finish(
                 worker.workerId(),
                 segmentId,
-                new FinishRequest(body.attempt(), body.exitCode(), body.k6Summary(), body.error()));
+                new FinishRequest(body.attempt(), body.exitCode(), body.k6Summary(), body.error(), body.foreignHost()));
         return ResponseEntity.noContent().build();
     }
 }

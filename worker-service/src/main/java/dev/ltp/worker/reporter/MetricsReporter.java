@@ -3,6 +3,7 @@ package dev.ltp.worker.reporter;
 import dev.ltp.common.logging.Correlation;
 import dev.ltp.common.protocol.WorkerProtocol.MetricsBatch;
 import dev.ltp.common.protocol.WorkerProtocol.SecondMetrics;
+import dev.ltp.worker.tailer.EgressCheck;
 import dev.ltp.worker.tailer.K6JsonTailer;
 import dev.ltp.worker.tailer.SecondAggregator;
 import java.io.IOException;
@@ -12,6 +13,8 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.client.HttpClientErrorException;
@@ -30,6 +33,11 @@ import org.springframework.web.client.RestClientException;
  * <p>{@link #finish()} reads what k6 wrote last, closes all seconds and delivers them with a few
  * retries; the worker calls it before it reports the end of the segment, so a finished segment has all
  * its seconds at the Control Service.
+ *
+ * <p>Egress (T-06): with an {@link EgressCheck}, the first request to a host other than the run's
+ * verified one is handed to {@code onForeignHost} once, from the reporter's thread, within about one poll
+ * interval of k6 writing it. {@link #foreignHost()} tells it after {@link #finish()} too, for a request in
+ * k6's last lines.
  */
 public final class MetricsReporter {
 
@@ -40,7 +48,8 @@ public final class MetricsReporter {
     }
 
     /** What the reporter did, for the log line at the end of the segment. */
-    public record Stats(long sent, long dropped, long lateSamples, long malformedLines, boolean refused) {}
+    public record Stats(
+            long sent, long dropped, long lateSamples, long malformedLines, boolean refused, long foreignRequests) {}
 
     static final Duration POLL_INTERVAL = Duration.ofMillis(250);
     static final Duration SEND_INTERVAL = Duration.ofSeconds(1);
@@ -61,6 +70,7 @@ public final class MetricsReporter {
     private final Duration grace;
     private final List<Duration> flushRetries;
     private final K6JsonTailer tailer;
+    private final Consumer<String> onForeignHost;
     private final SecondAggregator aggregator = new SecondAggregator();
     private final Deque<SecondMetrics> pending = new ArrayDeque<>();
     private volatile boolean running;
@@ -69,18 +79,55 @@ public final class MetricsReporter {
     private long dropped;
     private boolean refused;
     private boolean failing;
+    private boolean foreignHostReported;
 
     public MetricsReporter(Sink sink, long segmentId, int attempt, Path outputFile, Duration grace) {
-        this(sink, segmentId, attempt, outputFile, grace, FLUSH_RETRIES);
+        this(sink, segmentId, attempt, outputFile, grace, null, host -> {}, FLUSH_RETRIES);
+    }
+
+    /**
+     * @param egress checks where each request went; {@code null} checks nothing
+     * @param onForeignHost gets the first host other than the verified one, once
+     */
+    public MetricsReporter(
+            Sink sink,
+            long segmentId,
+            int attempt,
+            Path outputFile,
+            Duration grace,
+            EgressCheck egress,
+            Consumer<String> onForeignHost) {
+        this(sink, segmentId, attempt, outputFile, grace, egress, onForeignHost, FLUSH_RETRIES);
     }
 
     MetricsReporter(Sink sink, long segmentId, int attempt, Path outputFile, Duration grace, List<Duration> flushRetries) {
+        this(sink, segmentId, attempt, outputFile, grace, null, host -> {}, flushRetries);
+    }
+
+    MetricsReporter(
+            Sink sink,
+            long segmentId,
+            int attempt,
+            Path outputFile,
+            Duration grace,
+            EgressCheck egress,
+            Consumer<String> onForeignHost,
+            List<Duration> flushRetries) {
         this.sink = sink;
         this.segmentId = segmentId;
         this.attempt = attempt;
         this.grace = grace;
         this.flushRetries = flushRetries;
-        this.tailer = new K6JsonTailer(outputFile);
+        this.tailer = new K6JsonTailer(outputFile, egress);
+        this.onForeignHost = Objects.requireNonNull(onForeignHost);
+    }
+
+    /**
+     * The first host other than the run's verified one that k6 reported a request to, or {@code null}.
+     * Complete only after {@link #finish()}.
+     */
+    public String foreignHost() {
+        return tailer.foreignHost();
     }
 
     /** Starts following k6's output on a virtual thread. */
@@ -128,9 +175,12 @@ public final class MetricsReporter {
             log.error("Segment {}: {} second(s) of metrics could not be delivered and are lost", segmentId, pending.size());
         }
         pending.clear();
-        Stats stats = new Stats(sent, dropped, aggregator.lateSamples(), tailer.malformedLines(), refused);
-        log.info("Segment {}: metrics of {} second(s) sent, {} dropped, {} late sample(s), {} malformed line(s)",
-                segmentId, stats.sent(), stats.dropped(), stats.lateSamples(), stats.malformedLines());
+        Stats stats = new Stats(
+                sent, dropped, aggregator.lateSamples(), tailer.malformedLines(), refused, tailer.foreignRequests());
+        log.info("Segment {}: metrics of {} second(s) sent, {} dropped, {} late sample(s), {} malformed line(s),"
+                        + " {} request(s) to another host",
+                segmentId, stats.sent(), stats.dropped(), stats.lateSamples(), stats.malformedLines(),
+                stats.foreignRequests());
         return stats;
     }
 
@@ -138,6 +188,7 @@ public final class MetricsReporter {
         long nextSend = System.nanoTime() + SEND_INTERVAL.toNanos();
         while (running) {
             read();
+            reportForeignHost();
             if (System.nanoTime() >= nextSend) {
                 buffer(aggregator.drainCompleted(grace));
                 sendPending();
@@ -156,6 +207,19 @@ public final class MetricsReporter {
             aggregator.acceptAll(tailer.poll());
         } catch (IOException e) {
             log.warn("Segment {}: cannot read the k6 output: {}", segmentId, e.toString());
+        }
+    }
+
+    private void reportForeignHost() {
+        String host = tailer.foreignHost();
+        if (host == null || foreignHostReported) {
+            return;
+        }
+        foreignHostReported = true;
+        try {
+            onForeignHost.accept(host);
+        } catch (RuntimeException e) {
+            log.error("Segment {}: could not act on the request to '{}'", segmentId, host, e);
         }
     }
 

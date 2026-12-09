@@ -14,6 +14,7 @@ Extends [Command](#command).
 
 | Field | Type | Required | Description |
 |---|---|---|---|
+| `allowedHost` | string, nullable | no | The run's verified target host, lower case. The worker stops k6 when k6 reports a request to any other host and names that host in its end report; null means no check. Example: `demo-target` |
 | `attempt` | integer (int32) | no | Attempt number; a reassigned segment gets the next one. Example: `1` |
 | `entryScript` | string, nullable | no | Generated k6 entry module that imports the script and sets the load profile; null runs the script itself |
 | `env` | object (map of string) | no | Environment variables of the k6 container. Example: `{"BASE_URL":"http://demo-target:8090"}` |
@@ -586,8 +587,9 @@ How k6 of the segment ended
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `attempt` | integer (int32) | yes | Attempt from the ASSIGN command. ≥ 1. Example: `1` |
-| `error` | string, nullable | no | Why the worker could not run the segment. ≤ 2000 characters. Example: `Cannot load the script: connection refused` |
+| `error` | string, nullable | no | Why the worker could not run the segment, or why it stopped k6. ≤ 2000 characters. Example: `Cannot load the script: connection refused` |
 | `exitCode` | integer (int32) | yes | k6 exit code: 0 ok, 99 the script's thresholds failed (still a normal end), other values fail the run; -1 if k6 could not be started. ≥ -1. Example: `0` |
+| `foreignHost` | string, nullable | no | The first host other than the ASSIGN command's `allowedHost` that k6 sent a request to; the worker then stopped k6. Fails the run (egress control). ≤ 253 characters. Example: `api.example.org` |
 | `k6Summary` | string, nullable | no | End-of-test summary of k6, if any. ≤ 65536 characters |
 
 ## SegmentLoad

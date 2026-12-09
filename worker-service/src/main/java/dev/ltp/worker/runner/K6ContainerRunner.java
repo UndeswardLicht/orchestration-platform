@@ -65,10 +65,10 @@ public class K6ContainerRunner implements SegmentRunner {
     static final String CONTAINER_IO_DIR = "/k6-io";
 
     /**
-     * Only the tags the platform uses. Halves the JSON output (about 1.9 KB instead of 3.2 KB per
-     * request, ADR-0007).
+     * Only the tags the platform uses: about half the JSON output of k6's default tags (ADR-0007). {@code url}
+     * tells where each request went, for the egress check (T-06).
      */
-    static final String SYSTEM_TAGS = "status,expected_response";
+    static final String SYSTEM_TAGS = "status,expected_response,url";
 
     /** The scenario script; a generated entry module imports it as {@code ./script.js}. */
     static final String SCRIPT_FILE = "script.js";

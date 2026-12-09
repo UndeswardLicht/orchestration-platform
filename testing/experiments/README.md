@@ -80,8 +80,13 @@ the Demo Target can serve files, and it is already verified. It is covered by `T
 
 The script also counts the refusals in the audit log. Output: `results/kpi6.csv`.
 
-This tests the *target URL* only. A script can still call other hosts itself: DEF-07, found in the exploratory
-session and deferred to Sprint 3 ([defects.md](../execution/defects.md#def-07)).
+- **2 scripts that call another host themselves** (T-06, DEF-07): against the verified Demo Target, from their
+  3rd iteration on they also call `http://example.invalid/` or the Demo Target's sub-domain. The start is
+  accepted (the target URL is fine); the run must end **FAILED** with the egress reason. For these rows
+  `status` is the run's end status, not an HTTP code, and `accepted` means "not aborted".
+
+The URL check has a known, accepted gap: a request `name` tag that names the verified host, or the `hosts`
+option, hides where a request went ([DEF-07, residual risk](../execution/defects.md#def-07)).
 
 ## Results
 

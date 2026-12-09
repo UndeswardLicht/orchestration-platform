@@ -56,8 +56,9 @@ const RUNS: FakeRunInput[] = [
     profile: { type: 'constant-arrival-rate', rate: 400, preAllocatedVus: 50, maxVus: 100 },
     workers: 2,
     durationSec: 90,
+    // T-06: the longest reason, with a foreign host that has no spaces to wrap at
     failureReason:
-      "k6 on worker '3f9c2a7b1e4d-a-rather-long-worker-name-from-a-container-host-name' (segment 2 of 2) ended with exit code 107: the script threw an error",
+      "The script sent a request to 'a-rather-long-host-name-for-the-checkout-service.staging.eu-central-1.example.com', which is not this run's verified target host 'demo-target', so worker '3f9c2a7b1e4d-a-rather-long-worker-name-from-a-container-host-name' stopped k6 (segment 2 of 2) and the run was aborted. A redirect to another host counts too: start the run against the host it redirects to, or set redirects: 0 in the script",
   },
   {
     scenarioId: 1,
@@ -98,6 +99,21 @@ const TARGETS: FakeTarget[] = [
 
 /** Every kind of actor, an IPv6 address and a long tried login, so wrapping is checked at 360 px too. */
 const AUDIT: FakeAuditEntry[] = [
+  {
+    id: 5,
+    at: '2026-12-03T10:16:00Z',
+    action: 'egress.violation',
+    actorKind: 'SYSTEM',
+    actor: null,
+    ip: null,
+    details: {
+      run: 101,
+      segment: 2,
+      worker: '3f9c2a7b1e4d-a-rather-long-worker-name-from-a-container-host-name',
+      host: 'a-rather-long-host-name-for-the-checkout-service.staging.eu-central-1.example.com',
+      target: 'demo-target',
+    },
+  },
   {
     id: 4,
     at: '2026-12-03T10:15:30Z',
@@ -369,7 +385,7 @@ const PAGES: PageCase[] = [
     path: '/audit',
     signedIn: true,
     withAudit: true,
-    ready: (page) => page.getByText('4 entries'),
+    ready: (page) => page.getByText('5 entries'),
   },
   {
     title: '/live',

@@ -48,6 +48,7 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 | [TC-29](#tc-29) | Add a host, publish its token, verify it, then run against it | P1 | Smoke | US-21 | Use case (happy path) |
 | [TC-30](#tc-30) | A failed check says why; only the exact host counts | P1 | Regression | US-21, NFR-06 | Equivalence partitioning |
 | [TC-31](#tc-31) | Who may add, verify, delete and see the token of a target | P2 | Regression | US-21, US-23 | Decision table (role × action) |
+| [TC-32](#tc-32) | A script that calls another host is aborted | P1 | Regression | T-06, NFR-06 (DEF-07) | Equivalence partitioning (target / other host / redirect) |
 
 ## Set-up
 
@@ -255,3 +256,15 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
   else: no token and "Only the user who added this host, or an administrator, can verify it". 3 the admin sees
   tokens and buttons on every card; after *Delete target* the card is gone and a run against the host is
   refused again; past runs keep their results.
+
+### TC-32
+**A script that calls another host is aborted** · P1 · Regression · T-06, NFR-06 (DEF-07) · EP: only the target / another host / the target's IP
+- **Steps:** as `qa-dev`: 1. create scenario `qa-egress` whose script calls `http.get(__ENV.BASE_URL + '/')`
+  and, from the 3rd iteration on, also `http.get('http://example.invalid/')` (`if (__ITER >= 2)`). 2. start
+  it against `http://demo-target:8090`, 2 workers, 10 VUs, 60 s. 3. start the same scenario with only the
+  first call (`qa-egress` version 2). 4. as `admin` open *Audit log*.
+- **Expected:** 2 the run fails within a few seconds of the first foreign call: "The script sent a request to
+  'example.invalid', which is not this run's verified target host 'demo-target', so worker '…' stopped k6
+  (segment … of 2) and the run was aborted. …"; both segments FAILED, no k6 container left
+  (`docker ps --filter label=ltp.managed=true`). 3 the run COMPLETES. 4 an `egress.violation` entry by
+  SYSTEM with the run, segment, worker, host `example.invalid` and target `demo-target`.

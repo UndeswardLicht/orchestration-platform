@@ -10,6 +10,7 @@ import dev.ltp.worker.heartbeat.SegmentWork;
 import dev.ltp.worker.registration.ControlClient;
 import dev.ltp.worker.registration.Registration;
 import dev.ltp.worker.reporter.MetricsReporter;
+import dev.ltp.worker.tailer.EgressCheck;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
@@ -46,6 +47,10 @@ import org.springframework.web.client.RestClientException;
  * <p>k6 that still runs {@link Assign#stopAfterSec} after its start (the run's duration plus a grace
  * period, US-22) is stopped, and the end is reported with k6's exit code and the reason, which fails the
  * run.
+ *
+ * <p>Egress (T-06): when k6 reports a request to a host other than {@link Assign#allowedHost}, the worker
+ * stops k6 like on CANCEL and reports the end with that host ({@code foreignHost}) and the reason, which
+ * fails the run. A foreign request in k6's last lines, read after k6 exited, is reported the same way.
  */
 public class SegmentExecutor implements SegmentWork {
 
@@ -83,6 +88,7 @@ public class SegmentExecutor implements SegmentWork {
     private Assign current;
     private K6Segment container;
     private boolean cancelled;
+    private String foreignHost;
 
     public SegmentExecutor(ControlClient control, SegmentRunner runner) {
         this(control, runner, MAX_SEGMENT_TIME, METRICS_GRACE);
@@ -144,6 +150,7 @@ public class SegmentExecutor implements SegmentWork {
             current = assign;
             container = null;
             cancelled = false;
+            foreignHost = null;
         }
         // The segment's thread keeps the correlation ID of the heartbeat that assigned it, so the script
         // download, the metrics and the end report carry it too; its log lines also name run and segment
@@ -172,6 +179,31 @@ public class SegmentExecutor implements SegmentWork {
         onStateChange.run();
     }
 
+    /**
+     * k6 sent a request to another host than the run's verified one (T-06): stop it like on CANCEL. Called
+     * once per segment from the metrics reporter's thread.
+     */
+    private void stopForForeignHost(Assign assign, String host) {
+        K6Segment toStop;
+        synchronized (this) {
+            if (current != assign || foreignHost != null) {
+                return;
+            }
+            foreignHost = host;
+            toStop = cancelled ? null : container;
+        }
+        log.warn("k6 of run {} segment {} sent a request to '{}', which is not the run's target host '{}': stopping k6",
+                assign.runId(), assign.segmentId(), host, assign.allowedHost());
+        if (toStop != null) {
+            Thread.ofVirtual().name("egress-" + assign.segmentId())
+                    .start(Correlation.inheriting(() -> runner.stop(toStop, STOP_GRACE)));
+        }
+    }
+
+    private synchronized String foreignHost() {
+        return foreignHost;
+    }
+
     private void execute(Assign assign) {
         K6Segment started = null;
         MetricsReporter metrics = null;
@@ -193,9 +225,11 @@ public class SegmentExecutor implements SegmentWork {
                 runner.stop(started, STOP_GRACE);
             }
             Registration sender = registration;
+            EgressCheck egress = assign.allowedHost() == null ? null : new EgressCheck(assign.allowedHost());
             metrics = new MetricsReporter(
                     batch -> control.metrics(sender, assign.segmentId(), batch),
-                    assign.segmentId(), assign.attempt(), started.outputFile(), metricsGrace).start();
+                    assign.segmentId(), assign.attempt(), started.outputFile(), metricsGrace,
+                    egress, host -> stopForForeignHost(assign, host)).start();
             onStateChange.run();
             Duration stopAfter = stopAfter(assign);
             OptionalInt exit = runner.awaitExit(started, stopAfter);
@@ -232,15 +266,25 @@ public class SegmentExecutor implements SegmentWork {
             if (started != null) {
                 runner.remove(started);
             }
+            // A foreign request may also be in the lines read after k6 exited
+            String foreign = foreignHost();
+            if (foreign == null && metrics != null) {
+                foreign = metrics.foreignHost();
+            }
+            String reason = foreign == null
+                    ? overrun
+                    : "k6 sent a request to '" + foreign + "', which is not the run's target host '"
+                            + assign.allowedHost() + "'";
             // Also after CANCEL: the report is the Control Service's confirmation that k6 is gone (US-04)
             FinishRequest finish = error != null
-                    ? new FinishRequest(assign.attempt(), NOT_STARTED, null, error)
-                    : new FinishRequest(assign.attempt(), exitCode, null, overrun);
+                    ? new FinishRequest(assign.attempt(), NOT_STARTED, null, error, foreign)
+                    : new FinishRequest(assign.attempt(), exitCode, null, reason, foreign);
             report(assign, finish);
             synchronized (this) {
                 current = null;
                 container = null;
                 cancelled = false;
+                foreignHost = null;
             }
             onStateChange.run();
         }

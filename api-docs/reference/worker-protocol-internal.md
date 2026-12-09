@@ -80,7 +80,7 @@ export default function () {
 
 **`POST /internal/v1/segments/{segmentId}/finish`** — Report the end of a segment
 
-Sent once k6 of the segment has exited (or could not start). A repeated report is ignored. A failing exit code fails the run with a reason naming the worker; when every segment has finished normally the run is COMPLETED.
+Sent once k6 of the segment has exited (or could not start). A repeated report is ignored. A failing exit code fails the run with a reason naming the worker; when every segment has finished normally the run is COMPLETED. A `foreignHost` (k6 sent a request to a host other than the run's verified target) fails the run and is audited as `egress.violation`.
 
 Authentication: `workerSecret` · Operation id: `finishSegment`
 
@@ -96,6 +96,17 @@ Authentication: `workerSecret` · Operation id: `finishSegment`
 {
   "attempt": 1,
   "exitCode": 0
+}
+```
+
+*foreign host*
+
+```json
+{
+  "attempt": 1,
+  "exitCode": 105,
+  "error": "k6 sent a request to 'api.example.org', which is not the run's target host 'demo-target'",
+  "foreignHost": "api.example.org"
 }
 ```
 
