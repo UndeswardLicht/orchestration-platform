@@ -2,6 +2,8 @@ package dev.ltp.control.config;
 
 import dev.ltp.common.protocol.WorkerProtocol;
 import dev.ltp.control.auth.Role;
+import dev.ltp.control.token.ApiTokenAuthenticationFilter;
+import dev.ltp.control.token.TokenService;
 import dev.ltp.control.worker.WorkerAuthenticationFilter;
 import dev.ltp.control.worker.WorkerProperties;
 import dev.ltp.control.worker.WorkerRepository;
@@ -50,7 +52,11 @@ import org.springframework.security.web.session.HttpSessionEventPublisher;
  * write endpoint without an annotation is still closed to Viewers.
  *
  * <p>Workers use a separate, stateless chain for {@code /internal/**} (US-06): registration token or
- * per-worker secret, no session, no CSRF. Later: US-24 adds the API-token filter.
+ * per-worker secret, no session, no CSRF.
+ *
+ * <p>API calls with {@code Authorization: Bearer ltp_...} (US-24, CI pipelines) use a third chain: the API
+ * token signs in for that request only, with at most DEVELOPER rights; no session and no CSRF token (no
+ * cookie is involved). Such a call never falls back to the session cookie: a bad token is a 401.
  */
 @Configuration
 @EnableMethodSecurity
@@ -182,6 +188,45 @@ public class SecurityConfig {
                         .hasRole(WorkerAuthenticationFilter.ROLE_REGISTRAR)
                         .anyRequest()
                         .hasRole(WorkerAuthenticationFilter.ROLE_WORKER));
+        return http.build();
+    }
+
+    /**
+     * API calls with a bearer token (US-24). Checked before {@link #apiSecurity}, so a call with a token never
+     * uses a session. The same URL rules as for signed-in users apply; a token has DEVELOPER rights at most.
+     */
+    @Bean
+    @Order(2)
+    SecurityFilterChain tokenSecurity(HttpSecurity http, TokenService tokens, ProblemResponseWriter problems) throws Exception {
+        http.securityMatcher(ApiTokenAuthenticationFilter.BEARER_API_CALL)
+                .securityContext(context -> context.securityContextRepository(new RequestAttributeSecurityContextRepository()))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // The token travels in a header a browser never adds by itself, so there is nothing for CSRF to protect
+                .csrf(csrf -> csrf.disable())
+                .logout(logout -> logout.disable())
+                .requestCache(cache -> cache.disable())
+                .addFilterBefore(new ApiTokenAuthenticationFilter(tokens), AnonymousAuthenticationFilter.class)
+                .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, e) -> problems.write(
+                                request,
+                                response,
+                                HttpStatus.UNAUTHORIZED,
+                                request.getAttribute(ApiTokenAuthenticationFilter.REFUSAL_ATTRIBUTE)
+                                                instanceof TokenService.Refusal refusal
+                                        ? refusal.detail()
+                                        : TokenService.Refusal.UNKNOWN.detail()))
+                        .accessDeniedHandler((request, response, e) -> problems.write(
+                                request,
+                                response,
+                                HttpStatus.FORBIDDEN,
+                                "API tokens have DEVELOPER rights at most. Sign in with your password for this action.")))
+                .authorizeHttpRequests(auth -> auth.requestMatchers(PUBLIC_PATHS.toArray(String[]::new))
+                        .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/**")
+                        .hasRole(Role.VIEWER.name())
+                        .requestMatchers("/api/**")
+                        .hasRole(Role.DEVELOPER.name())
+                        .anyRequest()
+                        .authenticated());
         return http.build();
     }
 

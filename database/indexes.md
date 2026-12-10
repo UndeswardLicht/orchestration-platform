@@ -38,6 +38,9 @@ one), so joins from the parent and the existence check on a parent delete never 
 | `runs_started_by_idx` | `runs (started_by)` | | Foreign key |
 | `runs_cancelled_by_idx` | `runs (cancelled_by)` | | Foreign key |
 | `runs_target_idx` | `runs (target_id)` | | Foreign key (`target_id`, `target_host`): its leading column; also "runs against this target" |
+| `api_tokens_pkey` | `api_tokens (id)` | PK | Revoke by id |
+| `api_tokens_token_hash_key` | `api_tokens (token_hash)` | unique | Every call with a token looks its hash up here; also: a token is never stored twice |
+| `api_tokens_user_idx` | `api_tokens (user_id)` | | Foreign key; the owner's token list and the revocation when the owner becomes a VIEWER |
 | `targets_pkey` | `targets (id)` | PK | Target page, verify and delete by id; row lock during a check |
 | `targets_token_key` | `targets (token)` | unique | Rule: tokens are never reused |
 | `targets_id_host_uq` | `targets (id, host)` | unique | The key `runs` refers to; makes the database check that a run's host is its target's host |

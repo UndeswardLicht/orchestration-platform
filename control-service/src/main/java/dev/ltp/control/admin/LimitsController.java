@@ -1,5 +1,7 @@
 package dev.ltp.control.admin;
 
+import dev.ltp.control.config.OpenApiConfig;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import dev.ltp.control.auth.AuthenticatedUser;
 import dev.ltp.control.auth.Role;
 import io.swagger.v3.oas.annotations.Operation;
@@ -132,6 +134,7 @@ class LimitsController {
 
     @PutMapping
     @PreAuthorize(Role.IS_ADMIN)
+    @SecurityRequirement(name = OpenApiConfig.SESSION_SCHEME)
     @Operation(
             operationId = "updateRunLimits",
             summary = "Change the run limits and k6 container resources",

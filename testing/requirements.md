@@ -31,7 +31,7 @@ web unit, e2e, Postman, manual, experiment.
 | | US-22 Max RPS and duration | done | US-22.1 2 000 RPS refused naming the limit · .2 duration over the limit or 0 refused · .3 admin only, ranges · .4 later starts only | P1–P2 |
 | E9 Access | US-23 Sign-in and roles | done | US-23.1 viewer cannot start (403) · .2 sign-in, same message · .3 decision table of roles · .4 password and login rules · .5 sign-out, deep link | P1–P2 |
 | | T-18 Scenario authors masked for viewers (closes DEF-11) | done (Sprint 3) | T-18.1 a viewer sees the author of every scenario and version as `d***` in the list, the details, the version list and one version; developers and admins see the full login | P1 |
-| | US-24 API tokens | not yet | — | — |
+| | US-24 API tokens for CI | done (Sprint 3) | US-24.1 create, use, revoke → 401 · .2 shown once, hash and prefix only, never logged · .3 DEVELOPER rights at most, no CSRF · .4 malformed, unknown, revoked, expired 401 without session fallback; demotion to VIEWER revokes · .5 own tokens only, viewers none, name and expiry rules · .6 V12 rules, TOKEN audit | P1–P2 |
 | E10 Adaptive UI | US-25 360/768/1280 px | done for all pages so far | US-25.1 no horizontal scrolling, actions reachable | P3 |
 | NFRs | NFR-03 accuracy · NFR-04 worker loss · NFR-05 security · NFR-06 misuse · NFR-08 adaptivity | checkable on one machine | one item each | P1–P3 |
 | | NFR-01/02 throughput, NFR-07 SUS, NFR-09 deploy time | need several hosts or real users; NFR-09 is checked by the CI/CD criterion | — | — |
@@ -40,15 +40,15 @@ web unit, e2e, Postman, manual, experiment.
 
 | | Count |
 |---|---|
-| Stories implemented and in scope | 13 of 26 (US-01–08, 10, 21, 22, 23, 25) |
-| Testable items (stories + NFRs + audit) | 46 |
-| Items with at least one automated test | 46 (100 %) |
-| Items also covered by a manual case | 39 (85 %). The other 7 are checked better by machine: script size, tokens, container limits, password lengths, percentile accuracy |
+| Stories implemented and in scope | 14 of 26 (US-01–08, 10, 21, 22, 23, 24, 25), plus the technical items T-06 and T-18 |
+| Testable items (stories, technical items, NFRs, audit) | 57 |
+| Items with at least one automated test | 57 (100 %) |
+| Items also covered by a manual case | 48 (84 %). The other 9 are checked better by machine: script size, worker tokens, container limits, password lengths, percentile accuracy, the egress gaps and the pinned k6 binary |
 | Items whose tests all pass in cycle 2 | 39 of 40; NFR-06 only partly met (DEF-07, deferred). The backend part is confirmed by `mvn verify` ([cycle-2.md](execution/cycle-2.md#exit-criteria)) |
 | Items only partly met | 1: NFR-06, because of DEF-07 (deferred, [strategy.md §5](strategy.md#5-risk-analysis-and-priorities)) |
 
 ## Not implemented yet
-US-09, US-11 to US-20, US-24 and US-26 are planned for Sprints 3–5 (US-26 is *Won't*). They are not tested
+US-09, US-11 to US-20 and US-26 are planned for Sprints 3–5 (US-26 is *Won't*). They are not tested
 because there is nothing to run. Where the platform has a stand-in, the stand-in is tested: polling
 instead of SSE (US-09); the host allow-list that stood in for US-21 was replaced by target verification in Sprint 3. When a story is
 delivered, its items are added here and to the traceability matrix, and they get cases in the next cycle.

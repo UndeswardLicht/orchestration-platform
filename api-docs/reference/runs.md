@@ -20,7 +20,7 @@ Distributed load test runs
 
 Runs of every scenario, newest first, optionally of one status. For a VIEWER, logins are masked (`d***`) and target URLs lose user-info, query and fragment.
 
-Authentication: `session` · Operation id: `listRuns`
+Authentication: `session` or `apiToken` · Operation id: `listRuns`
 
 | Parameter | In | Type | Required | Description |
 |---|---|---|---|---|
@@ -136,7 +136,7 @@ Authentication: `session` · Operation id: `listRuns`
 
 Checks the scenario version, the target, the load profile, the administrator's limits (max requests/s and duration, US-22) and that enough workers are free, then saves the run as QUEUED with one execution segment per worker. k6 caps every worker at its share of the RPS limit and is stopped if it still runs 60 s (ltp.runs.stop-grace) after the duration. Each worker gets its segment with its next heartbeat (every 2 s); the run is RUNNING once every worker has started k6, and COMPLETED once all have finished. If not every worker starts within 30 s, the run FAILED. Needs the DEVELOPER or ADMIN role.
 
-Authentication: `session` · Operation id: `startRun`
+Authentication: `session` or `apiToken` · Operation id: `startRun`
 
 **Request body** (`application/json`): [StartRunRequest](data-models.md#startrunrequest)
 
@@ -339,7 +339,7 @@ Authentication: `session` · Operation id: `startRun`
 
 Every parameter of the run and its segments: which worker runs which part, and how far it is. The summary (US-10) covers the steady seconds; it is final (`done`) once the run has ended. For a VIEWER, logins are masked (`d***`) and the target URL loses user-info, query and fragment. Live updates of the same data: `GET /api/v1/runs/{id}/stream`.
 
-Authentication: `session` · Operation id: `getRun`
+Authentication: `session` or `apiToken` · Operation id: `getRun`
 
 | Parameter | In | Type | Required | Description |
 |---|---|---|---|---|
@@ -573,7 +573,7 @@ Authentication: `session` · Operation id: `getRun`
 
 Stops a QUEUED or RUNNING run (US-04). The run is CANCELLING at once; each of its workers gets CANCEL with its next heartbeat (every 2 s), stops k6 (3 s to end, then killed), removes the container and confirms. The run is CANCELLED when every worker has confirmed, or 10 s after the cancel at the latest (ltp.runs.cancel-timeout), then naming the workers that did not confirm. What was measured until then stays, and the summary is marked partial. Cancelling a CANCELLING run again changes nothing. Any DEVELOPER or ADMIN may cancel any run; the audit log records who.
 
-Authentication: `session` · Operation id: `cancelRun`
+Authentication: `session` or `apiToken` · Operation id: `cancelRun`
 
 | Parameter | In | Type | Required | Description |
 |---|---|---|---|---|
@@ -721,7 +721,7 @@ Authentication: `session` · Operation id: `cancelRun`
 
 Every UTC second of the run for the whole cluster, oldest first: the workers' t-digests merged (US-10), never their percentiles averaged. A second appears as soon as every worker has reported it, or 1 s after the first worker's report (a late worker's second is merged in later). Every role may read it. Live: the `second` events of `GET /api/v1/runs/{id}/stream`.
 
-Authentication: `session` · Operation id: `getRunMetrics`
+Authentication: `session` or `apiToken` · Operation id: `getRunMetrics`
 
 | Parameter | In | Type | Required | Description |
 |---|---|---|---|---|

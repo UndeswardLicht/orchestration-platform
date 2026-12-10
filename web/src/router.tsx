@@ -14,6 +14,7 @@ import { ScenarioPage } from './pages/ScenarioPage.tsx'
 import { ScenariosPage } from './pages/ScenariosPage.tsx'
 import { SettingsPage } from './pages/SettingsPage.tsx'
 import { TargetsPage } from './pages/TargetsPage.tsx'
+import { TokensPage } from './pages/TokensPage.tsx'
 import { WorkersPage } from './pages/WorkersPage.tsx'
 
 export const routes: RouteObject[] = [
@@ -44,6 +45,7 @@ export const routes: RouteObject[] = [
           { path: 'targets', element: <TargetsPage /> },
           { path: 'workers', element: <WorkersPage /> },
           { path: 'settings', element: <SettingsPage /> },
+          { path: 'tokens', element: <TokensPage /> },
           { path: 'audit', element: <AuditPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],

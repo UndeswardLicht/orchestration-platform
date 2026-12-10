@@ -448,6 +448,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your API tokens
+         * @description Your tokens, newest first, including expired and revoked ones; never the tokens themselves. Needs the DEVELOPER or ADMIN role and a password sign-in (not an API token).
+         */
+        get: operations["listTokens"];
+        put?: never;
+        /**
+         * Create an API token
+         * @description Creates a token for scripts and CI. The answer's `value` is the token: copy it now, it is stored only as a hash and never shown again. Send it as `Authorization: Bearer <value>`. The token acts as you with DEVELOPER rights at most (no user management, limits or audit log), and stops working when you revoke it, when it expires, or when your role becomes VIEWER. Needs the DEVELOPER or ADMIN role and a password sign-in.
+         */
+        post: operations["createToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tokens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an API token
+         * @description The next call with this token gets 401. The token stays in your list as REVOKED; revoking it again changes nothing. Only your own tokens; needs a password sign-in.
+         */
+        delete: operations["revokeToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -732,7 +776,7 @@ export interface components {
              */
             actor?: string | null;
             /**
-             * @description USER: a signed-in user; ANONYMOUS: someone not signed in (failed sign-in); SYSTEM: the platform itself; TOKEN: reserved for API tokens, not written yet
+             * @description USER: a signed-in user; ANONYMOUS: someone not signed in (failed sign-in); SYSTEM: the platform itself; TOKEN: a user through an API token (the token prefix is in details)
              * @example USER
              * @enum {string}
              */
@@ -987,6 +1031,21 @@ export interface components {
              */
             host: string;
         };
+        /** @description A new API token */
+        CreateTokenRequest: {
+            /**
+             * @description How long it works: 30, 90 or 365 days, or NEVER (until revoked). DAYS_90 when left out
+             * @default DAYS_90
+             * @example DAYS_90
+             * @enum {string|null}
+             */
+            expiry: "DAYS_30" | "DAYS_90" | "DAYS_365" | "NEVER" | null;
+            /**
+             * @description What the token is for, so you recognise it in the list; 1–100 characters
+             * @example GitHub Actions: checkout-service
+             */
+            name: string;
+        };
         /** @description A new account */
         CreateUserRequest: {
             /**
@@ -1011,6 +1070,15 @@ export interface components {
              * @enum {string}
              */
             role: "ADMIN" | "DEVELOPER" | "VIEWER";
+        };
+        /** @description A new API token. Copy `value` now: it is not stored and cannot be shown again */
+        CreatedToken: {
+            token: components["schemas"]["TokenView"];
+            /**
+             * @description The token: send it as `Authorization: Bearer <value>`. Shown only in this answer
+             * @example ltp_4fQ9xZ2bK7mN1pR8sT3vW6yA0cE5gH2jL9nQ4rU7wXz
+             */
+            value: string;
         };
         /** @description The signed-in user */
         CurrentUserResponse: {
@@ -2223,6 +2291,52 @@ export interface components {
              * @enum {string|null}
              */
             verifiedBy?: "HTTP" | "DNS" | null;
+        };
+        /** @description An API token of yours; the token itself is shown only once, when it is created */
+        TokenView: {
+            /**
+             * Format: date-time
+             * @description When it was created
+             * @example 2026-12-10T09:00:00Z
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When it stops working; null: never
+             * @example 2027-03-10T09:00:00Z
+             */
+            expiresAt?: string | null;
+            /**
+             * Format: int64
+             * @description Id of the token
+             * @example 12
+             */
+            id: number;
+            /**
+             * Format: date-time
+             * @description Last call made with it (updated at most once a minute); null: never used
+             */
+            lastUsedAt?: string | null;
+            /**
+             * @description What the token is for
+             * @example GitHub Actions: checkout-service
+             */
+            name: string;
+            /**
+             * @description `ltp_` and the first 8 characters: how to recognise the token in your CI settings
+             * @example ltp_4fQ9xZ2b
+             */
+            prefix: string;
+            /**
+             * Format: date-time
+             * @description When it was revoked; null: not revoked
+             */
+            revokedAt?: string | null;
+            /**
+             * @description ACTIVE: signs in; EXPIRED: past `expiresAt`; REVOKED: revoked by you, or when your role became VIEWER
+             * @enum {string}
+             */
+            status: "ACTIVE" | "EXPIRED" | "REVOKED";
         };
         /** @description New run limits, k6 container resources and warm-up; all five are required */
         UpdateLimitsRequest: {
@@ -5196,6 +5310,274 @@ export interface operations {
                      *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
                      *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
                      *       "instance": "/api/v1/targets/1/verify",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listTokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your tokens */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenView"][];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/tokens",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Viewers have no tokens; an API token cannot list tokens */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/tokens",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    createToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Created; copy `value` now */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "value": "ltp_4fQ9xZ2bK7mN1pR8sT3vW6yA0cE5gH2jL9nQ4rU7wXz",
+                     *       "token": {
+                     *         "id": 12,
+                     *         "name": "GitHub Actions: checkout-service",
+                     *         "prefix": "ltp_4fQ9xZ2b",
+                     *         "status": "ACTIVE",
+                     *         "createdAt": "2026-12-10T09:00:00Z",
+                     *         "expiresAt": "2027-03-10T09:00:00Z",
+                     *         "lastUsedAt": null,
+                     *         "revokedAt": null
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CreatedToken"];
+                };
+            };
+            /** @description Blank or too long name, or an unknown expiry; `errors` names the field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Bad Request",
+                     *       "status": 400,
+                     *       "detail": "Validation failed",
+                     *       "instance": "/api/v1/tokens",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "errors": [
+                     *         {
+                     *           "field": "name",
+                     *           "message": "must not be blank"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/tokens",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Viewers cannot create tokens; an API token cannot create tokens; or a missing or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/tokens",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    revokeToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Token id
+                 * @example 12
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked (or it already was) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/tokens/1",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Viewers have no tokens; an API token cannot revoke tokens; or a missing or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No token of yours with this id (another user's token is not found either) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No API token of yours with id 12",
+                     *       "instance": "/api/v1/tokens/12",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/tokens/1",
                      *       "status": 500,
                      *       "title": "Internal Server Error",
                      *       "type": "about:blank"

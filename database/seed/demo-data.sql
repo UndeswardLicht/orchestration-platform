@@ -16,7 +16,7 @@
 --   nothing.
 -- * Every name starts with "demo-" or "Demo:". Times are fixed (18 November to 3 December 2026), so every load is the same.
 -- * Nobody can sign in as a demo user: they share the bcrypt hash of a random password that was thrown away.
---   Sign in as the admin from deploy/.env to see the data. Demo workers likewise have no usable secret.
+--   Sign in as the admin from deploy/.env to see the data. Demo workers and API tokens likewise have no usable secret.
 -- * Plain SQL only (no psql commands, no DO blocks), so the tests can run it too (DemoDataTests).
 
 SET LOCAL ROLE ltp_app_write;
@@ -146,6 +146,47 @@ FROM (VALUES
 ) AS v(host, token, created_by, created_at, verified_at, method, last_check_at, last_error, deleted_at, deleted_by)
 JOIN users creator ON creator.login = v.created_by
 LEFT JOIN users deleter ON deleter.login = v.deleted_by;
+
+-- API tokens for CI (US-24) --------------------------------------------------------------------------------
+-- Covered: active with 90 days and recently used; never expiring and never used; revoked; expired (a 7-day
+-- lifetime: the table allows any, the application offers 30, 90 and 365 days); and one of a deleted user,
+-- which no longer signs in. None of them can sign in: each hash is the SHA-256 of "demo-token-" and the
+-- prefix, text that is not a token. Their creation and the revocation are in the audit log below, and so is
+-- a call made with a token (actor kind TOKEN).
+
+INSERT INTO api_tokens (user_id, name, token_hash, prefix, created_at, expires_at, last_used_at, revoked_at)
+SELECT owner.id, v.name, encode(sha256(convert_to('demo-token-' || v.prefix, 'UTF8')), 'hex'), v.prefix,
+       v.created_at::timestamptz, v.expires_at::timestamptz, v.last_used_at::timestamptz, v.revoked_at::timestamptz
+FROM (VALUES
+    ('demo-developer',        'Demo CI: checkout pipeline',   'ltp_DemoCi01', '2026-12-01 08:00:00+00', '2027-03-01 08:00:00+00',
+     '2026-12-03 15:00:00+00', NULL),
+    ('demo-developer',        'Demo nightly smoke',           'ltp_DemoNs02', '2026-12-02 07:00:00+00', NULL, NULL, NULL),
+    ('demo-developer',        'Demo old laptop script',       'ltp_DemoOl03', '2026-11-19 10:00:00+00', '2026-12-19 10:00:00+00',
+     '2026-11-25 18:20:00+00', '2026-11-28 12:00:00+00'),
+    ('demo-admin',            'Demo one-week trial',          'ltp_DemoWk04', '2026-11-20 09:00:00+00', '2026-11-27 09:00:00+00',
+     '2026-11-26 09:00:00+00', NULL),
+    ('demo-former-developer', 'Demo token of a deleted user', 'ltp_DemoFd05', '2026-11-22 11:00:00+00', '2027-11-22 11:00:00+00',
+     '2026-12-02 11:00:00+00', NULL)
+) AS v(owner, name, prefix, created_at, expires_at, last_used_at, revoked_at)
+JOIN users owner ON owner.login = v.owner AND owner.created_at <= v.created_at::timestamptz;
+
+INSERT INTO audit_log (at, action, actor_kind, actor, ip, details)
+SELECT t.created_at, 'token.created', 'USER', owner.login, '192.0.2.20',
+       json_build_object('tokenId', t.id, 'prefix', t.prefix, 'name', t.name,
+                         'expiresAt', coalesce(to_char(t.expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'never'))
+FROM api_tokens t
+JOIN users owner ON owner.id = t.user_id
+WHERE t.prefix LIKE 'ltp_Demo%'
+UNION ALL
+SELECT t.revoked_at, 'token.revoked', 'USER', owner.login, '192.0.2.20',
+       json_build_object('tokenId', t.id, 'prefix', t.prefix, 'name', t.name)
+FROM api_tokens t
+JOIN users owner ON owner.id = t.user_id
+WHERE t.prefix LIKE 'ltp_Demo%' AND t.revoked_at IS NOT NULL
+UNION ALL
+-- A pipeline asked for more than the limit with its token: the owner is the actor, the token's prefix comes last
+SELECT '2026-12-03 15:00:00+00'::timestamptz, 'run.refused', 'TOKEN', 'demo-developer', '203.0.113.5',
+       json_build_object('reason', 'max_rps', 'limit', 1000, 'requested', 1500, 'token', 'ltp_DemoCi01');
 
 -- Runs: each one is identified below by its created_at -----------------------------------------------------
 

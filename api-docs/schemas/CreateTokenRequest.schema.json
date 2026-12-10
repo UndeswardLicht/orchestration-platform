@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "CreateTokenRequest.schema.json",
+  "title": "CreateTokenRequest",
+  "type": "object",
+  "description": "A new API token",
+  "properties": {
+    "expiry": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": "DAYS_90",
+      "description": "How long it works: 30, 90 or 365 days, or NEVER (until revoked). DAYS_90 when left out",
+      "enum": [
+        "DAYS_30",
+        "DAYS_90",
+        "DAYS_365",
+        "NEVER",
+        null
+      ],
+      "examples": [
+        "DAYS_90"
+      ]
+    },
+    "name": {
+      "type": "string",
+      "description": "What the token is for, so you recognise it in the list; 1–100 characters",
+      "examples": [
+        "GitHub Actions: checkout-service"
+      ],
+      "maxLength": 100,
+      "minLength": 0
+    }
+  },
+  "required": [
+    "name"
+  ]
+}

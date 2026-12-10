@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "CreatedToken.schema.json",
+  "title": "CreatedToken",
+  "type": "object",
+  "description": "A new API token. Copy `value` now: it is not stored and cannot be shown again",
+  "properties": {
+    "token": {
+      "$ref": "TokenView.schema.json"
+    },
+    "value": {
+      "type": "string",
+      "description": "The token: send it as `Authorization: Bearer <value>`. Shown only in this answer",
+      "examples": [
+        "ltp_4fQ9xZ2bK7mN1pR8sT3vW6yA0cE5gH2jL9nQ4rU7wXz"
+      ]
+    }
+  },
+  "required": [
+    "token",
+    "value"
+  ]
+}

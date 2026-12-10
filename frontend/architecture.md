@@ -35,12 +35,12 @@ flowchart TB
     subgraph Pages["pages/"]
       p1["ScenariosPage · ScenarioPage · NewScenarioPage"]
       p2["RunsPage · LaunchRunPage · RunPage · LiveOverviewPage"]
-      p3["TargetsPage · WorkersPage · SettingsPage · AuditPage · LoginPage"]
+      p3["TargetsPage · WorkersPage · SettingsPage · TokensPage · AuditPage · LoginPage"]
     end
     subgraph Features["feature folders"]
       f1["scenarios/<br/>api.ts · ScriptEditor · VersionPicker · UnsavedChangesGuard"]
       f2["runs/<br/>api.ts · live.ts · Results · PerSecond · LiveNow · StatusBadge"]
-      f3["live/ · targets/ · workers/ · settings/ · audit/ · auth/"]
+      f3["live/ · targets/ · workers/ · settings/ · tokens/ · audit/ · auth/"]
     end
     subgraph Shared["shared"]
       api["api/<br/>client.ts (openapi-fetch + CSRF + 401 middleware)<br/>schema.d.ts (generated) · problem.ts · globalErrors.ts"]
@@ -68,7 +68,7 @@ flowchart TB
 | `src/pages/` | Containers / pages | One component per route; reads data through feature hooks; decides the layout for 360, 768 and 1280 px |
 | `src/components/` | Shared components | `RouteErrorPage`, `AppErrorBoundary` |
 | `src/layout/` | Layout components | `AppLayout` (header, navigation, burger menu) |
-| `src/scenarios/`, `src/runs/`, `src/live/`, `src/targets/`, `src/workers/`, `src/settings/`, `src/audit/`, `src/auth/` | Feature modules | `api.ts` = the feature's **service** (query and mutation hooks) and **data models** (types taken from the generated schema); the feature's reusable components (`ScriptEditor`, `VersionPicker`, `Results`, `PerSecond`, `StatusBadge`, `LiveStatus`, ...) and pure helpers (`describe.ts`, `live.ts`) |
+| `src/scenarios/`, `src/runs/`, `src/live/`, `src/targets/`, `src/workers/`, `src/settings/`, `src/tokens/`, `src/audit/`, `src/auth/` | Feature modules | `api.ts` = the feature's **service** (query and mutation hooks) and **data models** (types taken from the generated schema); the feature's reusable components (`ScriptEditor`, `VersionPicker`, `Results`, `PerSecond`, `StatusBadge`, `LiveStatus`, ...) and pure helpers (`describe.ts`, `live.ts`) |
 | `src/api/` | Services: API layer | `client.ts` (the one fetch wrapper), `schema.d.ts` (types generated from OpenAPI), `problem.ts` (error body, `ApiError`), `globalErrors.ts` (global error handler) |
 | `src/styles/` | Styles | Shared CSS modules (`text`, `layout`, `theme`); a component's own rules sit next to it as `<Component>.module.css` |
 | `src/logging/` | Services | `logger.ts` |
@@ -83,7 +83,7 @@ where the UI no longer fits.
 
 ## Routes
 
-React Router (`src/router.tsx`), 13 routes plus "not found":
+React Router (`src/router.tsx`), 14 routes plus "not found":
 
 | Path | Page | Who |
 |---|---|---|
@@ -95,6 +95,7 @@ React Router (`src/router.tsx`), 13 routes plus "not found":
 | `/targets` | Targets and their verification | signed in; changes: Developer, Admin |
 | `/workers` | Workers and capacity | signed in |
 | `/settings` | Run limits | signed in; changes: Admin |
+| `/tokens` | API tokens for CI: create (shown once), list by prefix, revoke | Developer, Admin (a Viewer sees why there are none) |
 | `/audit` | Audit log with filters and pages | Admin |
 | `*` | Not found | signed in |
 
@@ -105,7 +106,7 @@ Every route except `/login` is wrapped in `RequireAuth`. Pages are grouped under
 
 | State | Where | Examples |
 |---|---|---|
-| Server data | TanStack Query cache | scenarios, runs, run seconds, workers, targets, limits, audit pages |
+| Server data | TanStack Query cache | scenarios, runs, run seconds, workers, targets, limits, API tokens (never the token itself), audit pages |
 | Signed-in user | TanStack Query cache, key `['session']` | login, role; reset on sign-out and on any 401 |
 | Live updates | SSE → `setQueryData` into the same cache | run status, summary, every second of a run, the live overview |
 | Filters, pages | URL search parameters (`useSearchParams`) | `/runs?status=RUNNING&page=2`, `/audit?actor=dana&from=2026-12-01` |
@@ -186,8 +187,8 @@ every browser would need its own protection.
 
 | Kind | Tool | Count | Examples |
 |---|---|---|---|
-| Unit and component | Vitest + Testing Library + jsdom, fake `fetch` (`src/test/fakeApi.ts`) | 24 files, 205 tests | `client.test.ts` (CSRF, 401 middleware), `globalErrors.test.ts`, `RouteErrorPage.test.tsx`, `logger.test.ts`, `useEventStream.test.ts`, one test file per page with forms, validation, filters and states |
-| End-to-end | Playwright, fake API in the browser (`e2e/fakeApi.ts`) | 107 tests × 3 widths = 321 | sign-in, scenarios, start and cancel a run, live view, targets, workers, limits, audit, error toasts |
+| Unit and component | Vitest + Testing Library + jsdom, fake `fetch` (`src/test/fakeApi.ts`) | 25 files, 215 tests | `client.test.ts` (CSRF, 401 middleware), `globalErrors.test.ts`, `RouteErrorPage.test.tsx`, `logger.test.ts`, `useEventStream.test.ts`, one test file per page with forms, validation, filters and states |
+| End-to-end | Playwright, fake API in the browser (`e2e/fakeApi.ts`) | 1 386 runs on 8 projects (phone to desktop, landscape, zoom 200 %, dark, large text) | sign-in, scenarios, start and cancel a run, live view, targets, workers, limits, API tokens, audit, error toasts |
 | Accessibility | axe-core in Playwright | every page at 360, 768, 1280 px | `responsive.spec.ts`, `errors.spec.ts` |
 
 Run them: `cd web && npm run test` and `npx playwright test`.

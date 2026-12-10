@@ -2,7 +2,7 @@
 
 # API reference
 
-LTP Control Service API 1.2.0 — 37 operations, 54 data models. Source: [openapi.yaml](openapi.yaml) (OpenAPI 3.0.1). Interactive: Swagger UI at `/swagger-ui.html` of a running stack.
+LTP Control Service API 1.3.0 — 40 operations, 57 data models. Source: [openapi.yaml](openapi.yaml) (OpenAPI 3.0.1). Interactive: Swagger UI at `/swagger-ui.html` of a running stack.
 
 | Resource | Method and path | Summary |
 |---|---|---|
@@ -43,5 +43,8 @@ LTP Control Service API 1.2.0 — 37 operations, 54 data models. Source: [openap
 | [Worker protocol (internal)](worker-protocol-internal.md) | [`POST /internal/v1/workers/{id}/deregister`](worker-protocol-internal.md#deregisterworker) | Stop cleanly |
 | [Worker protocol (internal)](worker-protocol-internal.md) | [`POST /internal/v1/workers/{id}/heartbeat`](worker-protocol-internal.md#sendheartbeat) | Send a heartbeat |
 | [Worker protocol (internal)](worker-protocol-internal.md) | [`POST /internal/v1/workers/register`](worker-protocol-internal.md#registerworker) | Register a worker |
+| [API tokens](api-tokens.md) | [`GET /api/v1/tokens`](api-tokens.md#listtokens) | List your API tokens |
+| [API tokens](api-tokens.md) | [`POST /api/v1/tokens`](api-tokens.md#createtoken) | Create an API token |
+| [API tokens](api-tokens.md) | [`DELETE /api/v1/tokens/{id}`](api-tokens.md#revoketoken) | Revoke an API token |
 
 Data models: [data-models.md](data-models.md).

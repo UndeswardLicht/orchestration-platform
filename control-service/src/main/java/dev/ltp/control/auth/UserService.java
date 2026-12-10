@@ -88,7 +88,7 @@ public class UserService {
         }
         Role before = user.getRole();
         user.changeRole(role);
-        events.publishEvent(new UserAccessChanged(user.getId()));
+        events.publishEvent(new UserAccessChanged(user.getId(), role));
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("user", user.getId());
         details.put("login", user.getLogin());

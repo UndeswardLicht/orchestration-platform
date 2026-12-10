@@ -180,7 +180,7 @@ Authentication: none · Operation id: `logout`
 
 The signed-in user and role. The web app calls it after a page reload.
 
-Authentication: `session` · Operation id: `getCurrentUser`
+Authentication: `session` or `apiToken` · Operation id: `getCurrentUser`
 
 **Responses**
 

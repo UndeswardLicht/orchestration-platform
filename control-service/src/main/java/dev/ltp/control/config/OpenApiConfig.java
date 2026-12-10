@@ -16,14 +16,18 @@ import org.springframework.context.annotation.Configuration;
 /**
  * OpenAPI 3.0 document (US-17). Every public endpoint must carry {@code @Operation} with an {@code
  * operationId} and an {@code @ExampleObject}; every schema field a description ({@code
- * OpenApiDocumentTests}). Endpoints need the session cookie unless they declare otherwise. The document
+ * OpenApiDocumentTests}). Endpoints need the session cookie or an API token (US-24) unless they declare
+ * otherwise; those a token may not call (admin areas, token management) declare the session only. The document
  * is committed as {@code api-docs/reference/openapi.yaml}; answers every operation shares are added by
  * {@link StandardResponses}.
  */
 @Configuration
 public class OpenApiConfig {
 
-    static final String SESSION_SCHEME = "session";
+    public static final String SESSION_SCHEME = "session";
+
+    /** API token for scripts and CI (US-24): {@code Authorization: Bearer ltp_...}. */
+    public static final String API_TOKEN_SCHEME = "apiToken";
 
     /** Worker protocol (US-06): the shared token, sent only to register. */
     public static final String REGISTRATION_TOKEN_SCHEME = "registrationToken";
@@ -35,7 +39,7 @@ public class OpenApiConfig {
      * Version of the API contract (semantic versioning, api-docs/guides/versioning.md), not of the build:
      * minor for additions, major (with a new /api/v2 path) for changes that break clients.
      */
-    public static final String API_VERSION = "1.2.0";
+    public static final String API_VERSION = "1.3.0";
 
     @Bean
     OpenAPI ltpOpenApi() {
@@ -54,6 +58,9 @@ public class OpenApiConfig {
                                 + "Sign in with `POST /api/v1/auth/login`. Changes (POST, PATCH, PUT, DELETE) also "
                                 + "need the value of the `" + SecurityConfig.CSRF_COOKIE + "` cookie in the `"
                                 + SecurityConfig.CSRF_HEADER + "` header; Swagger UI sends it automatically.\n\n"
+                                + "Scripts and CI pipelines use an API token instead (create one with `POST /api/v1/tokens` "
+                                + "or on the API tokens page): `Authorization: Bearer ltp_...` on every call, no cookie and "
+                                + "no CSRF header. A token acts as its owner with DEVELOPER rights at most.\n\n"
                                 + "Every response has an `" + Correlation.HEADER + "` header that names the request in "
                                 + "the server's logs. Send your own (1–" + Correlation.MAX_LENGTH + " characters of "
                                 + "`A–Z a–z 0–9 . _ -`) to tie several calls together; otherwise the server makes one. "
@@ -68,6 +75,14 @@ public class OpenApiConfig {
                                         .name(SecurityConfig.SESSION_COOKIE)
                                         .description("HTTP-only session cookie set by POST /api/v1/auth/login"))
                         .addSecuritySchemes(
+                                API_TOKEN_SCHEME,
+                                new SecurityScheme()
+                                        .type(SecurityScheme.Type.HTTP)
+                                        .scheme("bearer")
+                                        .bearerFormat("ltp_ + 43 base62 characters")
+                                        .description("API token from POST /api/v1/tokens (US-24). Acts as its owner with "
+                                                + "DEVELOPER rights at most; no cookie and no CSRF header needed"))
+                        .addSecuritySchemes(
                                 REGISTRATION_TOKEN_SCHEME,
                                 new SecurityScheme()
                                         .type(SecurityScheme.Type.APIKEY)
@@ -80,6 +95,8 @@ public class OpenApiConfig {
                                         .type(SecurityScheme.Type.HTTP)
                                         .scheme("bearer")
                                         .description("Per-worker secret returned by POST /internal/v1/workers/register")))
-                .addSecurityItem(new SecurityRequirement().addList(SESSION_SCHEME));
+                // Either one: the session cookie or an API token
+                .addSecurityItem(new SecurityRequirement().addList(SESSION_SCHEME))
+                .addSecurityItem(new SecurityRequirement().addList(API_TOKEN_SCHEME));
     }
 }

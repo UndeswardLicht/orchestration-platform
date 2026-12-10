@@ -53,8 +53,9 @@ class DemoDataTests {
             entry("metric_points", 242),
             entry("run_metrics", 145),
             entry("run_summary", 6),
-            entry("audit_log", 23),
-            entry("targets", 8));
+            entry("audit_log", 30),
+            entry("targets", 8),
+            entry("api_tokens", 5));
 
     /** After every demo run ended, so the application closes all their seconds. */
     static final Instant LATER = Instant.parse("2026-12-04T00:00:00Z");
@@ -161,8 +162,8 @@ class DemoDataTests {
                 select bool_or(not s.warmup_left_out) and bool_or(s.gap_seconds > 0) and bool_or(s.partial)
                 from run_summary s join runs r on r.id = s.run_id join users u on u.id = r.started_by
                 where u.login like 'demo-%'""");
-        cases.put("audit entries by users, the system and anonymous callers", """
-                select count(distinct actor_kind) = 3 from audit_log
+        cases.put("audit entries by users, the system, anonymous callers and API tokens", """
+                select count(distinct actor_kind) = 4 from audit_log
                 where actor like 'demo-%' or actor_kind = 'SYSTEM' or actor = 'Demo-Viewer'""");
         cases.put("a refused run, a cancelled one, and reassignments in the audit log", """
                 select count(distinct action) = 3 from audit_log
@@ -178,6 +179,11 @@ class DemoDataTests {
                     and last_error is not null and last_check_at > verified_at)""");
         cases.put("a host deleted and added again", """
                 select count(*) = 2 and count(deleted_at) = 1 from targets where host = 'demo-readded.example.test'""");
+        cases.put("API tokens active, never expiring, revoked, expired, and of a deleted user", """
+                select bool_or(revoked_at is null and expires_at > now()) and bool_or(expires_at is null)
+                    and bool_or(revoked_at is not null) and bool_or(revoked_at is null and expires_at < now())
+                    and bool_or(exists (select from users u where u.id = user_id and u.deleted_at is not null))
+                from api_tokens where prefix like 'ltp_Demo%'""");
         cases.put("runs of a deleted target keep it, older runs have none", """
                 select bool_or(t.deleted_at is not null) and bool_or(r.target_id is null)
                 from runs r join users u on u.id = r.started_by left join targets t on t.id = r.target_id

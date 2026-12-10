@@ -17,7 +17,7 @@ Platform settings: run limits (US-22) and k6 container resources (US-08)
 
 Maximum request rate and duration of one run, and the CPU and memory each of its k6 containers gets. Every signed-in role may read them.
 
-Authentication: `session` · Operation id: `getRunLimits`
+Authentication: `session` or `apiToken` · Operation id: `getRunLimits`
 
 **Responses**
 

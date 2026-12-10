@@ -24,7 +24,7 @@
     },
     "actorKind": {
       "type": "string",
-      "description": "USER: a signed-in user; ANONYMOUS: someone not signed in (failed sign-in); SYSTEM: the platform itself; TOKEN: reserved for API tokens, not written yet",
+      "description": "USER: a signed-in user; ANONYMOUS: someone not signed in (failed sign-in); SYSTEM: the platform itself; TOKEN: a user through an API token (the token prefix is in details)",
       "enum": [
         "USER",
         "ANONYMOUS",

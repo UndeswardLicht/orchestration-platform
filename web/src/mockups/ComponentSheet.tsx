@@ -216,6 +216,11 @@ export function ComponentSheet() {
               The Control Service did not answer.
             </Alert>
           </Specimen>
+          <Specimen label="Alert · success (shown once)">
+            <Alert color="green" title='Token "nightly smoke" created'>
+              Copy it now and store it as a secret of your pipeline. It is shown only this once.
+            </Alert>
+          </Specimen>
           <Specimen label="Alert · attention">
             <Alert color="orange" title="Not every worker confirmed that k6 stopped">
               Worker worker-3 was lost.

@@ -39,7 +39,7 @@ Production keeps at most 5 × 10 MB of logs per container (Docker `json-file` ro
 | Event | Level | Service |
 |---|---|---|
 | Start, database migration, first admin created | INFO | control |
-| Every audited action (sign-in failure, user created or changed, limits changed, run refused, target verified, …) as `action=… user=…` (or `login=…`, `by=system`) plus details | INFO | control |
+| Every audited action (sign-in failure, user created or changed, limits changed, run refused, target verified, token created or revoked, …) as `action=… user=…` (or `login=…`, `by=system`) plus details; through an API token the details carry the token's prefix (`token=ltp_…`, 12 characters) | INFO | control |
 | Run state changes: QUEUED → RUNNING → COMPLETED / FAILED / CANCELLED, with the reason | INFO / WARN | control |
 | Segment started, finished, lost, reissued to another worker | INFO / WARN | control |
 | Worker registered, back, stopped, lost (no heartbeat) | INFO / WARN | control |
@@ -51,7 +51,7 @@ Production keeps at most 5 × 10 MB of logs per container (Docker `json-file` ro
 | Latency factor / error rate changed | INFO | demo-target |
 | Any unexpected exception, with stack trace, method and path | ERROR | control (catch-all handler, [error handling](error-handling.md)), worker (agent loop) |
 
-**Never logged:** passwords, the worker registration token, worker secrets, session IDs, request bodies.
+**Never logged:** passwords, the worker registration token, worker secrets, API tokens (only their 12-character prefix), session IDs, request bodies.
 Sign-in failures log the login that was tried, not the password.
 
 Levels: `INFO` by default; `LOGGING_LEVEL_DEV_LTP=DEBUG` (or any Spring logger) for more detail without a

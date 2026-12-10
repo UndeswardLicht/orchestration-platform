@@ -1,5 +1,7 @@
 package dev.ltp.control.audit;
 
+import dev.ltp.control.config.OpenApiConfig;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import dev.ltp.control.auth.Role;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** The audit log for admins (NFR-06): who did what, when and from where. Read-only. */
 @RestController
+@SecurityRequirement(name = OpenApiConfig.SESSION_SCHEME)
 @RequestMapping("/api/v1/admin/audit")
 @PreAuthorize(Role.IS_ADMIN)
 @Tag(name = "Audit log", description = "Run starts and refusals, setting and user changes, failed sign-ins (admins only)")

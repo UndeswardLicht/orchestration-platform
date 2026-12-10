@@ -1,16 +1,19 @@
 import { AppShell, Badge, Burger, Button, Group, NavLink, Text, Title } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { NavLink as RouterNavLink, Outlet } from 'react-router'
+import { canChange } from '../auth/roles.ts'
 import { useCurrentUser, useSignOut } from '../auth/session.ts'
 
-const NAV_ITEMS = [
+/** `minRole`: only users with at least this role see the entry (the server checks the role anyway). */
+const NAV_ITEMS: { to: string; label: string; minRole?: 'DEVELOPER' | 'ADMIN' }[] = [
   { to: '/live', label: 'Live' },
   { to: '/scenarios', label: 'Scenarios' },
   { to: '/runs', label: 'Runs' },
   { to: '/targets', label: 'Targets' },
   { to: '/workers', label: 'Workers' },
   { to: '/settings', label: 'Settings' },
-  { to: '/audit', label: 'Audit log', adminOnly: true },
+  { to: '/tokens', label: 'API tokens', minRole: 'DEVELOPER' },
+  { to: '/audit', label: 'Audit log', minRole: 'ADMIN' },
 ]
 
 /**
@@ -53,7 +56,9 @@ export function AppLayout() {
       </AppShell.Header>
 
       <AppShell.Navbar p="xs" aria-label="Main navigation">
-        {NAV_ITEMS.filter((item) => !item.adminOnly || user?.role === 'ADMIN').map((item) => (
+        {NAV_ITEMS.filter(
+          (item) => item.minRole === undefined || (item.minRole === 'ADMIN' ? user?.role === 'ADMIN' : canChange(user)),
+        ).map((item) => (
           <NavLink key={item.to} component={RouterNavLink} to={item.to} label={item.label} onClick={close} />
         ))}
       </AppShell.Navbar>

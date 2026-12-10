@@ -1,0 +1,24 @@
+/* The name field grows with the row and wraps under its label below 16rem */
+.nameInput {
+  flex: 1 1 16rem;
+}
+
+/* The lifetime fits its longest option and takes the full width when it wraps */
+.expirySelect {
+  flex: 0 1 12rem;
+  min-width: 10rem;
+}
+
+/* The new token: keep its exact text, break it anywhere so it never widens the page at 360 px */
+.tokenValue {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* The token just created */
+.card[data-marked] {
+  border-color: var(--mantine-color-blue-6);
+  border-width: 2px;
+}

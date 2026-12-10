@@ -14,7 +14,7 @@ public record AuditEntry(
         @Schema(
                         example = "USER",
                         description = "USER: a signed-in user; ANONYMOUS: someone not signed in (failed sign-in); "
-                                + "SYSTEM: the platform itself; TOKEN: reserved for API tokens, not written yet",
+                                + "SYSTEM: the platform itself; TOKEN: a user through an API token (the token prefix is in details)",
                         requiredMode = Schema.RequiredMode.REQUIRED)
                 Audit.ActorKind actorKind,
         @Schema(

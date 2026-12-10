@@ -1,37 +1,34 @@
 #!/bin/sh
-# The integration tutorial (guides/tutorial-first-load-test.md) as one script: sign in, create a
-# scenario, start a run on the verified Demo Target, follow it to its end and print the results.
+# The integration tutorial (guides/tutorial-first-load-test.md) as one script: check the API token,
+# create a scenario, start a run on the verified Demo Target, follow it to its end and print the results.
 # Needs curl and jq. Settings come from the environment; nothing secret has a default:
 #   LTP_URL         base URL of the stack            (default https://localhost)
-#   LTP_LOGIN       a DEVELOPER or ADMIN login        (default admin)
-#   LTP_PASSWORD    its password                      (required)
+#   LTP_TOKEN       an API token (ltp_...) of a DEVELOPER or ADMIN, from the API tokens page (required)
 #   LTP_TARGET_URL  a URL on a verified target        (default http://demo-target:8090, the Demo Target)
 #   LTP_WORKERS     workers that share the load       (default 1)
 #   LTP_INSECURE=1  accept a self-signed certificate  (local and QA stacks)
-# Example:  LTP_PASSWORD=... LTP_INSECURE=1 sh api-docs/examples/first-load-test.sh
+# Example:  read -rs LTP_TOKEN && LTP_TOKEN=$LTP_TOKEN LTP_INSECURE=1 sh api-docs/examples/first-load-test.sh
 set -eu
 # Each answer is stored in a variable before jq reads it, so a failed call stops the script (set -e).
 
 URL=${LTP_URL:-https://localhost}
-LOGIN=${LTP_LOGIN:-admin}
-PASSWORD=${LTP_PASSWORD:?set LTP_PASSWORD to the password of $LOGIN}
+TOKEN=${LTP_TOKEN:?set LTP_TOKEN to an API token: create one on the API tokens page}
 TARGET_URL=${LTP_TARGET_URL:-http://demo-target:8090}
 WORKERS=${LTP_WORKERS:-1}
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-jar="$work/cookies"
 CORRELATION="tutorial-$(date +%s)"
 
 # One call: prints the body; stops with the problem's detail and correlationId on an error status.
-# Changes send the CSRF token: the value of the XSRF-TOKEN cookie in the X-XSRF-TOKEN header.
+# The token goes with every call; no cookie and no CSRF header. curl reads the header from a file, so
+# the token never shows up in the process list.
+printf 'Authorization: Bearer %s\n' "$TOKEN" > "$work/auth"
 call() {
     method=$1 path=$2 body=${3:-}
-    csrf=$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$jar" 2>/dev/null | tail -1 || true)
-    set -- -sS ${LTP_INSECURE:+--insecure} -b "$jar" -c "$jar" -X "$method" \
+    set -- -sS ${LTP_INSECURE:+--insecure} -X "$method" -H "@$work/auth" \
         -H "Accept: application/json" -H "X-Correlation-Id: $CORRELATION" \
         -o "$work/body" -w '%{http_code}'
-    [ -n "$csrf" ] && set -- "$@" -H "X-XSRF-TOKEN: $csrf"
     [ -n "$body" ] && set -- "$@" -H "Content-Type: application/json" --data "$body"
     http_status=$(curl "$@" "$URL$path")
     case $http_status in
@@ -45,10 +42,9 @@ call() {
     esac
 }
 
-echo "1. Get a CSRF token and sign in as $LOGIN"
-call GET /api/v1/auth/csrf > /dev/null
-me=$(call POST /api/v1/auth/login "$(jq -n --arg l "$LOGIN" --arg p "$PASSWORD" '{login: $l, password: $p}')")
-printf '%s' "$me" | jq -r '"   signed in: \(.login) (\(.role))"'
+echo "1. Check the API token"
+me=$(call GET /api/v1/auth/me)
+printf '%s' "$me" | jq -r '"   token of \(.login), rights: \(.role)"'
 
 echo "2. Check that the target is verified"
 host=$(printf '%s' "$TARGET_URL" | sed -E 's#^[a-z]+://([^/:]+).*#\1#')
@@ -104,6 +100,5 @@ metrics=$(call GET "/api/v1/runs/$run_id/metrics")
 seconds=$(printf '%s' "$metrics" | jq length)
 echo "   $seconds cluster seconds in GET /api/v1/runs/$run_id/metrics"
 
-call POST /api/v1/auth/logout > /dev/null
-echo "Signed out. Correlation ID of every call: $CORRELATION"
+echo "Done. Correlation ID of every call: $CORRELATION"
 [ "$run_status" = COMPLETED ]

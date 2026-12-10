@@ -180,10 +180,9 @@ What the documentation (or the API it documents) does not do yet, and why:
 |---|---|---|
 | OpenAPI 3.0 cannot describe server-sent events | The stream operations' schema covers one event's data; event names are in the description and example | OpenAPI 3.2 `itemSchema` once springdoc supports it |
 | Roles are not machine-readable | The required role is in each 403's description and in [authentication](authentication.md#roles), not in `security` | An `x-required-role` extension |
-| No API tokens | Scripts sign in with a password and keep a cookie | US-24 ([changelog](../CHANGELOG.md#planned)) |
 | No mock server | Clients test against the QA stack (`testing/qa-env.sh`) | Prism from the committed YAML; the examples are complete enough for it |
 | No contract tests on the consumer side | The web app's types come from the document; behaviour is covered by Postman/Newman and Playwright | Pact if a second client appears |
-| No rate limiting and no `Idempotency-Key` | Documented as such in [conventions](conventions.md#limits) | With API tokens |
+| No rate limiting and no `Idempotency-Key` | Documented as such in [conventions](conventions.md#limits) | `Idempotency-Key` with US-15 (start a run from CI) |
 | Problem `type` is always `about:blank` | Clients branch on status and fields | Problem type URIs in a minor version |
 | Script syntax is not checked when saved | A broken script fails at run time | Validate with `k6 inspect` on save |
 | Docs are published only in the repository and Swagger UI | No hosted portal | Enough for the team's size |
