@@ -9,7 +9,7 @@ public record ScenarioDetails(
         @Schema(description = "Id of the scenario", example = "12", requiredMode = Schema.RequiredMode.REQUIRED) long id,
         @Schema(description = "Name, unique ignoring case", example = "Checkout API", requiredMode = Schema.RequiredMode.REQUIRED) String name,
         @Schema(description = "Free text, if any", example = "Browse, add to cart, pay", nullable = true) String description,
-        @Schema(description = "Login of the user who created the scenario", example = "dana", requiredMode = Schema.RequiredMode.REQUIRED) String createdBy,
+        @Schema(description = "Login of the user who created the scenario (masked for viewers: `d***`)", example = "dana", requiredMode = Schema.RequiredMode.REQUIRED) String createdBy,
         @Schema(description = "When the scenario was created", example = "2026-11-26T09:30:00Z", requiredMode = Schema.RequiredMode.REQUIRED) Instant createdAt,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Version latestVersion) {
 
@@ -30,7 +30,7 @@ public record ScenarioDetails(
                             description = "SHA-256 of the script (UTF-8), lower-case hex",
                             requiredMode = Schema.RequiredMode.REQUIRED)
                     String sha256,
-            @Schema(description = "Login of the user who saved this version", example = "dana", requiredMode = Schema.RequiredMode.REQUIRED) String createdBy,
+            @Schema(description = "Login of the user who saved this version (masked for viewers: `d***`)", example = "dana", requiredMode = Schema.RequiredMode.REQUIRED) String createdBy,
             @Schema(description = "When this version was saved", example = "2026-11-26T09:30:00Z", requiredMode = Schema.RequiredMode.REQUIRED)
                     Instant createdAt) {
 

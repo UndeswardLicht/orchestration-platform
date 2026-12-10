@@ -15,7 +15,7 @@
     },
     "createdBy": {
       "type": "string",
-      "description": "Login of the user who saved this version",
+      "description": "Login of the user who saved this version (masked for viewers: `d***`)",
       "examples": [
         "dana"
       ]

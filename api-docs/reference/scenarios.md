@@ -19,7 +19,7 @@ Named k6 scripts with immutable versions
 
 **`GET /api/v1/scenarios`** — List scenarios
 
-Every scenario with its newest version number, ordered by name. Scripts are left out.
+Every scenario with its newest version number, ordered by name. Scripts are left out. For a VIEWER the author's login is masked (`d***`).
 
 Authentication: `session` · Operation id: `listScenarios`
 
@@ -33,6 +33,8 @@ Authentication: `session` · Operation id: `listScenarios`
 
 <details><summary>200 example (application/json)</summary>
 
+*developer*
+
 ```json
 [
   {
@@ -41,6 +43,22 @@ Authentication: `session` · Operation id: `listScenarios`
     "description": "Browse, add to cart, pay",
     "latestVersion": 1,
     "createdBy": "dana",
+    "createdAt": "2026-11-26T09:30:00Z",
+    "updatedAt": "2026-11-26T09:30:00Z"
+  }
+]
+```
+
+*viewer*
+
+```json
+[
+  {
+    "id": 12,
+    "name": "Checkout API",
+    "description": "Browse, add to cart, pay",
+    "latestVersion": 1,
+    "createdBy": "d***",
     "createdAt": "2026-11-26T09:30:00Z",
     "updatedAt": "2026-11-26T09:30:00Z"
   }
@@ -226,7 +244,7 @@ Authentication: `session` · Operation id: `createScenario`
 
 **`GET /api/v1/scenarios/{id}`** — Get a scenario
 
-The scenario with its newest version, script included.
+The scenario with its newest version, script included. For a VIEWER the logins of the scenario's and the version's author are masked (`d***`).
 
 Authentication: `session` · Operation id: `getScenario`
 
@@ -245,6 +263,8 @@ Authentication: `session` · Operation id: `getScenario`
 
 <details><summary>200 example (application/json)</summary>
 
+*developer*
+
 ```json
 {
   "id": 12,
@@ -258,6 +278,26 @@ Authentication: `session` · Operation id: `getScenario`
     "script": "import http from 'k6/http';\nexport default function () {\n  http.get(__ENV.BASE_URL + '/');\n}\n",
     "sha256": "b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240",
     "createdBy": "dana",
+    "createdAt": "2026-11-26T09:30:00Z"
+  }
+}
+```
+
+*viewer*
+
+```json
+{
+  "id": 12,
+  "name": "Checkout API",
+  "description": "Browse, add to cart, pay",
+  "createdBy": "d***",
+  "createdAt": "2026-11-26T09:30:00Z",
+  "latestVersion": {
+    "id": 31,
+    "version": 1,
+    "script": "import http from 'k6/http';\nexport default function () {\n  http.get(__ENV.BASE_URL + '/');\n}\n",
+    "sha256": "b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240",
+    "createdBy": "d***",
     "createdAt": "2026-11-26T09:30:00Z"
   }
 }
@@ -314,7 +354,7 @@ Authentication: `session` · Operation id: `getScenario`
 
 **`GET /api/v1/scenarios/{id}/versions`** — List versions
 
-Every version of the scenario, newest first, without scripts.
+Every version of the scenario, newest first, without scripts. For a VIEWER the login of each version's author is masked (`d***`).
 
 Authentication: `session` · Operation id: `listScenarioVersions`
 
@@ -333,6 +373,8 @@ Authentication: `session` · Operation id: `listScenarioVersions`
 
 <details><summary>200 example (application/json)</summary>
 
+*developer*
+
 ```json
 [
   {
@@ -347,6 +389,27 @@ Authentication: `session` · Operation id: `listScenarioVersions`
     "version": 1,
     "sha256": "b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240",
     "createdBy": "dana",
+    "createdAt": "2026-11-26T09:30:00Z"
+  }
+]
+```
+
+*viewer*
+
+```json
+[
+  {
+    "id": 32,
+    "version": 2,
+    "sha256": "ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e",
+    "createdBy": "d***",
+    "createdAt": "2026-11-27T10:15:00Z"
+  },
+  {
+    "id": 31,
+    "version": 1,
+    "sha256": "b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240",
+    "createdBy": "d***",
     "createdAt": "2026-11-26T09:30:00Z"
   }
 ]
@@ -586,7 +649,7 @@ Authentication: `session` · Operation id: `saveScenarioVersion`
 
 **`GET /api/v1/scenarios/{id}/versions/{version}`** — Get a version
 
-One version with its script, by its number (1, 2, ...). Versions never change.
+One version with its script, by its number (1, 2, ...). Versions never change. For a VIEWER the author's login is masked (`d***`).
 
 Authentication: `session` · Operation id: `getScenarioVersion`
 
@@ -606,6 +669,8 @@ Authentication: `session` · Operation id: `getScenarioVersion`
 
 <details><summary>200 example (application/json)</summary>
 
+*developer*
+
 ```json
 {
   "id": 32,
@@ -613,6 +678,19 @@ Authentication: `session` · Operation id: `getScenarioVersion`
   "script": "import http from 'k6/http';\nexport default function () {\n  http.get(__ENV.BASE_URL + '/cart');\n}\n",
   "sha256": "ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e",
   "createdBy": "dana",
+  "createdAt": "2026-11-27T10:15:00Z"
+}
+```
+
+*viewer*
+
+```json
+{
+  "id": 32,
+  "version": 2,
+  "script": "import http from 'k6/http';\nexport default function () {\n  http.get(__ENV.BASE_URL + '/cart');\n}\n",
+  "sha256": "ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e",
+  "createdBy": "d***",
   "createdAt": "2026-11-27T10:15:00Z"
 }
 ```

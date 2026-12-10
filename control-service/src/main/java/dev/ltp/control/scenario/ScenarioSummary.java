@@ -14,7 +14,7 @@ public record ScenarioSummary(
                         description = "Number of the newest version",
                         requiredMode = Schema.RequiredMode.REQUIRED)
                 int latestVersion,
-        @Schema(example = "dana", description = "Login of the user who created the scenario",
+        @Schema(example = "dana", description = "Login of the user who created the scenario (masked for viewers: `d***`)",
                         requiredMode = Schema.RequiredMode.REQUIRED)
                 String createdBy,
         @Schema(description = "When the scenario was created", example = "2026-11-26T09:30:00Z", requiredMode = Schema.RequiredMode.REQUIRED) Instant createdAt,

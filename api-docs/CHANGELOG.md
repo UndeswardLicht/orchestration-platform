@@ -26,6 +26,17 @@ Not built yet. Each item is a minor version (additions only) unless it says othe
 | `Idempotency-Key` on `POST /api/v1/runs` | — | A repeated call with the same key returns the first run instead of starting another |
 | Problem type URIs | — | `type` names the kind of problem instead of `about:blank` |
 
+## [1.2.0] – 2026-12-10
+
+### Security
+
+- **Scenario authors are masked for viewers** (T-18): `createdBy` of a scenario and of its versions is now
+  `d***` for a VIEWER in `GET /api/v1/scenarios`, `GET /api/v1/scenarios/{id}`,
+  `GET /api/v1/scenarios/{id}/versions` and `GET /api/v1/scenarios/{id}/versions/{version}`, as the
+  [authentication guide](guides/authentication.md#what-a-viewer-does-not-see) already said for every login.
+  DEVELOPERs and ADMINs still see the full login. The fields and their types are unchanged; the four
+  operations have a `viewer` example next to the `developer` one.
+
 ## [1.1.0] – 2026-12-09
 
 ### Added

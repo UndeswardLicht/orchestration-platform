@@ -185,7 +185,6 @@ What the documentation (or the API it documents) does not do yet, and why:
 | No contract tests on the consumer side | The web app's types come from the document; behaviour is covered by Postman/Newman and Playwright | Pact if a second client appears |
 | No rate limiting and no `Idempotency-Key` | Documented as such in [conventions](conventions.md#limits) | With API tokens |
 | Problem `type` is always `about:blank` | Clients branch on status and fields | Problem type URIs in a minor version |
-| Scenario authors are not masked for viewers | `createdBy` of a scenario is visible to a VIEWER | Mask it like runs and targets |
 | Script syntax is not checked when saved | A broken script fails at run time | Validate with `k6 inspect` on save |
 | Docs are published only in the repository and Swagger UI | No hosted portal | Enough for the team's size |
 | Guides are checked by hand | A guide can fall behind the API | The example scripts are the guides' flows and are run before a release |

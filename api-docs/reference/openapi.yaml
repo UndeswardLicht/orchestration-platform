@@ -12,7 +12,7 @@ info:
     name: GPL-3.0
     url: https://www.gnu.org/licenses/gpl-3.0.html
   title: LTP Control Service API
-  version: 1.1.0
+  version: 1.2.0
 servers:
 - description: The host this document is served from
   url: /
@@ -1447,20 +1447,33 @@ paths:
   /api/v1/scenarios:
     get:
       description: "Every scenario with its newest version number, ordered by name.\
-        \ Scripts are left out."
+        \ Scripts are left out. For a VIEWER the author's login is masked (`d***`)."
       operationId: listScenarios
       responses:
         "200":
           content:
             application/json:
-              example:
-              - id: 12
-                name: Checkout API
-                description: "Browse, add to cart, pay"
-                latestVersion: 1
-                createdBy: dana
-                createdAt: 2026-11-26T09:30:00Z
-                updatedAt: 2026-11-26T09:30:00Z
+              examples:
+                developer:
+                  description: developer
+                  value:
+                  - id: 12
+                    name: Checkout API
+                    description: "Browse, add to cart, pay"
+                    latestVersion: 1
+                    createdBy: dana
+                    createdAt: 2026-11-26T09:30:00Z
+                    updatedAt: 2026-11-26T09:30:00Z
+                viewer:
+                  description: viewer
+                  value:
+                  - id: 12
+                    name: Checkout API
+                    description: "Browse, add to cart, pay"
+                    latestVersion: 1
+                    createdBy: d***
+                    createdAt: 2026-11-26T09:30:00Z
+                    updatedAt: 2026-11-26T09:30:00Z
               schema:
                 type: array
                 items:
@@ -1623,7 +1636,8 @@ paths:
       - Scenarios
   /api/v1/scenarios/{id}:
     get:
-      description: "The scenario with its newest version, script included."
+      description: "The scenario with its newest version, script included. For a VIEWER\
+        \ the logins of the scenario's and the version's author are masked (`d***`)."
       operationId: getScenario
       parameters:
       - description: Scenario id
@@ -1638,23 +1652,45 @@ paths:
         "200":
           content:
             application/json:
-              example:
-                id: 12
-                name: Checkout API
-                description: "Browse, add to cart, pay"
-                createdBy: dana
-                createdAt: 2026-11-26T09:30:00Z
-                latestVersion:
-                  id: 31
-                  version: 1
-                  script: |
-                    import http from 'k6/http';
-                    export default function () {
-                      http.get(__ENV.BASE_URL + '/');
-                    }
-                  sha256: b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240
-                  createdBy: dana
-                  createdAt: 2026-11-26T09:30:00Z
+              examples:
+                developer:
+                  description: developer
+                  value:
+                    id: 12
+                    name: Checkout API
+                    description: "Browse, add to cart, pay"
+                    createdBy: dana
+                    createdAt: 2026-11-26T09:30:00Z
+                    latestVersion:
+                      id: 31
+                      version: 1
+                      script: |
+                        import http from 'k6/http';
+                        export default function () {
+                          http.get(__ENV.BASE_URL + '/');
+                        }
+                      sha256: b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240
+                      createdBy: dana
+                      createdAt: 2026-11-26T09:30:00Z
+                viewer:
+                  description: viewer
+                  value:
+                    id: 12
+                    name: Checkout API
+                    description: "Browse, add to cart, pay"
+                    createdBy: d***
+                    createdAt: 2026-11-26T09:30:00Z
+                    latestVersion:
+                      id: 31
+                      version: 1
+                      script: |
+                        import http from 'k6/http';
+                        export default function () {
+                          http.get(__ENV.BASE_URL + '/');
+                        }
+                      sha256: b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240
+                      createdBy: d***
+                      createdAt: 2026-11-26T09:30:00Z
               schema:
                 $ref: "#/components/schemas/ScenarioDetails"
           description: The scenario
@@ -1704,7 +1740,8 @@ paths:
       - Scenarios
   /api/v1/scenarios/{id}/versions:
     get:
-      description: "Every version of the scenario, newest first, without scripts."
+      description: "Every version of the scenario, newest first, without scripts.\
+        \ For a VIEWER the login of each version's author is masked (`d***`)."
       operationId: listScenarioVersions
       parameters:
       - description: Scenario id
@@ -1719,17 +1756,33 @@ paths:
         "200":
           content:
             application/json:
-              example:
-              - id: 32
-                version: 2
-                sha256: ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e
-                createdBy: dana
-                createdAt: 2026-11-27T10:15:00Z
-              - id: 31
-                version: 1
-                sha256: b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240
-                createdBy: dana
-                createdAt: 2026-11-26T09:30:00Z
+              examples:
+                developer:
+                  description: developer
+                  value:
+                  - id: 32
+                    version: 2
+                    sha256: ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e
+                    createdBy: dana
+                    createdAt: 2026-11-27T10:15:00Z
+                  - id: 31
+                    version: 1
+                    sha256: b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240
+                    createdBy: dana
+                    createdAt: 2026-11-26T09:30:00Z
+                viewer:
+                  description: viewer
+                  value:
+                  - id: 32
+                    version: 2
+                    sha256: ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e
+                    createdBy: d***
+                    createdAt: 2026-11-27T10:15:00Z
+                  - id: 31
+                    version: 1
+                    sha256: b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240
+                    createdBy: d***
+                    createdAt: 2026-11-26T09:30:00Z
               schema:
                 type: array
                 items:
@@ -1954,7 +2007,7 @@ paths:
   /api/v1/scenarios/{id}/versions/{version}:
     get:
       description: "One version with its script, by its number (1, 2, ...). Versions\
-        \ never change."
+        \ never change. For a VIEWER the author's login is masked (`d***`)."
       operationId: getScenarioVersion
       parameters:
       - description: Scenario id
@@ -1977,17 +2030,33 @@ paths:
         "200":
           content:
             application/json:
-              example:
-                id: 32
-                version: 2
-                script: |
-                  import http from 'k6/http';
-                  export default function () {
-                    http.get(__ENV.BASE_URL + '/cart');
-                  }
-                sha256: ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e
-                createdBy: dana
-                createdAt: 2026-11-27T10:15:00Z
+              examples:
+                developer:
+                  description: developer
+                  value:
+                    id: 32
+                    version: 2
+                    script: |
+                      import http from 'k6/http';
+                      export default function () {
+                        http.get(__ENV.BASE_URL + '/cart');
+                      }
+                    sha256: ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e
+                    createdBy: dana
+                    createdAt: 2026-11-27T10:15:00Z
+                viewer:
+                  description: viewer
+                  value:
+                    id: 32
+                    version: 2
+                    script: |
+                      import http from 'k6/http';
+                      export default function () {
+                        http.get(__ENV.BASE_URL + '/cart');
+                      }
+                    sha256: ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e
+                    createdBy: d***
+                    createdAt: 2026-11-27T10:15:00Z
               schema:
                 $ref: "#/components/schemas/ScenarioVersionDetails"
           description: The version
@@ -5110,7 +5179,8 @@ components:
           example: 2026-11-26T09:30:00Z
         createdBy:
           type: string
-          description: Login of the user who created the scenario
+          description: "Login of the user who created the scenario (masked for viewers:\
+            \ `d***`)"
           example: dana
         description:
           type: string
@@ -5145,7 +5215,8 @@ components:
           example: 2026-11-26T09:30:00Z
         createdBy:
           type: string
-          description: Login of the user who created the scenario
+          description: "Login of the user who created the scenario (masked for viewers:\
+            \ `d***`)"
           example: dana
         description:
           type: string
@@ -5189,7 +5260,8 @@ components:
           example: 2026-11-26T09:30:00Z
         createdBy:
           type: string
-          description: Login of the user who saved this version
+          description: "Login of the user who saved this version (masked for viewers:\
+            \ `d***`)"
           example: dana
         id:
           type: integer
@@ -5231,7 +5303,8 @@ components:
           example: 2026-11-27T10:15:00Z
         createdBy:
           type: string
-          description: Login of the user who saved this version
+          description: "Login of the user who saved this version (masked for viewers:\
+            \ `d***`)"
           example: dana
         id:
           type: integer

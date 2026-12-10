@@ -15,7 +15,7 @@
     },
     "createdBy": {
       "type": "string",
-      "description": "Login of the user who created the scenario",
+      "description": "Login of the user who created the scenario (masked for viewers: `d***`)",
       "examples": [
         "dana"
       ]

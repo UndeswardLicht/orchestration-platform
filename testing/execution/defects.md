@@ -27,7 +27,7 @@ failing case passes) → Closed. If the retest fails, the defect goes back to Op
 | [DEF-08](#def-08) | A run in which every request failed looks like a good run | Medium | P2 | Exploratory ES-01 (P3) | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
 | [DEF-09](#def-09) | A start refused for an unusable target URL is not in the audit log | Medium | P2 | KPI-6 experiment (EP) | cycle 2 | **Closed** | cycle 2 (KPI-6 repeated): PASS | _#_ |
 | [DEF-10](#def-10) | A status or version badge is cut ("CANCE…") when a long cell squeezes its column | Low | P3 | TC-23 (evidence compared with cycle 1) | cycle 2 | **Closed** | cycle 2 (TC-23 repeated): PASS | _#_ |
-| [DEF-11](#def-11) | A viewer sees the login of every scenario's and version's author | Medium | P1 | API documentation review (known gaps) | after cycle 2 | **Open** (Sprint 3, task T-18) | — | _#_ |
+| [DEF-11](#def-11) | A viewer sees the login of every scenario's and version's author | Medium | P1 | API documentation review (known gaps) | after cycle 2 | **Fixed** (T-18); retest in cycle 3 (TC-03, Postman folder 8) | — | _#_ |
 
 Write the issue number in the *Issue* column once the issue exists. Retest results: [cycle 2](cycle-2.md).
 DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt service.
@@ -222,8 +222,11 @@ DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt
 - **Expected:** logins are masked for viewers (`d***`), as on runs, the live view and targets.
 - **Actual:** `createdBy` is the full login, e.g. `dana`.
 - **Why it matters:** logins are personal data; the rule is that viewers see them masked everywhere.
-- **Planned fix:** mask `createdBy` with `RunMasking.login` in the scenario list, details and versions; a
-  masking test per endpoint and Postman checks in the roles folder.
+- **Fix (Sprint 3, T-18):** `ScenarioMasking` masks `createdBy` with the shared login rule (`LoginMasking`)
+  in the scenario list, a scenario (its author and its newest version's author), the version list and one
+  version. Tests: `ScenarioMaskingApiTests` (all four endpoints as viewer, developer and admin),
+  `ScenarioMaskingTest`; Postman folder 8 has a masking check per endpoint. The API-docs known gap is closed
+  (API 1.1.1). Retest: TC-03 and Postman folder 8 in cycle 3.
 
 ---
 

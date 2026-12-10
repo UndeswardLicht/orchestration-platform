@@ -30,6 +30,7 @@ web unit, e2e, Postman, manual, experiment.
 | | T-06 Egress control (closes DEF-07) | done (Sprint 3) | T-06.1 a request to another host aborts the run with the reason, other workers stopped, audited · .2 the verified host on any port/scheme passes; sub-domain, its IP or a redirect to another host count as other hosts · .3 known gap: a request `name` tag or the `hosts` option hides the host (URL-only check, accepted; ES-02) | P1–P2 |
 | | US-22 Max RPS and duration | done | US-22.1 2 000 RPS refused naming the limit · .2 duration over the limit or 0 refused · .3 admin only, ranges · .4 later starts only | P1–P2 |
 | E9 Access | US-23 Sign-in and roles | done | US-23.1 viewer cannot start (403) · .2 sign-in, same message · .3 decision table of roles · .4 password and login rules · .5 sign-out, deep link | P1–P2 |
+| | T-18 Scenario authors masked for viewers (closes DEF-11) | done (Sprint 3) | T-18.1 a viewer sees the author of every scenario and version as `d***` in the list, the details, the version list and one version; developers and admins see the full login | P1 |
 | | US-24 API tokens | not yet | — | — |
 | E10 Adaptive UI | US-25 360/768/1280 px | done for all pages so far | US-25.1 no horizontal scrolling, actions reachable | P3 |
 | NFRs | NFR-03 accuracy · NFR-04 worker loss · NFR-05 security · NFR-06 misuse · NFR-08 adaptivity | checkable on one machine | one item each | P1–P3 |

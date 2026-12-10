@@ -4,7 +4,7 @@ The REST API of LTP, the distributed load testing platform: store k6 scripts as 
 ownership of the hosts you load, start runs split over many workers, follow them live and read the
 results. Everything the web app does goes through this API, and so can your scripts and CI jobs.
 
-**Version 1.1.0** · base path `/api/v1` · OpenAPI 3.0.1 · JSON · session cookie + CSRF ·
+**Version 1.2.0** · base path `/api/v1` · OpenAPI 3.0.1 · JSON · session cookie + CSRF ·
 [changelog](CHANGELOG.md)
 
 ## Start here

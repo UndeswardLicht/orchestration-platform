@@ -509,7 +509,7 @@ A scenario with its newest version
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `createdAt` | string (date-time) | yes | When the scenario was created. Example: `2026-11-26T09:30:00Z` |
-| `createdBy` | string | yes | Login of the user who created the scenario. Example: `dana` |
+| `createdBy` | string | yes | Login of the user who created the scenario (masked for viewers: `d***`). Example: `dana` |
 | `description` | string, nullable | no | Free text, if any. Example: `Browse, add to cart, pay` |
 | `id` | integer (int64) | yes | Id of the scenario. Example: `12` |
 | `latestVersion` | [ScenarioVersionDetails](#scenarioversiondetails) | yes | One immutable version of a scenario's script |
@@ -522,7 +522,7 @@ A scenario in the list, without its script
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `createdAt` | string (date-time) | yes | When the scenario was created. Example: `2026-11-26T09:30:00Z` |
-| `createdBy` | string | yes | Login of the user who created the scenario. Example: `dana` |
+| `createdBy` | string | yes | Login of the user who created the scenario (masked for viewers: `d***`). Example: `dana` |
 | `description` | string, nullable | no | Free text, if any. Example: `Browse, add to cart, pay` |
 | `id` | integer (int64) | yes | Id of the scenario. Example: `12` |
 | `latestVersion` | integer (int32) | yes | Number of the newest version. Example: `1` |
@@ -536,7 +536,7 @@ One immutable version of a scenario's script
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `createdAt` | string (date-time) | yes | When this version was saved. Example: `2026-11-26T09:30:00Z` |
-| `createdBy` | string | yes | Login of the user who saved this version. Example: `dana` |
+| `createdBy` | string | yes | Login of the user who saved this version (masked for viewers: `d***`). Example: `dana` |
 | `id` | integer (int64) | yes | Id of the version (runs reference it). Example: `31` |
 | `script` | string | yes | The k6 script (JavaScript); never changes once saved. Example: `import http from 'k6/http'; export default function () {   http.get(__ENV.BASE_URL + '/'); } ` |
 | `sha256` | string | yes | SHA-256 of the script (UTF-8), lower-case hex. Example: `b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240` |
@@ -549,7 +549,7 @@ A version of a scenario, without its script
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `createdAt` | string (date-time) | yes | When this version was saved. Example: `2026-11-27T10:15:00Z` |
-| `createdBy` | string | yes | Login of the user who saved this version. Example: `dana` |
+| `createdBy` | string | yes | Login of the user who saved this version (masked for viewers: `d***`). Example: `dana` |
 | `id` | integer (int64) | yes | Id of the version (runs reference it). Example: `32` |
 | `sha256` | string | yes | SHA-256 of the script (UTF-8), lower-case hex. Example: `b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240` |
 | `version` | integer (int32) | yes | Version number within the scenario, from 1. Example: `2` |

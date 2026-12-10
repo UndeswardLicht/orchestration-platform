@@ -6,7 +6,7 @@ or run it by hand, or run it with **Newman** (Postman's command-line runner) as 
 
 | File | What it is |
 |---|---|
-| [ltp.postman_collection.json](ltp.postman_collection.json) | The collection: 9 folders, 88 requests, 290 assertions per run |
+| [ltp.postman_collection.json](ltp.postman_collection.json) | The collection: 9 folders, 91 requests, 300 assertions per run |
 | [qa.postman_environment.json](qa.postman_environment.json) | Environment of the QA stack: `baseUrl`, `adminLogin`. `adminPassword` is empty on purpose |
 | [package.json](package.json) | Newman 6.2.3, pinned; `npm test` runs the collection with the CLI and JUnit reporters. No JSON reporter: it would write the environment, the password included, into the report |
 | `reports/` (not committed) | `newman-junit.xml` of the last run. The reports of each test cycle are copied to `testing/execution/cycle-N/` |
@@ -44,7 +44,7 @@ artifact `report-api-tests` and "API tests · Postman/Newman" in the run summary
   folders 6 and 7 start runs with (`scenarioId`), folder 3 creates the users of each role, and folder 6 adds the
   target (`targetId`) that folder 8 checks the rights on and folder 9 deletes. Waiting for a run uses
   `setNextRequest` with a try counter (`tries`), not fixed sleeps, so the suite is not timing-dependent;
-  this is why Newman executes about 97 requests for 88 in the collection.
+  this is why Newman executes about 100 requests for 91 in the collection.
 - **Design techniques** (see [test-design.md](../test-design.md)): boundary values for the password and login
   length (folder 3), max requests/s (folder 5) and the run limits (folder 6); a decision table of role × action
   for the roles (folder 8); state transitions of a run (start, cancel, finish) in folder 7; equivalence classes
@@ -59,7 +59,7 @@ artifact `report-api-tests` and "API tests · Postman/Newman" in the run summary
 | 5 · Run limits | US-22 | Max requests/s 0 / 1 / 100 000 / 100 001 (BVA), then restored |
 | 6 · Targets | US-21 | The Demo Target is VERIFIED; adding a host (given as a URL) gives PENDING with a 43-character token, the file path and the DNS record; the same host again refused (409, names the target); user name in the host refused; a run against the added host refused (not verified yet); verify: FAILED with the reason for HTTPS, HTTP and DNS; DNS only; a sub-domain of the Demo Target is not verified |
 | 7 · Runs | US-03–05, US-10, US-22 | Host not a verified target, scheme, duration 0 and limit + 1, rate limit + 1, VUs < workers, more workers than free (409); a run of 40 VUs on 4 workers: 10 VUs and an own segment each, COMPLETED, consistent cluster results, per-second metrics; cancel a 60 s run within 10 s; cancelling an ended run refused (409) |
-| 8 · Roles | US-23, US-21 | Decision table role × action: viewer reads but cannot create a scenario, start or cancel a run, reads the targets without tokens and with masked creators but cannot add one; developer reads the limits but cannot change them, read the audit log, create users, or verify or delete a host the admin added |
+| 8 · Roles | US-23, US-21, T-18 | Decision table role × action: viewer reads the scenario list, a scenario, its versions and version 1 with every author masked (`d***`) but cannot create a scenario, start or cancel a run, reads the targets without tokens and with masked creators but cannot add one; developer reads the limits but cannot change them, read the audit log, create users, or verify or delete a host the admin added |
 | 9 · Audit log | NFR-06, US-21 | Refused starts and started runs (with their parameters) are in the audit log; so is the failed check of the added host, with its reason; the admin deletes the host, which is then gone (404) |
 
 ## Results

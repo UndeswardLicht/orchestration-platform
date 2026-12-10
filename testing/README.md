@@ -23,7 +23,7 @@ not show: whether a result is understood correctly. Why: [strategy.md §1](strat
 | [traceability.csv](traceability.csv) | The same as a matrix: requirement → manual cases, Postman folders, backend / web / e2e test classes, experiments |
 | [test-design.md](test-design.md) | Design techniques: equivalence partitioning, boundary values, decision tables, state transitions (diagram), cause–effect, error guessing; what each found or saved |
 | [manual/test-cases.md](manual/test-cases.md) | **28 manual test cases** with priority, suite (Smoke / Regression), preconditions, steps, expected results |
-| [api/](api/README.md) | **Postman collection** run with Newman: 88 requests, ~290 assertions; configuration and purpose |
+| [api/](api/README.md) | **Postman collection** run with Newman: 91 requests, ~300 assertions; configuration and purpose |
 | [exploratory/session-01.md](exploratory/session-01.md) | Exploratory session ES-01: charter, timeline, probes, findings |
 | [heuristic-evaluation.md](heuristic-evaluation.md) | Heuristic evaluation of the UI against Nielsen's 10 heuristics, with screenshots and severity |
 | [execution/cycle-1.md](execution/cycle-1.md), [cycle-2.md](execution/cycle-2.md) | **Execution reports**: environment, verdict per case, defects, retest, artifacts |

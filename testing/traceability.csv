@@ -41,6 +41,7 @@ US-23.2,US-23 rule,Sign-in with the right password only; the same message for wr
 US-23.3,US-23 rule,Roles: decision table of who may do what,R5,P1,UserManagementTests;RunApiTests;ScenarioApiTests;AuditApiTests,AppLayout.test.tsx;RequireAuth.test.tsx,sign-in.spec.ts,8 (all requests),TC-03;TC-04,,covered
 US-23.4,US-23 rule,Password 12–72 bytes; login characters; logins unique ignoring case,R5,P2,UserManagementTests,,,3 (all requests),,,covered
 US-23.5,US-23 rule,Session ends on sign-out; a deep link returns after sign-in,R5,P2,AuthControllerTests,RequireAuth.test.tsx,sign-in.spec.ts,8 Sign out,TC-05;TC-06,,covered
+T-18.1,"T-18, RT-2, DEF-11","A viewer sees the authors of scenarios and versions masked (d***) in the scenario list, a scenario, its versions and one version; developers and admins see the full login",R5,P1,ScenarioMaskingApiTests;ScenarioMaskingTest,,,"8 Viewer reads scenarios, authors masked (T-18);8 Viewer opens a scenario, authors masked (T-18);8 Viewer lists the versions, authors masked (T-18);8 Viewer opens version 1, author masked (T-18)",TC-03,,covered
 US-25.1,US-25 AC / NFR-08,No horizontal scrolling at 360/768/1280 px on the run page; actions reachable,R9,P3,,ScenarioPage.test.tsx,responsive.spec.ts (all specs run at 3 widths),,TC-27,ES-01 P6,covered
 NFR-03,NFR,Cluster p95/p99 ≤ 5 % from the reference,R2,P1,ClusterMathTest;K6ContainerRunnerTest,,,,,KPI-2,covered
 NFR-04,NFR,Lost worker detected ≤ 15 s; segment reissued ≤ 30 s,R3,P1,HeartbeatMonitorTickTests;RunReassignApiTests,,,,TC-13;TC-22,,covered

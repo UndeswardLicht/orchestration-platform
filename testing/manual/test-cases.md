@@ -19,7 +19,7 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 |---|---|---|---|---|---|
 | [TC-01](#tc-01) | Admin signs in | P1 | Smoke | US-23 | Use case (happy path) |
 | [TC-02](#tc-02) | Wrong password is refused without saying which part was wrong | P1 | Regression | US-23, NFR-05 | Equivalence partitioning |
-| [TC-03](#tc-03) | Viewer sees no actions that change data | P1 | Regression | US-23 | Decision table (role × action) |
+| [TC-03](#tc-03) | Viewer sees no actions that change data, and no logins | P1 | Regression | US-23, T-18 | Decision table (role × action) |
 | [TC-04](#tc-04) | Developer sees the limits read-only | P2 | Regression | US-22, US-23 | Decision table (role × action) |
 | [TC-05](#tc-05) | A deep link without a session leads to sign-in and back | P2 | Regression | US-23 | Use case (alternative flow) |
 | [TC-06](#tc-06) | Sign-out ends the session | P2 | Regression | US-23 | Use case |
@@ -73,12 +73,13 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
   session (reloading `/runs` returns to sign-in).
 
 ### TC-03
-**Viewer sees no actions that change data** · P1 · Regression · US-23 · decision table rules R1–R3
+**Viewer sees no actions that change data, and no logins** · P1 · Regression · US-23, T-18 · decision table rules R1–R3
 - **Preconditions:** signed in as `qa-viewer`; at least one scenario and one run exist.
 - **Steps:** 1. Open Scenarios. 2. Open a scenario. 3. Open Runs, then a run. 4. Open `/runs/new` directly.
 - **Expected:** no *New scenario*, *Save* or *Start a run* buttons; the script is read-only; no *Cancel*
   on a running run; `/runs/new` explains that the role does not allow starting runs. (The API refuses with
-  403 anyway: Postman folder 7.)
+  403 anyway: Postman folder 7.) Every login is masked (`q***`): the scenario's author in the list, the
+  version's author under the script and in the version picker, and who started a run (T-18, US-09).
 
 ### TC-04
 **Developer sees the limits read-only** · P2 · Regression · US-22, US-23
