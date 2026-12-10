@@ -101,7 +101,7 @@ migration in its own transaction, so a failing migration leaves no half-changed 
 
 ## How this is verified
 
-- `SchemaV1Tests` … `SchemaV9Tests` and `SchemaV11Tests` insert valid and invalid rows directly with SQL on a real PostgreSQL
+- `SchemaV1Tests` … `SchemaV9Tests`, `SchemaV11Tests` and `SchemaV12Tests` insert valid and invalid rows directly with SQL on a real PostgreSQL
   (Testcontainers) and check that each constraint and trigger accepts or refuses them.
 - `RunConcurrencyTests` and `ScenarioVersionConcurrencyTests` start the competing operations in parallel
   threads and check that exactly one wins and the other gets a 409.

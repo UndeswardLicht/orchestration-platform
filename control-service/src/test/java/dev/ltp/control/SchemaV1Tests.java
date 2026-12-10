@@ -48,10 +48,8 @@ class SchemaV1Tests {
         assertThat(applied).startsWith("1");
         var tables = jdbc.queryForList(
                 "select table_name from information_schema.tables where table_schema = 'public'", String.class);
-        assertThat(tables)
-                .contains("users", "scenarios", "scenario_versions", "workers", "settings")
-                // targets came with V11 (US-21); API tokens come with US-24
-                .doesNotContain("api_tokens");
+        // targets came with V11 (US-21), api_tokens with V12 (US-24)
+        assertThat(tables).contains("users", "scenarios", "scenario_versions", "workers", "settings");
     }
 
     // --- scenario_versions: immutable (US-02) -----------------------------------------------------

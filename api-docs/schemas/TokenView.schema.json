@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TokenView.schema.json",
+  "title": "TokenView",
+  "type": "object",
+  "description": "An API token of yours; the token itself is shown only once, when it is created",
+  "properties": {
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was created",
+      "examples": [
+        "2026-12-10T09:00:00Z"
+      ]
+    },
+    "expiresAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When it stops working; null: never",
+      "examples": [
+        "2027-03-10T09:00:00Z"
+      ]
+    },
+    "id": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the token",
+      "examples": [
+        12
+      ]
+    },
+    "lastUsedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "Last call made with it (updated at most once a minute); null: never used"
+    },
+    "name": {
+      "type": "string",
+      "description": "What the token is for",
+      "examples": [
+        "GitHub Actions: checkout-service"
+      ]
+    },
+    "prefix": {
+      "type": "string",
+      "description": "`ltp_` and the first 8 characters: how to recognise the token in your CI settings",
+      "examples": [
+        "ltp_4fQ9xZ2b"
+      ]
+    },
+    "revokedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When it was revoked; null: not revoked"
+    },
+    "status": {
+      "type": "string",
+      "description": "ACTIVE: signs in; EXPIRED: past `expiresAt`; REVOKED: revoked by you, or when your role became VIEWER",
+      "enum": [
+        "ACTIVE",
+        "EXPIRED",
+        "REVOKED"
+      ]
+    }
+  },
+  "required": [
+    "createdAt",
+    "id",
+    "name",
+    "prefix",
+    "status"
+  ]
+}

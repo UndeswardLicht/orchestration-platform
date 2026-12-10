@@ -1,5 +1,7 @@
 package dev.ltp.control.auth;
 
+import dev.ltp.control.config.OpenApiConfig;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -30,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** User management (US-23). Admins only: other roles get 403. */
 @RestController
+@SecurityRequirement(name = OpenApiConfig.SESSION_SCHEME)
 @RequestMapping("/api/v1/users")
 @PreAuthorize(Role.IS_ADMIN)
 @Tag(name = "Users", description = "Accounts and roles (admin only)")

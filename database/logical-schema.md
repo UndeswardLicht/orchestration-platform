@@ -3,7 +3,7 @@
 ![LTP logical database schema](logical-schema.svg)
 
 Also as [PNG](logical-schema.png). The diagram is drawn by
-[`tools/draw_logical_schema.py`](tools/draw_logical_schema.py) from the tables of migrations V1–V11; column
+[`tools/draw_logical_schema.py`](tools/draw_logical_schema.py) from the tables of migrations V1–V12; column
 details are in the [data dictionary](data-dictionary.md).
 
 **Reading the diagram**
@@ -20,7 +20,7 @@ details are in the [data dictionary](data-dictionary.md).
 
 | Area | Tables | Role in the system |
 |---|---|---|
-| **Users and settings** (blue) | `users`, `settings` | Who may do what (ADMIN, DEVELOPER, VIEWER); platform limits that every run copies at its start |
+| **Users and settings** (blue) | `users`, `settings`, `api_tokens` | Who may do what (ADMIN, DEVELOPER, VIEWER); platform limits that every run copies at its start; the API tokens CI pipelines sign in with (only their hash is kept) |
 | **Scenarios** (green) | `scenarios`, `scenario_versions` | k6 scripts. A scenario has numbered versions that never change once saved |
 | **Runs and execution** (orange) | `targets`, `runs`, `run_segments`, `run_segment_attempts`, `workers` | A run executes one scenario version against a host whose owner proved control of it (a verified target); it is split into one segment per worker; a segment moved away from a lost worker keeps its earlier attempts |
 | **Metrics** (purple) | `metric_points` → `run_metrics` → `run_summary` | Raw per-worker seconds, cluster seconds, and the result of the run: three layers |
@@ -31,6 +31,7 @@ details are in the [data dictionary](data-dictionary.md).
 | Child (FK column) | Parent | Cardinality (parent : child) | Meaning |
 |---|---|---|---|
 | `settings.updated_by` | `users` | 0..1 : 0..n | Admin who last changed a limit (NULL for the defaults) |
+| `api_tokens.user_id` | `users` | 1 : 0..n | The owner of an API token; the token acts as this user, with DEVELOPER rights at most |
 | `scenarios.created_by` | `users` | 1 : 0..n | Author of a scenario |
 | `scenario_versions.scenario_id` | `scenarios` | 1 : 1..n | Versions of a scenario (version 1 is saved together with the scenario) |
 | `scenario_versions.created_by` | `users` | 1 : 0..n | Who saved a version |
@@ -75,6 +76,7 @@ GitHub renders this block; it shows the same tables and relationships without th
 ```mermaid
 erDiagram
     users |o--o{ settings : "updated_by"
+    users ||--o{ api_tokens : "user_id"
     users ||--o{ scenarios : "created_by"
     users ||--o{ scenario_versions : "created_by"
     scenarios ||--|{ scenario_versions : "scenario_id"
@@ -107,6 +109,17 @@ erDiagram
         bigint updated_by FK
         varchar value
         timestamptz updated_at
+    }
+    api_tokens {
+        bigint id PK
+        bigint user_id FK
+        varchar token_hash UK
+        varchar name
+        varchar prefix
+        timestamptz created_at
+        timestamptz expires_at
+        timestamptz last_used_at
+        timestamptz revoked_at
     }
     scenarios {
         bigint id PK

@@ -1,10 +1,10 @@
-# The integration tutorial (guides/tutorial-first-load-test.md) in PowerShell 7: sign in, create a
-# scenario, start a run on the verified Demo Target, follow it to its end and print the results.
-# Nothing secret has a default; the password is read from $env:LTP_PASSWORD or asked for.
+# The integration tutorial (guides/tutorial-first-load-test.md) in PowerShell 7: check the API token,
+# create a scenario, start a run on the verified Demo Target, follow it to its end and print the results.
+# Nothing secret has a default; the API token (ltp_..., from the API tokens page) is read from
+# $env:LTP_TOKEN or asked for.
 #   ./first-load-test.ps1 -Url https://localhost:18543 -SkipCertificateCheck
 param(
     [string] $Url = 'https://localhost',
-    [string] $Login = 'admin',
     [string] $TargetUrl = 'http://demo-target:8090',
     [int] $Workers = 1,
     # Local and QA stacks use a self-signed certificate
@@ -12,21 +12,18 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-$password = $env:LTP_PASSWORD
-if (-not $password) {
-    $password = (Get-Credential -UserName $Login -Message "Password of $Login").GetNetworkCredential().Password
+$token = $env:LTP_TOKEN
+if (-not $token) {
+    $token = (Get-Credential -UserName 'token' -Message 'API token (ltp_...)').GetNetworkCredential().Password
 }
-$session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 $correlation = "tutorial-$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())"
 
-# One call. Changes send the CSRF token: the value of the XSRF-TOKEN cookie in the X-XSRF-TOKEN header.
+# One call with the API token; no cookie and no CSRF header.
 # An error answer is a problem document: show its detail, field errors and correlationId, then stop.
 function Invoke-Ltp([string] $Method, [string] $Path, $Body) {
-    $headers = @{ 'X-Correlation-Id' = $correlation }
-    $csrf = $session.Cookies.GetCookies($Url) | Where-Object Name -EQ 'XSRF-TOKEN'
-    if ($csrf) { $headers['X-XSRF-TOKEN'] = $csrf.Value }
+    $headers = @{ 'X-Correlation-Id' = $correlation; Authorization = "Bearer $token" }
     $request = @{
-        Method = $Method; Uri = "$Url$Path"; WebSession = $session; Headers = $headers
+        Method = $Method; Uri = "$Url$Path"; Headers = $headers
         SkipCertificateCheck = $SkipCertificateCheck
     }
     if ($null -ne $Body) {
@@ -47,10 +44,9 @@ function Invoke-Ltp([string] $Method, [string] $Path, $Body) {
     }
 }
 
-Write-Host "1. Get a CSRF token and sign in as $Login"
-Invoke-Ltp GET /api/v1/auth/csrf | Out-Null
-$me = Invoke-Ltp POST /api/v1/auth/login @{ login = $Login; password = $password }
-Write-Host "   signed in: $($me.login) ($($me.role))"
+Write-Host '1. Check the API token'
+$me = Invoke-Ltp GET /api/v1/auth/me
+Write-Host "   token of $($me.login), rights: $($me.role)"
 
 Write-Host '2. Check that the target is verified'
 $targetHost = ([Uri] $TargetUrl).Host
@@ -110,6 +106,5 @@ $metrics = Invoke-Ltp GET "/api/v1/runs/$($started.runId)/metrics"
 $seconds = @($metrics | ForEach-Object { $_ }).Count
 Write-Host "   $seconds cluster seconds in GET /api/v1/runs/$($started.runId)/metrics"
 
-Invoke-Ltp POST /api/v1/auth/logout | Out-Null
-Write-Host "Signed out. Correlation ID of every call: $correlation"
+Write-Host "Done. Correlation ID of every call: $correlation"
 if ($details.run.status -ne 'COMPLETED') { exit 1 }

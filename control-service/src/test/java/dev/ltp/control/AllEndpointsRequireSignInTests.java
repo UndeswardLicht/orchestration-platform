@@ -10,16 +10,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * NFR-05 "100 % of API calls authenticated": every operation in the OpenAPI document answers 401
- * without sign-in, except the explicit allow-list. New endpoints are covered automatically.
+ * without sign-in, except the explicit allow-list. New endpoints are covered automatically. The same holds
+ * for calls with a bearer token that does not sign in (US-24): unknown, malformed, revoked or expired.
  */
 @IntegrationTest
 class AllEndpointsRequireSignInTests {
@@ -38,6 +43,24 @@ class AllEndpointsRequireSignInTests {
 
     @Test
     void everyOperationExceptTheAllowListAnswers401WithoutSignIn() throws Exception {
+        assertEveryOperationAnswers401(null);
+    }
+
+    /**
+     * US-24: a bearer token that does not sign in never falls back to anything else. Revoked and expired tokens
+     * are refused by the same check as unknown ones ({@code TokenApiTests} covers those states).
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "Bearer ltp_0000000000000000000000000000000000000000000",
+        "Bearer not-a-token",
+        "Bearer "
+    })
+    void everyOperationExceptTheAllowListAnswers401WithATokenThatDoesNotSignIn(String authorization) throws Exception {
+        assertEveryOperationAnswers401(authorization);
+    }
+
+    private void assertEveryOperationAnswers401(String authorization) throws Exception {
         String spec = mvc.perform(get("/v3/api-docs")).andReturn().getResponse().getContentAsString();
         JsonNode paths = jsonMapper.readTree(spec).path("paths");
 
@@ -54,10 +77,14 @@ class AllEndpointsRequireSignInTests {
                 }
                 String url = path.getKey().replaceAll("\\{[^}]+}", "1");
                 // A valid CSRF token, so the answer shows the sign-in check, not the CSRF check
-                int status = mvc.perform(request(HttpMethod.valueOf(operation.getKey().toUpperCase()), url)
-                                .with(browserCsrf())
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("{}"))
+                MockHttpServletRequestBuilder call = request(HttpMethod.valueOf(operation.getKey().toUpperCase()), url)
+                        .with(browserCsrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}");
+                if (authorization != null) {
+                    call.header(HttpHeaders.AUTHORIZATION, authorization);
+                }
+                int status = mvc.perform(call)
                         .andReturn()
                         .getResponse()
                         .getStatus();

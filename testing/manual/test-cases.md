@@ -49,6 +49,8 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 | [TC-30](#tc-30) | A failed check says why; only the exact host counts | P1 | Regression | US-21, NFR-06 | Equivalence partitioning |
 | [TC-31](#tc-31) | Who may add, verify, delete and see the token of a target | P2 | Regression | US-21, US-23 | Decision table (role × action) |
 | [TC-32](#tc-32) | A script that calls another host is aborted | P1 | Regression | T-06, NFR-06 (DEF-07) | Equivalence partitioning (target / other host / redirect) |
+| [TC-33](#tc-33) | Create an API token, call the API with it, revoke it | P1 | Smoke | US-24 | Use case (happy path) |
+| [TC-34](#tc-34) | What an API token may do, and which tokens are refused | P1 | Regression | US-24, US-23, NFR-05 | Decision table (role × action) + equivalence partitioning (token kinds) |
 
 ## Set-up
 
@@ -269,3 +271,30 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
   (segment … of 2) and the run was aborted. …"; both segments FAILED, no k6 container left
   (`docker ps --filter label=ltp.managed=true`). 3 the run COMPLETES. 4 an `egress.violation` entry by
   SYSTEM with the run, segment, worker, host `example.invalid` and target `demo-target`.
+
+### TC-33
+**Create an API token, call the API with it, revoke it** · P1 · Smoke · US-24
+- **Preconditions:** signed in as `qa-dev`.
+- **Steps:** 1. open *API tokens*; name `qa-ci`, keep *90 days*, press *Create token*. 2. press the copy button,
+  then *I have copied it*. 3. in a shell: `curl -sk -H "Authorization: Bearer <token>" https://localhost:18543/api/v1/auth/me`.
+  4. reload *API tokens*. 5. press *Revoke* on `qa-ci`, then *Revoke token*. 6. repeat the call of step 3.
+  7. as `admin` open *Audit log*, action `token.created` and `token.revoked`.
+- **Expected:** 1 a green panel shows the token once (`ltp_` + 43 characters) with "It is shown only this once".
+  2 the panel is gone; the card shows only the prefix (`ltp_` + 8 characters …), ACTIVE, expires in 90 days,
+  never used. 3 `200` with `qa-dev` and role DEVELOPER. 4 the card shows when it was last used. 5 the card
+  shows REVOKED and no *Revoke* button. 6 `401` "This API token was revoked. Create a new one on the API tokens
+  page." 7 both entries by `qa-dev` with the token's prefix and name; the token itself appears nowhere.
+
+### TC-34
+**What an API token may do, and which tokens are refused** · P1 · Regression · US-24, US-23, NFR-05 · decision table: (admin's token, developer's token) × (start a run, change limits, list users, read the audit log, manage tokens); EP: well-formed active / revoked / unknown / not a token
+- **Steps:** 1. as `admin` create a token `qa-admin-ci` on *API tokens*. 2. with it: `GET /api/v1/scenarios`,
+  `POST /api/v1/targets` `{"host":"qa-token.example.test"}` (no CSRF header), `GET /api/v1/users`,
+  `GET /api/v1/admin/audit`, `GET /api/v1/tokens`. 3. call `GET /api/v1/auth/me` with `Bearer ltp_` + 43 `x`,
+  then with `Bearer hello`, then with the revoked token of TC-33 and a valid session cookie as well.
+  4. as `qa-viewer` open `/tokens`. 5. as `admin` change the role of `qa-dev` to VIEWER (`PATCH /api/v1/users/{id}`)
+  after `qa-dev` created a new token, and call the API with that token.
+- **Expected:** 2 the scenarios load, the target is added (201) and is audited as actor kind TOKEN with the
+  prefix; users, audit and tokens answer `403` ("API tokens have DEVELOPER rights at most …" / "API tokens
+  cannot list API tokens …"). 3 `401` each: "Unknown API token.", "Not an LTP API token. …", "This API token was
+  revoked. …"; the cookie does not help. 4 "No API tokens for viewers", no form; the menu has no *API tokens*.
+  5 `401` revoked; the audit log has `token.revoked` by `admin` with reason "role changed to VIEWER".

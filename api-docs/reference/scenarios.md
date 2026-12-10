@@ -21,7 +21,7 @@ Named k6 scripts with immutable versions
 
 Every scenario with its newest version number, ordered by name. Scripts are left out. For a VIEWER the author's login is masked (`d***`).
 
-Authentication: `session` · Operation id: `listScenarios`
+Authentication: `session` or `apiToken` · Operation id: `listScenarios`
 
 **Responses**
 
@@ -103,7 +103,7 @@ Authentication: `session` · Operation id: `listScenarios`
 
 Saves the scenario and version 1 of its k6 script. Needs the DEVELOPER or ADMIN role.
 
-Authentication: `session` · Operation id: `createScenario`
+Authentication: `session` or `apiToken` · Operation id: `createScenario`
 
 **Request body** (`application/json`): [CreateScenarioRequest](data-models.md#createscenariorequest)
 
@@ -246,7 +246,7 @@ Authentication: `session` · Operation id: `createScenario`
 
 The scenario with its newest version, script included. For a VIEWER the logins of the scenario's and the version's author are masked (`d***`).
 
-Authentication: `session` · Operation id: `getScenario`
+Authentication: `session` or `apiToken` · Operation id: `getScenario`
 
 | Parameter | In | Type | Required | Description |
 |---|---|---|---|---|
@@ -356,7 +356,7 @@ Authentication: `session` · Operation id: `getScenario`
 
 Every version of the scenario, newest first, without scripts. For a VIEWER the login of each version's author is masked (`d***`).
 
-Authentication: `session` · Operation id: `listScenarioVersions`
+Authentication: `session` or `apiToken` · Operation id: `listScenarioVersions`
 
 | Parameter | In | Type | Required | Description |
 |---|---|---|---|---|
@@ -468,7 +468,7 @@ Authentication: `session` · Operation id: `listScenarioVersions`
 
 Saves a changed script as the next version; earlier versions never change. A script identical to the latest version (same SHA-256) saves nothing: the answer is 200 with `created: false` and the latest version. Needs the DEVELOPER or ADMIN role.
 
-Authentication: `session` · Operation id: `saveScenarioVersion`
+Authentication: `session` or `apiToken` · Operation id: `saveScenarioVersion`
 
 | Parameter | In | Type | Required | Description |
 |---|---|---|---|---|
@@ -651,7 +651,7 @@ Authentication: `session` · Operation id: `saveScenarioVersion`
 
 One version with its script, by its number (1, 2, ...). Versions never change. For a VIEWER the author's login is masked (`d***`).
 
-Authentication: `session` · Operation id: `getScenarioVersion`
+Authentication: `session` or `apiToken` · Operation id: `getScenarioVersion`
 
 | Parameter | In | Type | Required | Description |
 |---|---|---|---|---|

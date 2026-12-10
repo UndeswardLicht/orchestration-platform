@@ -7,13 +7,14 @@ mind when you script against it. Tried out step by step in [Getting started](get
 
 | Caller | Paths | Credential | Where it comes from |
 |---|---|---|---|
-| People, scripts, CI jobs | `/api/v1/**` | Session cookie `LTP_SESSION` + CSRF header on changes | `POST /api/v1/auth/login` with login and password |
+| People in a browser | `/api/v1/**` | Session cookie `LTP_SESSION` + CSRF header on changes | `POST /api/v1/auth/login` with login and password |
+| Scripts and CI jobs | `/api/v1/**` except token management and admin areas | `Authorization: Bearer ltp_...`, no cookie, no CSRF header | An [API token](#api-tokens) the user created on the API tokens page or with `POST /api/v1/tokens` |
 | Workers (internal; Caddy answers 404 from outside) | `/internal/v1/**` | `X-Registration-Token` to register, then `Authorization: Bearer <workerSecret>` | The shared `LTP_WORKER_REGISTRATION_TOKEN`; the secret from the registration answer |
 | Anyone | `/actuator/health`, `/v3/api-docs*`, `/swagger-ui/**`, `auth/csrf`, `auth/login`, `auth/logout` | none | — |
 | Administrators | other `/actuator/**` (not passed on by Caddy: inside the stack's network only) | Session, role ADMIN | — |
 
-The API has no API keys or OAuth tokens yet: a script signs in like a person, with an account of its
-own. API tokens for CI are planned ([changelog](../CHANGELOG.md#planned)).
+A script may also sign in with a password like a person does, but an API token is better: it can be
+revoked on its own, expires, never has admin rights, and keeps the password out of the pipeline.
 
 ## Sessions
 
@@ -52,9 +53,58 @@ plain-HTTP setup on another host needs `LTP_SECURE_COOKIES=false`
 audit log with the client address (`GET /api/v1/admin/audit?action=auth.sign_in_failed`). There is no account
 lock-out yet; keep the stack behind your network's access rules.
 
+## API tokens
+
+For scripts and CI pipelines (US-24, since API 1.3.0). A DEVELOPER or ADMIN creates a token on the
+**API tokens** page of the web app, or with `POST /api/v1/tokens` while signed in with a password, and
+stores it as a secret of the pipeline. Every call then sends it:
+
+```bash
+curl -sS -H "Authorization: Bearer $LTP_TOKEN" https://localhost/api/v1/scenarios
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as You (browser, password sign-in)
+    participant A as Control Service
+    participant P as CI pipeline
+    U->>A: POST /api/v1/tokens {name, expiry}
+    A-->>U: 201 {value: "ltp_…", token: {id, prefix, expiresAt}} (shown once)
+    U->>P: store the value as a pipeline secret
+    P->>A: POST /api/v1/runs, Authorization: Bearer ltp_…
+    A-->>P: 202 (no cookie, no CSRF header)
+    U->>A: DELETE /api/v1/tokens/{id}
+    A-->>U: 204
+    P->>A: GET /api/v1/runs/7, Authorization: Bearer ltp_…
+    A-->>P: 401 This API token was revoked.
+```
+
+| Property | Value |
+|---|---|
+| Format | `ltp_` + 43 letters and digits (47 characters). Easy to spot if it leaks; safe in shells and URLs |
+| Shown | Once, in the answer to `POST /api/v1/tokens`. The server stores only its SHA-256 and the prefix (`ltp_` + 8 characters), which the list shows so you can tell tokens apart |
+| Rights | Those of its owner, **at most DEVELOPER**: scenarios, targets, runs, results. Never users, run limits, the audit log or other tokens (`403 API tokens have DEVELOPER rights at most…`) |
+| Lifetime | 30, 90 (default) or 365 days, or no expiry, chosen at creation |
+| Stops working | When you revoke it (`DELETE /api/v1/tokens/{id}`), when it expires, when your role becomes VIEWER (all your tokens are revoked then), or when your account is deleted |
+| Sessions and CSRF | None: the token is checked on every call, and as a browser never adds the header by itself, there is nothing for CSRF to protect. A call with a bearer token never uses a session cookie |
+| Managing tokens | Only with a password sign-in, and only your own: a token cannot list, create or revoke tokens, and an admin does not see other users' tokens |
+| Last use | `lastUsedAt` in the list, updated at most once a minute |
+| Audit | Creating and revoking are audited (`token.created`, `token.revoked`). What a token does is audited as actor kind `TOKEN`: your login as the actor and the token's prefix as `token` in the details |
+
+A call with a token that does not sign in answers `401` and says why:
+
+| Detail | Meaning |
+|---|---|
+| `Not an LTP API token. Tokens start with ltp_ and are 47 characters long.` | Wrong value copied (or a worker secret, a GitHub token…) |
+| `Unknown API token.` | No such token, or its owner was deleted |
+| `This API token was revoked. Create a new one on the API tokens page.` | Revoked by you, or when your role became VIEWER |
+| `This API token has expired. Create a new one on the API tokens page.` | Past `expiresAt` |
+
 ## CSRF token
 
-Every change (`POST`, `PUT`, `PATCH`, `DELETE`) must carry the CSRF token, also sign-in and sign-out.
+Every change (`POST`, `PUT`, `PATCH`, `DELETE`) made with the session cookie must carry the CSRF token,
+also sign-in and sign-out. Calls with an [API token](#api-tokens) need none.
 The server sets it in the `XSRF-TOKEN` cookie (readable by scripts, not `HttpOnly`); the client sends the
 same value in the `X-XSRF-TOKEN` header. A page of another site can neither read the cookie nor set the
 header, so it cannot make a signed-in browser change anything.
@@ -84,6 +134,9 @@ Each user has one role. A higher role may do everything a lower one may.
 | `POST/PUT/PATCH/DELETE` under `/api/v1` (except below) | — | ✓ | ✓ |
 | Verify or delete a target someone else added | — | — | ✓ |
 | `/api/v1/users/**`, `PUT /api/v1/settings/limits`, `/api/v1/admin/audit/**` | — | — | ✓ |
+| `/api/v1/tokens/**` (own tokens only, password sign-in) | — | ✓ | ✓ |
+
+An [API token](#api-tokens) acts in the DEVELOPER column, whatever its owner's role.
 
 A refused role gets `403 Your role does not allow this action.`; every operation in the
 [reference](../reference/README.md) names the role it needs in its 403 answer. The OpenAPI document does
@@ -113,16 +166,18 @@ Workers are services of the platform, not clients; `/internal/v1` is documented 
 3. Every later call sends `Authorization: Bearer <workerSecret>`. A `401` means "register again"
    (the secret is unknown, for example after the worker was removed).
 
-Sessions do not work on `/internal/v1`, and worker secrets do not work on `/api/v1`.
+Sessions and API tokens do not work on `/internal/v1`, and worker secrets do not work on `/api/v1`.
 
 ## Security checklist for clients
 
 - Use HTTPS. The stack serves only HTTPS through Caddy; do not turn certificate checks off except for
   the local stack's self-signed certificate (`-k`, `-SkipCertificateCheck`).
-- Give each CI job an account of its own with the lowest role that works (DEVELOPER to start runs).
-- Keep passwords out of command lines and logs: read them from an environment variable or a secret
-  store, as the [examples](../examples/) do.
-- Sign out at the end of a script (`POST /api/v1/auth/logout`) and delete the cookie jar.
+- Use an [API token](#api-tokens) per pipeline, named after it, with the shortest lifetime that works;
+  revoke it when the pipeline goes away or the token may have leaked. A DEVELOPER account is enough.
+- Keep tokens and passwords out of command lines and logs: read them from an environment variable or a
+  secret store, as the [examples](../examples/) do. The server never logs a token, only its prefix.
+- If a script signs in with a password instead, sign out at the end (`POST /api/v1/auth/logout`) and
+  delete the cookie jar.
 - Do not put secrets into a target URL: VIEWERs do not see them, but the run stores them.
 - Send an `X-Correlation-Id` per job to find its calls in the server logs ([conventions](conventions.md#correlation-ids)).
 - What the server does on its side (headers, hashing, container hardening):

@@ -50,6 +50,7 @@ feature**. A class's role is in its name, and dependencies only go down:
 | Package | Presentation | Business logic | Data access |
 |---|---|---|---|
 | `auth` | `AuthController`, `UserController` | `UserService`, `AdminSeeder`, `DatabaseUserDetailsService` | `UserRepository` |
+| `token` | `TokenController`, `ApiTokenAuthenticationFilter` | `TokenService`, `TokenValue` | `ApiTokenRepository` |
 | `scenario` | `ScenarioController` | `ScenarioService` | `ScenarioRepository`, `ScenarioVersionRepository` |
 | `target` | `TargetController` | `TargetService`, `HttpFileCheck`, `DnsTxtCheck` | `TargetRepository` |
 | `run` | `RunController`, `SegmentProtocolController` | `RunService`, `RunCoordinator`, `RunWatchdog`, `RunTransitions` | `RunRepository`, `RunSegmentRepository`, `SegmentAttemptRepository` |
@@ -100,13 +101,14 @@ service follows the same idea: `registration`, `heartbeat`, `runner`, `tailer`, 
 
 | Rule | Applied as |
 |---|---|
-| Resources are nouns, plural, versioned | `/api/v1/scenarios`, `/api/v1/scenarios/{id}/versions/{version}`, `/api/v1/runs/{id}/metrics`, `/api/v1/targets`, `/api/v1/users`, `/api/v1/workers`, `/api/v1/settings/limits`, `/api/v1/admin/audit` |
-| Methods by meaning | `GET` reads and never changes anything; `POST` creates (`201 Created` + `Location`); `PUT` replaces a whole settings object; `PATCH` changes part of a user (its role); `DELETE` removes a target (`204`) |
+| Resources are nouns, plural, versioned | `/api/v1/scenarios`, `/api/v1/scenarios/{id}/versions/{version}`, `/api/v1/runs/{id}/metrics`, `/api/v1/targets`, `/api/v1/users`, `/api/v1/workers`, `/api/v1/settings/limits`, `/api/v1/tokens`, `/api/v1/admin/audit` |
+| Methods by meaning | `GET` reads and never changes anything; `POST` creates (`201 Created` + `Location`); `PUT` replaces a whole settings object; `PATCH` changes part of a user (its role); `DELETE` removes a target or revokes an API token (`204`) |
 | Actions that are not CRUD | `POST /api/v1/runs/{id}/cancel` (`202 Accepted`: the run goes to CANCELLING; the workers confirm later) and `POST /api/v1/targets/{id}/verify` (runs the ownership check now). Both start a process on the server, so they are `POST` on a sub-resource rather than a `PATCH` of a status field the client may not set directly |
 | Starting a run | `POST /api/v1/runs` answers `202 Accepted` + `Location`: the run is QUEUED, its progress is read from `GET /api/v1/runs/{id}` or the SSE stream |
 | Status codes | `200`, `201`, `202`, `204`; `400` validation (with the field names), `401` not signed in, `403` role or CSRF, `404` unknown id, `409` conflict (name taken, no free worker, stale version), `503` too many live streams, `500` only for bugs ([error handling](error-handling.md)) |
 | Lists | Paged where they grow: `?page=0&size=20` → `{items, page, size, total}` (runs, audit log); filters as query parameters (runs: `status`; audit log: `action`, `actor`, `from`, `to`) |
 | JSON only | Requests and answers are JSON (`application/json`); errors `application/problem+json`; the live views `text/event-stream`; the worker's script download `text/plain` |
+| Two ways to sign in | A session cookie (browser, with CSRF) or `Authorization: Bearer ltp_…` (an API token for CI, no CSRF, no session). Both reach the same controllers; a token acts as its owner with DEVELOPER rights at most, and user management, the audit log, changing limits and managing tokens stay session-only (US-24) |
 | Internal API apart | The worker protocol lives under `/internal/v1/**`, has its own authentication (registration token, per-worker secret), and Caddy answers `404` to it from outside |
 
 Every endpoint is documented in OpenAPI with examples (Swagger UI at `/swagger-ui.html`);

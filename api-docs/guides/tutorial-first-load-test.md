@@ -1,50 +1,59 @@
 # Tutorial: run your first load test through the API
 
-You will do what a CI job or a script does with LTP: sign in, store a k6 script as a scenario, make sure
+You will do what a CI job or a script does with LTP: use an API token, store a k6 script as a scenario, make sure
 the system under test is a verified target, start a distributed run, follow it live and read its
 results. Each step shows the call, its answer and what can go wrong.
 
 **Before you start:** a running stack and an account with the **DEVELOPER** or **ADMIN** role
 ([Getting started](getting-started.md)). The examples use the QA stack (`https://localhost:18543`, 4
-workers); for the local stack use `https://localhost`.
+workers; the admin password is `sh testing/qa-env.sh password`); for the local stack use
+`https://localhost`.
 
-**The short way:** the whole tutorial is one script, in two flavours:
+**The short way:** the whole tutorial is one script, in two flavours. Both need an API token
+([Step 1](#step-1-get-an-api-token)) in `LTP_TOKEN`:
 
 ```sh
-LTP_URL=https://localhost:18543 LTP_INSECURE=1 LTP_PASSWORD="$(sh testing/qa-env.sh password)" \
-  sh api-docs/examples/first-load-test.sh
+read -rs LTP_TOKEN && export LTP_TOKEN   # paste the token
+LTP_URL=https://localhost:18543 LTP_INSECURE=1 sh api-docs/examples/first-load-test.sh
 ```
 
 ```powershell
-$env:LTP_PASSWORD = (Select-String testing/.qa.env '^LTP_ADMIN_PASSWORD=(.*)$').Matches[-1].Groups[1].Value
+$env:LTP_TOKEN = Read-Host 'API token' -MaskInput
 ./api-docs/examples/first-load-test.ps1 -Url https://localhost:18543 -SkipCertificateCheck
 ```
 
 The [Postman collection](../../testing/api/ltp.postman_collection.json) covers every operation,
 the error cases included.
 
-## Step 1. Sign in
+## Step 1. Get an API token
+
+A pipeline does not sign in with a password: it sends an [API token](authentication.md#api-tokens). Sign
+in to the web app (`https://localhost:18543`), open **API tokens**, choose **Create token**, name it
+`tutorial`, keep 90 days, and copy the token: it is shown only once. (Without the web app:
+[Getting started, step 3](getting-started.md#3-get-an-api-token).)
 
 ```sh
 BASE=https://localhost:18543
-JAR=$(mktemp)
-xsrf() { awk '$6 == "XSRF-TOKEN" { print $7 }' "$JAR" | tail -1; }
-api() { curl -sk -c "$JAR" -b "$JAR" -H "X-XSRF-TOKEN: $(xsrf)" -H "Content-Type: application/json" "$@"; }
+read -rs LTP_TOKEN   # paste the token; it stays out of the shell history
+api() { curl -sk -H "Authorization: Bearer $LTP_TOKEN" -H "Content-Type: application/json" "$@"; }
 
-curl -sk -c "$JAR" -b "$JAR" "$BASE/api/v1/auth/csrf"
-api -d "{\"login\": \"admin\", \"password\": \"$LTP_PASSWORD\"}" "$BASE/api/v1/auth/login"
+api "$BASE/api/v1/auth/me"
 ```
 
 ```json
-{"id": 1, "login": "admin", "role": "ADMIN"}
+{"id": 1, "login": "admin", "role": "DEVELOPER"}
 ```
+
+With a token the role is the token's rights: DEVELOPER at most, whatever your own role. That is all a
+pipeline needs; users, limits and the audit log stay out of its reach.
 
 | Answer | Meaning | What to do |
 |---|---|---|
-| 401 `Invalid login or password` | Wrong login or password; the answer does not say which | Check both; failed sign-ins are in the audit log |
-| 403 `Missing or invalid CSRF token…` | No `X-XSRF-TOKEN` header, or not the cookie's value | Call `GET /api/v1/auth/csrf` first and send the cookie's value |
+| 401 `Not an LTP API token…` | The value is not a whole `ltp_…` token | Copy it again; it is 47 characters long |
+| 401 `This API token was revoked…` / `…has expired…` | Revoked, expired, or your role became VIEWER | Create a new token |
+| 401 `Unknown API token.` | No such token | Check which stack you call; tokens belong to one stack |
 
-`api` sends the CSRF header with every call; `GET` calls do not need it, changes do. The rest of the
+No cookie jar and no CSRF header: `api` sends the token with every call, changes included. The rest of the
 tutorial uses `api`.
 
 ## Step 2. Store the script as a scenario
@@ -167,7 +176,7 @@ done
 cluster (`-N` turns curl's buffering off):
 
 ```sh
-curl -skN -b "$JAR" "$BASE/api/v1/runs/481/stream"
+curl -skN -H "Authorization: Bearer $LTP_TOKEN" "$BASE/api/v1/runs/481/stream"
 ```
 
 ```text
@@ -202,15 +211,18 @@ single second: `GET /api/v1/runs/481/metrics` (array of [ClusterSecond](../refer
 A `FAILED` run has `run.failureReason`, for example
 `k6 on worker 'worker-2' (segment 2 of 2) ended with exit code 107: the script threw an error`.
 
-## Step 8. Sign out
+## Step 8. Revoke the token
+
+A real pipeline keeps its token. For the tutorial, revoke it on the **API tokens** page (**Revoke**). The
+next call with it answers `401 This API token was revoked.`:
 
 ```sh
-api -X POST "$BASE/api/v1/auth/logout"   # 204
-rm "$JAR"
+api "$BASE/api/v1/auth/me"   # 401
+unset LTP_TOKEN
 ```
 
 ## What next
 
 - Every operation and field: [API reference](../reference/README.md)
-- Sessions, CSRF, roles and masking: [Authentication](authentication.md)
+- API tokens, sessions, CSRF, roles and masking: [Authentication](authentication.md)
 - What an error tells you and how to recover: [Errors](errors.md)

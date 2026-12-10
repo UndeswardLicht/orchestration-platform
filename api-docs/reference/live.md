@@ -18,7 +18,7 @@ Live run metrics and the platform overview over server-sent events
 
 The current state of the whole platform: workers by status, the active runs with their newest second, and rolling windows over the last 10 and 60 seconds of all runs (requests/s, error rate, p95 from the merged t-digests). The same object the overview stream pushes.
 
-Authentication: `session` · Operation id: `getLiveOverview`
+Authentication: `session` or `apiToken` · Operation id: `getLiveOverview`
 
 **Responses**
 
@@ -128,7 +128,7 @@ Authentication: `session` · Operation id: `getLiveOverview`
 
 Server-sent `overview` events with the object of `GET /api/v1/live/overview`: one on connect, then when something changes (at most every 0.5 s), and once a second while the windows still hold data, as they slide with time. Nothing is sent while nothing changes, except `:ping` every 15 s.
 
-Authentication: `session` · Operation id: `streamLiveOverview`
+Authentication: `session` or `apiToken` · Operation id: `streamLiveOverview`
 
 **Responses**
 
@@ -202,7 +202,7 @@ data: {"at": "2026-11-30T10:00:20.104Z", "upTo": "2026-11-30T10:00:17Z", "worker
 
 Server-sent events of one run (US-09). On connect: a `status` event with the run as `GET /api/v1/runs/{id}` shows it, then every cluster second stored so far (or only those after `Last-Event-ID`). Then, as they happen: `second` (a new cluster second, `id` = its epoch second, with the run's rolling 10-second window), `second-updated` (a second merged again after a late worker row), `status` (the run, a segment or a worker changed: QUEUED → RUNNING, cancel, reassignment; and at most every 5 s while seconds arrive, with the summary so far) and finally `summary` (the run ended and its summary is stored), after which the server ends the stream. A second is pushed about 1 s after the first worker's report of it, at most about 1.25 s (NFR-01: 2 s). A comment line `:ping` every 15 s keeps proxies from closing the stream; it is closed after 30 min and the browser reconnects with `Last-Event-ID`.
 
-Authentication: `session` · Operation id: `streamRun`
+Authentication: `session` or `apiToken` · Operation id: `streamRun`
 
 | Parameter | In | Type | Required | Description |
 |---|---|---|---|---|

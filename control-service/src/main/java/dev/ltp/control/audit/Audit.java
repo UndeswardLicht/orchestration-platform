@@ -45,6 +45,13 @@ public class Audit {
     /** k6 of a run sent a request to a host other than the run's verified target (T-06). */
     public static final String EGRESS_VIOLATION = "egress.violation";
 
+    /**
+     * Request attribute with the prefix of the API token the current call was signed in with (US-24), set by
+     * the token filter. A user action recorded during such a call is a {@link ActorKind#TOKEN} entry: the
+     * owner's login as actor, and the prefix (never the token) as the last detail {@code token}.
+     */
+    public static final String TOKEN_PREFIX_ATTRIBUTE = Audit.class.getName() + ".tokenPrefix";
+
     /** Who acted: a signed-in user, someone not (yet) signed in, the platform itself, or an API token. */
     public enum ActorKind {
         USER,
@@ -101,11 +108,18 @@ public class Audit {
         write(independent, "auth.sign_in_failed", ActorKind.ANONYMOUS, attemptedLogin, details);
     }
 
-    private void write(TransactionTemplate tx, String action, ActorKind kind, String actor, Map<String, ?> details) {
+    private void write(TransactionTemplate tx, String action, ActorKind actorKind, String actor, Map<String, ?> details) {
+        Map<String, Object> all = new LinkedHashMap<>(details);
+        String tokenPrefix = tokenPrefix();
+        boolean viaToken = actorKind == ActorKind.USER && tokenPrefix != null;
+        if (viaToken) {
+            all.put("token", tokenPrefix);
+        }
+        ActorKind kind = viaToken ? ActorKind.TOKEN : actorKind;
         String who = kind == ActorKind.SYSTEM ? null : actor(actor);
         String ip = clientIp();
         Instant at = clock.instant().truncatedTo(ChronoUnit.MICROS);
-        String facts = json.writeValueAsString(new LinkedHashMap<>(details));
+        String facts = json.writeValueAsString(all);
         tx.executeWithoutResult(status -> jdbc.sql("""
                         insert into audit_log (at, action, actor_kind, actor, ip, details)
                         values (:at, :action, :kind, :actor, :ip, cast(:details as json))""")
@@ -116,7 +130,7 @@ public class Audit {
                 .param("ip", ip)
                 .param("details", facts)
                 .update());
-        log(action, kind, who, details);
+        log(action, kind, who, all);
     }
 
     private static void log(String action, ActorKind kind, String actor, Map<String, ?> details) {
@@ -124,9 +138,8 @@ public class Audit {
                 .map(entry -> " " + entry.getKey() + "=" + value(entry.getValue()))
                 .collect(Collectors.joining());
         String who = switch (kind) {
-            case USER -> " user=" + value(actor);
             case ANONYMOUS -> " login=" + value(actor);
-            case TOKEN -> " token=" + value(actor);
+            case USER, TOKEN -> " user=" + value(actor);
             case SYSTEM -> " by=system";
         };
         log.info("action={}{}{}", action, who, rest);
@@ -152,6 +165,15 @@ public class Audit {
             if (ip != null && !ip.isBlank()) {
                 return ip.length() > MAX_IP ? ip.substring(0, MAX_IP) : ip;
             }
+        }
+        return null;
+    }
+
+    /** The prefix of the API token of the current request, or null (password sign-in, jobs). */
+    private static String tokenPrefix() {
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes
+                && attributes.getRequest().getAttribute(TOKEN_PREFIX_ATTRIBUTE) instanceof String prefix) {
+            return prefix;
         }
         return null;
     }

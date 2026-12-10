@@ -46,6 +46,9 @@ how.
 | `GET /api/v1/workers` | Workers, launch form | Workers with status and resources |
 | `GET /api/v1/settings/limits` | Settings, launch form | Run limits |
 | `PUT /api/v1/settings/limits` | Settings | Change the limits (Admin) |
+| `GET /api/v1/tokens` | API tokens | The user's own tokens: name, prefix, status, dates (Developer, Admin) |
+| `POST /api/v1/tokens` | API tokens | Create a token; the answer holds the token once (`value`) |
+| `DELETE /api/v1/tokens/{id}` | API tokens | Revoke one of the user's tokens |
 | `GET /api/v1/admin/audit?action=&actor=&from=&to=&page=&size=` | Audit log | Audit entries (Admin) |
 | `GET /api/v1/admin/audit/actions` | Audit log | Action names for the filter |
 
@@ -63,6 +66,7 @@ The main types, as the UI names them (`*/api.ts`):
 | `RunDetails` | `run` (`RunSummary`), `segments` (each worker's share, state and metrics), `summary` (percentiles; `done` when final) |
 | `ClusterSecond` | `second`, `workers`, `requests`, `failed`, `vus`, `p50`, `p95`, `p99`, `mean` (ms) |
 | `TargetView` | `id`, `host`, `status`, token, DNS record and file URL to publish |
+| `TokenView` / `CreatedToken` | `id`, `name`, `prefix`, `status` (`ACTIVE`, `EXPIRED`, `REVOKED`), `createdAt`, `expiresAt`, `lastUsedAt`, `revokedAt`; on creation also `value`, kept only in the page's state until "I have copied it" |
 | `WorkerSummary` | `id`, `name`, `status`, `cpus`, `memMb`, `version`, `lastHeartbeatAt` |
 | `Problem` | `type`, `title`, `status`, `detail`, `instance`, `errors` (`field`, `message`), `correlationId` |
 

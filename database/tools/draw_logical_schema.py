@@ -38,7 +38,12 @@ table("users", "access", 2, 125, [
 table("settings", "access", 1, 125, [
     ("key", "varchar(64)", "PK", 0), ("updated_by", "bigint", "FK", N), ("value", "varchar(255)", "", 0),
     ("updated_at", "timestamptz", "", 0)], "reference data")
-table("audit_log", "audit", 1, 355, [
+table("api_tokens", "access", 1, 250, [
+    ("id", "bigint", "PK", 0), ("user_id", "bigint", "FK", 0), ("token_hash", "varchar(64)", "UK", 0),
+    ("name", "varchar(100)", "", 0), ("prefix", "varchar(12)", "", 0), ("created_at", "timestamptz", "", 0),
+    ("expires_at", "timestamptz", "", N), ("last_used_at", "timestamptz", "", N),
+    ("revoked_at", "timestamptz", "", N)], "hash only")
+table("audit_log", "audit", 1, 512, [
     ("id", "bigint", "PK", 0), ("at", "timestamptz", "", 0), ("action", "varchar(64)", "", 0),
     ("actor_kind", "varchar(16)", "", 0), ("actor", "varchar(100)", "", N), ("ip", "varchar(45)", "", N),
     ("details", "json", "", 0)], "append-only")
@@ -113,6 +118,9 @@ def edge(points, child, parent):
     E.append((points, child, parent))
 
 edge([(right("settings"), ry("settings", "updated_by")), (left("users"), ry("settings", "updated_by"))], "zero-many", "zero-one")
+# The owner of an API token: up beside the table, into users above the scenario lines
+y = ry("api_tokens", "user_id")
+edge([(right("api_tokens"), y), (325, y), (325, 240), (left("users"), 240)], "zero-many", "one")
 y = ry("scenarios", "created_by")
 edge([(left("scenarios"), y), (350, y), (350, 268), (left("users"), 268)], "zero-many", "one")
 y = ry("scenario_versions", "created_by")
@@ -145,8 +153,9 @@ y = ry("run_summary", "run_id")
 edge([(right("run_summary"), y), (680, y), (680, 590), (left("runs"), 590)], "zero-one", "one")
 
 REGIONS = [
-    ("access", 25, 90, 655, 305),
-    ("audit", 25, 320, 315, 700),
+    # Users and settings is an L: both columns at the top, the left one down to the API tokens
+    ("access", [(25, 90), (655, 90), (655, 312), (315, 312), (315, 465), (25, 465)]),
+    ("audit", 25, 480, 315, 750),
     ("scen", 365, 320, 655, 700),
     ("exec", 745, 90, 1715, 700),
     ("metrics", 365, 720, 1375, 1150),
@@ -160,7 +169,7 @@ WIDTH, HEIGHT = 1740, 1170
 out.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}" font-family="{SANS}">')
 out.append(f'<rect width="{WIDTH}" height="{HEIGHT}" fill="#ffffff"/>')
 out.append(f'<text x="25" y="36" font-size="22" font-weight="700" fill="#0f172a">LTP — logical database schema</text>')
-out.append(f'<text x="25" y="60" font-size="13" fill="#475569">PostgreSQL 18 · 13 tables · Flyway migrations V1–V11 · keys are listed first in each table; italic = nullable</text>')
+out.append(f'<text x="25" y="60" font-size="13" fill="#475569">PostgreSQL 18 · 14 tables · Flyway migrations V1–V12 · keys are listed first in each table; italic = nullable</text>')
 
 # Legend: notation (top right)
 lx = 1000
@@ -197,9 +206,16 @@ for i, (kind, label) in enumerate(items):
     out.append(f'<text x="{bx + 50}" y="52" font-size="12" fill="#334155">{label}</text>')
 out.append(f'<text x="{x0}" y="26" font-size="12" font-weight="600" fill="#334155">Relationship ends (crow’s foot; the end at a table says how many rows of it take part)</text>')
 
-for area, x1, y1, x2, y2 in REGIONS:
+for area, *box in REGIONS:
     label, strong, fill, stroke = AREAS[area]
-    out.append(f'<rect x="{x1}" y="{y1}" width="{x2 - x1}" height="{y2 - y1}" rx="10" fill="{fill}" stroke="{stroke}" stroke-width="1.5"/>')
+    if len(box) == 1:
+        corners = box[0]
+        x1, y1 = corners[0]
+        d = " ".join(("M" if i == 0 else "L") + f"{x},{y}" for i, (x, y) in enumerate(corners)) + " Z"
+        out.append(f'<path d="{d}" fill="{fill}" stroke="{stroke}" stroke-width="1.5" stroke-linejoin="round"/>')
+    else:
+        x1, y1, x2, y2 = box
+        out.append(f'<rect x="{x1}" y="{y1}" width="{x2 - x1}" height="{y2 - y1}" rx="10" fill="{fill}" stroke="{stroke}" stroke-width="1.5"/>')
     out.append(f'<text x="{x1 + 12}" y="{y1 + 22}" font-size="14" font-weight="700" fill="{strong}">{escape(label)}</text>')
 
 # Edges under the boxes
@@ -241,9 +257,9 @@ for points, child, parent in E:
     out.append(glyph(x1, y1, dx / n, dy / n, parent))
 
 # Notes
-out.append(f'<text x="40" y="535" font-size="11" fill="#475569">No foreign keys on purpose: entries keep</text>')
-out.append(f'<text x="40" y="550" font-size="11" fill="#475569">their meaning after a user is renamed or</text>')
-out.append(f'<text x="40" y="565" font-size="11" fill="#475569">deleted; failed sign-ins name unknown logins.</text>')
+out.append(f'<text x="40" y="697" font-size="11" fill="#475569">No foreign keys on purpose: entries keep</text>')
+out.append(f'<text x="40" y="712" font-size="11" fill="#475569">their meaning after a user is renamed or</text>')
+out.append(f'<text x="40" y="727" font-size="11" fill="#475569">deleted; failed sign-ins name unknown logins.</text>')
 out.append(f'<text x="1100" y="990" font-size="11" fill="#475569">Each layer is built only from the one before it;</text>')
 out.append(f'<text x="1100" y="1005" font-size="11" fill="#475569">run_metrics and run_summary can always be</text>')
 out.append(f'<text x="1100" y="1020" font-size="11" fill="#475569">rebuilt from metric_points.</text>')

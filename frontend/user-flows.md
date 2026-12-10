@@ -4,7 +4,7 @@
 
 Every page except the login sits inside the layout: a header with the user's login, role and "Sign out",
 and a navigation menu (a side bar from 768 px, a burger menu below). "Audit log" appears only for
-administrators.
+administrators, "API tokens" for developers and administrators.
 
 ```mermaid
 flowchart LR
@@ -28,6 +28,7 @@ flowchart LR
     launch -. "target not verified" .-> targets
     workers["/workers"]
     settings["/settings<br/>run limits"]
+    tokens["/tokens<br/>Developer, Admin"]
     audit["/audit<br/>Admin only"]
     audit -- "run link" --> run
   end
@@ -76,7 +77,17 @@ flowchart LR
 3. **Verify now** → VERIFIED. Only verified hosts can be load-tested; a start against another host is
    refused with a link to Targets.
 
-### 5. Administer (Admin)
+### 5. Get an API token for CI (Developer, Admin)
+
+1. **API tokens**: name the token after the pipeline that will use it, choose when it expires (30 days,
+   90 days by default, 1 year, or never).
+2. **Create token** → the token appears once, with a copy button. The user stores it as a secret of the
+   pipeline and confirms **I have copied it**; afterwards only its prefix (`ltp_` and 8 characters) is shown.
+3. The pipeline calls the API with `Authorization: Bearer <token>`. The list shows when the token was last
+   used.
+4. **Revoke** (with confirmation) → REVOKED: the next call with the token is refused (401).
+
+### 6. Administer (Admin)
 
 - **Settings**: run limits (most requests per second, longest duration, k6 container CPUs and memory per
   worker, warm-up). Other roles see the values read-only.
@@ -91,6 +102,7 @@ flowchart LR
 |---|---|---|---|
 | Scenarios, runs, live, targets, workers, settings | read | read | read |
 | Create scenarios and versions, start and cancel runs, add and verify targets | — | ✓ | ✓ |
+| API tokens (acting with Developer rights at most) | — | ✓ | ✓ |
 | Change run limits | — | — | ✓ |
 | Audit log | — | — | ✓ |
 

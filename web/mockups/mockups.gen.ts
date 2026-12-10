@@ -10,6 +10,7 @@ import {
   type FakeAuditEntry,
   type FakeRunInput,
   type FakeTarget,
+  type FakeToken,
 } from '../e2e/fakeApi.ts'
 
 /**
@@ -130,7 +131,21 @@ const AUDIT: FakeAuditEntry[] = [
   },
 ]
 
-const FULL = { signedIn: true, scenarios: SCENARIOS, workers: WORKERS, runs: RUNS, audit: AUDIT, targets: TARGETS }
+const TOKENS: FakeToken[] = [
+  { name: 'old laptop script', status: 'REVOKED', expiresAt: null },
+  { name: 'GitHub Actions: checkout-service', lastUsedAt: '2026-12-03T15:00:00Z' },
+  { name: 'nightly smoke', expiresAt: null },
+]
+
+const FULL = {
+  signedIn: true,
+  scenarios: SCENARIOS,
+  workers: WORKERS,
+  runs: RUNS,
+  audit: AUDIT,
+  targets: TARGETS,
+  tokens: TOKENS,
+}
 
 interface Screen {
   id: string
@@ -278,6 +293,20 @@ const GROUPS: Group[] = [
         path: '/audit',
         api: FULL,
         ready: (page) => visible(page.getByText(/4 entries/)),
+      },
+      {
+        id: 'S15',
+        title: 'API tokens',
+        description:
+          'Tokens for CI pipelines: a new one is shown once with a copy button; the list shows only prefixes. Developers and admins.',
+        path: '/tokens',
+        api: FULL,
+        ready: (page) => visible(page.getByRole('listitem', { name: 'nightly smoke' })),
+        prepare: async (page) => {
+          await page.getByRole('textbox', { name: /^Name/ }).fill('GitLab CI: search-service')
+          await page.getByRole('button', { name: 'Create token' }).click()
+          await visible(page.getByTestId('new-token'))
+        },
       },
     ],
   },

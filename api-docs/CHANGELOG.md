@@ -16,7 +16,6 @@ Not built yet. Each item is a minor version (additions only) unless it says othe
 
 | Item | Story | API change |
 |---|---|---|
-| API tokens | US-24 | `POST/GET/DELETE /api/v1/tokens`; `Authorization: Bearer <token>` on `/api/v1` as an alternative to the session (no CSRF needed with a token) |
 | Start a run from CI | US-15 | `POST /api/v1/runs` with a token; `source: API` on runs started that way |
 | Baselines | US-11 | `POST /api/v1/runs/{id}/baseline`; `baseline` flag on runs |
 | Threshold rules | US-12 | `/api/v1/scenarios/{id}/rules`: limits relative to the baseline (p95 + 10 %, error rate) |
@@ -25,6 +24,29 @@ Not built yet. Each item is a minor version (additions only) unless it says othe
 | Compare two runs | US-19 | `GET /api/v1/runs/compare?a=&b=` |
 | `Idempotency-Key` on `POST /api/v1/runs` | — | A repeated call with the same key returns the first run instead of starting another |
 | Problem type URIs | — | `type` names the kind of problem instead of `about:blank` |
+
+## [1.3.0] – 2026-12-10
+
+### Added
+
+- **API tokens for scripts and CI** (US-24): `GET /api/v1/tokens`, `POST /api/v1/tokens` and
+  `DELETE /api/v1/tokens/{id}` list, create and revoke your own tokens (DEVELOPER or ADMIN, signed in with
+  the password). A token is `ltp_` + 43 letters and digits, shown once in the answer to `POST`; the server
+  keeps only its hash and prefix. Lifetime `DAYS_30`, `DAYS_90` (default), `DAYS_365` or `NEVER`.
+- **`Authorization: Bearer ltp_...`** on every `/api/v1` operation as an alternative to the session
+  cookie: no cookie and no CSRF header. A token acts as its owner with **DEVELOPER rights at most** (users,
+  run limits, the audit log and token management answer 403). A revoked, expired or unknown token answers
+  401 with the reason. The document has the new security scheme `apiToken`; operations a token may not
+  call declare the session only.
+- Audit: `token.created`, `token.revoked`; actions done with a token are entries of actor kind `TOKEN`
+  (the owner's login, and the token's prefix as `token` in the details).
+
+### Changed
+
+- When an administrator changes a user's role to VIEWER, all of that user's tokens are revoked.
+- `GET /api/v1/auth/me` with a token answers the token's rights as `role` (DEVELOPER).
+- Guides, the tutorial and both example scripts use an API token instead of a password and a cookie
+  ([authentication](guides/authentication.md#api-tokens)).
 
 ## [1.2.0] – 2026-12-10
 

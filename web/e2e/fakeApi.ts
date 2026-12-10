@@ -92,6 +92,15 @@ export interface FakeTarget {
   lastError?: string | null
 }
 
+/** An API token of the signed-in admin (US-24); the list never holds the token itself. */
+export interface FakeToken {
+  name: string
+  status?: 'ACTIVE' | 'EXPIRED' | 'REVOKED'
+  /** Null: never expires. By default 90 days after creation. */
+  expiresAt?: string | null
+  lastUsedAt?: string | null
+}
+
 /** The Demo Target, verified when the stack starts (as in deploy/smoke/verify-demo-target.sh). */
 export const DEMO_TARGET: FakeTarget = { host: 'demo-target', status: 'VERIFIED' }
 
@@ -111,6 +120,8 @@ interface FakeApiOptions {
   workers?: FakeWorker[] | (() => FakeWorker[])
   /** US-09: whether the live streams open (the default) or the server refuses them. */
   live?: 'stream' | 'refused'
+  /** US-24: the admin's API tokens from the start. */
+  tokens?: FakeToken[]
 }
 
 /** How often the fake stream reads what it pushes: as often as the page read before it had a stream. */
@@ -252,6 +263,7 @@ export async function fakeApi(
     live = 'stream',
     targets = [DEMO_TARGET],
     serving = [],
+    tokens = [],
   }: FakeApiOptions,
 ) {
   await page.addInitScript(installFakeEventSource, { refused: live === 'refused', every: STREAM_EVERY_MS })
@@ -272,6 +284,20 @@ export async function fakeApi(
     cancelRequestedAt: run.cancelledBy ? CREATED_AT : undefined,
   }))
   const fakeToken = (id: number) => `e2e-token-${id}-`.padEnd(43, 'x')
+  // US-24: tokens are listed newest first; the value of a new token is `ltp_` + 43 characters, shown once
+  const NINETY_DAYS = 90 * 24 * 3600 * 1000
+  let storedTokens = tokens.map((token, index) => ({
+    id: index + 1,
+    name: token.name,
+    prefix: `ltp_E2e${String(index + 1).padStart(5, '0')}`,
+    status: token.status ?? 'ACTIVE',
+    createdAt: CREATED_AT,
+    expiresAt:
+      token.expiresAt === undefined ? new Date(Date.parse(CREATED_AT) + NINETY_DAYS).toISOString() : token.expiresAt,
+    lastUsedAt: token.lastUsedAt ?? null,
+    revokedAt: token.status === 'REVOKED' ? CREATED_AT : null,
+  }))
+  type StoredToken = (typeof storedTokens)[number]
   let storedTargets = targets.map((target, index) => ({
     id: index + 1,
     host: target.host,
@@ -637,6 +663,18 @@ export async function fakeApi(
         return route.fulfill({ status: 202, json: runSummary(run) })
       }
 
+      // US-24: only the user's own tokens; revoking twice changes nothing
+      const tokenMatch = /^DELETE \/api\/v1\/tokens\/(\d+)$/.exec(key)
+      if (tokenMatch) {
+        const token = storedTokens.find((candidate) => candidate.id === Number(tokenMatch[1]))
+        if (!token) return route.fulfill(problem(404, `No API token of yours with id ${tokenMatch[1]}`))
+        if (token.status !== 'REVOKED') {
+          token.status = 'REVOKED'
+          token.revokedAt = new Date().toISOString()
+        }
+        return route.fulfill({ status: 204 })
+      }
+
       // US-21: the file is found only on hosts in `serving`; a failed re-check keeps a verified host verified
       const targetMatch = /^(POST|DELETE) \/api\/v1\/targets\/(\d+)(\/verify)?$/.exec(key)
       if (targetMatch) {
@@ -660,6 +698,43 @@ export async function fakeApi(
       }
 
       switch (key) {
+        case 'GET /api/v1/tokens':
+          return route.fulfill({ json: [...storedTokens].reverse() })
+        case 'POST /api/v1/tokens': {
+          const body = request.postDataJSON() as { name?: string; expiry?: string }
+          const name = (body.name ?? '').trim()
+          if (name === '' || name.length > 100) {
+            return route.fulfill({
+              status: 400,
+              contentType: 'application/problem+json',
+              json: {
+                type: 'about:blank',
+                title: 'Bad Request',
+                status: 400,
+                detail: 'Validation failed',
+                errors: [
+                  { field: 'name', message: name === '' ? 'must not be blank' : 'size must be between 0 and 100' },
+                ],
+              },
+            })
+          }
+          const id = Math.max(0, ...storedTokens.map((candidate) => candidate.id)) + 1
+          const value = `ltp_E2e${String(id).padStart(5, '0')}`.padEnd(47, 'k')
+          const days = { DAYS_30: 30, DAYS_90: 90, DAYS_365: 365, NEVER: 0 }[body.expiry ?? 'DAYS_90'] ?? 90
+          const now = new Date()
+          const created: StoredToken = {
+            id,
+            name,
+            prefix: value.slice(0, 12),
+            status: 'ACTIVE',
+            createdAt: now.toISOString(),
+            expiresAt: days === 0 ? null : new Date(now.getTime() + days * 24 * 3600 * 1000).toISOString(),
+            lastUsedAt: null,
+            revokedAt: null,
+          }
+          storedTokens.push(created)
+          return route.fulfill({ status: 201, json: { value, token: created } })
+        }
         case 'GET /api/v1/targets':
           return route.fulfill({
             json: [...storedTargets].sort((a, b) => a.host.localeCompare(b.host)).map(targetView),

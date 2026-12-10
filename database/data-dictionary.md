@@ -1,6 +1,6 @@
 # Data dictionary
 
-Every table of the LTP database as created by migrations `V1` … `V11` (`V10` adds privileges only, see
+Every table of the LTP database as created by migrations `V1` … `V12` (`V10` adds privileges only, see
 [roles and access](roles-and-access.md))
 ([`db/migration`](../control-service/src/main/resources/db/migration)). The migrations are the source of
 truth; this page explains them. The diagram is in [logical-schema.md](logical-schema.md); sample rows for
@@ -25,7 +25,7 @@ every table are in the [demo data](test-data.md).
 | Money | None in this domain |
 | Enumerations | `varchar` with `CHECK (… IN (…))`, not lookup tables: the sets are small, fixed by the code (Java enums) and change only together with a migration |
 | Text limits | Every `varchar` has a length; names and logins may not be blank (`CHECK (btrim(x) <> '')`) |
-| Deletion | Nothing is deleted by the application except old audit entries (retention job). Users and targets are soft-deleted (`deleted_at`), so their runs and scenarios keep valid references |
+| Deletion | Nothing is deleted by the application except old audit entries (retention job). Users and targets are soft-deleted (`deleted_at`), so their runs and scenarios keep valid references; API tokens are revoked (`revoked_at`), never deleted |
 | Layers | Only the metrics area has layers: `metric_points` (raw) → `run_metrics` (aggregated) → `run_summary` (mart). See [README](README.md#data-layers-in-the-metrics-area) |
 
 ## Overview
@@ -34,6 +34,7 @@ every table are in the [demo data](test-data.md).
 |---|---|---|---|---|
 | [`users`](#users) | Users and settings | — | an account | tens |
 | [`settings`](#settings) | Users and settings | reference | one platform limit | 5 fixed keys |
+| [`api_tokens`](#api_tokens) | Users and settings | — | an API token of a user, for CI | a few per developer |
 | [`scenarios`](#scenarios) | Scenarios | — | a named k6 test | tens to hundreds |
 | [`scenario_versions`](#scenario_versions) | Scenarios | — | one saved script of a scenario | a few per scenario |
 | [`workers`](#workers) | Runs and execution | — | a worker host | a handful |
@@ -94,6 +95,30 @@ Platform limits the admin changes in the UI (US-22). Reference data: the five ro
   own, and every row carries who changed it and when. The `CHECK` keeps each key's value typed and in
   range, whoever writes it.
 - **Data quality:** every key above is always present (the application never deletes rows).
+
+## api_tokens
+
+A token a CI pipeline sends as `Authorization: Bearer ltp_...` instead of a password (US-24, V12). The token
+is shown once when it is created; only its SHA-256 and its first characters are kept, so it cannot be read
+back. It acts as its owner with DEVELOPER rights at most, and stops working when it is revoked, when it
+expires, when its owner becomes a VIEWER (the application revokes it then) or when its owner is deleted.
+
+| Column | Type | Null | Default | Key | Rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `bigint` identity | NO | identity | PK | | |
+| `user_id` | `bigint` | NO | | FK → `users` | | The owner; the token signs in as this user |
+| `name` | `varchar(100)` | NO | | | not blank (`api_tokens_name_check`) | What it is for, e.g. the pipeline that uses it; stored trimmed |
+| `token_hash` | `varchar(64)` | NO | | UK | 64 lower-case hex characters (`api_tokens_token_hash_check`) | SHA-256 of the whole token (`ltp_` + 43 base62 characters = 32 random bytes, so no slow, salted hash is needed). How a call's token is found |
+| `prefix` | `varchar(12)` | NO | | | `ltp_` + 8 letters or digits (`api_tokens_prefix_check`) | The token's first 12 characters: how the owner tells tokens apart, and the only part of a token that appears in logs and the audit |
+| `created_at` | `timestamptz` | NO | `now()` | | | |
+| `expires_at` | `timestamptz` | yes | | | after `created_at` (`api_tokens_expires_ck`) | NULL: never expires. The application offers 30, 90 (default) or 365 days |
+| `last_used_at` | `timestamptz` | yes | | | not before `created_at` (`api_tokens_used_ck`) | Last call with the token; written at most once a minute |
+| `revoked_at` | `timestamptz` | yes | | | not before `created_at` (`api_tokens_revoked_ck`) | Revoked by the owner, or when the owner became a VIEWER. Never cleared |
+
+- **Data quality:** a token is never stored, only its hash, which is unique. The hash is not a secret on its
+  own, but it is still left out of the read role (DB-6), as are the owner and the name.
+- **Status** (as the API shows it): `REVOKED` if `revoked_at` is set, else `EXPIRED` if `expires_at` has
+  passed, else `ACTIVE`.
 
 ## scenarios
 

@@ -4,7 +4,7 @@
 
 Every request and response body of the API, in alphabetical order.
 
-[Assign](#assign) · [AuditEntry](#auditentry) · [AuditPage](#auditpage) · [Cancel](#cancel) · [ChangeRoleRequest](#changerolerequest) · [ClusterSecond](#clustersecond) · [Command](#command) · [ConstantArrivalRateProfile](#constantarrivalrateprofile) · [ConstantArrivalRateSegmentLoad](#constantarrivalratesegmentload) · [ConstantVusProfile](#constantvusprofile) · [ConstantVusSegmentLoad](#constantvussegmentload) · [CreateScenarioRequest](#createscenariorequest) · [CreateTargetRequest](#createtargetrequest) · [CreateUserRequest](#createuserrequest) · [CurrentUserResponse](#currentuserresponse) · [HeartbeatRequest](#heartbeatrequest) · [HeartbeatResponse](#heartbeatresponse) · [LimitsResponse](#limitsresponse) · [LiveActiveRun](#liveactiverun) · [LiveOverview](#liveoverview) · [LivePoint](#livepoint) · [LiveSecond](#livesecond) · [LiveSegmentShare](#livesegmentshare) · [LiveWindow](#livewindow) · [LiveWorkerCounts](#liveworkercounts) · [LoadProfile](#loadprofile) · [LoginRequest](#loginrequest) · [MetricsBatch](#metricsbatch) · [MetricsSummary](#metricssummary) · [ProblemDetail](#problemdetail) · [Proof](#proof) · [RegisterResponse](#registerresponse) · [RegisterWorkerRequest](#registerworkerrequest) · [ReportedMetrics](#reportedmetrics) · [RunDetails](#rundetails) · [RunPage](#runpage) · [RunSegment](#runsegment) · [RunStarted](#runstarted) · [RunSummary](#runsummary) · [SaveVersionRequest](#saveversionrequest) · [SavedVersion](#savedversion) · [ScenarioDetails](#scenariodetails) · [ScenarioSummary](#scenariosummary) · [ScenarioVersionDetails](#scenarioversiondetails) · [ScenarioVersionSummary](#scenarioversionsummary) · [SecondMetrics](#secondmetrics) · [SegmentAttempt](#segmentattempt) · [SegmentFinishRequest](#segmentfinishrequest) · [SegmentLoad](#segmentload) · [StartRunRequest](#startrunrequest) · [TargetView](#targetview) · [UpdateLimitsRequest](#updatelimitsrequest) · [UserResponse](#userresponse) · [WorkerSummary](#workersummary)
+[Assign](#assign) · [AuditEntry](#auditentry) · [AuditPage](#auditpage) · [Cancel](#cancel) · [ChangeRoleRequest](#changerolerequest) · [ClusterSecond](#clustersecond) · [Command](#command) · [ConstantArrivalRateProfile](#constantarrivalrateprofile) · [ConstantArrivalRateSegmentLoad](#constantarrivalratesegmentload) · [ConstantVusProfile](#constantvusprofile) · [ConstantVusSegmentLoad](#constantvussegmentload) · [CreateScenarioRequest](#createscenariorequest) · [CreateTargetRequest](#createtargetrequest) · [CreateTokenRequest](#createtokenrequest) · [CreateUserRequest](#createuserrequest) · [CreatedToken](#createdtoken) · [CurrentUserResponse](#currentuserresponse) · [HeartbeatRequest](#heartbeatrequest) · [HeartbeatResponse](#heartbeatresponse) · [LimitsResponse](#limitsresponse) · [LiveActiveRun](#liveactiverun) · [LiveOverview](#liveoverview) · [LivePoint](#livepoint) · [LiveSecond](#livesecond) · [LiveSegmentShare](#livesegmentshare) · [LiveWindow](#livewindow) · [LiveWorkerCounts](#liveworkercounts) · [LoadProfile](#loadprofile) · [LoginRequest](#loginrequest) · [MetricsBatch](#metricsbatch) · [MetricsSummary](#metricssummary) · [ProblemDetail](#problemdetail) · [Proof](#proof) · [RegisterResponse](#registerresponse) · [RegisterWorkerRequest](#registerworkerrequest) · [ReportedMetrics](#reportedmetrics) · [RunDetails](#rundetails) · [RunPage](#runpage) · [RunSegment](#runsegment) · [RunStarted](#runstarted) · [RunSummary](#runsummary) · [SaveVersionRequest](#saveversionrequest) · [SavedVersion](#savedversion) · [ScenarioDetails](#scenariodetails) · [ScenarioSummary](#scenariosummary) · [ScenarioVersionDetails](#scenarioversiondetails) · [ScenarioVersionSummary](#scenarioversionsummary) · [SecondMetrics](#secondmetrics) · [SegmentAttempt](#segmentattempt) · [SegmentFinishRequest](#segmentfinishrequest) · [SegmentLoad](#segmentload) · [StartRunRequest](#startrunrequest) · [TargetView](#targetview) · [TokenView](#tokenview) · [UpdateLimitsRequest](#updatelimitsrequest) · [UserResponse](#userresponse) · [WorkerSummary](#workersummary)
 
 ## Assign
 
@@ -36,7 +36,7 @@ One audit log entry
 |---|---|---|---|
 | `action` | string | yes | What happened, as `area.verb`. Example: `run.refused` |
 | `actor` | string, nullable | no | Login as it was then (for ANONYMOUS the login that was tried); null for SYSTEM. Example: `dana` |
-| `actorKind` | string: `USER`, `ANONYMOUS`, `SYSTEM`, `TOKEN` | yes | USER: a signed-in user; ANONYMOUS: someone not signed in (failed sign-in); SYSTEM: the platform itself; TOKEN: reserved for API tokens, not written yet. Example: `USER` |
+| `actorKind` | string: `USER`, `ANONYMOUS`, `SYSTEM`, `TOKEN` | yes | USER: a signed-in user; ANONYMOUS: someone not signed in (failed sign-in); SYSTEM: the platform itself; TOKEN: a user through an API token (the token prefix is in details). Example: `USER` |
 | `at` | string (date-time) | yes | When the action happened (microseconds). Example: `2026-12-03T10:15:30.123456Z` |
 | `details` | object (map of any) | yes | Facts of the action, in the order they were written; values are strings, numbers or booleans. Example: `{"limit":1000,"reason":"max_rps","requested":2000}` |
 | `id` | integer (int64) | yes | Id of the entry. Example: `812` |
@@ -153,6 +153,15 @@ A host to prove ownership of
 |---|---|---|---|
 | `host` | string | yes | Host name or IPv4 address. A URL is accepted; only its host is kept. Exact host: a sub-domain needs a target of its own; the port does not matter. ≤ 2048 characters. Example: `api.example.com` |
 
+## CreateTokenRequest
+
+A new API token
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `expiry` | string: `DAYS_30`, `DAYS_90`, `DAYS_365`, `NEVER`, null | no | How long it works: 30, 90 or 365 days, or NEVER (until revoked). DAYS_90 when left out. Example: `DAYS_90` |
+| `name` | string | yes | What the token is for, so you recognise it in the list; 1–100 characters. ≤ 100 characters. Example: `GitHub Actions: checkout-service` |
+
 ## CreateUserRequest
 
 A new account
@@ -163,6 +172,15 @@ A new account
 | `login` | string | yes | Letters, digits and . _ @ -; unique ignoring case. ≤ 64 characters, pattern `^\s*[A-Za-z0-9._@-]+\s*$`. Example: `dana` |
 | `password` | string | yes | 12 to 72 characters (at most 72 bytes). 12+ characters, ≤ 72 characters. Example: `a-long-initial-password` |
 | `role` | string: `ADMIN`, `DEVELOPER`, `VIEWER` | yes | VIEWER reads everything; DEVELOPER also manages scenarios, targets and runs; ADMIN also manages users, limits and reads the audit log. Example: `DEVELOPER` |
+
+## CreatedToken
+
+A new API token. Copy `value` now: it is not stored and cannot be shown again
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `token` | [TokenView](#tokenview) | yes | An API token of yours; the token itself is shown only once, when it is created |
+| `value` | string | yes | The token: send it as `Authorization: Bearer <value>`. Shown only in this answer. Example: `ltp_4fQ9xZ2bK7mN1pR8sT3vW6yA0cE5gH2jL9nQ4rU7wXz` |
 
 ## CurrentUserResponse
 
@@ -628,6 +646,21 @@ A host whose owner proves control of it; runs may target it once it is VERIFIED
 | `status` | string: `PENDING`, `FAILED`, `VERIFIED` | yes | PENDING: never checked; FAILED: checked, token not found; VERIFIED: runs allowed (never expires) |
 | `verifiedAt` | string (date-time), nullable | no | When it was verified; null until then |
 | `verifiedBy` | string: `HTTP`, `DNS`, null | no | How it was verified |
+
+## TokenView
+
+An API token of yours; the token itself is shown only once, when it is created
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `createdAt` | string (date-time) | yes | When it was created. Example: `2026-12-10T09:00:00Z` |
+| `expiresAt` | string (date-time), nullable | no | When it stops working; null: never. Example: `2027-03-10T09:00:00Z` |
+| `id` | integer (int64) | yes | Id of the token. Example: `12` |
+| `lastUsedAt` | string (date-time), nullable | no | Last call made with it (updated at most once a minute); null: never used |
+| `name` | string | yes | What the token is for. Example: `GitHub Actions: checkout-service` |
+| `prefix` | string | yes | `ltp_` and the first 8 characters: how to recognise the token in your CI settings. Example: `ltp_4fQ9xZ2b` |
+| `revokedAt` | string (date-time), nullable | no | When it was revoked; null: not revoked |
+| `status` | string: `ACTIVE`, `EXPIRED`, `REVOKED` | yes | ACTIVE: signs in; EXPIRED: past `expiresAt`; REVOKED: revoked by you, or when your role became VIEWER |
 
 ## UpdateLimitsRequest
 

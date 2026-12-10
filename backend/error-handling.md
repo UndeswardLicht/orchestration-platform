@@ -44,7 +44,7 @@ flowchart TB
 
 | Where | Class | Handles |
 |---|---|---|
-| Security filters | [`ProblemResponseWriter`](../control-service/src/main/java/dev/ltp/control/config/ProblemResponseWriter.java), used by `SecurityConfig` | `401` "Sign in first.", `401` after a role change ("Your access has changed. Sign in again."), `403` "Your role does not allow this action.", `403` missing or wrong CSRF token. MVC's exception handling does not run in filters, so they write the same body themselves |
+| Security filters | [`ProblemResponseWriter`](../control-service/src/main/java/dev/ltp/control/config/ProblemResponseWriter.java), used by `SecurityConfig` | `401` "Sign in first.", `401` after a role change ("Your access has changed. Sign in again."), `403` "Your role does not allow this action.", `403` missing or wrong CSRF token, and for API tokens (US-24) `401` with the reason (not a token, unknown, revoked, expired, owner may no longer use tokens) and `403` "API tokens have DEVELOPER rights at most. Sign in with your password for this action." MVC's exception handling does not run in filters, so they write the same body themselves |
 | Controllers and services | [`ApiException`](../control-service/src/main/java/dev/ltp/control/config/ApiException.java) | Refusals the code decides: `badRequest(field, message)`, `limitExceeded(…)`, `unauthorized`, `forbidden`, `notFound`, `conflict`, `unavailable`. Services throw them; they never build HTTP responses |
 | [`ApiExceptionHandler`](../control-service/src/main/java/dev/ltp/control/config/ApiExceptionHandler.java) (`@RestControllerAdvice`) | own handler | `ApiException` → its status, detail, field errors and extra members |
 | | `handleMethodArgumentNotValid` | Bean Validation of request bodies (`@Valid`) → `400` with `errors` |
@@ -60,8 +60,8 @@ answered (a closed SSE stream): no answer, no error log.
 | Code | When | Example `detail` |
 |---|---|---|
 | 400 | Invalid input: Bean Validation, business validation, run over an admin limit, unverified target | "Validation failed" + `errors` |
-| 401 | Not signed in, session expired, session ended by a role change, wrong password | "Sign in first." |
-| 403 | Role too low, not the owner of a target, missing CSRF token | "Your role does not allow this action." |
+| 401 | Not signed in, session expired, session ended by a role change, wrong password; an API token that is malformed, unknown, revoked or expired (never falls back to the session) | "Sign in first." · "This API token was revoked. Create a new one on the API tokens page." |
+| 403 | Role too low, not the owner of a target, missing CSRF token, an API token used for an admin or session-only action | "Your role does not allow this action." |
 | 404 | Unknown id or path | "No run with id 481" |
 | 409 | State conflict: name taken, no free worker, a newer scenario version exists, run already finished | "4 workers were requested, but only 2 are free (…)" |
 | 503 | Too many open live streams | "Too many live streams are open (at most 1000). …" |

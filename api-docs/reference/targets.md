@@ -20,7 +20,7 @@ Hosts whose ownership was proven; runs may target only these
 
 Live (not deleted) targets ordered by host. Token and instructions only for targets you may verify; for viewers the creator's login is masked.
 
-Authentication: `session` · Operation id: `listTargets`
+Authentication: `session` or `apiToken` · Operation id: `listTargets`
 
 **Responses**
 
@@ -115,7 +115,7 @@ Authentication: `session` · Operation id: `listTargets`
 
 Issues a random token for the host. Publish it as the file `filePath` on the host (HTTPS on port 443 or HTTP on port 80, content = the token) or as the TXT record `dnsName` = `dnsValue`, then call verify. Needs the DEVELOPER or ADMIN role.
 
-Authentication: `session` · Operation id: `createTarget`
+Authentication: `session` or `apiToken` · Operation id: `createTarget`
 
 **Request body** (`application/json`): [CreateTargetRequest](data-models.md#createtargetrequest)
 
@@ -265,7 +265,7 @@ Authentication: `session` · Operation id: `createTarget`
 
 One target with its verification state. Visible to every signed-in user; the proof (token and where to publish it) only to its creator and admins.
 
-Authentication: `session` · Operation id: `getTarget`
+Authentication: `session` or `apiToken` · Operation id: `getTarget`
 
 | Parameter | In | Type | Required | Description |
 |---|---|---|---|---|
@@ -356,7 +356,7 @@ Authentication: `session` · Operation id: `getTarget`
 
 Runs can no longer target the host; earlier runs keep their reference. Adding the host again issues a new token. Only the target's creator or an admin.
 
-Authentication: `session` · Operation id: `deleteTarget`
+Authentication: `session` or `apiToken` · Operation id: `deleteTarget`
 
 | Parameter | In | Type | Required | Description |
 |---|---|---|---|---|
@@ -453,7 +453,7 @@ Authentication: `session` · Operation id: `deleteTarget`
 
 Looks for the token: the file over HTTPS (443), then HTTP (80), then the DNS TXT record, or only the method given. Redirects are not followed; each try has 5 s. The first success verifies the target for good; a failure is stored in `lastError` (a verified target stays verified). Answers 200 with the target either way: look at `status`. Only the target's creator or an admin.
 
-Authentication: `session` · Operation id: `verifyTarget`
+Authentication: `session` or `apiToken` · Operation id: `verifyTarget`
 
 | Parameter | In | Type | Required | Description |
 |---|---|---|---|---|

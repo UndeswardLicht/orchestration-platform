@@ -7,6 +7,7 @@ import {
   type FakeAuditEntry,
   type FakeRunInput,
   type FakeTarget,
+  type FakeToken,
   type FakeWorker,
 } from './fakeApi.ts'
 
@@ -97,6 +98,18 @@ const TARGETS: FakeTarget[] = [
   { host: 'shop.example.com', status: 'VERIFIED', lastError: 'HTTPS: status 404; HTTP: status 404' },
 ]
 
+/** A name of 100 characters without spaces: the longest the API allows, and the hardest to wrap (US-24). */
+const LONG_TOKEN_NAME =
+  'GitHubActions:checkout-service-release-pipeline-for-the-eu-central-1-staging-cluster-and-more'.padEnd(100, 'x')
+
+/** Every status, never-expiring and never-used tokens, and the longest name, so wrapping is checked at 360 px. */
+const TOKENS: FakeToken[] = [
+  { name: 'old laptop script', status: 'REVOKED', expiresAt: null },
+  { name: 'one-week trial', status: 'EXPIRED', expiresAt: '2026-11-27T09:00:00Z', lastUsedAt: '2026-11-26T09:00:00Z' },
+  { name: LONG_TOKEN_NAME, lastUsedAt: '2026-12-03T15:00:00Z' },
+  { name: 'nightly smoke', expiresAt: null },
+]
+
 /** Every kind of actor, an IPv6 address and a long tried login, so wrapping is checked at 360 px too. */
 const AUDIT: FakeAuditEntry[] = [
   {
@@ -170,6 +183,8 @@ interface PageCase {
   withAudit?: boolean
   /** The targets above instead of the Demo Target alone; [] for none. */
   targets?: FakeTarget[]
+  /** The admin's API tokens (US-24). */
+  tokens?: FakeToken[]
   /** Shown once the page has loaded its data. */
   ready: (page: Page) => ReturnType<Page['getByRole']>
   /** Brings the page into the state to check, after it is ready. */
@@ -369,6 +384,42 @@ const PAGES: PageCase[] = [
     },
   },
   {
+    title: '/tokens (empty)',
+    path: '/tokens',
+    signedIn: true,
+    ready: (page) => page.getByText('No API tokens yet'),
+  },
+  {
+    title: '/tokens (list, long names)',
+    path: '/tokens',
+    signedIn: true,
+    tokens: TOKENS,
+    ready: (page) => page.getByRole('listitem', { name: 'nightly smoke' }),
+  },
+  {
+    title: '/tokens (new token shown once)',
+    path: '/tokens',
+    signedIn: true,
+    tokens: TOKENS,
+    ready: (page) => page.getByRole('listitem', { name: 'nightly smoke' }),
+    prepare: async (page) => {
+      await page.getByRole('textbox', { name: /^Name/ }).fill(LONG_TOKEN_NAME.slice(0, 100))
+      await page.getByRole('button', { name: 'Create token' }).click()
+      await expect(page.getByTestId('new-token')).toBeVisible()
+    },
+  },
+  {
+    title: '/tokens (revoke confirmation)',
+    path: '/tokens',
+    signedIn: true,
+    tokens: TOKENS,
+    ready: (page) => page.getByRole('listitem', { name: 'nightly smoke' }),
+    prepare: async (page) => {
+      await page.getByRole('listitem', { name: 'nightly smoke' }).getByRole('button', { name: 'Revoke' }).click()
+      await expect(page.getByRole('button', { name: 'Revoke token' })).toBeVisible()
+    },
+  },
+  {
     title: '/settings',
     path: '/settings',
     signedIn: true,
@@ -425,7 +476,7 @@ const PAGES: PageCase[] = [
 ]
 
 async function open(page: Page, baseURL: string | undefined, pageCase: PageCase) {
-  const { path, signedIn, withScenarios, withWorkers, withRuns, withAudit, targets, ready, prepare } = pageCase
+  const { path, signedIn, withScenarios, withWorkers, withRuns, withAudit, targets, tokens, ready, prepare } = pageCase
   await fakeApi(page, baseURL!, {
     signedIn,
     scenarios: withScenarios ? SCENARIOS : [],
@@ -433,6 +484,7 @@ async function open(page: Page, baseURL: string | undefined, pageCase: PageCase)
     runs: withRuns ? RUNS : [],
     audit: withAudit ? AUDIT : [],
     ...(targets && { targets }),
+    ...(tokens && { tokens }),
   })
   await page.goto(path)
   await expect(ready(page)).toBeVisible()
