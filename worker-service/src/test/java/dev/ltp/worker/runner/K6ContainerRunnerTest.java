@@ -9,10 +9,12 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.github.dockerjava.api.DockerClient;
+import com.github.dockerjava.api.async.ResultCallback;
 import com.github.dockerjava.api.command.InspectContainerResponse;
 import com.github.dockerjava.api.exception.NotFoundException;
 import com.github.dockerjava.api.model.Capability;
 import com.github.dockerjava.api.model.Container;
+import com.github.dockerjava.api.model.Frame;
 import com.github.dockerjava.api.model.HostConfig;
 import com.tdunning.math.stats.TDigest;
 import dev.ltp.common.digest.DigestCodec;
@@ -26,6 +28,7 @@ import dev.ltp.worker.tailer.K6JsonTailer;
 import dev.ltp.worker.tailer.K6Sample;
 import dev.ltp.worker.tailer.SecondAggregator;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -214,6 +217,33 @@ class K6ContainerRunnerTest {
     }
 
     /**
+     * DEF-12 (ES-02, probe E10): a script that imports a {@code k6/x/...} extension. Without the fix, k6 asked
+     * Grafana's build service for a custom binary and failed only on the read-only root file system. Now k6
+     * stops at once with "unknown modules" and never starts extension resolution, so it makes no network call.
+     */
+    @Test
+    void aScriptImportingAnExtensionStopsWithUnknownModulesAndK6ResolvesNothingOnline() throws Exception {
+        K6ContainerRunner runner = runner();
+        String script =
+                """
+                import redis from 'k6/x/redis';
+                export default function () {}
+                """;
+        Assign assign = new Assign(3, 9, 1, "v1", "0:1", "0,1", List.of("--vus", "1", "--duration", "5s"), Map.of(), null, 0, 0, 0);
+        K6Segment segment = runner.start(assign, script);
+        try {
+            int exitCode = runner.awaitExit(segment, Duration.ofSeconds(30)).orElseThrow();
+            String log = containerLog(segment.containerId());
+
+            assertThat(exitCode).isNotZero();
+            assertThat(log).contains("unknown modules").contains("k6/x/redis");
+            assertThat(log).doesNotContain("Automatic extension resolution is enabled", "provision", "Artifact resolved");
+        } finally {
+            runner.remove(segment);
+        }
+    }
+
+    /**
      * US-08 AC: given a segment is assigned to a worker, when the worker starts k6, then the container has
      * the configured CPU/RAM limits and is removed after the run. The limits come with the assignment
      * (the administrator's setting), not from the worker's own defaults (1 CPU, 512 MB).
@@ -374,6 +404,22 @@ class K6ContainerRunnerTest {
                 .exec().stream().findFirst();
     }
 
+    /** stdout and stderr of a container that still exists. */
+    private static String containerLog(String containerId) throws InterruptedException {
+        StringBuilder log = new StringBuilder();
+        docker.logContainerCmd(containerId)
+                .withStdOut(true)
+                .withStdErr(true)
+                .exec(new ResultCallback.Adapter<Frame>() {
+                    @Override
+                    public void onNext(Frame frame) {
+                        log.append(new String(frame.getPayload(), StandardCharsets.UTF_8));
+                    }
+                })
+                .awaitCompletion(10, TimeUnit.SECONDS);
+        return log.toString();
+    }
+
     private static void assertGone(K6Segment segment) {
         assertThatThrownBy(() -> docker.inspectContainerCmd(segment.containerId()).exec()).isInstanceOf(NotFoundException.class);
     }
@@ -405,6 +451,8 @@ class K6ContainerRunnerTest {
         assertThat(host.getCapDrop()).containsExactly(Capability.ALL);
         assertThat(host.getSecurityOpts()).contains("no-new-privileges");
         assertThat(host.getNetworkMode()).isEqualTo(network).isNotEqualTo("host");
+        // DEF-12: no extension binaries fetched from the internet
+        assertThat(container.getConfig().getEnv()).contains("K6_AUTO_EXTENSION_RESOLUTION=false");
         assertThat(container.getConfig().getLabels())
                 .containsEntry(K6ContainerRunner.LABEL_MANAGED, "true")
                 .containsEntry(K6ContainerRunner.LABEL_RUN_ID, Long.toString(segment.runId()))

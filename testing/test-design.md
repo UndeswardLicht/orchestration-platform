@@ -10,7 +10,7 @@ came from it, and **what it found**. The impact column is what makes a technique
 | [Decision tables](#3-decision-tables) | roles × actions; run start conditions | TC-03, 04; Postman 7, 8 | no defect. It gave the 17 role checks of folder 8 instead of 24 (21 with the 4 target checks of US-21) |
 | [State transitions](#4-state-transitions) | run, segment, worker, scenario version | TC-09, 13, 15, 21, 22; RunTransitionsTest; Postman 7 | **DEF-01** (QUEUED → FAILED on a k6 start) |
 | [Cause–effect](#5-causeeffect-graph) | changing a limit | TC-24 | no defect |
-| [Error guessing / exploratory](#6-error-guessing) | double submit, parallel edits, markup, broken scripts | ES-01 P1–P9, TC-28 | **DEF-04**, **DEF-07**, **DEF-08** |
+| [Error guessing / exploratory](#6-error-guessing) | double submit, parallel edits, markup, broken scripts; ways round verification and egress control | ES-01 P1–P9, ES-02 E1–E17 V1–V3, TC-28 | **DEF-04**, **DEF-07**, **DEF-08**, **DEF-12**, **DEF-13**, **DEF-14** |
 
 ## 1. Equivalence partitioning
 
@@ -164,4 +164,6 @@ parallel cancels, markup in text, very long text, broken scripts, scripts that i
 unknown URLs, deep links without a session. They were used as the charter of the exploratory session
 [ES-01](exploratory/session-01.md) and in TC-05 and TC-28. Error guessing found 3 of the 10 defects,
 among them the only security defect (DEF-07). The structured techniques do not reach it, because the risk
-lies in what the *script* does, not in any input field.
+lies in what the *script* does, not in any input field. ES-02 ([session-02.md](exploratory/session-02.md))
+used the same idea against US-21 and T-06: script options, k6 APIs and modules that might skip the URL check,
+lookalike target URLs, and deleting a target during a run. It found DEF-12 to DEF-14.

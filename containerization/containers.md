@@ -162,7 +162,9 @@ afterwards. A sweeper removes leftovers of a crashed worker.
 - **Limits** from the administrator's settings (UI → Settings), default 1 CPU and 512 MB (NFR-05),
   `PidsLimit=256`.
 - **Hardening** read-only root file system with a `/tmp` tmpfs, all Linux capabilities dropped,
-  `no-new-privileges`, not privileged, labels `ltp.*` for clean-up
+  `no-new-privileges`, not privileged, labels `ltp.*` for clean-up; `K6_AUTO_EXTENSION_RESOLUTION=false`
+  (set by the worker, not configurable): k6 runs only the pinned image's binary and never fetches one for
+  an extension a script imports (DEF-12)
   (details in [ADR-0007](../docs/decisions/0007-k6-runner-and-per-second-digests.md)).
 - **Health** the worker polls the container state every 250 ms and reports k6's exit code to the
   Control Service, which decides the segment's result. A k6 that runs past its planned end plus a grace

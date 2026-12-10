@@ -45,7 +45,7 @@ NFR-08 (360/768/1280 px). The breakdown is in [requirements.md](requirements.md)
 | Not tested | Why | When |
 |---|---|---|
 | US-09 live updates (SSE), US-11–20, US-24, US-26 | not implemented yet ([requirements.md](requirements.md#not-implemented-yet)); there is nothing to test. The UI polls instead of SSE; that is tested | with their sprint (S3–S5) |
-| Scripts that call other hosts (DEF-07) | US-21 verifies the target URL's host only; a script can still call other hosts itself. KPI-6 covers the target URL | with egress control (T-06) |
+| Scripts that hide where they send load (T-06.3, DEF-13) | egress control checks the URL of each request; a request `name` tag, the `hosts` option and a gRPC connect without a call are not seen (ES-02 E1, E2, E11) | with an IP check or an egress proxy (future work) |
 | KPI-1 (regression detection), KPI-3 (scaling), KPI-4 (verdict latency) | need US-13/14 or many hours of runs on separate machines (evaluation plan: about 6 h). The short subset KPI-2/5/6 was chosen for this criterion | Sprint 6 (thesis experiments) |
 | NFR-07 SUS study with 5+ users | needs real people; replaced here by an expert heuristic evaluation, with its limits stated | Sprint 6 |
 | NFR-01/02 throughput and resource limits under long load | needs separate hosts; one laptop measures the laptop | Sprint 6 |
@@ -78,7 +78,7 @@ first, in every cycle and at every level. P4 only gets the full regression.
 | R1 | Wrong load is generated: VUs or rate split wrongly over the workers, rate cap missing | 2 | 3 | 6 | **P1** | unit (`SegmentLoadTest`, `SegmentMathTest`, `K6CommandTest`), TC-14, TC-15, TC-18, Postman 7 |
 | R2 | Wrong results: percentiles averaged instead of merged, wrong window (warm-up) | 2 | 3 | 6 | **P1** | unit (`ClusterMathTest`, `DigestCodecTest`, `K6ContainerRunnerTest`), TC-16, **KPI-2** |
 | R3 | A run never ends or ends wrongly: lost worker, cancel, k6 start failure | 2 | 3 | 6 | **P1** | integration (`RunCancelApiTests`, `RunReassignApiTests`, `RunTransitionsTest`), TC-15, TC-21, TC-22, ES-01 — found **DEF-01** |
-| R4 | Misuse: load against a host that is not a verified target, or above the limits | 2 | 3 | 6 | **P1** | TC-17–19, TC-24, TC-29–31, Postman 6–7, **KPI-6**, ES-01 — found **DEF-07** (accepted, see below) |
+| R4 | Misuse: load against a host that is not a verified target, or above the limits | 2 | 3 | 6 | **P1** | TC-17–19, TC-24, TC-29–31, Postman 6–7, **KPI-6**, ES-01 — found **DEF-07** (fixed by US-21 + T-06), ES-02 — found **DEF-12**, **DEF-13**, **DEF-14** (see below) |
 | R5 | Access without the right role; CSRF; data of the API without sign-in | 2 | 3 | 6 | **P1** | `AllEndpointsRequireSignInTests`, `BrowserSignInFlowTests`, TC-01–06, Postman 1, 7 |
 | R6 | A scenario version changes or is lost (versions are immutable) | 1 | 3 | 3 | P3 → **P2*** | integration (`ScenarioVersionApiTests`, `ScenarioVersionConcurrencyTests`), TC-09, TC-10, Postman 4, ES-01 P5 |
 | R7 | A run's record is incomplete, so it cannot be repeated | 2 | 2 | 4 | **P2** | **KPI-5**, TC-16 |
@@ -91,10 +91,13 @@ first, in every cycle and at every level. P4 only gets the full regression.
 \* R6 is raised to P2 by a project rule: *scenario versions are immutable* (CLAUDE.md). A broken version
 history destroys the comparison of runs, which is the purpose of the tool.
 
-**Accepted risk.** DEF-07 (a script can call other hosts) is part of R4 and stays open until the egress
-control of Sprint 3. The risk is accepted for the QA and demo stacks because only signed-in developers
-can start runs, every start is audited, and the rate and duration limits still apply. It must be closed
-before a public deployment.
+**Accepted risk.** DEF-07 (a script can call other hosts) is fixed by target verification (US-21) and egress
+control (T-06); ES-02 confirmed the fix. What remains of R4 are the gaps of a URL-only check: the request
+`name` tag and the `hosts` option (accepted when T-06 was designed) and a gRPC connect without a call
+(DEF-13, found by ES-02). They are accepted for the QA and demo stacks because only signed-in developers can
+start runs, every start is audited, and the rate and duration limits still apply. DEF-12 (k6 fetching
+extension binaries) is fixed; DEF-14 (deleting a target does not stop its runs) is open, with a proposed fix
+in [defects.md](execution/defects.md).
 
 **Effect of the prioritisation, measured in cycle 1:** the 14 P1 cases are 50 % of the 28 cases and
 74 % of the execution time (the P1 cases are the long ones: they start runs). They found 3 of the 4

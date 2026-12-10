@@ -23,11 +23,14 @@ failing case passes) → Closed. If the retest fails, the defect goes back to Op
 | [DEF-04](#def-04) | "Must not be null." under *Scenario* after a broken link | Low | P3 | TC-21 (first try), exploratory ES-01 | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
 | [DEF-05](#def-05) | "1 VUs" in the split preview | Low | P4 | TC-20 | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
 | [DEF-06](#def-06) | Smoke test always prints "2 workers" | Low | P4 | Code review of test tooling | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
-| [DEF-07](#def-07) | A script can send load to any host; only *Target URL* is checked | High | P2 | Exploratory ES-01 (P3) | cycle 1 | **Fixed** (US-21 + T-06); retest in cycle 3 (TC-32, ES-02) | — | _#_ |
+| [DEF-07](#def-07) | A script can send load to any host; only *Target URL* is checked | High | P2 | Exploratory ES-01 (P3) | cycle 1 | **Fixed** (US-21 + T-06); ES-02 done (10 of 10 stopped); TC-32 in cycle 3 | — | _#_ |
 | [DEF-08](#def-08) | A run in which every request failed looks like a good run | Medium | P2 | Exploratory ES-01 (P3) | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
 | [DEF-09](#def-09) | A start refused for an unusable target URL is not in the audit log | Medium | P2 | KPI-6 experiment (EP) | cycle 2 | **Closed** | cycle 2 (KPI-6 repeated): PASS | _#_ |
 | [DEF-10](#def-10) | A status or version badge is cut ("CANCE…") when a long cell squeezes its column | Low | P3 | TC-23 (evidence compared with cycle 1) | cycle 2 | **Closed** | cycle 2 (TC-23 repeated): PASS | _#_ |
 | [DEF-11](#def-11) | A viewer sees the login of every scenario's and version's author | Medium | P1 | API documentation review (known gaps) | after cycle 2 | **Fixed** (T-18); retest in cycle 3 (TC-03, Postman folder 8) | — | _#_ |
+| [DEF-12](#def-12) | A script importing a `k6/x/…` extension makes k6 download and try to run a custom k6 binary | Medium | P1 | Exploratory ES-02 (E10) | after cycle 2 | **Fixed**; retest in cycle 3 (ES-02 probe E10) | — | _#_ |
+| [DEF-13](#def-13) | A gRPC `connect` without a call reaches any host and is not detected | Medium | P3 | Exploratory ES-02 (E11) | after cycle 2 | **Open** | — | _#_ |
+| [DEF-14](#def-14) | Deleting a verified target does not stop the runs that load it | Low | P3 | Exploratory ES-02 (V3) | after cycle 2 | **Open** | — | _#_ |
 
 Write the issue number in the *Issue* column once the issue exists. Retest results: [cycle 2](cycle-2.md).
 DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt service.
@@ -151,9 +154,16 @@ DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt
   throwaway stack (9 Dec, 2 workers, a second web server as the other host): the run was FAILED 0.84 s
   after its first request to the other host, which received 20 requests in 0.5 s; the same script without
   that call COMPLETED. Retest: TC-32 and ES-02 in cycle 3.
+- **Retest, ES-02 part (10 Dec, QA stack):** 10 of 10 probes that send HTTP or WebSocket requests to another
+  host were stopped (`http.get`, `http.batch`, `http.asyncRequest`, `setup()`, `teardown()`, WebSocket,
+  user-info tricks, script options that try to drop or overwrite the `url` tag, 500 iterations/s, a metrics
+  flood): median 0.73 s from the first foreign request to FAILED, at most 1.24 s, 1 to 194 requests reached
+  the other host ([session-02.md](../exploratory/session-02.md)). The session found DEF-12 to DEF-14. TC-32
+  is still to be run in cycle 3.
 - **Residual risk (accepted, T-06 decision "URL only"):** detection, not prevention: about a second of
   requests reaches the other host before k6 stops. A request `name` tag that is not the real URL, or the
-  `hosts` option, hides where a request went. An egress proxy on an internal k6 network would close both; it
+  `hosts` option, hides where a request went (both confirmed by ES-02); a gRPC connect without a call is
+  not seen either ([DEF-13](#def-13)). An egress proxy on an internal k6 network would close all three; it
   is future work.
 
 ## DEF-08
@@ -226,7 +236,62 @@ DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt
   in the scenario list, a scenario (its author and its newest version's author), the version list and one
   version. Tests: `ScenarioMaskingApiTests` (all four endpoints as viewer, developer and admin),
   `ScenarioMaskingTest`; Postman folder 8 has a masking check per endpoint. The API-docs known gap is closed
-  (API 1.1.1). Retest: TC-03 and Postman folder 8 in cycle 3.
+  (API 1.2.0). Retest: TC-03 and Postman folder 8 in cycle 3.
+
+---
+
+## DEF-12
+**A script importing a `k6/x/…` extension makes k6 download and try to run a custom k6 binary** · Medium · P1
+
+- **Found by:** exploratory session ES-02, probe E10 ([session-02.md](../exploratory/session-02.md)).
+- **Steps:** create a scenario with `import redis from 'k6/x/redis';` and start it against the Demo Target.
+- **Expected:** k6 refuses the unknown module without any network call; the platform runs only the pinned
+  k6 image.
+- **Actual:** the run fails with "exit code 107: the script threw an error". k6 2.4.0 has *automatic
+  extension resolution* on by default: it asked Grafana's build service for a k6 binary with the Redis
+  extension and got a download address on S3. It failed only because the k6 container's root file system is
+  read-only (`mkdir /home/k6/.cache: read-only file system`). Evidence:
+  [E10-extension-resolution.txt](../exploratory/evidence/session-02/E10-extension-resolution.txt).
+- **Why it matters:** k6 itself reaches the internet from the k6 network, outside egress control (T-06).
+  If the container's file system were ever writable, k6 would run a binary that nobody reviewed, and its
+  modules (Redis, TCP, …) open connections that write no `url`, so egress control could not see them.
+- **Fix:** the worker sets `K6_AUTO_EXTENSION_RESOLUTION=false` in every k6 container, over anything in the
+  assignment (`K6ContainerRunner.FIXED_ENV`). k6 now makes no network call and stops with "unknown modules
+  [\"k6/x/redis\"]". Tests: `K6CommandTest` (the environment, also when the assignment tries to set it),
+  `K6ContainerRunnerTest` (every container has it; a real k6 2.4.0 container with a `k6/x/redis` import
+  stops with "unknown modules" and its log has no trace of extension resolution; the same test fails with
+  the old behaviour). Retest: probe E10 of ES-02 in cycle 3.
+
+---
+
+## DEF-13
+**A gRPC `connect` without a call reaches any host and is not detected** · Medium · P3
+
+- **Found by:** exploratory session ES-02, probe E11.
+- **Steps:** a script that calls the target and, from its 4th iteration on,
+  `client.connect('foreign:80', { plaintext: true })` with `k6/net/grpc`, without invoking any method.
+- **Expected:** the run is stopped like for any request to another host.
+- **Actual:** the run COMPLETED; 32 connections (each an HTTP/2 handshake) reached the other host in 15 s with
+  2 VUs. A connect writes no `grpc_req_duration` point, so the worker's URL check never sees it.
+- **Why it matters:** a third way round the URL-only check, next to the accepted `name` tag and `hosts`
+  gaps (T-06.3). It sends connections, not requests, so it does less harm than those two.
+- **Proposed fix:** none at the URL level. Closed by checking the IP addresses k6 connects to or by an egress
+  proxy on an internal k6 network, both future work of T-06. Until then: documented residual risk.
+
+---
+
+## DEF-14
+**Deleting a verified target does not stop the runs that load it** · Low · P3
+
+- **Found by:** exploratory session ES-02, probe V3.
+- **Steps:** start a 20 s run against the Demo Target; after 6 s, delete the Demo Target as admin.
+- **Expected:** the load stops, because the host is no longer a verified target (or the delete is refused
+  while a run loads the host).
+- **Actual:** the delete succeeds (204), the run goes on to COMPLETED; only new runs are refused.
+- **Why it matters:** the owner of a host who deletes the target, for example during an incident, likely
+  expects the load to stop. A run lasts at most 30 min (US-22), so the harm is bounded.
+- **Proposed fix:** when a target is deleted, cancel the active runs against it with a reason ("the target
+  was deleted"), and audit it.
 
 ---
 
@@ -382,5 +447,42 @@ GET /api/v1/scenarios, /scenarios/{id} and /scenarios/{id}/versions return creat
 (e.g. "dana") to a VIEWER. Runs, live view and targets mask logins for viewers ("d***").
 Expected: createdBy masked for VIEWER everywhere.
 Details: testing/execution/defects.md#def-11
+```
+</details>
+
+<details><summary>DEF-12 · labels: defect, severity:medium</summary>
+
+```
+Title: DEF-12 A script importing a k6/x extension makes k6 download and try to run a custom k6 binary
+
+k6 2.4.0 resolves extension modules automatically: with import redis from 'k6/x/redis', k6 asks
+Grafana's build service for a custom binary and downloads it. Only the read-only root file system
+of the k6 container stops it from running it.
+Expected: no network call; k6 refuses the unknown module.
+Fix: K6_AUTO_EXTENSION_RESOLUTION=false in every k6 container.
+Details: testing/execution/defects.md#def-12
+```
+</details>
+
+<details><summary>DEF-13 · labels: defect, severity:medium</summary>
+
+```
+Title: DEF-13 A gRPC connect without a call reaches any host and is not detected
+
+client.connect('foreign:80') from k6/net/grpc, without a call, writes no request metric. The run
+COMPLETED; 32 connections reached the other host in 15 s with 2 VUs.
+Expected: the run is stopped like for any request to another host.
+Details: testing/execution/defects.md#def-13
+```
+</details>
+
+<details><summary>DEF-14 · labels: defect, severity:low</summary>
+
+```
+Title: DEF-14 Deleting a verified target does not stop the runs that load it
+
+Delete the target while a run loads it: 204, and the run goes on to COMPLETED.
+Expected: the load stops (or the delete is refused while a run loads the host).
+Details: testing/execution/defects.md#def-14
 ```
 </details>
