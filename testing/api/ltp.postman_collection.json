@@ -2622,7 +2622,7 @@
           ]
         },
         {
-          "name": "Viewer reads scenarios",
+          "name": "Viewer reads scenarios, authors masked (T-18)",
           "request": {
             "method": "GET",
             "header": [],
@@ -2644,7 +2644,109 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Author masked', () => pm.response.json().forEach(s => pm.expect(s.createdBy).to.match(/^.\\*\\*\\*$/)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Viewer opens a scenario, authors masked (T-18)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json();",
+                  "pm.test('Scenario author masked', () => pm.expect(s.createdBy).to.match(/^.\\*\\*\\*$/));",
+                  "pm.test('Version author masked', () => pm.expect(s.latestVersion.createdBy).to.match(/^.\\*\\*\\*$/));",
+                  "pm.test('Script still shown', () => pm.expect(s.latestVersion.script).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Viewer lists the versions, authors masked (T-18)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/versions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "versions"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json();",
+                  "pm.test('Both versions', () => pm.expect(list.length).to.eql(2));",
+                  "pm.test('Authors masked', () => list.forEach(v => pm.expect(v.createdBy).to.match(/^.\\*\\*\\*$/)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Viewer opens version 1, author masked (T-18)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/versions/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "versions",
+                "1"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Author masked', () => pm.expect(pm.response.json().createdBy).to.match(/^.\\*\\*\\*$/));"
                 ]
               }
             }

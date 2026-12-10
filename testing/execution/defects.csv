@@ -9,4 +9,4 @@ DEF-07,A script can send load to any host; only Target URL is checked,High,P2,Er
 DEF-08,A run in which every request failed looks like a good run,Medium,P2,Error guessing,exploratory,cycle-1,Closed,cycle-2,PASS,1
 DEF-09,A start refused for an unusable target URL (user info / fragment / scheme) is not in the audit log,Medium,P2,Equivalence partitioning,experiment,cycle-2,Closed,cycle-2,PASS,1
 DEF-10,"A status or version badge is cut (""CANCE..."") when a long cell squeezes its column",Low,P3,Regression (evidence compared),manual case,cycle-2,Closed,cycle-2,PASS,1
-DEF-11,A viewer sees the login of every scenario's and version's author,Medium,P1,Review,review,,Open,,,0
+DEF-11,A viewer sees the login of every scenario's and version's author,Medium,P1,Review,review,,Fixed,,,1

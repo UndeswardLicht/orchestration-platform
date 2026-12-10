@@ -277,7 +277,7 @@ export interface paths {
         };
         /**
          * List scenarios
-         * @description Every scenario with its newest version number, ordered by name. Scripts are left out.
+         * @description Every scenario with its newest version number, ordered by name. Scripts are left out. For a VIEWER the author's login is masked (`d***`).
          */
         get: operations["listScenarios"];
         put?: never;
@@ -301,7 +301,7 @@ export interface paths {
         };
         /**
          * Get a scenario
-         * @description The scenario with its newest version, script included.
+         * @description The scenario with its newest version, script included. For a VIEWER the logins of the scenario's and the version's author are masked (`d***`).
          */
         get: operations["getScenario"];
         put?: never;
@@ -321,7 +321,7 @@ export interface paths {
         };
         /**
          * List versions
-         * @description Every version of the scenario, newest first, without scripts.
+         * @description Every version of the scenario, newest first, without scripts. For a VIEWER the login of each version's author is masked (`d***`).
          */
         get: operations["listScenarioVersions"];
         put?: never;
@@ -345,7 +345,7 @@ export interface paths {
         };
         /**
          * Get a version
-         * @description One version with its script, by its number (1, 2, ...). Versions never change.
+         * @description One version with its script, by its number (1, 2, ...). Versions never change. For a VIEWER the author's login is masked (`d***`).
          */
         get: operations["getScenarioVersion"];
         put?: never;
@@ -1903,7 +1903,7 @@ export interface components {
              */
             createdAt: string;
             /**
-             * @description Login of the user who created the scenario
+             * @description Login of the user who created the scenario (masked for viewers: `d***`)
              * @example dana
              */
             createdBy: string;
@@ -1934,7 +1934,7 @@ export interface components {
              */
             createdAt: string;
             /**
-             * @description Login of the user who created the scenario
+             * @description Login of the user who created the scenario (masked for viewers: `d***`)
              * @example dana
              */
             createdBy: string;
@@ -1976,7 +1976,7 @@ export interface components {
              */
             createdAt: string;
             /**
-             * @description Login of the user who saved this version
+             * @description Login of the user who saved this version (masked for viewers: `d***`)
              * @example dana
              */
             createdBy: string;
@@ -2015,7 +2015,7 @@ export interface components {
              */
             createdAt: string;
             /**
-             * @description Login of the user who saved this version
+             * @description Login of the user who saved this version (masked for viewers: `d***`)
              * @example dana
              */
             createdBy: string;
@@ -3939,19 +3939,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example [
-                     *       {
-                     *         "id": 12,
-                     *         "name": "Checkout API",
-                     *         "description": "Browse, add to cart, pay",
-                     *         "latestVersion": 1,
-                     *         "createdBy": "dana",
-                     *         "createdAt": "2026-11-26T09:30:00Z",
-                     *         "updatedAt": "2026-11-26T09:30:00Z"
-                     *       }
-                     *     ]
-                     */
                     "application/json": components["schemas"]["ScenarioSummary"][];
                 };
             };
@@ -4142,23 +4129,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "id": 12,
-                     *       "name": "Checkout API",
-                     *       "description": "Browse, add to cart, pay",
-                     *       "createdBy": "dana",
-                     *       "createdAt": "2026-11-26T09:30:00Z",
-                     *       "latestVersion": {
-                     *         "id": 31,
-                     *         "version": 1,
-                     *         "script": "import http from 'k6/http';\nexport default function () {\n  http.get(__ENV.BASE_URL + '/');\n}\n",
-                     *         "sha256": "b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240",
-                     *         "createdBy": "dana",
-                     *         "createdAt": "2026-11-26T09:30:00Z"
-                     *       }
-                     *     }
-                     */
                     "application/json": components["schemas"]["ScenarioDetails"];
                 };
             };
@@ -4242,24 +4212,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example [
-                     *       {
-                     *         "id": 32,
-                     *         "version": 2,
-                     *         "sha256": "ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e",
-                     *         "createdBy": "dana",
-                     *         "createdAt": "2026-11-27T10:15:00Z"
-                     *       },
-                     *       {
-                     *         "id": 31,
-                     *         "version": 1,
-                     *         "sha256": "b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240",
-                     *         "createdBy": "dana",
-                     *         "createdAt": "2026-11-26T09:30:00Z"
-                     *       }
-                     *     ]
-                     */
                     "application/json": components["schemas"]["ScenarioVersionSummary"][];
                 };
             };
@@ -4523,16 +4475,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "id": 32,
-                     *       "version": 2,
-                     *       "script": "import http from 'k6/http';\nexport default function () {\n  http.get(__ENV.BASE_URL + '/cart');\n}\n",
-                     *       "sha256": "ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e",
-                     *       "createdBy": "dana",
-                     *       "createdAt": "2026-11-27T10:15:00Z"
-                     *     }
-                     */
                     "application/json": components["schemas"]["ScenarioVersionDetails"];
                 };
             };

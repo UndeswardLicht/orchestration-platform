@@ -50,6 +50,31 @@ class ScenarioController {
                "sha256": "b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240",
                "createdBy": "dana", "createdAt": "2026-11-26T09:30:00Z"}}""";
 
+    // The same answers as a VIEWER gets them: every login masked (T-18)
+    private static final String VIEWER_SUMMARY_EXAMPLE = """
+            {"id": 12, "name": "Checkout API", "description": "Browse, add to cart, pay", "latestVersion": 1,
+             "createdBy": "d***", "createdAt": "2026-11-26T09:30:00Z", "updatedAt": "2026-11-26T09:30:00Z"}""";
+
+    private static final String VIEWER_DETAILS_EXAMPLE = """
+            {"id": 12, "name": "Checkout API", "description": "Browse, add to cart, pay", "createdBy": "d***",
+             "createdAt": "2026-11-26T09:30:00Z",
+             "latestVersion": {"id": 31, "version": 1,
+               "script": "import http from 'k6/http';\\nexport default function () {\\n  http.get(__ENV.BASE_URL + '/');\\n}\\n",
+               "sha256": "b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240",
+               "createdBy": "d***", "createdAt": "2026-11-26T09:30:00Z"}}""";
+
+    private static final String VIEWER_VERSION_EXAMPLE = """
+            {"id": 32, "version": 2,
+             "script": "import http from 'k6/http';\\nexport default function () {\\n  http.get(__ENV.BASE_URL + '/cart');\\n}\\n",
+             "sha256": "ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e",
+             "createdBy": "d***", "createdAt": "2026-11-27T10:15:00Z"}""";
+
+    private static final String VIEWER_VERSION_LIST_EXAMPLE = """
+            [{"id": 32, "version": 2, "sha256": "ef8e567b99d3f4406f705cf9b59d5abc716d50c7abc4a0a7b603bbafeec1c32e",
+              "createdBy": "d***", "createdAt": "2026-11-27T10:15:00Z"},
+             {"id": 31, "version": 1, "sha256": "b5af96aa2912f2e473d65d41c193309718c093667197a98c99048d97b482a240",
+              "createdBy": "d***", "createdAt": "2026-11-26T09:30:00Z"}]""";
+
     private static final String VALIDATION_EXAMPLE = """
             {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
              "instance": "/api/v1/scenarios",
@@ -133,15 +158,19 @@ class ScenarioController {
     @Operation(
             operationId = "listScenarios",
             summary = "List scenarios",
-            description = "Every scenario with its newest version number, ordered by name. Scripts are left out.")
+            description = "Every scenario with its newest version number, ordered by name. Scripts are left out. "
+                    + "For a VIEWER the author's login is masked (`d***`).")
     @ApiResponse(
             responseCode = "200",
             description = "Scenarios",
             content = @Content(
                     array = @ArraySchema(schema = @Schema(implementation = ScenarioSummary.class)),
-                    examples = @ExampleObject(value = "[" + SUMMARY_EXAMPLE + "]")))
-    List<ScenarioSummary> list() {
-        return scenarioService.list();
+                    examples = {
+                        @ExampleObject(name = "developer", value = "[" + SUMMARY_EXAMPLE + "]"),
+                        @ExampleObject(name = "viewer", value = "[" + VIEWER_SUMMARY_EXAMPLE + "]")
+                    }))
+    List<ScenarioSummary> list(@AuthenticationPrincipal AuthenticatedUser user) {
+        return ScenarioMasking.maskScenarios(scenarioService.list(), user.role());
     }
 
     @PostMapping
@@ -192,13 +221,18 @@ class ScenarioController {
     @GetMapping("/{id}")
     @Operation(
             operationId = "getScenario",
-            summary = "Get a scenario", description = "The scenario with its newest version, script included.")
+            summary = "Get a scenario",
+            description = "The scenario with its newest version, script included. For a VIEWER the logins of the "
+                    + "scenario's and the version's author are masked (`d***`).")
     @ApiResponse(
             responseCode = "200",
             description = "The scenario",
             content = @Content(
                     schema = @Schema(implementation = ScenarioDetails.class),
-                    examples = @ExampleObject(value = DETAILS_EXAMPLE)))
+                    examples = {
+                        @ExampleObject(name = "developer", value = DETAILS_EXAMPLE),
+                        @ExampleObject(name = "viewer", value = VIEWER_DETAILS_EXAMPLE)
+                    }))
     @ApiResponse(
             responseCode = "404",
             description = "No such scenario",
@@ -206,8 +240,10 @@ class ScenarioController {
                     mediaType = "application/problem+json",
                     schema = @Schema(implementation = ProblemDetail.class),
                     examples = @ExampleObject(value = NOT_FOUND_EXAMPLE)))
-    ScenarioDetails get(@Parameter(description = "Scenario id", example = "12") @PathVariable long id) {
-        return scenarioService.get(id);
+    ScenarioDetails get(
+            @Parameter(description = "Scenario id", example = "12") @PathVariable long id,
+            @AuthenticationPrincipal AuthenticatedUser user) {
+        return ScenarioMasking.mask(scenarioService.get(id), user.role());
     }
 
     @PostMapping("/{id}/versions")
@@ -279,13 +315,18 @@ class ScenarioController {
     @GetMapping("/{id}/versions")
     @Operation(
             operationId = "listScenarioVersions",
-            summary = "List versions", description = "Every version of the scenario, newest first, without scripts.")
+            summary = "List versions",
+            description = "Every version of the scenario, newest first, without scripts. For a VIEWER the login of "
+                    + "each version's author is masked (`d***`).")
     @ApiResponse(
             responseCode = "200",
             description = "Versions",
             content = @Content(
                     array = @ArraySchema(schema = @Schema(implementation = ScenarioVersionSummary.class)),
-                    examples = @ExampleObject(value = VERSION_LIST_EXAMPLE)))
+                    examples = {
+                        @ExampleObject(name = "developer", value = VERSION_LIST_EXAMPLE),
+                        @ExampleObject(name = "viewer", value = VIEWER_VERSION_LIST_EXAMPLE)
+                    }))
     @ApiResponse(
             responseCode = "404",
             description = "No such scenario",
@@ -294,21 +335,26 @@ class ScenarioController {
                     schema = @Schema(implementation = ProblemDetail.class),
                     examples = @ExampleObject(value = NOT_FOUND_EXAMPLE)))
     List<ScenarioVersionSummary> listVersions(
-            @Parameter(description = "Scenario id", example = "12") @PathVariable long id) {
-        return scenarioService.listVersions(id);
+            @Parameter(description = "Scenario id", example = "12") @PathVariable long id,
+            @AuthenticationPrincipal AuthenticatedUser user) {
+        return ScenarioMasking.maskVersions(scenarioService.listVersions(id), user.role());
     }
 
     @GetMapping("/{id}/versions/{version}")
     @Operation(
             operationId = "getScenarioVersion",
             summary = "Get a version",
-            description = "One version with its script, by its number (1, 2, ...). Versions never change.")
+            description = "One version with its script, by its number (1, 2, ...). Versions never change. For a "
+                    + "VIEWER the author's login is masked (`d***`).")
     @ApiResponse(
             responseCode = "200",
             description = "The version",
             content = @Content(
                     schema = @Schema(implementation = ScenarioDetails.Version.class),
-                    examples = @ExampleObject(value = VERSION_EXAMPLE)))
+                    examples = {
+                        @ExampleObject(name = "developer", value = VERSION_EXAMPLE),
+                        @ExampleObject(name = "viewer", value = VIEWER_VERSION_EXAMPLE)
+                    }))
     @ApiResponse(
             responseCode = "404",
             description = "No such scenario or version",
@@ -318,7 +364,8 @@ class ScenarioController {
                     examples = @ExampleObject(value = VERSION_NOT_FOUND_EXAMPLE)))
     ScenarioDetails.Version getVersion(
             @Parameter(description = "Scenario id", example = "12") @PathVariable long id,
-            @Parameter(description = "Version number", example = "2") @PathVariable int version) {
-        return scenarioService.getVersion(id, version);
+            @Parameter(description = "Version number", example = "2") @PathVariable int version,
+            @AuthenticationPrincipal AuthenticatedUser user) {
+        return ScenarioMasking.mask(scenarioService.getVersion(id, version), user.role());
     }
 }

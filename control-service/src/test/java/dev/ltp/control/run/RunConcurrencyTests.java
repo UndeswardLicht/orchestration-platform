@@ -28,6 +28,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * <p>Not transactional: the starts must commit in their own transactions to meet at the locks. The runs,
  * segments and workers are deleted afterwards; the scenario stays (versions cannot be deleted), like in
  * {@code ScenarioVersionConcurrencyTests}.
+ *
+ * <p>The test decides which workers are free: it sets every other ONLINE worker (left by earlier tests in the
+ * shared database) OFFLINE while it runs, and sets them back afterwards. Otherwise the heartbeat monitor,
+ * which runs every second, could mark one of them LOST between counting the free workers and the starts, and
+ * both starts were then refused (flaky in the full suite).
  */
 @IntegrationTest
 class RunConcurrencyTests {
@@ -59,12 +64,14 @@ class RunConcurrencyTests {
         long scenarioId = scenarioService
                 .create("concurrency-run-" + System.nanoTime(), null, "export default function () {}\n", adminId)
                 .id();
+        List<Long> parked = parkOtherOnlineWorkers();
         List<String> names = List.of("concurrency-worker-a-" + System.nanoTime(), "concurrency-worker-b-" + System.nanoTime());
-        names.forEach(name -> workerService.register(name, 2, 4096, "0.1.0"));
-        int free = (int) freeWorkers.count();
-
         List<Object> results = new ArrayList<>();
         try {
+            names.forEach(name -> workerService.register(name, 2, 4096, "0.1.0"));
+            int free = names.size();
+            assertThat(freeWorkers.count()).as("free workers: only this test's").isEqualTo(free);
+
             CountDownLatch go = new CountDownLatch(1);
             List<Callable<Object>> starts = new ArrayList<>();
             for (int i = 0; i < 2; i++) {
@@ -103,6 +110,19 @@ class RunConcurrencyTests {
                 }
             }
             names.forEach(name -> owner.update("delete from workers where name = ?", name));
+            parked.forEach(id -> owner.update("update workers set status = 'ONLINE' where id = ? and status = 'OFFLINE'", id));
         }
+    }
+
+    /** Sets every ONLINE worker OFFLINE and returns their ids; OFFLINE workers are neither free nor marked LOST. */
+    private List<Long> parkOtherOnlineWorkers() {
+        List<Long> online = jdbc.queryForList("select id from workers where status = 'ONLINE'", Long.class);
+        List<Long> parked = new ArrayList<>();
+        for (long id : online) {
+            if (owner.update("update workers set status = 'OFFLINE' where id = ? and status = 'ONLINE'", id) == 1) {
+                parked.add(id);
+            }
+        }
+        return parked;
     }
 }

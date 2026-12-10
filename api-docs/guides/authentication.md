@@ -96,12 +96,11 @@ API masks, in every answer and live event:
 
 | Value | Shown as | Where |
 |---|---|---|
-| Logins (`startedBy` of runs, `createdBy` of targets) | First letter + `***`: `dana` → `d***` | Runs, targets, live streams and overview |
+| Logins (`startedBy` and `cancelledBy` of runs, `createdBy` of targets, scenarios and versions) | First letter + `***`: `dana` → `d***` | Runs, targets, scenarios and their versions, live streams and overview |
 | Verification token of a target (`proof`) | Left out | Targets: only the user who added it and admins see it |
 | Target URL | Without user-info, query and fragment: `https://user:pw@api.example.com/x?key=1` → `https://api.example.com/x` | Runs, live streams |
 
-DEVELOPER and ADMIN see the values as stored (a DEVELOPER sees `proof` only of own targets). The author
-of a scenario (`createdBy`) is shown to everyone; masking it is a [known gap](documentation-strategy.md#known-gaps).
+DEVELOPER and ADMIN see the values as stored (a DEVELOPER sees `proof` only of own targets).
 
 ## Worker credentials (internal)
 

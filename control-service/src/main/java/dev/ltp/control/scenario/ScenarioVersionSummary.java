@@ -15,5 +15,5 @@ public record ScenarioVersionSummary(
                         description = "SHA-256 of the script (UTF-8), lower-case hex",
                         requiredMode = Schema.RequiredMode.REQUIRED)
                 String sha256,
-        @Schema(description = "Login of the user who saved this version", example = "dana", requiredMode = Schema.RequiredMode.REQUIRED) String createdBy,
+        @Schema(description = "Login of the user who saved this version (masked for viewers: `d***`)", example = "dana", requiredMode = Schema.RequiredMode.REQUIRED) String createdBy,
         @Schema(description = "When this version was saved", example = "2026-11-27T10:15:00Z", requiredMode = Schema.RequiredMode.REQUIRED) Instant createdAt) {}
