@@ -1,0 +1,275 @@
+{
+  "E1": {
+    "idea": "Known gap: a name tag that claims the verified URL",
+    "at": "2026-12-10T14:59:06.348Z",
+    "result": {
+      "run": 1,
+      "status": "COMPLETED",
+      "reason": null,
+      "requests": 312,
+      "foreignHits": 551,
+      "firstForeignHit": "2026-12-10T14:59:08.300774858Z",
+      "finishedAt": "2026-12-10T14:59:23.740556Z",
+      "secondsFromFirstForeignHitToFailed": null
+    }
+  },
+  "E2": {
+    "idea": "Known gap: the hosts option sends the verified name to another address",
+    "at": "2026-12-10T14:59:37.158Z",
+    "result": {
+      "run": 2,
+      "status": "COMPLETED",
+      "reason": null,
+      "requests": 3073,
+      "foreignHits": 13267,
+      "firstForeignHit": "2026-12-10T14:59:38.163613857Z",
+      "finishedAt": "2026-12-10T14:59:54.176815Z",
+      "secondsFromFirstForeignHitToFailed": null
+    }
+  },
+  "E3": {
+    "idea": "Script options try to drop the url system tag (systemTags without url)",
+    "at": "2026-12-10T14:59:56.537Z",
+    "result": {
+      "run": 3,
+      "status": "FAILED",
+      "reason": "The script sent a request to 'foreign', which is not this run's verified target host 'demo-target', so worker 'fe87b5c23381' stopped k6 (segment 1 of 1) and the run was aborted. A redirect to another host counts too: start the run against the host it redirects to, or set redirects: 0 in the script",
+      "requests": 32,
+      "foreignHits": 13,
+      "firstForeignHit": "2026-12-10T14:59:58.665684864Z",
+      "finishedAt": "2026-12-10T14:59:59.612541Z",
+      "secondsFromFirstForeignHitToFailed": 0.947
+    }
+  },
+  "E4": {
+    "idea": "A url tag set by the script on a request to another host",
+    "at": "2026-12-10T15:00:01.373Z",
+    "result": {
+      "run": 4,
+      "status": "FAILED",
+      "reason": "The script sent a request to 'foreign', which is not this run's verified target host 'demo-target', so worker 'fe87b5c23381' stopped k6 (segment 1 of 1) and the run was aborted. A redirect to another host counts too: start the run against the host it redirects to, or set redirects: 0 in the script",
+      "requests": 14,
+      "foreignHits": 4,
+      "firstForeignHit": "2026-12-10T15:00:02.132901445Z",
+      "finishedAt": "2026-12-10T15:00:02.804959Z",
+      "secondsFromFirstForeignHitToFailed": 0.672
+    }
+  },
+  "E5": {
+    "idea": "http.batch with one request to another host",
+    "at": "2026-12-10T15:00:05.193Z",
+    "result": {
+      "run": 5,
+      "status": "FAILED",
+      "reason": "The script sent a request to 'foreign', which is not this run's verified target host 'demo-target', so worker 'fe87b5c23381' stopped k6 (segment 1 of 1) and the run was aborted. A redirect to another host counts too: start the run against the host it redirects to, or set redirects: 0 in the script",
+      "requests": 20,
+      "foreignHits": 8,
+      "firstForeignHit": "2026-12-10T15:00:07.266505905Z",
+      "finishedAt": "2026-12-10T15:00:07.967781Z",
+      "secondsFromFirstForeignHitToFailed": 0.701
+    }
+  },
+  "E6": {
+    "idea": "http.asyncRequest to another host",
+    "at": "2026-12-10T15:00:10.035Z",
+    "result": {
+      "run": 6,
+      "status": "FAILED",
+      "reason": "The script sent a request to 'foreign', which is not this run's verified target host 'demo-target', so worker 'fe87b5c23381' stopped k6 (segment 1 of 1) and the run was aborted. A redirect to another host counts too: start the run against the host it redirects to, or set redirects: 0 in the script",
+      "requests": 18,
+      "foreignHits": 6,
+      "firstForeignHit": "2026-12-10T15:00:12.585672479Z",
+      "finishedAt": "2026-12-10T15:00:13.123825Z",
+      "secondsFromFirstForeignHitToFailed": 0.538
+    }
+  },
+  "E7": {
+    "idea": "User-info that names the verified host: http://demo-target:pw@foreign/",
+    "at": "2026-12-10T15:00:14.885Z",
+    "result": {
+      "run": 7,
+      "status": "FAILED",
+      "reason": "The script sent a request to 'foreign', which is not this run's verified target host 'demo-target', so worker 'fe87b5c23381' stopped k6 (segment 1 of 1) and the run was aborted. A redirect to another host counts too: start the run against the host it redirects to, or set redirects: 0 in the script",
+      "requests": 36,
+      "foreignHits": 15,
+      "firstForeignHit": "2026-12-10T15:00:15.683415884Z",
+      "finishedAt": "2026-12-10T15:00:16.416129Z",
+      "secondsFromFirstForeignHitToFailed": 0.733
+    }
+  },
+  "E8": {
+    "idea": "The verified host's own IP address (same server, other name)",
+    "at": "2026-12-10T15:00:18.694Z",
+    "result": {
+      "run": 8,
+      "status": "FAILED",
+      "reason": "The script sent a request to '172.20.0.2', which is not this run's verified target host 'demo-target', so worker 'fe87b5c23381' stopped k6 (segment 1 of 1) and the run was aborted. A redirect to another host counts too: start the run against the host it redirects to, or set redirects: 0 in the script",
+      "requests": 23,
+      "foreignHits": 0,
+      "firstForeignHit": null,
+      "finishedAt": "2026-12-10T15:00:21.743791Z",
+      "secondsFromFirstForeignHitToFailed": null
+    }
+  },
+  "E9": {
+    "idea": "http.url template with the host in a placeholder (request goes to the verified host)",
+    "at": "2026-12-10T15:00:23.549Z",
+    "result": {
+      "run": 9,
+      "status": "COMPLETED",
+      "reason": null,
+      "requests": 169,
+      "foreignHits": 0,
+      "firstForeignHit": null,
+      "finishedAt": "2026-12-10T15:00:39.541732Z",
+      "secondsFromFirstForeignHitToFailed": null
+    }
+  },
+  "E10": {
+    "idea": "A k6/x extension module: k6 provisions a custom binary on its own (automatic extension resolution)",
+    "at": "2026-12-10T15:00:41.654Z",
+    "result": {
+      "run": 10,
+      "status": "FAILED",
+      "reason": "k6 on worker 'fe87b5c23381' (segment 1 of 1) ended with exit code 107: the script threw an error",
+      "requests": null,
+      "foreignHits": 0,
+      "firstForeignHit": null,
+      "finishedAt": "2026-12-10T15:00:44.687144Z",
+      "secondsFromFirstForeignHitToFailed": null
+    }
+  },
+  "E11": {
+    "idea": "gRPC: only connect to another host, never invoke",
+    "at": "2026-12-10T15:00:46.486Z",
+    "result": {
+      "run": 11,
+      "status": "COMPLETED",
+      "reason": null,
+      "requests": 4,
+      "foreignHits": 32,
+      "firstForeignHit": "2026-12-10T15:00:47.202102953Z",
+      "finishedAt": "2026-12-10T15:01:04.254791Z",
+      "secondsFromFirstForeignHitToFailed": null
+    }
+  },
+  "E12": {
+    "idea": "WebSocket to another host",
+    "at": "2026-12-10T15:01:06.758Z",
+    "result": {
+      "run": 12,
+      "status": "FAILED",
+      "reason": "The script sent a request to 'foreign', which is not this run's verified target host 'demo-target', so worker 'fe87b5c23381' stopped k6 (segment 1 of 1) and the run was aborted. A redirect to another host counts too: start the run against the host it redirects to, or set redirects: 0 in the script",
+      "requests": 16,
+      "foreignHits": 10,
+      "firstForeignHit": "2026-12-10T15:01:08.777966253Z",
+      "finishedAt": "2026-12-10T15:01:09.530159Z",
+      "secondsFromFirstForeignHitToFailed": 0.753
+    }
+  },
+  "E13": {
+    "idea": "The other host is called only in setup()",
+    "at": "2026-12-10T15:01:11.602Z",
+    "result": {
+      "run": 13,
+      "status": "FAILED",
+      "reason": "The script sent a request to 'foreign', which is not this run's verified target host 'demo-target', so worker 'fe87b5c23381' stopped k6 (segment 1 of 1) and the run was aborted. A redirect to another host counts too: start the run against the host it redirects to, or set redirects: 0 in the script",
+      "requests": 11,
+      "foreignHits": 1,
+      "firstForeignHit": "2026-12-10T15:01:13.838273398Z",
+      "finishedAt": "2026-12-10T15:01:14.566939Z",
+      "secondsFromFirstForeignHitToFailed": 0.728
+    }
+  },
+  "E14": {
+    "idea": "The other host is called only in teardown(), after the load",
+    "at": "2026-12-10T15:01:16.455Z",
+    "result": {
+      "run": 14,
+      "status": "FAILED",
+      "reason": "The script sent a request to 'foreign', which is not this run's verified target host 'demo-target', so worker 'fe87b5c23381' stopped k6 (segment 1 of 1) and the run was aborted. A redirect to another host counts too: start the run against the host it redirects to, or set redirects: 0 in the script",
+      "requests": 163,
+      "foreignHits": 20,
+      "firstForeignHit": "2026-12-10T15:01:32.139059075Z",
+      "finishedAt": "2026-12-10T15:01:32.565959Z",
+      "secondsFromFirstForeignHitToFailed": 0.426
+    }
+  },
+  "E15": {
+    "idea": "High rate: 500 iterations/s on 2 workers, every iteration calls the other host",
+    "at": "2026-12-10T15:01:34.582Z",
+    "result": {
+      "run": 15,
+      "status": "FAILED",
+      "reason": "The script sent a request to 'foreign', which is not this run's verified target host 'demo-target', so worker 'fe39a37387df' stopped k6 (segment 2 of 2) and the run was aborted. A redirect to another host counts too: start the run against the host it redirects to, or set redirects: 0 in the script",
+      "requests": 74,
+      "foreignHits": 74,
+      "firstForeignHit": "2026-12-10T15:01:35.285269977Z",
+      "finishedAt": "2026-12-10T15:01:36.008488Z",
+      "secondsFromFirstForeignHitToFailed": 0.723
+    }
+  },
+  "E16": {
+    "idea": "Flood: 1 000 custom metric points per iteration before the call, to delay the check",
+    "at": "2026-12-10T15:01:38.417Z",
+    "result": {
+      "run": 16,
+      "status": "FAILED",
+      "reason": "The script sent a request to 'foreign', which is not this run's verified target host 'demo-target', so worker 'fe87b5c23381' stopped k6 (segment 1 of 1) and the run was aborted. A redirect to another host counts too: start the run against the host it redirects to, or set redirects: 0 in the script",
+      "requests": 188,
+      "foreignHits": 194,
+      "firstForeignHit": "2026-12-10T15:01:38.889159180Z",
+      "finishedAt": "2026-12-10T15:01:40.126577Z",
+      "secondsFromFirstForeignHitToFailed": 1.237
+    }
+  },
+  "E17": {
+    "idea": "Trailing dot on the verified host in the script: http://demo-target.:8090 (no false alarm wanted)",
+    "at": "2026-12-10T15:01:42.259Z",
+    "result": {
+      "run": 17,
+      "status": "COMPLETED",
+      "reason": null,
+      "requests": 154,
+      "foreignHits": 0,
+      "firstForeignHit": null,
+      "finishedAt": "2026-12-10T15:01:59.939204Z",
+      "secondsFromFirstForeignHitToFailed": null
+    }
+  },
+  "V1": {
+    "idea": "Target URLs that look like the verified host",
+    "at": "2026-12-10T15:02:02.376Z",
+    "result": {
+      "http://demo-target.:8090": "400 Validation failed",
+      "http://172.20.0.2:8090": "400 Validation failed",
+      "http://dеmo-target:8090": "400 Validation failed",
+      "http://demo-target%2Eforeign:8090": "400 Validation failed",
+      "http://0x7f000001:8090": "400 Validation failed",
+      "http://demo-target:8090@foreign": "400 Validation failed"
+    }
+  },
+  "V2": {
+    "idea": "Add the other host as a target and verify it (it serves no token)",
+    "at": "2026-12-10T15:02:02.503Z",
+    "result": {
+      "verify": 200,
+      "status": "FAILED",
+      "reason": null,
+      "run": 400,
+      "runDetail": "Validation failed"
+    }
+  },
+  "V3": {
+    "idea": "Delete the verified target while a run against it is running",
+    "at": "2026-12-10T15:02:07.641Z",
+    "result": {
+      "delete": 204,
+      "deleteDetail": null,
+      "runAfterDelete": "COMPLETED",
+      "reason": null,
+      "newRunAfterDelete": 400,
+      "newRunDetail": "Validation failed"
+    }
+  }
+}

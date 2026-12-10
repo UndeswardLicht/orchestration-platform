@@ -35,6 +35,19 @@ class K6CommandTest {
                 .endsWith("json=/k6-io/run-7/seg-3-a1/out.json", "/k6-io/run-7/seg-3-a1/entry.js");
     }
 
+    /** DEF-12: k6 never resolves extensions online, and the assignment cannot switch that back on. */
+    @Test
+    void theContainerEnvironmentTurnsOffExtensionResolutionWhateverTheAssignmentSays() {
+        Assign plain = new Assign(7, 3, 1, "31", "0:1", "0,1", List.of(), Map.of("BASE_URL", "http://demo-target:8090"), null, 0, 0, 0);
+        Assign override = new Assign(7, 3, 1, "31", "0:1", "0,1", List.of(),
+                Map.of("BASE_URL", "http://demo-target:8090", "K6_AUTO_EXTENSION_RESOLUTION", "true"), null, 0, 0, 0);
+
+        assertThat(K6ContainerRunner.environment(plain))
+                .containsExactly("BASE_URL=http://demo-target:8090", "K6_AUTO_EXTENSION_RESOLUTION=false");
+        assertThat(K6ContainerRunner.environment(override))
+                .containsExactly("BASE_URL=http://demo-target:8090", "K6_AUTO_EXTENSION_RESOLUTION=false");
+    }
+
     @Test
     void absolutePathsAreBindMountsAndNamesAreVolumes() {
         assertThat(K6ContainerRunner.isHostPath("/tmp/junit123")).isTrue();

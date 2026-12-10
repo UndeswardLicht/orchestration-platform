@@ -8,7 +8,7 @@
 | caddy | `caddy` (uid 101), `USER` in the Dockerfile | Owns only `/data` and `/config`. Binds 80/443 without root (Docker allows ports below 1024 inside containers) |
 | postgres | `postgres` | The official entrypoint starts as root only to set data directory permissions, then switches user (`gosu`) |
 | socket-proxy | root | Needs read access to the host's Docker socket, which belongs to root. Reachable only from the worker over an internal network; allows only the API calls the worker needs |
-| k6 | uid 12345, the image's own non-root user | Plus read-only root file system, all capabilities dropped, `no-new-privileges` |
+| k6 | uid 12345, the image's own non-root user | Plus read-only root file system, all capabilities dropped, `no-new-privileges`; `K6_AUTO_EXTENSION_RESOLUTION=false`, so k6 never downloads and runs another k6 binary for a script that imports an extension (DEF-12) |
 
 No container uses `--privileged`, `network_mode: host`, extra capabilities or the PID/IPC namespace of
 the host.

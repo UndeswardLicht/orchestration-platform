@@ -1,0 +1,13 @@
+# E10 reproduced outside the platform with the worker's container settings (k6 2.4.0, 10 Dec 2026)
+# docker run --rm --network ltp-qa-k6 --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m --cap-drop ALL --security-opt no-new-privileges grafana/k6:2.4.0 run --verbose ext.js
+# ext.js: import redis from 'k6/x/redis'; ... (the signed S3 download URL is cut)
+level=debug msg="'/s/ext.js' resolved to 'file:///s/ext.js' and successfully loaded 103 bytes!"
+level=debug msg="Current binary does not satisfy all dependencies, custom build required" error="dependency \"k6/x/redis\" is not present in the current binary" test_path="file:///s/ext.js"
+level=debug msg="Everything has finished, exiting k6 with an error!" error="could not initialize '/s/ext.js': could not load JS test 'file:///s/ext.js': binary does not satisfy dependencies \"k6;k6/x/redis\""
+level=info msg="Automatic extension resolution is enabled. The current k6 binary doesn't satisfy all dependencies, it's required to provision a custom binary." deps="k6;k6/x/redis"
+level=debug msg="Artifact resolved" artifact_id=613718875837933cf1b91c2ad9abf2d1590efb1b deps="map[k6:v2.4.0 k6/x/redis:v0.4.5]" url="https://s3.us-east-2.amazonaws.com/prod-us-east-0-k6-builder-store/…"
+level=error msg="Failed to provision a k6 binary with required dependencies. Please, make sure to report this issue by opening a bug report." error="creating binary: mkdir /home/k6/.cache: read-only file system"
+level=error msg="creating binary: mkdir /home/k6/.cache: read-only file system"
+
+# The same with K6_AUTO_EXTENSION_RESOLUTION=false: no build service, a clear error
+level=error msg="could not initialize '/s/ext.js': could not load JS test 'file:///s/ext.js': unknown modules [\"k6/x/redis\"] were tried to be loaded, but couldn't - this likely means automatic extension resolution is required or a custom k6 binary with the required extensions"

@@ -10,3 +10,6 @@ DEF-08,A run in which every request failed looks like a good run,Medium,P2,Error
 DEF-09,A start refused for an unusable target URL (user info / fragment / scheme) is not in the audit log,Medium,P2,Equivalence partitioning,experiment,cycle-2,Closed,cycle-2,PASS,1
 DEF-10,"A status or version badge is cut (""CANCE..."") when a long cell squeezes its column",Low,P3,Regression (evidence compared),manual case,cycle-2,Closed,cycle-2,PASS,1
 DEF-11,A viewer sees the login of every scenario's and version's author,Medium,P1,Review,review,,Fixed,,,1
+DEF-12,A script importing a k6/x extension makes k6 download and try to run a custom k6 binary,Medium,P1,Error guessing,exploratory,,Fixed,,,1
+DEF-13,A gRPC connect without a call reaches any host and is not detected,Medium,P3,Error guessing,exploratory,,Open,,,0
+DEF-14,Deleting a verified target does not stop the runs that load it,Low,P3,Error guessing,exploratory,,Open,,,0

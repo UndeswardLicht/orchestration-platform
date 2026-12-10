@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -38,7 +39,8 @@ import org.slf4j.LoggerFactory;
  * <p>Isolation: CPU and memory limits (swap = memory) from the assignment, i.e. the administrator's
  * setting when the run started (the worker's own configuration only for an assignment without them), PID
  * limit, read-only root filesystem with a small {@code /tmp} tmpfs, all capabilities dropped, {@code
- * no-new-privileges}, never privileged, own bridge network (never {@code host}).
+ * no-new-privileges}, never privileged, own bridge network (never {@code host}). k6 only ever runs the pinned
+ * image's own binary: automatic extension resolution is off ({@link #FIXED_ENV}, DEF-12).
  *
  * <p>Clean-up: every container is removed after its segment ({@link SegmentExecutor}, in {@code finally}).
  * Labels name the worker and the time by which the worker stops k6 at the latest, so leftovers are found
@@ -69,6 +71,15 @@ public class K6ContainerRunner implements SegmentRunner {
      * tells where each request went, for the egress check (T-06).
      */
     static final String SYSTEM_TAGS = "status,expected_response,url";
+
+    /**
+     * Environment the worker always sets, over anything in the assignment. {@code
+     * K6_AUTO_EXTENSION_RESOLUTION=false}: a script that imports a {@code k6/x/...} extension would otherwise
+     * make k6 ask Grafana's build service for a custom binary, download it and run it (DEF-12, found in the
+     * exploratory session ES-02). Such modules (Redis, TCP, ...) open connections that the egress check cannot
+     * see. With it off, k6 makes no network call and stops with "unknown modules".
+     */
+    static final Map<String, String> FIXED_ENV = Map.of("K6_AUTO_EXTENSION_RESOLUTION", "false");
 
     /** The scenario script; a generated entry module imports it as {@code ./script.js}. */
     static final String SCRIPT_FILE = "script.js";
@@ -180,7 +191,7 @@ public class K6ContainerRunner implements SegmentRunner {
                     docker.createContainerCmd(image)
                             .withName(name)
                             .withCmd(command(assign, containerDir))
-                            .withEnv(assign.env().entrySet().stream().map(e -> e.getKey() + "=" + e.getValue()).sorted().toList())
+                            .withEnv(environment(assign))
                             .withLabels(
                                     Map.of(
                                             LABEL_MANAGED, "true",
@@ -230,6 +241,16 @@ public class K6ContainerRunner implements SegmentRunner {
         cmd.addAll(assign.k6Args());
         cmd.add(containerDir + "/" + (assign.entryScript() != null ? ENTRY_FILE : SCRIPT_FILE));
         return cmd;
+    }
+
+    /**
+     * The k6 container's environment as {@code NAME=value}, sorted: the assignment's variables (e.g. {@code
+     * BASE_URL}) and {@link #FIXED_ENV}, which wins over a variable of the same name.
+     */
+    static List<String> environment(Assign assign) {
+        Map<String, String> env = new TreeMap<>(assign.env());
+        env.putAll(FIXED_ENV);
+        return env.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue()).toList();
     }
 
     public boolean isRunning(K6Segment segment) {
