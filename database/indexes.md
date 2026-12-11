@@ -24,6 +24,11 @@ one), so joins from the parent and the existence check on a parent delete never 
 | `scenarios_created_by_idx` | `scenarios (created_by)` | | Foreign key |
 | `scenario_versions_pkey` | `scenario_versions (id)` | PK | |
 | `scenario_versions_scenario_version_uq` | `scenario_versions (scenario_id, version)` | unique | Rule: one number per version. Also serves "latest version of a scenario" (`ORDER BY version DESC LIMIT 1`), the version list, and the `scenario_id` foreign key |
+| `baselines_pkey` | `baselines (id)` | PK | |
+| `baselines_active_uq` | `baselines (scenario_id) WHERE active` | unique, partial | Rule: one active baseline per scenario (DB-5). Also "the scenario's baseline" on every run page and every set (one row per scenario) |
+| `baselines_scenario_idx` | `baselines (scenario_id, set_at DESC)` | composite | A scenario's baseline history, newest first; also the `scenario_id` foreign key |
+| `baselines_run_idx` | `baselines (run_id)` | | Foreign key |
+| `baselines_set_by_idx` | `baselines (set_by)` | | Foreign key |
 | `scenario_versions_created_by_idx` | `scenario_versions (created_by)` | | Foreign key |
 
 ## Runs and execution

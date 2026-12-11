@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Baseline.schema.json",
+  "title": "Baseline",
+  "type": "object",
+  "description": "A run marked as the known good result of its scenario",
+  "properties": {
+    "active": {
+      "type": "boolean",
+      "description": "true: the scenario's current baseline; false: replaced by a later one",
+      "examples": [
+        true
+      ]
+    },
+    "errorRate": {
+      "type": "number",
+      "format": "double",
+      "description": "Share of failed requests, 0 to 1",
+      "examples": [
+        0.004
+      ]
+    },
+    "id": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the baseline entry",
+      "examples": [
+        7
+      ]
+    },
+    "p95": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double",
+      "description": "95th percentile of the run's response time, ms (null if it measured no request)",
+      "examples": [
+        77.4
+      ]
+    },
+    "p99": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double",
+      "description": "99th percentile of the run's response time, ms",
+      "examples": [
+        301.9
+      ]
+    },
+    "replacedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When a later baseline replaced it; null while it is active"
+    },
+    "rps": {
+      "type": "number",
+      "format": "double",
+      "description": "Requests per second of the run's steady window",
+      "examples": [
+        48.7
+      ]
+    },
+    "runId": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the run that is (or was) the baseline",
+      "examples": [
+        481
+      ]
+    },
+    "scenarioId": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the scenario",
+      "examples": [
+        12
+      ]
+    },
+    "scenarioVersion": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Scenario version the run executed; a run of another version is still compared with the baseline, and the UI says that the versions differ",
+      "examples": [
+        3
+      ]
+    },
+    "setAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was set",
+      "examples": [
+        "2026-12-11T09:30:00Z"
+      ]
+    },
+    "setBy": {
+      "type": "string",
+      "description": "Login of the user who set it (`d***` for a VIEWER)",
+      "examples": [
+        "dana"
+      ]
+    }
+  },
+  "required": [
+    "active",
+    "errorRate",
+    "id",
+    "rps",
+    "runId",
+    "scenarioId",
+    "scenarioVersion",
+    "setAt",
+    "setBy"
+  ]
+}

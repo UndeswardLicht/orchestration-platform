@@ -582,3 +582,29 @@ FROM (VALUES
 ) AS v(run_created_at, at, segment, outcome)
 JOIN runs r ON r.created_at = v.run_created_at::timestamptz
 JOIN users starter ON starter.id = r.started_by AND starter.login LIKE 'demo-%';
+
+-- Baselines (US-11) ----------------------------------------------------------------------------------------
+-- The product catalogue's baseline was R1 (version 2), then R2 (version 3) replaced it: one active baseline and
+-- one in history, of different versions (a baseline belongs to the scenario). The smoke test and checkout have
+-- none. R8, from before the metrics, could not be one: it has no summary (the database refuses it).
+INSERT INTO baselines (scenario_id, run_id, active, set_by, set_at, replaced_at)
+SELECT sv.scenario_id, r.id, v.replaced_at IS NULL, setter.id, v.set_at::timestamptz, v.replaced_at::timestamptz
+FROM (VALUES
+    ('2026-12-01 09:00:00+00', 'demo-developer', '2026-12-01 09:05:00+00', '2026-12-01 10:20:00+00'),
+    ('2026-12-01 10:15:00+00', 'demo-admin', '2026-12-01 10:20:00+00', NULL)
+) AS v(run_created_at, set_by, set_at, replaced_at)
+JOIN runs r ON r.created_at = v.run_created_at::timestamptz
+JOIN users starter ON starter.id = r.started_by AND starter.login LIKE 'demo-%'
+JOIN scenario_versions sv ON sv.id = r.scenario_version_id
+JOIN users setter ON setter.login = v.set_by
+ORDER BY v.set_at;
+
+INSERT INTO audit_log (at, action, actor_kind, actor, ip, details)
+SELECT b.set_at, 'baseline.set', 'USER', setter.login, '192.0.2.20',
+       json_build_object('run', b.run_id, 'scenario', b.scenario_id, 'version', sv.version,
+                         'previous', (SELECT p.run_id FROM baselines p
+                                      WHERE p.scenario_id = b.scenario_id AND p.replaced_at = b.set_at))
+FROM baselines b
+JOIN users setter ON setter.id = b.set_by AND setter.login LIKE 'demo-%'
+JOIN runs r ON r.id = b.run_id
+JOIN scenario_versions sv ON sv.id = r.scenario_version_id;

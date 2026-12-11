@@ -211,6 +211,20 @@ single second: `GET /api/v1/runs/481/metrics` (array of [ClusterSecond](../refer
 A `FAILED` run has `run.failureReason`, for example
 `k6 on worker 'worker-2' (segment 2 of 2) ended with exit code 107: the script threw an error`.
 
+**Keep it as the baseline.** If the results are what you expect, make the run the scenario's baseline: later
+runs of the scenario are compared with it.
+
+```sh
+api -X POST "$BASE/api/v1/runs/481/baseline" | jq '{runId, scenarioVersion, p95, active}'
+```
+
+```json
+{"runId": 481, "scenarioVersion": 1, "p95": 77.4, "active": true}
+```
+
+Only a `COMPLETED` run with complete results qualifies (`409` otherwise). A later baseline replaces this one,
+which stays in `GET /api/v1/scenarios/{id}/baselines`; every run then shows it as `baseline`.
+
 ## Step 8. Revoke the token
 
 A real pipeline keeps its token. For the tutorial, revoke it on the **API tokens** page (**Revoke**). The

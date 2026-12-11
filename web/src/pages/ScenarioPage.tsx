@@ -16,6 +16,7 @@ import {
   utf8Length,
   type ScenarioVersion,
 } from '../scenarios/api.ts'
+import { BaselineHistory } from '../baselines/BaselineHistory.tsx'
 import { ScriptEditor } from '../scenarios/ScriptEditor.tsx'
 import { UnsavedChangesGuard } from '../scenarios/UnsavedChangesGuard.tsx'
 import { VersionPicker } from '../scenarios/VersionPicker.tsx'
@@ -309,6 +310,8 @@ function ScenarioView({ id }: { id: number }) {
           {scriptPanel}
         </>
       )}
+
+      <BaselineHistory scenarioId={id} />
     </Stack>
   )
 }

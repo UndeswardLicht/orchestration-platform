@@ -6,6 +6,7 @@ import dev.ltp.control.admin.RunLimits;
 import dev.ltp.control.admin.SettingKeys;
 import dev.ltp.control.audit.Audit;
 import dev.ltp.control.auth.User;
+import dev.ltp.control.baseline.BaselineService;
 import dev.ltp.control.auth.UserRepository;
 import dev.ltp.control.config.ApiException;
 import dev.ltp.control.metrics.ClusterService;
@@ -23,6 +24,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -66,6 +68,7 @@ public class RunService {
     private final Clock clock;
     private final MetricsService metrics;
     private final ClusterService cluster;
+    private final BaselineService baselines;
 
     RunService(
             RunRepository runs,
@@ -80,7 +83,8 @@ public class RunService {
             Audit audit,
             Clock clock,
             MetricsService metrics,
-            ClusterService cluster) {
+            ClusterService cluster,
+            BaselineService baselines) {
         this.runs = runs;
         this.segments = segments;
         this.attempts = attempts;
@@ -94,6 +98,7 @@ public class RunService {
         this.clock = clock;
         this.metrics = metrics;
         this.cluster = cluster;
+        this.baselines = baselines;
     }
 
     @Transactional
@@ -167,7 +172,7 @@ public class RunService {
                 .orElseThrow(() -> ApiException.unauthorized("Your account no longer exists. Sign in again."));
         Run run = runs.lockById(id).orElseThrow(() -> ApiException.notFound("No run with id " + id));
         if (run.getStatus() == RunStatus.CANCELLING) {
-            return RunSummary.of(run);
+            return RunSummary.of(run, false);
         }
         if (!run.getStatus().isActive()) {
             throw ApiException.conflict("Run " + id + " has already ended (" + run.getStatus()
@@ -181,7 +186,7 @@ public class RunService {
         details.put("status", previous);
         details.put("host", run.getTargetHost());
         audit.record("run.cancelled", user.getLogin(), details);
-        return RunSummary.of(run);
+        return RunSummary.of(run, false);
     }
 
     @Transactional(readOnly = true)
@@ -193,14 +198,17 @@ public class RunService {
             throw ApiException.badRequest("size", "must be between 1 and " + MAX_PAGE_SIZE);
         }
         Page<Run> found = runs.findPage(status, PageRequest.of(page, size));
-        return new RunPage(found.map(RunSummary::of).getContent(), page, size, found.getTotalElements());
+        Set<Long> baselineRuns = baselines.activeRunIds(found.map(Run::getId).getContent());
+        return new RunPage(found.map(run -> RunSummary.of(run, baselineRuns.contains(run.getId()))).getContent(), page, size,
+                found.getTotalElements());
     }
 
     @Transactional(readOnly = true)
     public RunDetails get(long id) {
         Run run = runs.findDetailsById(id).orElseThrow(() -> ApiException.notFound("No run with id " + id));
         return RunDetails.of(run, segments.findByRunId(id), attempts.findByRunId(id), metrics.perSegment(id),
-                cluster.summary(id).map(RunResults.Summary::of).orElse(null));
+                cluster.summary(id).map(RunResults.Summary::of).orElse(null),
+                baselines.active(run.getScenarioVersion().getScenario().getId()).orElse(null));
     }
 
     /** The run's cluster seconds (US-10), oldest first. */

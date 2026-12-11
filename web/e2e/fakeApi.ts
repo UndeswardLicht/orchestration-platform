@@ -59,6 +59,8 @@ export interface FakeRunInput {
   cancelledBy?: string
   /** US-07: the last worker was lost 20 s after the start and an extra worker took its segment over. */
   reassigned?: boolean
+  /** The scenario version it ran; by default the scenario's latest. */
+  version?: number
 }
 
 interface FakeRun extends FakeRunInput {
@@ -122,6 +124,8 @@ interface FakeApiOptions {
   live?: 'stream' | 'refused'
   /** US-24: the admin's API tokens from the start. */
   tokens?: FakeToken[]
+  /** US-11: ids of runs (100, 101, ...) that were made the baseline, in order; the last of a scenario is active. */
+  baselines?: number[]
 }
 
 /** How often the fake stream reads what it pushes: as often as the page read before it had a stream. */
@@ -264,6 +268,7 @@ export async function fakeApi(
     targets = [DEMO_TARGET],
     serving = [],
     tokens = [],
+    baselines = [],
   }: FakeApiOptions,
 ) {
   await page.addInitScript(installFakeEventSource, { refused: live === 'refused', every: STREAM_EVERY_MS })
@@ -277,12 +282,40 @@ export async function fakeApi(
     targetUrl: 'http://demo-target:8090',
     ...run,
     id: 100 + index,
-    scenarioVersion: saved.find((scenario) => scenario.id === run.scenarioId)?.versions.length ?? 1,
+    scenarioVersion: run.version ?? saved.find((scenario) => scenario.id === run.scenarioId)?.versions.length ?? 1,
     createdAt: CREATED_AT,
     startedAt: run.status === 'QUEUED' ? null : CREATED_AT,
     reads: 0,
     cancelRequestedAt: run.cancelledBy ? CREATED_AT : undefined,
   }))
+  // US-11: one active baseline per scenario; a new one replaces it, and the replaced one stays
+  const storedBaselines: {
+    id: number
+    scenarioId: number
+    runId: number
+    setAt: string
+    replacedAt: string | null
+  }[] = []
+  const setBaseline = (run: FakeRun, at: string) => {
+    const current = storedBaselines.find((b) => b.scenarioId === run.scenarioId && b.replacedAt === null)
+    if (current?.runId === run.id) return current
+    if (current) current.replacedAt = at
+    const entry = {
+      id: storedBaselines.length + 1,
+      scenarioId: run.scenarioId,
+      runId: run.id,
+      setAt: at,
+      replacedAt: null,
+    }
+    storedBaselines.push(entry)
+    return entry
+  }
+  baselines.forEach((id, index) => {
+    const run = storedRuns.find((candidate) => candidate.id === id)
+    if (run) setBaseline(run, new Date(Date.parse(CREATED_AT) + (index + 1) * 60_000).toISOString())
+  })
+  const activeBaseline = (scenarioId: number) =>
+    storedBaselines.find((b) => b.scenarioId === scenarioId && b.replacedAt === null)
   const fakeToken = (id: number) => `e2e-token-${id}-`.padEnd(43, 'x')
   // US-24: tokens are listed newest first; the value of a new token is `ltp_` + 43 characters, shown once
   const NINETY_DAYS = 90 * 24 * 3600 * 1000
@@ -404,6 +437,7 @@ export async function fakeApi(
     cancelledBy: run.cancelledBy ?? null,
     cancelRequestedAt: run.cancelRequestedAt ?? null,
     reassigned: run.reassigned ?? false,
+    baseline: activeBaseline(run.scenarioId)?.runId === run.id,
   })
   // US-05: k6's split, as the Control Service computes it (SegmentMath, SegmentLoad)
   const share = (total: number, index: number, workers: number) =>
@@ -466,8 +500,27 @@ export async function fakeApi(
           partial: run.status === 'FAILED' || run.status === 'CANCELLED',
           done: ended(run),
         }
+  const baselineView = (entry: (typeof storedBaselines)[number]) => {
+    const run = storedRuns.find((candidate) => candidate.id === entry.runId)!
+    const results = runResults(run)!
+    return {
+      id: entry.id,
+      scenarioId: entry.scenarioId,
+      runId: entry.runId,
+      scenarioVersion: run.scenarioVersion,
+      active: entry.replacedAt === null,
+      setBy: ADMIN.login,
+      setAt: entry.setAt,
+      replacedAt: entry.replacedAt,
+      p95: results.p95,
+      p99: results.p99,
+      rps: results.rps,
+      errorRate: results.errorRate,
+    }
+  }
   const runDetails = (run: FakeRun) => ({
     run: runSummary(run),
+    baseline: activeBaseline(run.scenarioId) ? baselineView(activeBaseline(run.scenarioId)!) : null,
     summary: runResults(run),
     segments: Array.from({ length: run.workers }, (_, index) => {
       // US-07: the last segment moved to an extra worker 20 s after the start
@@ -640,6 +693,29 @@ export async function fakeApi(
         }
         if (run.status === 'CANCELLING' && run.reads >= 2) run.status = 'CANCELLED'
         return route.fulfill({ json: runDetails(run) })
+      }
+
+      // US-11: a COMPLETED run becomes the baseline; again → unchanged; any other status → 409
+      const baselineMatch = /^POST \/api\/v1\/runs\/(\d+)\/baseline$/.exec(key)
+      if (baselineMatch) {
+        const run = storedRuns.find((candidate) => candidate.id === Number(baselineMatch[1]))
+        if (!run) return route.fulfill(problem(404, `No run with id ${baselineMatch[1]}`))
+        if (run.status !== 'COMPLETED') {
+          return route.fulfill(
+            problem(409, `Run ${run.id} is ${run.status}; only a COMPLETED run can be the baseline.`),
+          )
+        }
+        return route.fulfill({ json: baselineView(setBaseline(run, new Date().toISOString())) })
+      }
+      const baselinesMatch = /^GET \/api\/v1\/scenarios\/(\d+)\/baselines$/.exec(key)
+      if (baselinesMatch) {
+        const id = Number(baselinesMatch[1])
+        if (!saved.some((scenario) => scenario.id === id))
+          return route.fulfill(problem(404, `No scenario with id ${id}`))
+        const list = storedBaselines
+          .filter((b) => b.scenarioId === id)
+          .sort((a, b) => Number(a.replacedAt !== null) - Number(b.replacedAt !== null) || b.id - a.id)
+        return route.fulfill({ json: list.map(baselineView) })
       }
 
       // US-04: QUEUED or RUNNING → CANCELLING; repeated → unchanged; ended → 409

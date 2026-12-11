@@ -79,7 +79,19 @@ const RUNS: FakeRunInput[] = [
     durationSec: 120,
     reassigned: true,
   },
+  // US-11: an older version's run, the scenario's baseline; 103 was the baseline before it
+  {
+    scenarioId: 1,
+    status: 'COMPLETED',
+    profile: { type: 'constant-vus', vus: 40 },
+    workers: 2,
+    durationSec: 120,
+    version: 1,
+  },
 ]
+
+/** US-11: run 103 was the baseline of scenario 1, then run 104 (version 1) replaced it. */
+const BASELINES = [103, 104]
 
 /**
  * Every status, the creator's own host (token and instructions shown), a colleague's host, a verified host
@@ -223,6 +235,15 @@ const PAGES: PageCase[] = [
     ready: (page) => page.getByRole('button', { name: 'Edit script' }),
   },
   {
+    // US-11: the baseline history, the active one and the one it replaced
+    title: '/scenarios/1 (baselines)',
+    path: '/scenarios/1',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    ready: (page) => page.getByRole('link', { name: 'Run #104' }),
+  },
+  {
     title: '/scenarios/1 (old version)',
     path: '/scenarios/1?version=1',
     signedIn: true,
@@ -324,6 +345,19 @@ const PAGES: PageCase[] = [
     prepare: async (page) => {
       await page.getByRole('button', { name: 'Cancel run' }).click()
       await expect(page.getByRole('dialog', { name: 'Cancel run #100?' })).toBeVisible()
+    },
+  },
+  {
+    // US-11: the confirmation, with the baseline it replaces and the warning about the lost worker
+    title: '/runs/103 (set as baseline)',
+    path: '/runs/103',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    ready: (page) => page.getByRole('button', { name: 'Set as baseline' }),
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'Set as baseline' }).click()
+      await expect(page.getByRole('dialog', { name: 'Make run #103 the baseline?' })).toBeVisible()
     },
   },
   {
@@ -482,6 +516,7 @@ async function open(page: Page, baseURL: string | undefined, pageCase: PageCase)
     scenarios: withScenarios ? SCENARIOS : [],
     workers: withWorkers ? WORKERS : [],
     runs: withRuns ? RUNS : [],
+    baselines: withRuns ? BASELINES : [],
     audit: withAudit ? AUDIT : [],
     ...(targets && { targets }),
     ...(tokens && { tokens }),

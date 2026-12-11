@@ -13,6 +13,7 @@ import {
   editorText,
   setEditorText,
 } from '../test/scenarios.ts'
+import { BASELINE } from '../test/runs.ts'
 
 const narrowScreen = window.matchMedia
 
@@ -32,6 +33,7 @@ const ONE_VERSION: FakeRoutes = {
     json(200, [
       { id: 31, version: 1, sha256: CHECKOUT_V1.sha256, createdBy: 'dana', createdAt: CHECKOUT_V1.createdAt },
     ]),
+  'GET /api/v1/scenarios/12/baselines': () => json(200, []),
 }
 
 /** Checkout with versions 1 and 2. */
@@ -39,6 +41,7 @@ const TWO_VERSIONS: FakeRoutes = {
   'GET /api/v1/scenarios/12': () => json(200, CHECKOUT_WITH_V2.details),
   'GET /api/v1/scenarios/12/versions': () => json(200, CHECKOUT_WITH_V2.versions),
   'GET /api/v1/scenarios/12/versions/1': () => json(200, CHECKOUT_V1),
+  'GET /api/v1/scenarios/12/baselines': () => json(200, []),
 }
 
 describe('ScenarioPage', () => {
@@ -188,6 +191,7 @@ describe('ScenarioPage', () => {
     signedInAs(DEVELOPER, {
       'GET /api/v1/scenarios/12': () => json(200, latest),
       'GET /api/v1/scenarios/12/versions': () => json(200, CHECKOUT_WITH_V2.versions),
+      'GET /api/v1/scenarios/12/baselines': () => json(200, []),
       'POST /api/v1/scenarios/12/versions': () => {
         latest = CHECKOUT_WITH_V2.details
         return problem(409, detail)
@@ -265,5 +269,44 @@ describe('ScenarioPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Scenario not found' })).toBeInTheDocument()
     expect(api.calls.filter((call) => call.url.includes('/api/v1/scenarios'))).toHaveLength(0)
+  })
+  // US-11: the active baseline first, then the one it replaced; a viewer sees who set them masked
+  it('lists the baselines, the active one first', async () => {
+    signedInAs(VIEWER, {
+      ...ONE_VERSION,
+      'GET /api/v1/scenarios/12/baselines': () =>
+        json(200, [
+          { ...BASELINE, setBy: 'd***' },
+          {
+            ...BASELINE,
+            id: 6,
+            runId: 430,
+            active: false,
+            setBy: 'o***',
+            setAt: '2026-11-20T09:00:00Z',
+            replacedAt: BASELINE.setAt,
+          },
+        ]),
+    })
+    renderRoute('/scenarios/12')
+
+    const list = await screen.findByRole('list', { name: 'Baselines, newest first' })
+    const items = within(list).getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent('Run #455')
+    expect(items[0]).toHaveTextContent('Active')
+    expect(items[0]).toHaveTextContent('p95 70.2 ms')
+    expect(items[0]).toHaveTextContent('Set by d***')
+    expect(items[1]).toHaveTextContent('Run #430')
+    expect(items[1]).toHaveTextContent('Replaced')
+    expect(items[1]).toHaveTextContent(/Set by o\*\*\* on .*; replaced on /)
+    expect(within(items[0]!).getByRole('link', { name: 'Run #455' })).toHaveAttribute('href', '/runs/455')
+  })
+
+  it('says how to set a baseline when the scenario has none', async () => {
+    signedInAs(DEVELOPER, ONE_VERSION)
+    renderRoute('/scenarios/12')
+
+    expect(await screen.findByText(/^No baseline yet\. Open a completed run/)).toBeInTheDocument()
   })
 })

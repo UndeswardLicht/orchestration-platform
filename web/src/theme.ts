@@ -18,7 +18,7 @@ import classes from './styles/theme.module.css'
 import touch from './styles/touch.module.css'
 
 /** Alert colours whose Mantine title is too pale on the light background (about 3.6:1, NFR-08). */
-const PALE_ALERT_TITLES = new Set(['orange', 'cyan', 'green'])
+const PALE_ALERT_TITLES = new Set(['orange', 'cyan', 'green', 'yellow'])
 
 export const theme = createTheme({
   primaryColor: 'indigo',

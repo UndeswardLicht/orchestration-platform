@@ -54,6 +54,10 @@ table("scenario_versions", "scen", 2, 521, [
     ("id", "bigint", "PK", 0), ("scenario_id", "bigint", "FK UK", 0), ("created_by", "bigint", "FK", 0),
     ("version", "int", "UK", 0), ("script", "text", "", 0), ("sha256", "varchar(64)", "", 0),
     ("created_at", "timestamptz", "", 0)], "immutable")
+table("baselines", "scen", 2, 720, [
+    ("id", "bigint", "PK", 0), ("scenario_id", "bigint", "FK", 0), ("run_id", "bigint", "FK", 0),
+    ("set_by", "bigint", "FK", 0), ("active", "bool", "", 0), ("set_at", "timestamptz", "", 0),
+    ("replaced_at", "timestamptz", "", N)], "one active")
 table("runs", "exec", 3, 125, [
     ("id", "bigint", "PK", 0), ("started_by", "bigint", "FK", 0), ("cancelled_by", "bigint", "FK", N),
     ("scenario_version_id", "bigint", "FK", 0), ("target_id", "bigint", "FK", N), ("target_url", "varchar(2048)", "", 0),
@@ -84,16 +88,16 @@ table("targets", "exec", 4, 410, [
     ("verified_at", "timestamptz", "", N), ("verified_by_method", "varchar(8)", "", N),
     ("last_check_at", "timestamptz", "", N), ("last_error", "varchar(500)", "", N),
     ("deleted_at", "timestamptz", "", N)], "soft delete")
-table("metric_points", "metrics", 4, 755, [
+table("metric_points", "metrics", 4, 955, [
     ("run_segment_id", "bigint", "PK FK", 0), ("attempt", "int", "PK", 0), ("second", "timestamptz", "PK", 0),
     ("run_id", "bigint", "FK", 0), ("digest", "bytea", "", 0), ("reqs", "bigint", "", 0), ("failed", "bigint", "", 0),
     ("vus", "int", "", 0), ("received_at", "timestamptz", "", 0)], "raw")
-table("run_metrics", "metrics", 3, 755, [
+table("run_metrics", "metrics", 3, 955, [
     ("run_id", "bigint", "PK FK", 0), ("second", "timestamptz", "PK", 0), ("workers", "int", "", 0),
     ("reqs", "bigint", "", 0), ("failed", "bigint", "", 0), ("vus", "int", "", 0), ("p50", "float8", "", N),
     ("p95", "float8", "", N), ("p99", "float8", "", N), ("mean", "float8", "", N), ("digest", "bytea", "", 0),
     ("updated_at", "timestamptz", "", 0)], "aggregated")
-table("run_summary", "metrics", 2, 755, [
+table("run_summary", "metrics", 2, 955, [
     ("run_id", "bigint", "PK FK", 0), ("window_from", "timestamptz", "", 0), ("window_to", "timestamptz", "", 0),
     ("seconds", "int", "", 0), ("warmup_left_out", "bool", "", 0), ("gap_seconds", "int", "", 0),
     ("reqs", "bigint", "", 0), ("failed", "bigint", "", 0), ("rps", "float8", "", 0), ("error_rate", "float8", "", 0),
@@ -150,26 +154,34 @@ y = ry("metric_points", "run_id")
 edge([(left("metric_points"), y), (1060, y), (1060, 600), (right("runs"), 600)], "zero-many", "one")
 edge([(890, top("run_metrics")), (890, bottom("runs"))], "zero-many", "one")
 y = ry("run_summary", "run_id")
-edge([(right("run_summary"), y), (680, y), (680, 590), (left("runs"), 590)], "zero-one", "one")
+edge([(right("run_summary"), y), (710, y), (710, 630), (left("runs"), 630)], "zero-one", "one")
+# A scenario's baselines (US-11): up beside the scenario's versions, into runs above the summary's line,
+# and down the left to who set them
+y = ry("baselines", "scenario_id")
+edge([(right("baselines"), y), (666, y), (666, 450), (right("scenarios"), 450)], "zero-many", "one")
+y = ry("baselines", "run_id")
+edge([(right("baselines"), y), (688, y), (688, 590), (left("runs"), 590)], "zero-many", "one")
+y = ry("baselines", "set_by")
+edge([(left("baselines"), y), (342, y), (342, 262), (left("users"), 262)], "zero-many", "one")
 
 REGIONS = [
     # Users and settings is an L: both columns at the top, the left one down to the API tokens
     ("access", [(25, 90), (655, 90), (655, 312), (315, 312), (315, 465), (25, 465)]),
     ("audit", 25, 480, 315, 750),
-    ("scen", 365, 320, 655, 700),
+    ("scen", 365, 320, 655, 900),
     ("exec", 745, 90, 1715, 700),
-    ("metrics", 365, 720, 1375, 1150),
+    ("metrics", 365, 920, 1375, 1350),
 ]
 
 SANS = "Segoe UI, Helvetica, Arial, sans-serif"
 MONO = "Consolas, Menlo, 'DejaVu Sans Mono', monospace"
 LINE = "#475569"
 out = []
-WIDTH, HEIGHT = 1740, 1170
+WIDTH, HEIGHT = 1740, 1370
 out.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}" font-family="{SANS}">')
 out.append(f'<rect width="{WIDTH}" height="{HEIGHT}" fill="#ffffff"/>')
 out.append(f'<text x="25" y="36" font-size="22" font-weight="700" fill="#0f172a">LTP — logical database schema</text>')
-out.append(f'<text x="25" y="60" font-size="13" fill="#475569">PostgreSQL 18 · 14 tables · Flyway migrations V1–V12 · keys are listed first in each table; italic = nullable</text>')
+out.append(f'<text x="25" y="60" font-size="13" fill="#475569">PostgreSQL 18 · 15 tables · Flyway migrations V1–V13 · keys are listed first in each table; italic = nullable</text>')
 
 # Legend: notation (top right)
 lx = 1000
@@ -260,9 +272,9 @@ for points, child, parent in E:
 out.append(f'<text x="40" y="697" font-size="11" fill="#475569">No foreign keys on purpose: entries keep</text>')
 out.append(f'<text x="40" y="712" font-size="11" fill="#475569">their meaning after a user is renamed or</text>')
 out.append(f'<text x="40" y="727" font-size="11" fill="#475569">deleted; failed sign-ins name unknown logins.</text>')
-out.append(f'<text x="1100" y="990" font-size="11" fill="#475569">Each layer is built only from the one before it;</text>')
-out.append(f'<text x="1100" y="1005" font-size="11" fill="#475569">run_metrics and run_summary can always be</text>')
-out.append(f'<text x="1100" y="1020" font-size="11" fill="#475569">rebuilt from metric_points.</text>')
+out.append(f'<text x="1100" y="1190" font-size="11" fill="#475569">Each layer is built only from the one before it;</text>')
+out.append(f'<text x="1100" y="1205" font-size="11" fill="#475569">run_metrics and run_summary can always be</text>')
+out.append(f'<text x="1100" y="1220" font-size="11" fill="#475569">rebuilt from metric_points.</text>')
 out.append('</svg>')
 
 with open(OUT, "w", encoding="utf-8", newline="\n") as f:

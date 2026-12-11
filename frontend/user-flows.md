@@ -68,7 +68,13 @@ flowchart LR
    pushes status changes and every second's metrics (response-time percentiles, requests, errors).
 4. **Cancel** (with confirmation) stops the run on every worker: CANCELLING, then CANCELLED.
 5. When the run ends, the summary appears (p50, p90, p95, p99 from merged t-digests) and the stream closes.
-6. **Runs** lists all runs, newest first, with a status filter and pages; **Live** shows every active run.
+   The page names the scenario's baseline and draws its p95 as a dashed line in the response-time chart;
+   it warns when the baseline ran another version of the script.
+6. **Set as baseline** (Developer, Admin; with confirmation) on a COMPLETED run with complete results makes
+   it the scenario's baseline: later runs are compared with it. The confirmation names the baseline it
+   replaces and warns about many failed requests or a lost worker. The run gets a **Baseline** badge here and
+   in the run list; the scenario page lists every baseline, the replaced ones too.
+7. **Runs** lists all runs, newest first, with a status filter and pages; **Live** shows every active run.
 
 ### 4. Verify a target (Developer, Admin)
 
@@ -101,7 +107,7 @@ flowchart LR
 | | Viewer | Developer | Admin |
 |---|---|---|---|
 | Scenarios, runs, live, targets, workers, settings | read | read | read |
-| Create scenarios and versions, start and cancel runs, add and verify targets | — | ✓ | ✓ |
+| Create scenarios and versions, start and cancel runs, set baselines, add and verify targets | — | ✓ | ✓ |
 | API tokens (acting with Developer rights at most) | — | ✓ | ✓ |
 | Change run limits | — | — | ✓ |
 | Audit log | — | — | ✓ |

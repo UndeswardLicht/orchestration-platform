@@ -53,7 +53,7 @@ class RunController {
              "durationSec": 120, "workers": 4, "rpsLimit": 1000, "k6Cpus": 1.0, "k6MemoryMb": 512, "warmupSec": 10,
              "status": "RUNNING", "failureReason": null, "startedBy": "dana",
              "source": "UI", "createdAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:03Z", "finishedAt": null,
-             "cancelledBy": null, "cancelRequestedAt": null, "reassigned": false}""";
+             "cancelledBy": null, "cancelRequestedAt": null, "reassigned": false, "baseline": false}""";
 
     private static final String CANCELLING_EXAMPLE = """
             {"id": 481, "scenarioId": 12, "scenarioName": "Checkout API", "scenarioVersion": 3, "scenarioVersionId": 31,
@@ -61,7 +61,7 @@ class RunController {
              "durationSec": 120, "workers": 4, "rpsLimit": 1000, "k6Cpus": 1.0, "k6MemoryMb": 512, "warmupSec": 10,
              "status": "CANCELLING", "failureReason": null, "startedBy": "dana",
              "source": "UI", "createdAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:03Z", "finishedAt": null,
-             "cancelledBy": "vera", "cancelRequestedAt": "2026-11-30T10:01:10Z", "reassigned": false}""";
+             "cancelledBy": "vera", "cancelRequestedAt": "2026-11-30T10:01:10Z", "reassigned": false, "baseline": false}""";
 
     private static final String REASSIGNED_EXAMPLE = """
             {"id": 481, "scenarioId": 12, "scenarioName": "Checkout API", "scenarioVersion": 3, "scenarioVersionId": 31,
@@ -69,7 +69,7 @@ class RunController {
              "durationSec": 120, "workers": 4, "rpsLimit": 1000, "k6Cpus": 1.0, "k6MemoryMb": 512, "warmupSec": 10,
              "status": "RUNNING", "failureReason": null, "startedBy": "dana",
              "source": "UI", "createdAt": "2026-11-30T10:00:00Z", "startedAt": "2026-11-30T10:00:03Z", "finishedAt": null,
-             "cancelledBy": null, "cancelRequestedAt": null, "reassigned": true}""";
+             "cancelledBy": null, "cancelRequestedAt": null, "reassigned": true, "baseline": false}""";
 
     // Segment 2 was reissued: worker-2 was lost, and worker-5 runs the rest of its load (US-07)
     private static final String DETAILS_EXAMPLE = "{\"run\": " + REASSIGNED_EXAMPLE + """
@@ -97,7 +97,10 @@ class RunController {
                "previousAttempts": []}],
              "summary": {"p50": 38.2, "p95": 77.4, "p99": 301.9, "mean": 47.1, "max": 1210.5, "rps": 398.6, "errorRate": 0.002,
               "requests": 19930, "failed": 40, "seconds": 50, "from": "2026-11-30T10:00:13Z", "to": "2026-11-30T10:01:02Z",
-              "warmupSec": 10, "warmupLeftOut": true, "gapSeconds": 0, "partial": false, "done": false}}""";
+              "warmupSec": 10, "warmupLeftOut": true, "gapSeconds": 0, "partial": false, "done": false},
+             "baseline": {"id": 7, "scenarioId": 12, "runId": 455, "scenarioVersion": 2, "active": true, "setBy": "dana",
+                          "setAt": "2026-12-02T16:00:00Z", "replacedAt": null, "p95": 81.0, "p99": 290.2, "rps": 49.1,
+                          "errorRate": 0.0}}""";
 
     private static final String SECONDS_EXAMPLE = """
             [{"second": "2026-11-30T10:00:15Z", "workers": 4, "requests": 401, "failed": 1, "vus": 400,

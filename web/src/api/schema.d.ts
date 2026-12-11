@@ -208,6 +208,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{id}/baseline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a run the baseline of its scenario
+         * @description Marks a COMPLETED run with complete results as the scenario's baseline (US-11): later runs of the scenario, of any version, are compared with it. The scenario's previous baseline is replaced and stays in its history (`GET /api/v1/scenarios/{id}/baselines`); a scenario has at most one active baseline and never goes back to none. Setting the current baseline again changes nothing. DEVELOPER or ADMIN, also with an API token; audited as `baseline.set`. Pages of the scenario's running runs get the new baseline through their live stream.
+         */
+        post: operations["setBaseline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{id}/cancel": {
         parameters: {
             query?: never;
@@ -304,6 +324,26 @@ export interface paths {
          * @description The scenario with its newest version, script included. For a VIEWER the logins of the scenario's and the version's author are masked (`d***`).
          */
         get: operations["getScenario"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenarios/{id}/baselines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a scenario's baselines
+         * @description The scenario's active baseline first, then the ones it replaced, newest first; empty if it never had one. Every role may read; for a VIEWER, logins are masked (`d***`).
+         */
+        get: operations["listBaselines"];
         put?: never;
         post?: never;
         delete?: never;
@@ -832,6 +872,78 @@ export interface components {
              * @example 312
              */
             total: number;
+        };
+        /** @description A run marked as the known good result of its scenario */
+        Baseline: {
+            /**
+             * @description true: the scenario's current baseline; false: replaced by a later one
+             * @example true
+             */
+            active: boolean;
+            /**
+             * Format: double
+             * @description Share of failed requests, 0 to 1
+             * @example 0.004
+             */
+            errorRate: number;
+            /**
+             * Format: int64
+             * @description Id of the baseline entry
+             * @example 7
+             */
+            id: number;
+            /**
+             * Format: double
+             * @description 95th percentile of the run's response time, ms (null if it measured no request)
+             * @example 77.4
+             */
+            p95?: number | null;
+            /**
+             * Format: double
+             * @description 99th percentile of the run's response time, ms
+             * @example 301.9
+             */
+            p99?: number | null;
+            /**
+             * Format: date-time
+             * @description When a later baseline replaced it; null while it is active
+             */
+            replacedAt?: string | null;
+            /**
+             * Format: double
+             * @description Requests per second of the run's steady window
+             * @example 48.7
+             */
+            rps: number;
+            /**
+             * Format: int64
+             * @description Id of the run that is (or was) the baseline
+             * @example 481
+             */
+            runId: number;
+            /**
+             * Format: int64
+             * @description Id of the scenario
+             * @example 12
+             */
+            scenarioId: number;
+            /**
+             * Format: int32
+             * @description Scenario version the run executed; a run of another version is still compared with the baseline, and the UI says that the versions differ
+             * @example 3
+             */
+            scenarioVersion: number;
+            /**
+             * Format: date-time
+             * @description When it was set
+             * @example 2026-12-11T09:30:00Z
+             */
+            setAt: string;
+            /**
+             * @description Login of the user who set it (`d***` for a VIEWER)
+             * @example dana
+             */
+            setBy: string;
         };
         /** @description CANCEL: stop the k6 container of this segment */
         Cancel: Omit<components["schemas"]["Command"], "type"> & {
@@ -1693,6 +1805,7 @@ export interface components {
         };
         /** @description A run with its parameters, segments and summary */
         RunDetails: {
+            baseline?: components["schemas"]["Baseline"];
             run: components["schemas"]["RunSummary"];
             /** @description Execution segments, one per worker, in segment order */
             segments: components["schemas"]["RunSegment"][];
@@ -1809,6 +1922,11 @@ export interface components {
         };
         /** @description A run with all its parameters */
         RunSummary: {
+            /**
+             * @description This run is the active baseline of its scenario: later runs are compared with it (US-11)
+             * @example false
+             */
+            baseline: boolean;
             /**
              * Format: date-time
              * @description When Cancel was pressed (US-04)
@@ -3217,7 +3335,8 @@ export interface operations {
                      *           "finishedAt": null,
                      *           "cancelledBy": null,
                      *           "cancelRequestedAt": null,
-                     *           "reassigned": false
+                     *           "reassigned": false,
+                     *           "baseline": false
                      *         }
                      *       ],
                      *       "page": 0,
@@ -3466,7 +3585,8 @@ export interface operations {
                      *         "finishedAt": null,
                      *         "cancelledBy": null,
                      *         "cancelRequestedAt": null,
-                     *         "reassigned": true
+                     *         "reassigned": true,
+                     *         "baseline": false
                      *       },
                      *       "segments": [
                      *         {
@@ -3598,6 +3718,20 @@ export interface operations {
                      *         "gapSeconds": 0,
                      *         "partial": false,
                      *         "done": false
+                     *       },
+                     *       "baseline": {
+                     *         "id": 7,
+                     *         "scenarioId": 12,
+                     *         "runId": 455,
+                     *         "scenarioVersion": 2,
+                     *         "active": true,
+                     *         "setBy": "dana",
+                     *         "setAt": "2026-12-02T16:00:00Z",
+                     *         "replacedAt": null,
+                     *         "p95": 81,
+                     *         "p99": 290.2,
+                     *         "rps": 49.1,
+                     *         "errorRate": 0
                      *       }
                      *     }
                      */
@@ -3663,6 +3797,123 @@ export interface operations {
             };
         };
     };
+    setBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Run id
+                 * @example 481
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run is the scenario's baseline */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 7,
+                     *       "scenarioId": 12,
+                     *       "runId": 481,
+                     *       "scenarioVersion": 3,
+                     *       "active": true,
+                     *       "setBy": "dana",
+                     *       "setAt": "2026-12-11T09:30:00Z",
+                     *       "replacedAt": null,
+                     *       "p95": 77.4,
+                     *       "p99": 301.9,
+                     *       "rps": 48.7,
+                     *       "errorRate": 0.004
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Baseline"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/runs/1/baseline",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Viewers cannot set baselines; nothing changes; or a missing or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such run */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No run with id 481",
+                     *       "instance": "/api/v1/runs/481/baseline",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The run is not COMPLETED, or its results are missing or partial; the baseline stays as it was */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/runs/1/baseline",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     cancelRun: {
         parameters: {
             query?: never;
@@ -3711,7 +3962,8 @@ export interface operations {
                      *       "finishedAt": null,
                      *       "cancelledBy": "vera",
                      *       "cancelRequestedAt": "2026-11-30T10:01:10Z",
-                     *       "reassigned": false
+                     *       "reassigned": false,
+                     *       "baseline": false
                      *     }
                      */
                     "application/json": components["schemas"]["RunSummary"];
@@ -4295,6 +4547,121 @@ export interface operations {
                      *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
                      *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
                      *       "instance": "/api/v1/scenarios/1",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listBaselines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Scenario id
+                 * @example 12
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The baselines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "id": 7,
+                     *         "scenarioId": 12,
+                     *         "runId": 481,
+                     *         "scenarioVersion": 3,
+                     *         "active": true,
+                     *         "setBy": "dana",
+                     *         "setAt": "2026-12-11T09:30:00Z",
+                     *         "replacedAt": null,
+                     *         "p95": 77.4,
+                     *         "p99": 301.9,
+                     *         "rps": 48.7,
+                     *         "errorRate": 0.004
+                     *       },
+                     *       {
+                     *         "id": 4,
+                     *         "scenarioId": 12,
+                     *         "runId": 455,
+                     *         "scenarioVersion": 2,
+                     *         "active": false,
+                     *         "setBy": "omar",
+                     *         "setAt": "2026-12-02T16:00:00Z",
+                     *         "replacedAt": "2026-12-11T09:30:00Z",
+                     *         "p95": 81,
+                     *         "p99": 290.2,
+                     *         "rps": 49.1,
+                     *         "errorRate": 0
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["Baseline"][];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/scenarios/1/baselines",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such scenario */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No scenario with id 12",
+                     *       "instance": "/api/v1/scenarios/12/baselines",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/scenarios/1/baselines",
                      *       "status": 500,
                      *       "title": "Internal Server Error",
                      *       "type": "about:blank"

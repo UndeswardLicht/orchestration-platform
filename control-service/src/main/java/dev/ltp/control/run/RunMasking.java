@@ -49,11 +49,18 @@ public final class RunMasking {
                 run.finishedAt(),
                 login(run.cancelledBy()),
                 run.cancelRequestedAt(),
-                run.reassigned());
+                run.reassigned(),
+                run.baseline());
     }
 
     public static RunDetails mask(RunDetails details, Role role) {
-        return masks(role) ? new RunDetails(mask(details.run(), role), details.segments(), details.summary()) : details;
+        return masks(role)
+                ? new RunDetails(
+                        mask(details.run(), role),
+                        details.segments(),
+                        details.summary(),
+                        details.baseline() == null ? null : details.baseline().shownTo(role))
+                : details;
     }
 
     public static RunPage mask(RunPage page, Role role) {

@@ -44,6 +44,9 @@ import {
 } from '../runs/describe.ts'
 import { useRunLive } from '../runs/live.ts'
 import { LiveNow } from '../runs/LiveNow.tsx'
+import { BaselineBadge } from '../baselines/BaselineBadge.tsx'
+import { BaselineNote } from '../baselines/BaselineNote.tsx'
+import { SetBaseline } from '../baselines/SetBaseline.tsx'
 import { PerSecond } from '../runs/PerSecond.tsx'
 import { Results } from '../runs/Results.tsx'
 import { ReassignedBadge, RunStatusBadge, SegmentStatusBadge } from '../runs/StatusBadge.tsx'
@@ -112,7 +115,7 @@ function RunView({ id }: { id: number }) {
     )
   }
 
-  const { run, segments, summary } = query.data
+  const { run, segments, summary, baseline } = query.data
   return (
     <Stack maw={1200}>
       <BackLink />
@@ -121,10 +124,15 @@ function RunView({ id }: { id: number }) {
           <Title order={2}>Run #{run.id}</Title>
           <RunStatusBadge status={run.status} />
           {run.reassigned && <ReassignedBadge />}
+          {run.baseline && <BaselineBadge />}
         </Group>
-        <CancelRun run={run} />
+        <Group gap="sm">
+          <SetBaseline run={run} summary={summary} current={baseline} />
+          <CancelRun run={run} />
+        </Group>
       </Group>
       <StatusLine run={run} />
+      <BaselineNote run={run} baseline={baseline} />
       <LiveStatus
         state={live.state}
         fallback="Until then the page reads the run every 2 s; values may be a few seconds old."
@@ -153,7 +161,14 @@ function RunView({ id }: { id: number }) {
         <LiveNow latest={live.latest} workers={run.workers} />
       )}
       <Results run={run} summary={summary} />
-      {seconds.data && seconds.data.length > 0 && <PerSecond run={run} seconds={seconds.data} summary={summary} />}
+      {seconds.data && seconds.data.length > 0 && (
+        <PerSecond
+          run={run}
+          seconds={seconds.data}
+          summary={summary}
+          baselineP95={run.baseline ? undefined : baseline?.p95}
+        />
+      )}
       {seconds.error && (
         <Alert color="yellow" title="Could not load the seconds">
           {seconds.error.message}

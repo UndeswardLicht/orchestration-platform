@@ -7,7 +7,7 @@ How the API changes over time without breaking the clients that use it.
 | Number | Where | Now | Changes when |
 |---|---|---|---|
 | **Major version** | The path: `/api/v1` | `v1` | A change breaks existing clients |
-| **Document version** | `info.version` of the [OpenAPI document](../reference/openapi.yaml), [semantic versioning](https://semver.org/) | `1.3.0` | Every released change of the API |
+| **Document version** | `info.version` of the [OpenAPI document](../reference/openapi.yaml), [semantic versioning](https://semver.org/) | `1.4.0` | Every released change of the API |
 
 The document version is `MAJOR.MINOR.PATCH`, and its MAJOR always equals the path version:
 
@@ -43,7 +43,7 @@ When something has to go:
 4. **Remove it** only in the next major version (`/api/v2`). The old major version keeps answering
    for at least 6 months after the new one is released; both are served side by side.
 
-Nothing is deprecated in 1.3.0.
+Nothing is deprecated in 1.4.0.
 
 ## Releasing a change
 

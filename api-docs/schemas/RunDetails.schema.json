@@ -5,6 +5,9 @@
   "type": "object",
   "description": "A run with its parameters, segments and summary",
   "properties": {
+    "baseline": {
+      "$ref": "Baseline.schema.json"
+    },
     "run": {
       "$ref": "RunSummary.schema.json"
     },

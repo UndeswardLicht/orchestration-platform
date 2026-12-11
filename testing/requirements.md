@@ -23,7 +23,8 @@ web unit, e2e, Postman, manual, experiment.
 | | US-08 k6 in containers with limits | done | US-08.1 CPU/RAM limits, removed after the run · .2 too-small workers not booked | P1–P2 |
 | E4 Aggregation | US-09 Live metrics (SSE) | **not yet** (the UI polls) | — | — |
 | | US-10 Correct percentiles | done | US-10.1 p95/p99 within 5 % (merged t-digests) · .2 warm-up and tail left out | P1 |
-| E5 Baseline and verdict | US-11–14 | not yet | — | — |
+| E5 Baseline and verdict | US-11 Mark run as baseline | done (Sprint 3) | US-11.1 a COMPLETED run becomes the only active baseline, the previous one stays in history · .2 only COMPLETED runs with complete results, refusals 409, setting again changes nothing · .3 developers and admins (also by token), viewers read masked · .4 flag in the run DTO, live, p95 line, version warning · .5 V13 rules and audit | P1–P2 |
+| | US-12–14 rules, verdict, confirmation | not yet | — | — |
 | E6 CI quality gate | US-15, 16; US-17 OpenAPI | not yet; US-17 partly (the OpenAPI document exists and is checked by Postman folder 1) | — | — |
 | E7 History and comparison | US-18–20 | not yet (a run list with a status filter exists, TC-23) | — | — |
 | E8 Misuse protection | US-21 Target ownership | done (Sprint 3) | US-21.1 file or DNS token verifies, runs allowed · .2 never added, wrong token, other sub-domain refused (exact host) · .3 reason per method, no redirects, size and time limits · .4 rights (creator or admin) · .5 never expires, delete keeps runs · .6 V11 rules and audit; refusal itself: US-03.3 | P1–P2 |
@@ -40,15 +41,15 @@ web unit, e2e, Postman, manual, experiment.
 
 | | Count |
 |---|---|
-| Stories implemented and in scope | 14 of 26 (US-01–08, 10, 21, 22, 23, 24, 25), plus the technical items T-06 and T-18 |
-| Testable items (stories, technical items, NFRs, audit) | 57 |
-| Items with at least one automated test | 57 (100 %) |
-| Items also covered by a manual case | 48 (84 %). The other 9 are checked better by machine: script size, worker tokens, container limits, password lengths, percentile accuracy, the egress gaps and the pinned k6 binary |
+| Stories implemented and in scope | 15 of 26 (US-01–08, 10, 11, 21, 22, 23, 24, 25), plus the technical items T-06 and T-18 |
+| Testable items (stories, technical items, NFRs, audit) | 62 |
+| Items with at least one automated test | 62 (100 %) |
+| Items also covered by a manual case | 53 (85 %). The other 9 are checked better by machine: script size, worker tokens, container limits, password lengths, percentile accuracy, the egress gaps and the pinned k6 binary |
 | Items whose tests all pass in cycle 2 | 39 of 40; NFR-06 only partly met (DEF-07, deferred). The backend part is confirmed by `mvn verify` ([cycle-2.md](execution/cycle-2.md#exit-criteria)) |
 | Items only partly met | 1: NFR-06, because of DEF-07 (deferred, [strategy.md §5](strategy.md#5-risk-analysis-and-priorities)) |
 
 ## Not implemented yet
-US-09, US-11 to US-20 and US-26 are planned for Sprints 3–5 (US-26 is *Won't*). They are not tested
+US-09, US-12 to US-20 and US-26 are planned for Sprints 3–5 (US-26 is *Won't*). They are not tested
 because there is nothing to run. Where the platform has a stand-in, the stand-in is tested: polling
 instead of SSE (US-09); the host allow-list that stood in for US-21 was replaced by target verification in Sprint 3. When a story is
 delivered, its items are added here and to the traceability matrix, and they get cases in the next cycle.

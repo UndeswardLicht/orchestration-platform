@@ -25,7 +25,7 @@ every table are in the [demo data](test-data.md).
 | Money | None in this domain |
 | Enumerations | `varchar` with `CHECK (… IN (…))`, not lookup tables: the sets are small, fixed by the code (Java enums) and change only together with a migration |
 | Text limits | Every `varchar` has a length; names and logins may not be blank (`CHECK (btrim(x) <> '')`) |
-| Deletion | Nothing is deleted by the application except old audit entries (retention job). Users and targets are soft-deleted (`deleted_at`), so their runs and scenarios keep valid references; API tokens are revoked (`revoked_at`), never deleted |
+| Deletion | Nothing is deleted by the application except old audit entries (retention job). Users and targets are soft-deleted (`deleted_at`), so their runs and scenarios keep valid references; API tokens are revoked (`revoked_at`), never deleted; baselines are replaced (`replaced_at`), never deleted |
 | Layers | Only the metrics area has layers: `metric_points` (raw) → `run_metrics` (aggregated) → `run_summary` (mart). See [README](README.md#data-layers-in-the-metrics-area) |
 
 ## Overview
@@ -37,6 +37,7 @@ every table are in the [demo data](test-data.md).
 | [`api_tokens`](#api_tokens) | Users and settings | — | an API token of a user, for CI | a few per developer |
 | [`scenarios`](#scenarios) | Scenarios | — | a named k6 test | tens to hundreds |
 | [`scenario_versions`](#scenario_versions) | Scenarios | — | one saved script of a scenario | a few per scenario |
+| [`baselines`](#baselines) | Scenarios | — | a run that is or was the baseline of its scenario | a few per scenario |
 | [`workers`](#workers) | Runs and execution | — | a worker host | a handful |
 | [`targets`](#targets) | Runs and execution | — | a host whose owner proves control of it | tens |
 | [`runs`](#runs) | Runs and execution | — | one load test | hundreds to thousands |
@@ -152,6 +153,31 @@ The saved scripts of a scenario, numbered 1, 2, … (US-02). **Immutable:** trig
 
 - **Data quality:** versions of a scenario are numbered without gaps (the next number is computed under
   a lock on the scenario row); saving an unchanged script does not create a version.
+
+## baselines
+
+The known good run of a scenario, which later runs of the scenario are compared with (US-11, V13; the
+rules of US-12 and the verdicts of US-13 use it). It belongs to the **scenario**, not to one version: a run
+of a newer version still compares with it, and the UI warns that the versions differ. Setting another run
+replaces the active row; the replaced row stays as history. A scenario never goes back to having none.
+
+| Column | Type | Null | Default | Key | Rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `bigint` identity | NO | identity | PK | | |
+| `scenario_id` | `bigint` | NO | | FK → `scenarios` | the run's scenario (trigger `baselines_run_check`) | Whose baseline it is |
+| `run_id` | `bigint` | NO | | FK → `runs` | COMPLETED, with a `run_summary` that is not partial (trigger `baselines_run_check`) | The baseline run; its numbers are read from `run_summary` |
+| `active` | `boolean` | NO | `true` | UK `baselines_active_uq (scenario_id) WHERE active` | `active = (replaced_at IS NULL)` (`baselines_replaced_ck`) | The scenario's current baseline |
+| `set_by` | `bigint` | NO | | FK → `users` | | Who made the run the baseline |
+| `set_at` | `timestamptz` | NO | `now()` | | | |
+| `replaced_at` | `timestamptz` | yes | | | not before `set_at` (`baselines_order_ck`) | When the next baseline replaced it; NULL while active |
+
+- **Unique:** `baselines_active_uq` on `scenario_id WHERE active`: at most one active baseline per
+  scenario (DB-5). The application locks the scenario row while it replaces one, so two people setting a
+  baseline at the same time get one after the other.
+- **History:** trigger `baselines_history` rejects every `DELETE` and every `UPDATE` except replacing an
+  active row (`active` true → false with `replaced_at`); nothing else of a row changes.
+- **Data quality:** a run that did not complete, has no stored results or partial ones cannot be stored
+  (the application answers 409 before that, with the reason). Who set it is left out of the read role (DB-6).
 
 ## workers
 

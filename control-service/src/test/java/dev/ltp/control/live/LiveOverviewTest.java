@@ -28,7 +28,7 @@ class LiveOverviewTest {
     static RunSummary run(long id, RunStatus status) {
         return new RunSummary(id, 12, "Checkout API", 3, 31, "https://shop.example:8443/api?token=s3cret",
                 new LoadProfile.ConstantVus(200), 120, 2, 1000, null, 512, 10, status, null, "dana", RunSource.UI,
-                Instant.ofEpochSecond(T0), Instant.ofEpochSecond(T0 + 2), null, null, null, false);
+                Instant.ofEpochSecond(T0), Instant.ofEpochSecond(T0 + 2), null, null, null, false, false);
     }
 
     /** Adds one second of a run with {@code count} log-normal latencies (times {@code slower}); returns them. */

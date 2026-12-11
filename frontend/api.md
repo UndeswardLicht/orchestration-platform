@@ -36,6 +36,8 @@ how.
 | `GET /api/v1/runs/{id}` | Run page | The run, its segments and summary |
 | `GET /api/v1/runs/{id}/metrics` | Run page | The run second by second |
 | `POST /api/v1/runs/{id}/cancel` | Run page | Cancel a run (202) |
+| `POST /api/v1/runs/{id}/baseline` | Run page | Make the run its scenario's baseline (Developer, Admin) |
+| `GET /api/v1/scenarios/{id}/baselines` | Scenario page | The scenario's baseline and the ones it replaced |
 | `GET /api/v1/runs/{id}/stream` | Run page | **SSE**: live status, seconds and summary |
 | `GET /api/v1/live/overview` | Live page | Active runs, worker counts, recent throughput |
 | `GET /api/v1/live/overview/stream` | Live page | **SSE**: the same, pushed |

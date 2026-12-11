@@ -15,7 +15,7 @@ class RunMaskingTest {
     static RunSummary run(String startedBy, String cancelledBy, String targetUrl) {
         return new RunSummary(481, 12, "Checkout API", 3, 31, targetUrl, new LoadProfile.ConstantVus(200), 120, 4, 1000,
                 null, 512, 10, RunStatus.CANCELLING, null, startedBy, RunSource.UI, Instant.parse("2026-11-30T10:00:00Z"),
-                Instant.parse("2026-11-30T10:00:03Z"), null, cancelledBy, Instant.parse("2026-11-30T10:01:10Z"), false);
+                Instant.parse("2026-11-30T10:00:03Z"), null, cancelledBy, Instant.parse("2026-11-30T10:01:10Z"), false, false);
     }
 
     @Test
@@ -40,7 +40,7 @@ class RunMaskingTest {
     @Test
     void detailsAndPagesAreMaskedToo() {
         RunSummary run = run("dana", null, "http://demo-target:8090");
-        RunDetails details = new RunDetails(run, List.of(), null);
+        RunDetails details = new RunDetails(run, List.of(), null, null);
         RunPage page = new RunPage(List.of(run), 0, 20, 1);
 
         assertThat(RunMasking.mask(details, Role.VIEWER).run().startedBy()).isEqualTo("d***");

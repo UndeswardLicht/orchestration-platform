@@ -57,13 +57,14 @@ there is no "unload" script. For a database without demo data, start from a new 
 | `workers` | 4 | `demo-worker-1` … `demo-worker-4` |
 | `targets` | 8 | Hosts whose ownership was proven, or not yet (see the edge cases below) |
 | `api_tokens` | 5 | Three of `demo-developer`, one of `demo-admin`, one of the deleted `demo-former-developer` (see the edge cases below) |
+| `baselines` | 2 | Product catalogue: the run of 1 Dec 09:00 (v2), replaced by the run of 1 Dec 10:15 (v3), which is active |
 | `runs` | 8 | One per row of the table below; the two of 3 December refer to their verified target |
 | `run_segments` | 13 | One per worker of each run |
 | `run_segment_attempts` | 1 | The attempt that a lost worker left behind |
 | `metric_points` | 242 | Raw layer: one per segment attempt and second |
 | `run_metrics` | 145 | Aggregated layer: one per run and second |
 | `run_summary` | 6 | Mart layer: one per run with metrics |
-| `audit_log` | 30 | Sign-ins that failed, users created, limits changed, runs started, refused, cancelled and reassigned, a purge, tokens created and revoked, a call with a token |
+| `audit_log` | 32 | Sign-ins that failed, users created, limits changed, runs started, refused, cancelled and reassigned, a purge, tokens created and revoked, a call with a token, two baselines set |
 
 ### The runs
 
@@ -94,6 +95,7 @@ there is no "unload" script. For a database without demo data, start from a new 
 | A deleted host added again: one live row per host, a new token | Two `demo-readded.example.test` rows |
 | Runs keep their target after it is deleted; runs from before V11 have none | `demo-target`, verified 3 Dec 09:02, deleted 18:30; the runs of 3 Dec refer to it, older runs do not |
 | API tokens: active (90 days, recently used), never expiring and never used, revoked, expired (a 7-day lifetime, which only the table allows), and one of a deleted user. None can sign in: each hash is of text that is not a token | `api_tokens`, prefixes `ltp_Demo…` |
+| Baselines: one active and one replaced, of different versions of the same scenario; scenarios without one (Checkout, Smoke test). The run of 25 Nov could not be one: it has no summary | `baselines` |
 | Audit entries by users, by the system, by anonymous callers and through an API token; an IPv6 address; refused runs, which leave no row in `runs` | `audit_log` |
 
 ## How the metrics are made

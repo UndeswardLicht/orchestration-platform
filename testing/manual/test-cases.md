@@ -51,6 +51,8 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 | [TC-32](#tc-32) | A script that calls another host is aborted | P1 | Regression | T-06, NFR-06 (DEF-07) | Equivalence partitioning (target / other host / redirect) |
 | [TC-33](#tc-33) | Create an API token, call the API with it, revoke it | P1 | Smoke | US-24 | Use case (happy path) |
 | [TC-34](#tc-34) | What an API token may do, and which tokens are refused | P1 | Regression | US-24, US-23, NFR-05 | Decision table (role × action) + equivalence partitioning (token kinds) |
+| [TC-35](#tc-35) | Make a completed run the baseline, then replace it | P1 | Smoke | US-11 | Use case (happy path) + state transition (no baseline → active → replaced) |
+| [TC-36](#tc-36) | Which runs can be the baseline, and who may set it | P1 | Regression | US-11, US-23 | Equivalence partitioning (run status × results) + decision table (role × action) |
 
 ## Set-up
 
@@ -298,3 +300,34 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
   cannot list API tokens …"). 3 `401` each: "Unknown API token.", "Not an LTP API token. …", "This API token was
   revoked. …"; the cookie does not help. 4 "No API tokens for viewers", no form; the menu has no *API tokens*.
   5 `401` revoked; the audit log has `token.revoked` by `admin` with reason "role changed to VIEWER".
+
+### TC-35
+**Make a completed run the baseline, then replace it** · P1 · Smoke · US-11
+- **Preconditions:** signed in as `qa-dev`; scenario `qa-scenario` has two COMPLETED runs, A of version 1
+  and B of version 2 (start them with 10 VUs, 20 s, and wait), and no baseline.
+- **Steps:** 1. open run A: read the line under the status. 2. press *Set as baseline*, read the dialog, press
+  *Set as baseline*. 3. open *Runs*. 4. open run B. 5. press *Set as baseline* and confirm. 6. open the scenario.
+  7. while a new run C of `qa-scenario` is RUNNING, set run A as the baseline again from another browser tab,
+  and watch run C's page. 8. as `admin` open *Audit log*, action `baseline.set`.
+- **Expected:** 1 "The scenario has no baseline yet." 2 the dialog says "The scenario has no baseline yet."; then
+  run A shows a *Baseline* badge and "This run is the scenario's baseline (set by qa-dev on …)"; the button is
+  gone. 3 only run A has the *Baseline* badge. 4 "Baseline: run #A (version 1, p95 … ms)", a yellow warning that
+  the baseline ran another version, and a dashed "Baseline p95" line in the response-time chart. 5 the dialog
+  names run A as the baseline it replaces; then run B has the badge. 6 *Baselines* lists run B (Active) first,
+  then run A (Replaced, with the time it was replaced). 7 within a few seconds, without reloading, run C's page
+  names run A as the baseline and its chart gets the dashed line. 8 three entries by `qa-dev` with run,
+  scenario, version and the replaced run (`previous`; null for the first).
+
+### TC-36
+**Which runs can be the baseline, and who may set it** · P1 · Regression · US-11, US-23 · EP: run COMPLETED with complete results / COMPLETED that measured nothing / FAILED / CANCELLED (partial) / RUNNING; decision table: (viewer, developer, admin, developer's API token) × (set, read)
+- **Preconditions:** the runs of TC-35; a FAILED run (a script that throws) and a CANCELLED run of `qa-scenario`.
+- **Steps:** 1. as `qa-dev` open the FAILED, the CANCELLED and the RUNNING run. 2. with a session or a token of
+  `qa-dev`: `POST /api/v1/runs/{id}/baseline` for each of them. 3. repeat the call for the active baseline.
+  4. as `qa-viewer` open run B and the scenario; then `POST /api/v1/runs/{B}/baseline` with the viewer's session.
+  5. as `admin` set run B as the baseline from its page. 6. with a token of `qa-dev`: set run A, then read
+  `GET /api/v1/scenarios/{id}/baselines`.
+- **Expected:** 1 no *Set as baseline* button on any of them. 2 `409` each, naming the status ("Run … is FAILED;
+  only a COMPLETED run can be the baseline.") or the partial results; the scenario's baselines are unchanged.
+  3 `200` with the same entry, no new audit entry. 4 the viewer sees the baseline with "set by q***" and no
+  button; the call answers `403`. 5 allowed. 6 `200`; the audit entry has actor kind TOKEN with the token's
+  prefix; the list has run A active, the others replaced, newest first.

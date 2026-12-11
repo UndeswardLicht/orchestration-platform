@@ -4,7 +4,7 @@
 
 Every request and response body of the API, in alphabetical order.
 
-[Assign](#assign) · [AuditEntry](#auditentry) · [AuditPage](#auditpage) · [Cancel](#cancel) · [ChangeRoleRequest](#changerolerequest) · [ClusterSecond](#clustersecond) · [Command](#command) · [ConstantArrivalRateProfile](#constantarrivalrateprofile) · [ConstantArrivalRateSegmentLoad](#constantarrivalratesegmentload) · [ConstantVusProfile](#constantvusprofile) · [ConstantVusSegmentLoad](#constantvussegmentload) · [CreateScenarioRequest](#createscenariorequest) · [CreateTargetRequest](#createtargetrequest) · [CreateTokenRequest](#createtokenrequest) · [CreateUserRequest](#createuserrequest) · [CreatedToken](#createdtoken) · [CurrentUserResponse](#currentuserresponse) · [HeartbeatRequest](#heartbeatrequest) · [HeartbeatResponse](#heartbeatresponse) · [LimitsResponse](#limitsresponse) · [LiveActiveRun](#liveactiverun) · [LiveOverview](#liveoverview) · [LivePoint](#livepoint) · [LiveSecond](#livesecond) · [LiveSegmentShare](#livesegmentshare) · [LiveWindow](#livewindow) · [LiveWorkerCounts](#liveworkercounts) · [LoadProfile](#loadprofile) · [LoginRequest](#loginrequest) · [MetricsBatch](#metricsbatch) · [MetricsSummary](#metricssummary) · [ProblemDetail](#problemdetail) · [Proof](#proof) · [RegisterResponse](#registerresponse) · [RegisterWorkerRequest](#registerworkerrequest) · [ReportedMetrics](#reportedmetrics) · [RunDetails](#rundetails) · [RunPage](#runpage) · [RunSegment](#runsegment) · [RunStarted](#runstarted) · [RunSummary](#runsummary) · [SaveVersionRequest](#saveversionrequest) · [SavedVersion](#savedversion) · [ScenarioDetails](#scenariodetails) · [ScenarioSummary](#scenariosummary) · [ScenarioVersionDetails](#scenarioversiondetails) · [ScenarioVersionSummary](#scenarioversionsummary) · [SecondMetrics](#secondmetrics) · [SegmentAttempt](#segmentattempt) · [SegmentFinishRequest](#segmentfinishrequest) · [SegmentLoad](#segmentload) · [StartRunRequest](#startrunrequest) · [TargetView](#targetview) · [TokenView](#tokenview) · [UpdateLimitsRequest](#updatelimitsrequest) · [UserResponse](#userresponse) · [WorkerSummary](#workersummary)
+[Assign](#assign) · [AuditEntry](#auditentry) · [AuditPage](#auditpage) · [Baseline](#baseline) · [Cancel](#cancel) · [ChangeRoleRequest](#changerolerequest) · [ClusterSecond](#clustersecond) · [Command](#command) · [ConstantArrivalRateProfile](#constantarrivalrateprofile) · [ConstantArrivalRateSegmentLoad](#constantarrivalratesegmentload) · [ConstantVusProfile](#constantvusprofile) · [ConstantVusSegmentLoad](#constantvussegmentload) · [CreateScenarioRequest](#createscenariorequest) · [CreateTargetRequest](#createtargetrequest) · [CreateTokenRequest](#createtokenrequest) · [CreateUserRequest](#createuserrequest) · [CreatedToken](#createdtoken) · [CurrentUserResponse](#currentuserresponse) · [HeartbeatRequest](#heartbeatrequest) · [HeartbeatResponse](#heartbeatresponse) · [LimitsResponse](#limitsresponse) · [LiveActiveRun](#liveactiverun) · [LiveOverview](#liveoverview) · [LivePoint](#livepoint) · [LiveSecond](#livesecond) · [LiveSegmentShare](#livesegmentshare) · [LiveWindow](#livewindow) · [LiveWorkerCounts](#liveworkercounts) · [LoadProfile](#loadprofile) · [LoginRequest](#loginrequest) · [MetricsBatch](#metricsbatch) · [MetricsSummary](#metricssummary) · [ProblemDetail](#problemdetail) · [Proof](#proof) · [RegisterResponse](#registerresponse) · [RegisterWorkerRequest](#registerworkerrequest) · [ReportedMetrics](#reportedmetrics) · [RunDetails](#rundetails) · [RunPage](#runpage) · [RunSegment](#runsegment) · [RunStarted](#runstarted) · [RunSummary](#runsummary) · [SaveVersionRequest](#saveversionrequest) · [SavedVersion](#savedversion) · [ScenarioDetails](#scenariodetails) · [ScenarioSummary](#scenariosummary) · [ScenarioVersionDetails](#scenarioversiondetails) · [ScenarioVersionSummary](#scenarioversionsummary) · [SecondMetrics](#secondmetrics) · [SegmentAttempt](#segmentattempt) · [SegmentFinishRequest](#segmentfinishrequest) · [SegmentLoad](#segmentload) · [StartRunRequest](#startrunrequest) · [TargetView](#targetview) · [TokenView](#tokenview) · [UpdateLimitsRequest](#updatelimitsrequest) · [UserResponse](#userresponse) · [WorkerSummary](#workersummary)
 
 ## Assign
 
@@ -52,6 +52,25 @@ One page of audit entries, newest first
 | `page` | integer (int32) | yes | 0-based page number. Example: `0` |
 | `size` | integer (int32) | yes | Page size that was asked for. Example: `50` |
 | `total` | integer (int64) | yes | Entries on all pages. Example: `312` |
+
+## Baseline
+
+A run marked as the known good result of its scenario
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `active` | boolean | yes | true: the scenario's current baseline; false: replaced by a later one. Example: `true` |
+| `errorRate` | number (double) | yes | Share of failed requests, 0 to 1. Example: `0.004` |
+| `id` | integer (int64) | yes | Id of the baseline entry. Example: `7` |
+| `p95` | number (double), nullable | no | 95th percentile of the run's response time, ms (null if it measured no request). Example: `77.4` |
+| `p99` | number (double), nullable | no | 99th percentile of the run's response time, ms. Example: `301.9` |
+| `replacedAt` | string (date-time), nullable | no | When a later baseline replaced it; null while it is active |
+| `rps` | number (double) | yes | Requests per second of the run's steady window. Example: `48.7` |
+| `runId` | integer (int64) | yes | Id of the run that is (or was) the baseline. Example: `481` |
+| `scenarioId` | integer (int64) | yes | Id of the scenario. Example: `12` |
+| `scenarioVersion` | integer (int32) | yes | Scenario version the run executed; a run of another version is still compared with the baseline, and the UI says that the versions differ. Example: `3` |
+| `setAt` | string (date-time) | yes | When it was set. Example: `2026-12-11T09:30:00Z` |
+| `setBy` | string | yes | Login of the user who set it (`d***` for a VIEWER). Example: `dana` |
 
 ## Cancel
 
@@ -427,6 +446,7 @@ A run with its parameters, segments and summary
 
 | Field | Type | Required | Description |
 |---|---|---|---|
+| `baseline` | [Baseline](#baseline) | no | A run marked as the known good result of its scenario |
 | `run` | [RunSummary](#runsummary) | yes | A run with all its parameters |
 | `segments` | array of [RunSegment](#runsegment) | yes | Execution segments, one per worker, in segment order |
 | `summary` | [MetricsSummary](#metricssummary) | no | The run's numbers over its steady seconds: from every worker started + warm-up to every worker started + duration. Percentiles come from the merged t-digests of all workers, never from averaging |
@@ -478,6 +498,7 @@ A run with all its parameters
 
 | Field | Type | Required | Description |
 |---|---|---|---|
+| `baseline` | boolean | yes | This run is the active baseline of its scenario: later runs are compared with it (US-11). Example: `false` |
 | `cancelRequestedAt` | string (date-time), nullable | no | When Cancel was pressed (US-04). Example: `2026-11-30T10:01:10Z` |
 | `cancelledBy` | string, nullable | no | Login of the user who cancelled the run (US-04). Example: `dana` |
 | `createdAt` | string (date-time) | yes | When the run was requested. Example: `2026-11-30T10:00:00Z` |

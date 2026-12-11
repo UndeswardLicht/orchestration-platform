@@ -68,7 +68,8 @@ Authentication: `session` or `apiToken` · Operation id: `listRuns`
       "finishedAt": null,
       "cancelledBy": null,
       "cancelRequestedAt": null,
-      "reassigned": false
+      "reassigned": false,
+      "baseline": false
     }
   ],
   "page": 0,
@@ -384,7 +385,8 @@ Authentication: `session` or `apiToken` · Operation id: `getRun`
     "finishedAt": null,
     "cancelledBy": null,
     "cancelRequestedAt": null,
-    "reassigned": true
+    "reassigned": true,
+    "baseline": false
   },
   "segments": [
     {
@@ -516,6 +518,20 @@ Authentication: `session` or `apiToken` · Operation id: `getRun`
     "gapSeconds": 0,
     "partial": false,
     "done": false
+  },
+  "baseline": {
+    "id": 7,
+    "scenarioId": 12,
+    "runId": 455,
+    "scenarioVersion": 2,
+    "active": true,
+    "setBy": "dana",
+    "setAt": "2026-12-02T16:00:00Z",
+    "replacedAt": null,
+    "p95": 81,
+    "p99": 290.2,
+    "rps": 49.1,
+    "errorRate": 0
   }
 }
 ```
@@ -619,7 +635,8 @@ Authentication: `session` or `apiToken` · Operation id: `cancelRun`
   "finishedAt": null,
   "cancelledBy": "vera",
   "cancelRequestedAt": "2026-11-30T10:01:10Z",
-  "reassigned": false
+  "reassigned": false,
+  "baseline": false
 }
 ```
 
