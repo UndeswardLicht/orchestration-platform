@@ -48,7 +48,7 @@ The second fix gives the cell a minimum width of 12 characters, so short logins 
 
 | ID | Heuristic | Where | Problem | Sev. | Evidence | Action |
 |---|---|---|---|---|---|---|
-| HE-15 | H4 Consistency and standards | Audit log | Most actions have a label ("Run started", "Limits changed"), but *run.cancelled* and *run.reassigned* show their raw keys | 1 | [HE-10-retest.png](execution/cycle-2/HE-10-retest.png) | recommendation R-5 |
+| HE-15 | H4 Consistency and standards | Audit log | Most actions have a label ("Run started", "Limits changed"), but *run.cancelled* and *run.reassigned* show their raw keys | 1 | [HE-10-retest.png](execution/cycle-2/HE-10-retest.png) | recommendation R-5; **fixed** after the Sprint 3 exit demo (by then 10 actions had no label): every action has one, and `web/src/audit/labels.test.ts` fails when the Control Service writes an action without one |
 | HE-16 | H1 / H4 | Run list, workers, segments | A badge was cut to "CANCE…", "v", "LOS…" when a long cell took the width | 2 | [DEF-10-cut-status.png](execution/cycle-2/DEF-10-cut-status.png) | DEF-10, fixed |
 
 ## What works well (keep it)

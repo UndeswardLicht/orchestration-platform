@@ -137,6 +137,23 @@ describe('RunPage', () => {
     ).toBeInTheDocument()
   })
 
+  // Found in the Sprint 3 exit demo: during its warm-up a running run said it had ended
+  it('says the warm-up is not over yet while a run is in its first seconds', async () => {
+    const early: RunDetails = {
+      ...RUN_DETAILS,
+      summary: { ...RUN_DETAILS.summary!, done: false, warmupLeftOut: false },
+    }
+    signedInAs(DEVELOPER, { 'GET /api/v1/runs/481': () => json(200, early) })
+    renderRoute('/runs/481')
+
+    const results = await screen.findByRole('region', { name: 'Results' })
+    expect(within(results).getByText('So far')).toBeInTheDocument()
+    expect(
+      within(results).getByText(/The warm-up is not over yet, so every second so far is counted\./),
+    ).toBeInTheDocument()
+    expect(within(results).queryByText(/The run ended/)).not.toBeInTheDocument()
+  })
+
   // Found in the Sprint 2 exit demo: the final summary is stored just after the run ends
   it('keeps following after the end until the results are final', async () => {
     const ended = { ...RUN, status: 'COMPLETED' as const, finishedAt: '2026-11-30T10:02:04Z' }

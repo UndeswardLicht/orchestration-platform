@@ -98,7 +98,10 @@ function Window({ summary }: { summary: MetricsSummary }) {
     ? summary.warmupSec
       ? ` The first ${formatDuration(summary.warmupSec)} after every worker had started (warm-up) and the seconds after the planned duration are left out.`
       : ' The seconds after the planned duration are left out.'
-    : ' The run ended before its warm-up was over, so all its seconds are counted.'
+    : summary.done
+      ? ' The run ended before its warm-up was over, so all its seconds are counted.'
+      : // Found in the Sprint 3 exit demo: a running run said it had ended during its first seconds
+        ' The warm-up is not over yet, so every second so far is counted.'
   // US-07: the seconds between a lost worker and its replacement would show as lower load
   const gap =
     summary.gapSeconds > 0
