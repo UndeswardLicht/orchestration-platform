@@ -19,13 +19,27 @@ export interface AuditFilter {
   toDay?: string
 }
 
-/** Readable names of the actions the platform writes; an unknown action is shown as it is. */
+/**
+ * Readable names of the actions the platform writes; an unknown action is shown as it is.
+ * `labels.test.ts` fails when the Control Service writes an action that is missing here.
+ */
 export const ACTION_LABEL: Record<string, string> = {
   'audit.purged': 'Old entries deleted',
   'auth.sign_in_failed': 'Sign-in failed',
+  'baseline.set': 'Baseline set',
+  'egress.violation': 'Script called another host',
   'limits.changed': 'Limits changed',
+  'run.cancelled': 'Run cancelled',
+  'run.failed': 'Run failed',
+  'run.reassigned': 'Worker replaced',
   'run.refused': 'Run refused',
   'run.started': 'Run started',
+  'target.created': 'Target added',
+  'target.deleted': 'Target deleted',
+  'target.verification_failed': 'Target not verified',
+  'target.verified': 'Target verified',
+  'token.created': 'API token created',
+  'token.revoked': 'API token revoked',
   'user.created': 'User created',
   'user.role_changed': 'Role changed',
 }
@@ -34,9 +48,14 @@ export function actionLabel(action: string): string {
   return ACTION_LABEL[action] ?? action
 }
 
-/** Refusals and failures stand out; everything else is neutral. */
+/** Refusals, failures and a script that called another host (T-06) stand out; everything else is neutral. */
 export function isWarning(action: string): boolean {
-  return action.endsWith('.refused') || action.endsWith('_failed') || action.endsWith('.failed')
+  return (
+    action.endsWith('.refused') ||
+    action.endsWith('_failed') ||
+    action.endsWith('.failed') ||
+    action === 'egress.violation'
+  )
 }
 
 /** The start of a local day as an instant: `2026-12-01` → midnight of 1 Dec where the user is. */
