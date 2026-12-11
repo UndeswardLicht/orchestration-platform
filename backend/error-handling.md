@@ -63,7 +63,7 @@ answered (a closed SSE stream): no answer, no error log.
 | 401 | Not signed in, session expired, session ended by a role change, wrong password; an API token that is malformed, unknown, revoked or expired (never falls back to the session) | "Sign in first." · "This API token was revoked. Create a new one on the API tokens page." |
 | 403 | Role too low, not the owner of a target, missing CSRF token, an API token used for an admin or session-only action | "Your role does not allow this action." |
 | 404 | Unknown id or path | "No run with id 481" |
-| 409 | State conflict: name taken, no free worker, a newer scenario version exists, run already finished, a run that cannot be the baseline (not COMPLETED, results missing or partial) | "4 workers were requested, but only 2 are free (…)" |
+| 409 | State conflict: name taken, no free worker, a newer scenario version exists, run already finished, a run that cannot be the baseline (not COMPLETED, results missing or partial), a second rule for the same metric and direction, deleting the last rule of a scenario with a baseline | "4 workers were requested, but only 2 are free (…)" |
 | 503 | Too many open live streams | "Too many live streams are open (at most 1000). …" |
 | 500 | A bug only | see above |
 

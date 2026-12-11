@@ -17,6 +17,7 @@ import {
   type ScenarioVersion,
 } from '../scenarios/api.ts'
 import { BaselineHistory } from '../baselines/BaselineHistory.tsx'
+import { RulesPanel } from '../rules/RulesPanel.tsx'
 import { ScriptEditor } from '../scenarios/ScriptEditor.tsx'
 import { UnsavedChangesGuard } from '../scenarios/UnsavedChangesGuard.tsx'
 import { VersionPicker } from '../scenarios/VersionPicker.tsx'
@@ -29,7 +30,8 @@ const WIDE = '(min-width: 48em)'
 
 /**
  * One scenario (US-01) and its immutable versions (US-02): pick any version to read its script, or edit
- * a script and save it as the next version. Saved versions never change.
+ * a script and save it as the next version. Saved versions never change. Below: its baselines (US-11) and
+ * threshold rules (US-12).
  */
 export function ScenarioPage() {
   const id = Number(useParams().id)
@@ -312,6 +314,7 @@ function ScenarioView({ id }: { id: number }) {
       )}
 
       <BaselineHistory scenarioId={id} />
+      <RulesPanel scenarioId={id} />
     </Stack>
   )
 }

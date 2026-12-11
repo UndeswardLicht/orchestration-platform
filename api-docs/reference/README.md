@@ -2,7 +2,7 @@
 
 # API reference
 
-LTP Control Service API 1.4.0 — 42 operations, 58 data models. Source: [openapi.yaml](openapi.yaml) (OpenAPI 3.0.1). Interactive: Swagger UI at `/swagger-ui.html` of a running stack.
+LTP Control Service API 1.5.0 — 47 operations, 60 data models. Source: [openapi.yaml](openapi.yaml) (OpenAPI 3.0.1). Interactive: Swagger UI at `/swagger-ui.html` of a running stack.
 
 | Resource | Method and path | Summary |
 |---|---|---|
@@ -48,5 +48,10 @@ LTP Control Service API 1.4.0 — 42 operations, 58 data models. Source: [openap
 | [API tokens](api-tokens.md) | [`GET /api/v1/tokens`](api-tokens.md#listtokens) | List your API tokens |
 | [API tokens](api-tokens.md) | [`POST /api/v1/tokens`](api-tokens.md#createtoken) | Create an API token |
 | [API tokens](api-tokens.md) | [`DELETE /api/v1/tokens/{id}`](api-tokens.md#revoketoken) | Revoke an API token |
+| [Rules](rules.md) | [`GET /api/v1/scenarios/{id}/rules`](rules.md#listrules) | List a scenario's rules |
+| [Rules](rules.md) | [`POST /api/v1/scenarios/{id}/rules`](rules.md#createrule) | Add a rule |
+| [Rules](rules.md) | [`GET /api/v1/scenarios/{id}/rules/{ruleId}`](rules.md#getrule) | Get a rule |
+| [Rules](rules.md) | [`PUT /api/v1/scenarios/{id}/rules/{ruleId}`](rules.md#updaterule) | Change a rule |
+| [Rules](rules.md) | [`DELETE /api/v1/scenarios/{id}/rules/{ruleId}`](rules.md#deleterule) | Delete a rule |
 
 Data models: [data-models.md](data-models.md).

@@ -5,6 +5,7 @@ import dev.ltp.control.auth.AuthenticatedUser;
 import dev.ltp.control.config.ApiException;
 import dev.ltp.control.live.LiveBus;
 import dev.ltp.control.live.LiveSignal;
+import dev.ltp.control.regression.RuleService;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -32,6 +33,9 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>The run list and the run page show the baseline (RT-1): {@link #activeRunIds} and {@link #active}. Runs of
  * the scenario that are still going are announced on the live bus, so their pages draw the new baseline line
  * at once.
+ *
+ * <p>A scenario that gets a baseline while it has no threshold rules also gets the default rules (US-12, decision
+ * D-1 of 11 Dec), in the same transaction: a quality gate never passes without a check.
  */
 @Service
 public class BaselineService {
@@ -55,12 +59,14 @@ public class BaselineService {
     private final Audit audit;
     private final LiveBus bus;
     private final Clock clock;
+    private final RuleService rules;
 
-    BaselineService(JdbcTemplate jdbc, Audit audit, LiveBus bus, Clock clock) {
+    BaselineService(JdbcTemplate jdbc, Audit audit, LiveBus bus, Clock clock, RuleService rules) {
         this.jdbc = jdbc;
         this.audit = audit;
         this.bus = bus;
         this.clock = clock;
+        this.rules = rules;
     }
 
     private record Candidate(long runId, long scenarioId, int version, String status, Boolean partial) {}
@@ -108,6 +114,8 @@ public class BaselineService {
         audit.record(BASELINE_SET, user.login(), details);
         log.info("Run {} is the baseline of scenario {} (was {})", runId, run.scenarioId(),
                 current.map(previous -> "run " + previous.runId()).orElse("none"));
+        // D-1: the scenario row is locked above, so no rule can be deleted or added in between
+        rules.addDefaultsIfNone(run.scenarioId(), user, now);
 
         // RT-1: pages of the scenario's runs that are still going redraw their baseline line (after commit)
         jdbc.queryForList("""

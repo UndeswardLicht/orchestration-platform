@@ -608,3 +608,41 @@ FROM baselines b
 JOIN users setter ON setter.id = b.set_by AND setter.login LIKE 'demo-%'
 JOIN runs r ON r.id = b.run_id
 JOIN scenario_versions sv ON sv.id = r.scenario_version_id;
+
+-- Threshold rules (US-12) ------------------------------------------------------------------------------------
+-- The product catalogue got the two default rules when its first baseline was set (p95 <= baseline + 10 %,
+-- error rate <= baseline + 1 pp); an admin later widened the p95 tolerance to 15 %, and a developer added a
+-- throughput rule. Checkout and the smoke test have no baseline: their rules were prepared in advance, one with
+-- the smallest tolerance (0, by a user deleted since) and one with the largest absolute tolerance.
+INSERT INTO rules (scenario_id, metric, operator, tolerance_type, tolerance, created_by, created_at, updated_by, updated_at)
+SELECT s.id, v.metric, v.operator, v.tolerance_type, v.tolerance, creator.id, v.created_at::timestamptz,
+       changer.id, v.updated_at::timestamptz
+FROM (VALUES
+    ('Demo: Product catalogue', 'P95',        'LTE', 'PERCENT',  15,      'demo-developer',        '2026-12-01 09:05:00+00', 'demo-admin', '2026-12-02 08:30:00+00'),
+    ('Demo: Product catalogue', 'ERROR_RATE', 'LTE', 'ABSOLUTE', 1,       'demo-developer',        '2026-12-01 09:05:00+00', NULL,         NULL),
+    ('Demo: Product catalogue', 'RPS',        'GTE', 'PERCENT',  5,       'demo-developer',        '2026-12-02 09:00:00+00', NULL,         NULL),
+    ('Demo: Checkout',          'P99',        'LTE', 'ABSOLUTE', 0,       'demo-former-developer', '2026-11-25 14:00:00+00', NULL,         NULL),
+    ('Demo: Smoke test',        'AVG',        'LTE', 'ABSOLUTE', 1000000, 'demo-developer',        '2026-11-27 10:00:00+00', NULL,         NULL)
+) AS v(scenario, metric, operator, tolerance_type, tolerance, created_by, created_at, updated_by, updated_at)
+JOIN scenarios s ON s.name = v.scenario
+JOIN users creator ON creator.login = v.created_by
+LEFT JOIN users changer ON changer.login = v.updated_by;
+
+-- Their audit entries, as the application writes them: rule.created (`default` for the two that came with the
+-- first baseline), then rule.updated with what the rule `was`. Column `was` holds 'default' for the defaults.
+INSERT INTO audit_log (at, action, actor_kind, actor, ip, details)
+SELECT v.at::timestamptz, v.action, 'USER', v.actor, '192.0.2.20',
+       CASE WHEN v.action = 'rule.updated'
+            THEN json_build_object('rule', r.id, 'scenario', r.scenario_id, 'condition', v.condition, 'was', v.was)
+            ELSE json_build_object('rule', r.id, 'scenario', r.scenario_id, 'condition', v.condition, 'default', v.was IS NOT NULL)
+       END
+FROM (VALUES
+    ('2026-12-01 09:05:00+00', 'rule.created', 'demo-developer',        'Demo: Product catalogue', 'P95',        'p95 <= baseline + 10 %',         'default'),
+    ('2026-12-01 09:05:00+00', 'rule.created', 'demo-developer',        'Demo: Product catalogue', 'ERROR_RATE', 'error rate <= baseline + 1 pp',  'default'),
+    ('2026-12-02 08:30:00+00', 'rule.updated', 'demo-admin',            'Demo: Product catalogue', 'P95',        'p95 <= baseline + 15 %',         'p95 <= baseline + 10 %'),
+    ('2026-12-02 09:00:00+00', 'rule.created', 'demo-developer',        'Demo: Product catalogue', 'RPS',        'rps >= baseline - 5 %',          NULL),
+    ('2026-11-25 14:00:00+00', 'rule.created', 'demo-former-developer', 'Demo: Checkout',          'P99',        'p99 <= baseline + 0 ms',         NULL),
+    ('2026-11-27 10:00:00+00', 'rule.created', 'demo-developer',        'Demo: Smoke test',        'AVG',        'avg <= baseline + 1000000 ms',   NULL)
+) AS v(at, action, actor, scenario, metric, condition, was)
+JOIN scenarios s ON s.name = v.scenario
+JOIN rules r ON r.scenario_id = s.id AND r.metric = v.metric;

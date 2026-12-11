@@ -3,7 +3,7 @@
 ![LTP logical database schema](logical-schema.svg)
 
 Also as [PNG](logical-schema.png). The diagram is drawn by
-[`tools/draw_logical_schema.py`](tools/draw_logical_schema.py) from the tables of migrations V1–V12; column
+[`tools/draw_logical_schema.py`](tools/draw_logical_schema.py) from the tables of migrations V1–V14; column
 details are in the [data dictionary](data-dictionary.md).
 
 **Reading the diagram**
@@ -21,7 +21,7 @@ details are in the [data dictionary](data-dictionary.md).
 | Area | Tables | Role in the system |
 |---|---|---|
 | **Users and settings** (blue) | `users`, `settings`, `api_tokens` | Who may do what (ADMIN, DEVELOPER, VIEWER); platform limits that every run copies at its start; the API tokens CI pipelines sign in with (only their hash is kept) |
-| **Scenarios** (green) | `scenarios`, `scenario_versions`, `baselines` | k6 scripts. A scenario has numbered versions that never change once saved, and one baseline run that later runs are compared with; the ones it replaced stay as history |
+| **Scenarios** (green) | `scenarios`, `scenario_versions`, `baselines`, `rules` | k6 scripts. A scenario has numbered versions that never change once saved, and one baseline run that later runs are compared with; the ones it replaced stay as history. Its threshold rules say how far a run may be from the baseline |
 | **Runs and execution** (orange) | `targets`, `runs`, `run_segments`, `run_segment_attempts`, `workers` | A run executes one scenario version against a host whose owner proved control of it (a verified target); it is split into one segment per worker; a segment moved away from a lost worker keeps its earlier attempts |
 | **Metrics** (purple) | `metric_points` → `run_metrics` → `run_summary` | Raw per-worker seconds, cluster seconds, and the result of the run: three layers |
 | **Audit** (grey) | `audit_log` | Append-only record of actions; deliberately not linked to `users` |
@@ -38,6 +38,9 @@ details are in the [data dictionary](data-dictionary.md).
 | `baselines.scenario_id` | `scenarios` | 1 : 0..n | A scenario's baselines: at most one active, the rest replaced |
 | `baselines.run_id` | `runs` | 1 : 0..n | The run that is (or was) the baseline; in practice once per scenario |
 | `baselines.set_by` | `users` | 1 : 0..n | Who made the run the baseline |
+| `rules.scenario_id` | `scenarios` | 1 : 0..n | A scenario's threshold rules: one per metric and direction; at least one once the scenario has a baseline |
+| `rules.created_by` | `users` | 1 : 0..n | Who added a rule (for the default rules: who set the first baseline) |
+| `rules.updated_by` | `users` | 0..1 : 0..n | Who changed a rule last |
 | `runs.scenario_version_id` | `scenario_versions` | 1 : 0..n | The exact script a run executes |
 | `runs.started_by` | `users` | 1 : 0..n | Who started a run |
 | `runs.cancelled_by` | `users` | 0..1 : 0..n | Who cancelled it, if anyone |
@@ -100,6 +103,9 @@ erDiagram
     scenarios ||--o{ baselines : "scenario_id"
     runs ||--o{ baselines : "run_id"
     users ||--o{ baselines : "set_by"
+    scenarios ||--o{ rules : "scenario_id"
+    users ||--o{ rules : "created_by"
+    users |o--o{ rules : "updated_by"
 
     users {
         bigint id PK
@@ -151,6 +157,19 @@ erDiagram
         boolean active
         timestamptz set_at
         timestamptz replaced_at
+    }
+    rules {
+        bigint id PK
+        bigint scenario_id FK
+        bigint created_by FK
+        bigint updated_by FK
+        varchar metric
+        varchar operator
+        varchar tolerance_type
+        float8 tolerance
+        smallint confirm_runs
+        timestamptz created_at
+        timestamptz updated_at
     }
     workers {
         bigint id PK

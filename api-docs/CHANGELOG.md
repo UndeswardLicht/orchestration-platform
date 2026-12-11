@@ -17,12 +17,28 @@ Not built yet. Each item is a minor version (additions only) unless it says othe
 | Item | Story | API change |
 |---|---|---|
 | Start a run from CI | US-15 | `POST /api/v1/runs` with a token; `source: API` on runs started that way |
-| Threshold rules | US-12 | `/api/v1/scenarios/{id}/rules`: limits relative to the baseline (p95 + 10 %, error rate) |
 | Verdicts and the quality gate | US-13, US-14, US-16 | `verdict` (`PENDING`, `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR`) on runs with the result of every rule; `GET /api/v1/runs/{id}/gate` for pipelines: the gate value and the violated rules, `PENDING` while the run is active |
 | Run history filters | US-18 | The runs of a scenario, filtered by status, verdict and time, newest first, paged |
 | Compare two runs | US-19 | `GET /api/v1/runs/compare?a=&b=` |
 | `Idempotency-Key` on `POST /api/v1/runs` | — | A repeated call with the same key returns the first run instead of starting another |
 | Problem type URIs | — | `type` names the kind of problem instead of `about:blank` |
+
+## [1.5.0] – 2026-12-11
+
+### Added
+
+- **Threshold rules** (US-12): `/api/v1/scenarios/{id}/rules` lists, adds (`201` + `Location`), gets, changes
+  (`PUT`) and deletes (`204`) a scenario's rules, e.g. `p95 <= baseline + 10 %`. A rule is a `metric` (`P95`,
+  `P99`, `AVG`, `ERROR_RATE`, `RPS`), an `operator` (`LTE`: at most baseline + tolerance; `GTE`: at least
+  baseline − tolerance) and a `tolerance` that is a `PERCENT` of the baseline or `ABSOLUTE` in the metric's unit
+  (ms, requests per second, percentage points). Every role reads (logins masked for VIEWER); DEVELOPER and
+  ADMIN change them, also with an API token. Audited as `rule.created`, `rule.updated`, `rule.deleted`.
+- Refusals: `400` naming every wrong field (unknown enum, tolerance below 0 or above 1000 % / 100 points /
+  1 000 000, the error rate with a percentage); `409` for a second rule of the same metric and direction, and
+  for deleting the last rule of a scenario that has a baseline.
+- Setting the first baseline of a scenario that has no rules (`POST /api/v1/runs/{id}/baseline`) now also adds
+  two default rules: `p95 <= baseline + 10 %` and `error rate <= baseline + 1 pp`.
+- New schemas `Rule` and `RuleRequest`.
 
 ## [1.4.0] – 2026-12-11
 

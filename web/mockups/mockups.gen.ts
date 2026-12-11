@@ -209,7 +209,7 @@ const GROUPS: Group[] = [
         id: 'S03',
         title: 'Scenario: details and versions',
         description:
-          'Versions are never changed; the version list sits beside the script from 768 px, a drop-down above it below. Below the script, the baselines (US-11).',
+          'Versions are never changed; the version list sits beside the script from 768 px, a drop-down above it below. Below the script, the baselines (US-11) and the threshold rules (US-12).',
         path: '/scenarios/1',
         api: FULL,
         ready: (page) => visible(page.getByRole('button', { name: 'Edit script' })),
@@ -333,6 +333,24 @@ const GROUPS: Group[] = [
         prepare: async (page) => {
           await page.getByRole('button', { name: 'Set as baseline' }).click()
           await visible(page.getByRole('dialog'))
+          await page.waitForTimeout(400)
+        },
+      },
+      {
+        id: 'S17',
+        title: 'Scenario: add a threshold rule',
+        description:
+          'How far a run may be from the baseline: metric, direction, tolerance in percent or absolute (the error rate in percentage points), with the condition as it will be checked. The first baseline brings p95 and error-rate rules. Developers and admins.',
+        path: '/scenarios/1',
+        api: FULL,
+        ready: (page) => visible(page.getByRole('listitem', { name: 'p95 ≤ baseline + 10 %' })),
+        prepare: async (page) => {
+          await page.getByRole('button', { name: 'Add rule' }).click()
+          const dialog = page.getByRole('dialog', { name: 'Add a rule' })
+          await dialog.getByRole('combobox', { name: /^Metric/ }).click()
+          await page.getByRole('option', { name: 'Requests per second' }).click()
+          await dialog.getByRole('textbox', { name: /^Tolerance/ }).fill('5')
+          await visible(dialog.getByText('rps ≥ baseline - 5 %'))
           await page.waitForTimeout(400)
         },
       },

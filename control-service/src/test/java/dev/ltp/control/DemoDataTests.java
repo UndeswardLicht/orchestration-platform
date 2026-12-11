@@ -53,10 +53,11 @@ class DemoDataTests {
             entry("metric_points", 242),
             entry("run_metrics", 145),
             entry("run_summary", 6),
-            entry("audit_log", 32),
+            entry("audit_log", 38),
             entry("targets", 8),
             entry("api_tokens", 5),
-            entry("baselines", 2));
+            entry("baselines", 2),
+            entry("rules", 5));
 
     /** After every demo run ended, so the application closes all their seconds. */
     static final Instant LATER = Instant.parse("2026-12-04T00:00:00Z");
@@ -191,6 +192,14 @@ class DemoDataTests {
                     and (select count(*) from scenarios where name like 'Demo:%') - count(distinct b.scenario_id) = 2
                 from baselines b join runs r on r.id = b.run_id join users u on u.id = b.set_by
                 where u.login like 'demo-%'""");
+        cases.put("rules: the defaults of a baseline, a changed one, prepared ones without a baseline, both edge tolerances", """
+                select count(*) filter (where b.id is not null) = 3 and count(*) filter (where b.id is null) = 2
+                    and bool_or(ru.updated_at is not null) and bool_or(ru.tolerance = 0)
+                    and bool_or(ru.tolerance = 1000000) and bool_or(ru.operator = 'GTE')
+                    and bool_or(exists (select from users u where u.id = ru.created_by and u.deleted_at is not null))
+                from rules ru join scenarios s on s.id = ru.scenario_id
+                left join baselines b on b.scenario_id = ru.scenario_id and b.active
+                where s.name like 'Demo:%'""");
         cases.put("runs of a deleted target keep it, older runs have none", """
                 select bool_or(t.deleted_at is not null) and bool_or(r.target_id is null)
                 from runs r join users u on u.id = r.started_by left join targets t on t.id = r.target_id

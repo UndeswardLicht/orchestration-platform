@@ -52,14 +52,17 @@ describe('RunPage baseline', () => {
     expect(api.callsTo(SET)).toHaveLength(1)
   })
 
-  it('says when the scenario has no baseline yet, also in the confirmation', async () => {
+  it('says when the scenario has no baseline yet, also in the confirmation, with the default rules it brings', async () => {
     signedInAs(ADMIN, { 'GET /api/v1/runs/481': () => json(200, { ...DONE, baseline: null }) })
     renderRoute('/runs/481')
     const user = userEvent.setup()
 
     expect(await screen.findByText('The scenario has no baseline yet.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Set as baseline' }))
-    expect(await screen.findByRole('dialog')).toHaveTextContent('The scenario has no baseline yet.')
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('The scenario has no baseline yet;')
+    // US-12, D-1: a first baseline brings the default rules when the scenario has none
+    expect(dialog).toHaveTextContent('p95 ≤ baseline + 10 % and error rate ≤ baseline + 1 percentage point')
   })
 
   it('warns in the confirmation about many failed requests and a lost worker', async () => {

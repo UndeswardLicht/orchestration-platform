@@ -55,6 +55,7 @@ feature**. A class's role is in its name, and dependencies only go down:
 | `target` | `TargetController` | `TargetService`, `HttpFileCheck`, `DnsTxtCheck` | `TargetRepository` |
 | `run` | `RunController`, `SegmentProtocolController` | `RunService`, `RunCoordinator`, `RunWatchdog`, `RunTransitions` | `RunRepository`, `RunSegmentRepository`, `SegmentAttemptRepository` |
 | `baseline` | `BaselineController` | `BaselineService`, `BaselineView` | JDBC (one table, reads joined with runs and summaries) |
+| `regression` | `RuleController` | `RuleService`, `Rule` (pure: limit and check of one rule), `RuleView` | JDBC (one table) |
 | `worker` | `WorkerController`, `WorkerProtocolController` | `WorkerService`, `HeartbeatMonitor` | `WorkerRepository` |
 | `metrics` | `MetricsProtocolController` | `MetricsService`, `ClusterService`, `ClusterAggregator` | JDBC (bulk inserts, merges) |
 | `live` | `LiveController` | `LiveHub`, `LiveProcessor`, `LiveListener` | `LiveQueries` (JDBC) |
@@ -78,6 +79,7 @@ service follows the same idea: `registration`, `heartbeat`, `runner`, `tailer`, 
 | **Interface segregation** | `WorkerCommands` | The worker package needs exactly one thing from runs: "which commands does this heartbeat answer carry?". It declares that one method; `RunCoordinator` implements it |
 | | `SegmentWork` | The worker agent sees only `state()`, `handle(commands)`, `prepare()`, not the runner's container API |
 | | `run` → `baseline` | `RunService` asks `BaselineService` for the scenario's baseline and the flag of each listed run; `baseline` reads runs with plain SQL and never uses the `run` package's classes, so the dependency goes one way |
+| | `baseline` → `regression` | `BaselineService` needs one thing from rules: `addDefaultsIfNone` when a baseline is set. It runs in the caller's transaction (`MANDATORY`), so a baseline and its default rules are saved together or not at all; `regression` never calls `baseline` |
 | **Dependency inversion** | `worker` → `run` | `WorkerService` depends on its own interface `WorkerCommands`, and the `run` package implements it, so the lower-level worker package does not depend on runs (no cycle) |
 | | Everywhere | Constructor injection only (no `@Autowired` fields, no `new` of services); configuration through typed `@ConfigurationProperties` records (`RunProperties`, `WorkerProperties`, `AuditProperties`, `AdminProperties`, `LtpSecurityProperties`) |
 
@@ -103,7 +105,7 @@ service follows the same idea: `registration`, `heartbeat`, `runner`, `tailer`, 
 
 | Rule | Applied as |
 |---|---|
-| Resources are nouns, plural, versioned | `/api/v1/scenarios`, `/api/v1/scenarios/{id}/versions/{version}`, `/api/v1/runs/{id}/metrics`, `/api/v1/scenarios/{id}/baselines`, `/api/v1/targets`, `/api/v1/users`, `/api/v1/workers`, `/api/v1/settings/limits`, `/api/v1/tokens`, `/api/v1/admin/audit` |
+| Resources are nouns, plural, versioned | `/api/v1/scenarios`, `/api/v1/scenarios/{id}/versions/{version}`, `/api/v1/runs/{id}/metrics`, `/api/v1/scenarios/{id}/baselines`, `/api/v1/scenarios/{id}/rules/{ruleId}`, `/api/v1/targets`, `/api/v1/users`, `/api/v1/workers`, `/api/v1/settings/limits`, `/api/v1/tokens`, `/api/v1/admin/audit` |
 | Methods by meaning | `GET` reads and never changes anything; `POST` creates (`201 Created` + `Location`); `PUT` replaces a whole settings object; `PATCH` changes part of a user (its role); `DELETE` removes a target or revokes an API token (`204`) |
 | Actions that are not CRUD | `POST /api/v1/runs/{id}/cancel` (`202 Accepted`: the run goes to CANCELLING; the workers confirm later) and `POST /api/v1/targets/{id}/verify` (runs the ownership check now). Both start a process on the server, so they are `POST` on a sub-resource rather than a `PATCH` of a status field the client may not set directly; `POST /api/v1/runs/{id}/baseline` (`200`: makes the run its scenario's baseline; setting the current one again changes nothing) |
 | Starting a run | `POST /api/v1/runs` answers `202 Accepted` + `Location`: the run is QUEUED, its progress is read from `GET /api/v1/runs/{id}` or the SSE stream |
