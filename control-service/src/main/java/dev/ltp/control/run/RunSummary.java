@@ -66,9 +66,14 @@ public record RunSummary(
                         description = "A worker was lost during the run: a segment was reissued to another worker, or ended "
                                 + "LOST shortly before the planned end (US-07)",
                         requiredMode = Schema.RequiredMode.REQUIRED)
-                boolean reassigned) {
+                boolean reassigned,
+        @Schema(
+                        example = "false",
+                        description = "This run is the active baseline of its scenario: later runs are compared with it (US-11)",
+                        requiredMode = Schema.RequiredMode.REQUIRED)
+                boolean baseline) {
 
-    static RunSummary of(Run run) {
+    static RunSummary of(Run run, boolean baseline) {
         var version = run.getScenarioVersion();
         return new RunSummary(
                 run.getId(),
@@ -93,6 +98,7 @@ public record RunSummary(
                 run.getFinishedAt(),
                 run.getCancelledBy() == null ? null : run.getCancelledBy().getLogin(),
                 run.getCancelRequestedAt(),
-                run.isReassigned());
+                run.isReassigned(),
+                baseline);
     }
 }

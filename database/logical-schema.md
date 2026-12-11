@@ -21,7 +21,7 @@ details are in the [data dictionary](data-dictionary.md).
 | Area | Tables | Role in the system |
 |---|---|---|
 | **Users and settings** (blue) | `users`, `settings`, `api_tokens` | Who may do what (ADMIN, DEVELOPER, VIEWER); platform limits that every run copies at its start; the API tokens CI pipelines sign in with (only their hash is kept) |
-| **Scenarios** (green) | `scenarios`, `scenario_versions` | k6 scripts. A scenario has numbered versions that never change once saved |
+| **Scenarios** (green) | `scenarios`, `scenario_versions`, `baselines` | k6 scripts. A scenario has numbered versions that never change once saved, and one baseline run that later runs are compared with; the ones it replaced stay as history |
 | **Runs and execution** (orange) | `targets`, `runs`, `run_segments`, `run_segment_attempts`, `workers` | A run executes one scenario version against a host whose owner proved control of it (a verified target); it is split into one segment per worker; a segment moved away from a lost worker keeps its earlier attempts |
 | **Metrics** (purple) | `metric_points` → `run_metrics` → `run_summary` | Raw per-worker seconds, cluster seconds, and the result of the run: three layers |
 | **Audit** (grey) | `audit_log` | Append-only record of actions; deliberately not linked to `users` |
@@ -35,6 +35,9 @@ details are in the [data dictionary](data-dictionary.md).
 | `scenarios.created_by` | `users` | 1 : 0..n | Author of a scenario |
 | `scenario_versions.scenario_id` | `scenarios` | 1 : 1..n | Versions of a scenario (version 1 is saved together with the scenario) |
 | `scenario_versions.created_by` | `users` | 1 : 0..n | Who saved a version |
+| `baselines.scenario_id` | `scenarios` | 1 : 0..n | A scenario's baselines: at most one active, the rest replaced |
+| `baselines.run_id` | `runs` | 1 : 0..n | The run that is (or was) the baseline; in practice once per scenario |
+| `baselines.set_by` | `users` | 1 : 0..n | Who made the run the baseline |
 | `runs.scenario_version_id` | `scenario_versions` | 1 : 0..n | The exact script a run executes |
 | `runs.started_by` | `users` | 1 : 0..n | Who started a run |
 | `runs.cancelled_by` | `users` | 0..1 : 0..n | Who cancelled it, if anyone |
@@ -94,6 +97,9 @@ erDiagram
     runs ||--o{ metric_points : "run_id"
     runs ||--o{ run_metrics : "run_id"
     runs ||--o| run_summary : "run_id"
+    scenarios ||--o{ baselines : "scenario_id"
+    runs ||--o{ baselines : "run_id"
+    users ||--o{ baselines : "set_by"
 
     users {
         bigint id PK
@@ -136,6 +142,15 @@ erDiagram
         text script
         varchar sha256
         timestamptz created_at
+    }
+    baselines {
+        bigint id PK
+        bigint scenario_id FK
+        bigint run_id FK
+        bigint set_by FK
+        boolean active
+        timestamptz set_at
+        timestamptz replaced_at
     }
     workers {
         bigint id PK

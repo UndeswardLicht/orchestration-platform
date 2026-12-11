@@ -1,3 +1,4 @@
+import type { Baseline } from '../baselines/api.ts'
 import type { ClusterSecond, RunDetails, RunSummary } from '../runs/api.ts'
 import type { RunLimits } from '../settings/api.ts'
 import type { WorkerSummary } from '../workers/api.ts'
@@ -24,6 +25,7 @@ export const RUN: RunSummary = {
   startedAt: '2026-11-30T10:00:03Z',
   finishedAt: null,
   reassigned: false,
+  baseline: false,
 }
 
 export const RUN_DETAILS: RunDetails = {
@@ -81,6 +83,22 @@ export const RUN_DETAILS: RunDetails = {
     partial: false,
     done: false,
   },
+}
+
+/** US-11: the active baseline of the run's scenario, an earlier run of the same version. */
+export const BASELINE: Baseline = {
+  id: 7,
+  scenarioId: 12,
+  runId: 455,
+  scenarioVersion: 1,
+  active: true,
+  setBy: 'dana',
+  setAt: '2026-11-29T09:00:00Z',
+  replacedAt: null,
+  p95: 70.2,
+  p99: 280,
+  rps: 395.5,
+  errorRate: 0.001,
 }
 
 /**

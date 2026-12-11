@@ -5,6 +5,13 @@
   "type": "object",
   "description": "A run with all its parameters",
   "properties": {
+    "baseline": {
+      "type": "boolean",
+      "description": "This run is the active baseline of its scenario: later runs are compared with it (US-11)",
+      "examples": [
+        false
+      ]
+    },
     "cancelRequestedAt": {
       "type": [
         "string",
@@ -216,6 +223,7 @@
     }
   },
   "required": [
+    "baseline",
     "createdAt",
     "durationSec",
     "id",

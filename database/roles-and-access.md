@@ -41,6 +41,7 @@ access gets a login of its own and `GRANT ltp_app_read`, without sharing a passw
 | `workers` | ✓ | ✓ | ✓ | | A returning worker reuses its row |
 | `targets` | ✓ | ✓ | ✓ | | Targets are soft-deleted: runs keep referring to them (V11) |
 | `api_tokens` | ✓ | ✓ | ✓ | | Tokens are revoked, not deleted: the list and the audit keep them (V12) |
+| `baselines` | ✓ | ✓ | ✓ | | Replaced, not deleted: the history stays (V13; also a trigger) |
 | `runs` | ✓ | ✓ | ✓ | | History |
 | `run_segments` | ✓ | ✓ | ✓ | | History |
 | `run_segment_attempts` | ✓ | ✓ | | | Earlier attempts never change |
@@ -64,6 +65,7 @@ Also: `USAGE, SELECT` on the identity sequences. No `TRUNCATE`, `REFERENCES` or 
 | `workers` | `secret_hash` | Secret |
 | `targets` | `token`, `created_by`, `deleted_by` | The token proves ownership until it is published; who added or deleted a target is not needed for reports (V11) |
 | `api_tokens` | `token_hash`, `user_id`, `name` | The hash identifies a secret; the owner leads to a person, and names often hold project or person names (V12) |
+| `baselines` | `set_by` | Leads to a person; reports need which run is the baseline, not who chose it (V13) |
 | `audit_log` | `actor`, `ip`, `details` | Personal data: who did what, from where |
 
 ### Database and schema
@@ -76,7 +78,7 @@ Also: `USAGE, SELECT` on the identity sequences. No `TRUNCATE`, `REFERENCES` or 
 | What | Where | Why there |
 |---|---|---|
 | Roles, logins, passwords, database and schema rights | [`deploy/postgres/initdb/10-ltp-roles.sh`](../deploy/postgres/initdb/10-ltp-roles.sh), run as superuser | Roles belong to the PostgreSQL cluster, not to the schema; passwords come from `deploy/.env` and must not be in Git |
-| Which role may do what with each table | [`V10__roles_and_privileges.sql`](../control-service/src/main/resources/db/migration/V10__roles_and_privileges.sql); later tables in their own migration (`V11__targets.sql`, `V12__api_tokens.sql`) | Grants change together with the tables, so they are migrations |
+| Which role may do what with each table | [`V10__roles_and_privileges.sql`](../control-service/src/main/resources/db/migration/V10__roles_and_privileges.sql); later tables in their own migration (`V11__targets.sql`, `V12__api_tokens.sql`, `V13__baselines.sql`) | Grants change together with the tables, so they are migrations |
 | Which login the application and Flyway use | [`application.yml`](../control-service/src/main/resources/application.yml), [`docker-compose.yml`](../deploy/docker-compose.yml) | |
 
 **When a migration adds a table**, it grants on it in the same file. `SchemaV10Tests` fails until it does:

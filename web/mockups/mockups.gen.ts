@@ -59,7 +59,10 @@ const WORKERS = [
   fakeWorker(4, 'worker-4', 'LOST', 125),
 ]
 
-/** Run ids start at 100: #100 running, #101 completed, #102 failed, #103 cancelled. */
+/**
+ * Run ids start at 100: #100 running, #101 completed, #102 failed, #103 cancelled; #104 (version 2) is the
+ * baseline of the first scenario (US-11), #105 a completed run of its latest version.
+ */
 const RUNS: FakeRunInput[] = [
   { scenarioId: 1, status: 'RUNNING', profile: { type: 'constant-vus', vus: 400 }, workers: 2, durationSec: 600 },
   { scenarioId: 2, status: 'COMPLETED', profile: { type: 'constant-vus', vus: 100 }, workers: 2, durationSec: 120 },
@@ -79,6 +82,15 @@ const RUNS: FakeRunInput[] = [
     durationSec: 300,
     cancelledBy: 'dana',
   },
+  {
+    scenarioId: 1,
+    status: 'COMPLETED',
+    profile: { type: 'constant-vus', vus: 400 },
+    workers: 2,
+    durationSec: 600,
+    version: 2,
+  },
+  { scenarioId: 1, status: 'COMPLETED', profile: { type: 'constant-vus', vus: 400 }, workers: 2, durationSec: 600 },
 ]
 
 const TARGETS: FakeTarget[] = [
@@ -145,6 +157,7 @@ const FULL = {
   audit: AUDIT,
   targets: TARGETS,
   tokens: TOKENS,
+  baselines: [104],
 }
 
 interface Screen {
@@ -196,7 +209,7 @@ const GROUPS: Group[] = [
         id: 'S03',
         title: 'Scenario: details and versions',
         description:
-          'Versions are never changed; the version list sits beside the script from 768 px, a drop-down above it below.',
+          'Versions are never changed; the version list sits beside the script from 768 px, a drop-down above it below. Below the script, the baselines (US-11).',
         path: '/scenarios/1',
         api: FULL,
         ready: (page) => visible(page.getByRole('button', { name: 'Edit script' })),
@@ -241,7 +254,8 @@ const GROUPS: Group[] = [
       {
         id: 'S08',
         title: 'Run: live',
-        description: 'A running run: status, live tiles, response times per second and each worker’s segment.',
+        description:
+          'A running run: status, live tiles, response times per second with the baseline’s p95 as a dashed line, and each worker’s segment.',
         path: '/runs/100',
         api: FULL,
         ready: runLive,
@@ -306,6 +320,20 @@ const GROUPS: Group[] = [
           await page.getByRole('textbox', { name: /^Name/ }).fill('GitLab CI: search-service')
           await page.getByRole('button', { name: 'Create token' }).click()
           await visible(page.getByTestId('new-token'))
+        },
+      },
+      {
+        id: 'S16',
+        title: 'Run: set as baseline',
+        description:
+          'A completed run becomes the scenario’s baseline after asking; the warning says that the baseline ran another script version. Developers and admins.',
+        path: '/runs/105',
+        api: FULL,
+        ready: (page) => visible(page.getByRole('button', { name: 'Set as baseline' })),
+        prepare: async (page) => {
+          await page.getByRole('button', { name: 'Set as baseline' }).click()
+          await visible(page.getByRole('dialog'))
+          await page.waitForTimeout(400)
         },
       },
     ],

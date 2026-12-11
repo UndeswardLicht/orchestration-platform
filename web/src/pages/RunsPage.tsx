@@ -20,6 +20,7 @@ import { useCurrentUser } from '../auth/session.ts'
 import { formatDateTime } from '../format.ts'
 import { RUN_STATUSES, RUNS_PAGE_SIZE, useRuns, type RunStatus, type RunSummary } from '../runs/api.ts'
 import { describeProfile, formatDuration } from '../runs/describe.ts'
+import { BaselineBadge } from '../baselines/BaselineBadge.tsx'
 import { ReassignedBadge, RunStatusBadge } from '../runs/StatusBadge.tsx'
 import layout from '../styles/layout.module.css'
 import text from '../styles/text.module.css'
@@ -148,6 +149,7 @@ function RunTable({ runs }: { runs: RunSummary[] }) {
               <Group gap={4} wrap="wrap">
                 <RunStatusBadge status={run.status} />
                 {run.reassigned && <ReassignedBadge />}
+                {run.baseline && <BaselineBadge />}
               </Group>
             </Table.Td>
             <Table.Td className={text.wrapAnywhere}>
@@ -176,6 +178,7 @@ function RunCards({ runs }: { runs: RunSummary[] }) {
               <Group gap={4} wrap="wrap" justify="flex-end">
                 <RunStatusBadge status={run.status} />
                 {run.reassigned && <ReassignedBadge />}
+                {run.baseline && <BaselineBadge />}
               </Group>
             </Group>
             <Text size="sm" className={text.wrapAnywhere}>

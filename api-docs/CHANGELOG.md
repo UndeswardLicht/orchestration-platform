@@ -17,13 +17,30 @@ Not built yet. Each item is a minor version (additions only) unless it says othe
 | Item | Story | API change |
 |---|---|---|
 | Start a run from CI | US-15 | `POST /api/v1/runs` with a token; `source: API` on runs started that way |
-| Baselines | US-11 | `POST /api/v1/runs/{id}/baseline`; `baseline` flag on runs |
 | Threshold rules | US-12 | `/api/v1/scenarios/{id}/rules`: limits relative to the baseline (p95 + 10 %, error rate) |
 | Verdicts and the quality gate | US-13, US-14, US-16 | `verdict` (`PENDING`, `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR`) on runs with the result of every rule; `GET /api/v1/runs/{id}/gate` for pipelines: the gate value and the violated rules, `PENDING` while the run is active |
 | Run history filters | US-18 | The runs of a scenario, filtered by status, verdict and time, newest first, paged |
 | Compare two runs | US-19 | `GET /api/v1/runs/compare?a=&b=` |
 | `Idempotency-Key` on `POST /api/v1/runs` | — | A repeated call with the same key returns the first run instead of starting another |
 | Problem type URIs | — | `type` names the kind of problem instead of `about:blank` |
+
+## [1.4.0] – 2026-12-11
+
+### Added
+
+- **Baselines** (US-11): `POST /api/v1/runs/{id}/baseline` makes a COMPLETED run with complete results the
+  baseline of its scenario (DEVELOPER or ADMIN, also with an API token). A scenario has at most one active
+  baseline; setting another run replaces it, and the replaced one stays in the history,
+  `GET /api/v1/scenarios/{id}/baselines` (every role; logins masked for VIEWER). Setting the current
+  baseline again changes nothing. A run that is not COMPLETED, or whose results are missing or partial,
+  answers 409. The baseline belongs to the scenario, so runs of every version are compared with it.
+- New schema `Baseline`: the run, its scenario version, who set it and when, when it was replaced, and the
+  run's p95, p99, requests per second and error rate.
+- `RunSummary.baseline` (required, boolean): the run is its scenario's active baseline. Shown in the run
+  list and on every run.
+- `RunDetails.baseline` (nullable `Baseline`): the scenario's active baseline, which the run is compared
+  with. It also arrives with the `status` events of `GET /api/v1/runs/{id}/stream`; the streams of the
+  scenario's running runs get it as soon as a new baseline is set.
 
 ## [1.3.0] – 2026-12-10
 

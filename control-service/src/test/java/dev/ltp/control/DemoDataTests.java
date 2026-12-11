@@ -53,9 +53,10 @@ class DemoDataTests {
             entry("metric_points", 242),
             entry("run_metrics", 145),
             entry("run_summary", 6),
-            entry("audit_log", 30),
+            entry("audit_log", 32),
             entry("targets", 8),
-            entry("api_tokens", 5));
+            entry("api_tokens", 5),
+            entry("baselines", 2));
 
     /** After every demo run ended, so the application closes all their seconds. */
     static final Instant LATER = Instant.parse("2026-12-04T00:00:00Z");
@@ -184,6 +185,12 @@ class DemoDataTests {
                     and bool_or(revoked_at is not null) and bool_or(revoked_at is null and expires_at < now())
                     and bool_or(exists (select from users u where u.id = user_id and u.deleted_at is not null))
                 from api_tokens where prefix like 'ltp_Demo%'""");
+        cases.put("one active and one replaced baseline of different versions, and scenarios without one", """
+                select count(*) filter (where b.active) = 1 and count(*) filter (where not b.active) = 1
+                    and count(distinct r.scenario_version_id) = 2
+                    and (select count(*) from scenarios where name like 'Demo:%') - count(distinct b.scenario_id) = 2
+                from baselines b join runs r on r.id = b.run_id join users u on u.id = b.set_by
+                where u.login like 'demo-%'""");
         cases.put("runs of a deleted target keep it, older runs have none", """
                 select bool_or(t.deleted_at is not null) and bool_or(r.target_id is null)
                 from runs r join users u on u.id = r.started_by left join targets t on t.id = r.target_id

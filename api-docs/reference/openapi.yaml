@@ -14,7 +14,7 @@ info:
     name: GPL-3.0
     url: https://www.gnu.org/licenses/gpl-3.0.html
   title: LTP Control Service API
-  version: 1.3.0
+  version: 1.4.0
 servers:
 - description: The host this document is served from
   url: /
@@ -44,6 +44,8 @@ tags:
 - description: "Called by workers only, on the internal network. Not reachable through\
     \ the public address (the reverse proxy answers 404)."
   name: Worker protocol (internal)
+- description: "The known good run of a scenario, which later runs are compared with"
+  name: Baselines
 - description: "Tokens for scripts and CI pipelines: `Authorization: Bearer ltp_...`\
     \ instead of a password"
   name: API tokens
@@ -676,6 +678,7 @@ paths:
                   cancelledBy: null
                   cancelRequestedAt: null
                   reassigned: false
+                  baseline: false
                 page: 0
                 size: 20
                 total: 1
@@ -956,6 +959,7 @@ paths:
                   cancelledBy: null
                   cancelRequestedAt: null
                   reassigned: true
+                  baseline: false
                 segments:
                 - index: 0
                   segment: 0:1/4
@@ -1066,6 +1070,19 @@ paths:
                   gapSeconds: 0
                   partial: false
                   done: false
+                baseline:
+                  id: 7
+                  scenarioId: 12
+                  runId: 455
+                  scenarioVersion: 2
+                  active: true
+                  setBy: dana
+                  setAt: 2026-12-02T16:00:00Z
+                  replacedAt: null
+                  p95: 81.0
+                  p99: 290.2
+                  rps: 49.1
+                  errorRate: 0.0
               schema:
                 $ref: "#/components/schemas/RunDetails"
           description: The run
@@ -1113,6 +1130,147 @@ paths:
       summary: Get a run
       tags:
       - Runs
+  /api/v1/runs/{id}/baseline:
+    post:
+      description: "Marks a COMPLETED run with complete results as the scenario's\
+        \ baseline (US-11): later runs of the scenario, of any version, are compared\
+        \ with it. The scenario's previous baseline is replaced and stays in its history\
+        \ (`GET /api/v1/scenarios/{id}/baselines`); a scenario has at most one active\
+        \ baseline and never goes back to none. Setting the current baseline again\
+        \ changes nothing. DEVELOPER or ADMIN, also with an API token; audited as\
+        \ `baseline.set`. Pages of the scenario's running runs get the new baseline\
+        \ through their live stream."
+      operationId: setBaseline
+      parameters:
+      - description: Run id
+        example: 481
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              example:
+                id: 7
+                scenarioId: 12
+                runId: 481
+                scenarioVersion: 3
+                active: true
+                setBy: dana
+                setAt: 2026-12-11T09:30:00Z
+                replacedAt: null
+                p95: 77.4
+                p99: 301.9
+                rps: 48.7
+                errorRate: 0.004
+              schema:
+                $ref: "#/components/schemas/Baseline"
+          description: The run is the scenario's baseline
+        "401":
+          content:
+            application/problem+json:
+              example:
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                detail: Sign in first.
+                instance: /api/v1/runs/1/baseline
+                status: 401
+                title: Unauthorized
+                type: about:blank
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Not signed in, or the session has ended"
+        "403":
+          content:
+            application/problem+json:
+              examples:
+                csrf:
+                  summary: No CSRF token
+                  value:
+                    correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                    detail: Missing or invalid CSRF token. Send the XSRF-TOKEN cookie
+                      value in the X-XSRF-TOKEN header.
+                    instance: /api/v1/runs/1/baseline
+                    status: 403
+                    title: Forbidden
+                    type: about:blank
+                refused:
+                  summary: Viewers cannot set baselines; nothing changes
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Your role does not allow this action.
+                    instance: /api/v1/runs/481/baseline
+                    correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Viewers cannot set baselines; nothing changes; or a missing
+            or invalid CSRF token
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: No run with id 481
+                instance: /api/v1/runs/481/baseline
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: No such run
+        "409":
+          content:
+            application/problem+json:
+              examples:
+                no-results:
+                  description: no-results
+                  summary: No stored results
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: "Run 481 has no final results yet (they are stored a few\
+                      \ seconds after the run ends, and a run that measured nothing\
+                      \ has none), so it cannot be the baseline."
+                    instance: /api/v1/runs/481/baseline
+                    correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                not-completed:
+                  description: not-completed
+                  summary: The run failed
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: Run 481 is FAILED; only a COMPLETED run can be the baseline.
+                    instance: /api/v1/runs/481/baseline
+                    correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "The run is not COMPLETED, or its results are missing or partial;\
+            \ the baseline stays as it was"
+        "500":
+          content:
+            application/problem+json:
+              example:
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                detail: "Something went wrong on the server. If it happens again,\
+                  \ report the correlationId of this answer."
+                instance: /api/v1/runs/1/baseline
+                status: 500
+                title: Internal Server Error
+                type: about:blank
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Unexpected server error (a bug); quote the correlationId when
+            reporting it
+      summary: Make a run the baseline of its scenario
+      tags:
+      - Baselines
   /api/v1/runs/{id}/cancel:
     post:
       description: "Stops a QUEUED or RUNNING run (US-04). The run is CANCELLING at\
@@ -1163,6 +1321,7 @@ paths:
                 cancelledBy: vera
                 cancelRequestedAt: 2026-11-30T10:01:10Z
                 reassigned: false
+                baseline: false
               schema:
                 $ref: "#/components/schemas/RunSummary"
           description: "Accepted: the run is CANCELLING"
@@ -1748,6 +1907,99 @@ paths:
       summary: Get a scenario
       tags:
       - Scenarios
+  /api/v1/scenarios/{id}/baselines:
+    get:
+      description: "The scenario's active baseline first, then the ones it replaced,\
+        \ newest first; empty if it never had one. Every role may read; for a VIEWER,\
+        \ logins are masked (`d***`)."
+      operationId: listBaselines
+      parameters:
+      - description: Scenario id
+        example: 12
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              example:
+              - id: 7
+                scenarioId: 12
+                runId: 481
+                scenarioVersion: 3
+                active: true
+                setBy: dana
+                setAt: 2026-12-11T09:30:00Z
+                replacedAt: null
+                p95: 77.4
+                p99: 301.9
+                rps: 48.7
+                errorRate: 0.004
+              - id: 4
+                scenarioId: 12
+                runId: 455
+                scenarioVersion: 2
+                active: false
+                setBy: omar
+                setAt: 2026-12-02T16:00:00Z
+                replacedAt: 2026-12-11T09:30:00Z
+                p95: 81.0
+                p99: 290.2
+                rps: 49.1
+                errorRate: 0.0
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Baseline"
+          description: The baselines
+        "401":
+          content:
+            application/problem+json:
+              example:
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                detail: Sign in first.
+                instance: /api/v1/scenarios/1/baselines
+                status: 401
+                title: Unauthorized
+                type: about:blank
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Not signed in, or the session has ended"
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: No scenario with id 12
+                instance: /api/v1/scenarios/12/baselines
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: No such scenario
+        "500":
+          content:
+            application/problem+json:
+              example:
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                detail: "Something went wrong on the server. If it happens again,\
+                  \ report the correlationId of this answer."
+                instance: /api/v1/scenarios/1/baselines
+                status: 500
+                title: Internal Server Error
+                type: about:blank
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Unexpected server error (a bug); quote the correlationId when
+            reporting it
+      summary: List a scenario's baselines
+      tags:
+      - Baselines
   /api/v1/scenarios/{id}/versions:
     get:
       description: "Every version of the scenario, newest first, without scripts.\
@@ -4148,6 +4400,84 @@ components:
       - page
       - size
       - total
+    Baseline:
+      type: object
+      description: A run marked as the known good result of its scenario
+      properties:
+        active:
+          type: boolean
+          description: "true: the scenario's current baseline; false: replaced by\
+            \ a later one"
+          example: true
+        errorRate:
+          type: number
+          format: double
+          description: "Share of failed requests, 0 to 1"
+          example: 0.004
+        id:
+          type: integer
+          format: int64
+          description: Id of the baseline entry
+          example: 7
+        p95:
+          type: number
+          format: double
+          description: "95th percentile of the run's response time, ms (null if it\
+            \ measured no request)"
+          example: 77.4
+          nullable: true
+        p99:
+          type: number
+          format: double
+          description: "99th percentile of the run's response time, ms"
+          example: 301.9
+          nullable: true
+        replacedAt:
+          type: string
+          format: date-time
+          description: When a later baseline replaced it; null while it is active
+          nullable: true
+        rps:
+          type: number
+          format: double
+          description: Requests per second of the run's steady window
+          example: 48.7
+        runId:
+          type: integer
+          format: int64
+          description: Id of the run that is (or was) the baseline
+          example: 481
+        scenarioId:
+          type: integer
+          format: int64
+          description: Id of the scenario
+          example: 12
+        scenarioVersion:
+          type: integer
+          format: int32
+          description: "Scenario version the run executed; a run of another version\
+            \ is still compared with the baseline, and the UI says that the versions\
+            \ differ"
+          example: 3
+        setAt:
+          type: string
+          format: date-time
+          description: When it was set
+          example: 2026-12-11T09:30:00Z
+        setBy:
+          type: string
+          description: Login of the user who set it (`d***` for a VIEWER)
+          example: dana
+      required:
+      - active
+      - errorRate
+      - id
+      - rps
+      - runId
+      - scenarioId
+      - scenarioVersion
+      - setAt
+      - setBy
     Cancel:
       type: object
       allOf:
@@ -5217,6 +5547,8 @@ components:
       type: object
       description: "A run with its parameters, segments and summary"
       properties:
+        baseline:
+          $ref: "#/components/schemas/Baseline"
         run:
           $ref: "#/components/schemas/RunSummary"
         segments:
@@ -5377,6 +5709,11 @@ components:
       type: object
       description: A run with all its parameters
       properties:
+        baseline:
+          type: boolean
+          description: "This run is the active baseline of its scenario: later runs\
+            \ are compared with it (US-11)"
+          example: false
         cancelRequestedAt:
           type: string
           format: date-time
@@ -5510,6 +5847,7 @@ components:
           description: Number of workers (segments)
           example: 4
       required:
+      - baseline
       - createdAt
       - durationSec
       - id

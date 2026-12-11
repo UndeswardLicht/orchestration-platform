@@ -2,7 +2,7 @@ import { LineChart } from '@mantine/charts'
 import { Button, Collapse, Group, Pagination, Paper, Stack, Table, Text, Title } from '@mantine/core'
 import { useDisclosure, useMediaQuery } from '@mantine/hooks'
 import { useState } from 'react'
-import { ReferenceArea } from 'recharts'
+import { ReferenceArea, ReferenceLine } from 'recharts'
 import { formatNumber, formatTime } from '../format.ts'
 import type { ClusterSecond, MetricsSummary, RunSummary } from './api.ts'
 import { formatMs, formatOffset, SECONDS_PER_PAGE } from './describe.ts'
@@ -21,16 +21,21 @@ const epoch = (iso: string) => Math.floor(new Date(iso).getTime() / 1000)
 
 /**
  * The run second by second (sprint item 7, US-10): latency and throughput charts with the seconds that
- * the results leave out shaded, and every second as a table (the charts' text alternative).
+ * the results leave out shaded, and every second as a table (the charts' text alternative). The latency
+ * chart has the scenario baseline's p95 as a dashed line (US-11, RT-5): it comes with the run, so it
+ * appears live as soon as a baseline is set.
  */
 export function PerSecond({
   run,
   seconds,
   summary,
+  baselineP95,
 }: {
   run: RunSummary
   seconds: ClusterSecond[]
   summary: MetricsSummary | null | undefined
+  /** The p95 of the scenario's baseline run; none when there is no baseline or this run is it. */
+  baselineP95?: number | null
 }) {
   const zero = origin(run, seconds)
   const data = seconds.map((second) => ({
@@ -91,7 +96,7 @@ export function PerSecond({
 
         <div
           role="img"
-          aria-label={`Response times per second: p50, p95 and p99 in ms over ${data.length} seconds; highest p95 ${formatMs(peak('p95'))}. Every value is in the table below.`}
+          aria-label={`Response times per second: p50, p95 and p99 in ms over ${data.length} seconds; highest p95 ${formatMs(peak('p95'))}${baselineP95 != null ? `; dashed line: the baseline's p95, ${formatMs(baselineP95)}` : ''}. Every value is in the table below.`}
         >
           <Text size="sm" fw={600} mb={4} aria-hidden>
             Response time (ms)
@@ -114,6 +119,21 @@ export function PerSecond({
             tooltipAnimationDuration={0}
           >
             {shading}
+            {baselineP95 != null && (
+              // The theme's text colour: 3:1 against the background in both themes (NFR-08), unlike any series
+              <ReferenceLine
+                y={baselineP95}
+                stroke="var(--mantine-color-text)"
+                strokeDasharray="6 4"
+                ifOverflow="extendDomain"
+                label={{
+                  value: `Baseline p95 ${formatMs(baselineP95)}`,
+                  position: 'insideTopRight',
+                  fill: 'var(--mantine-color-text)',
+                  fontSize: 12,
+                }}
+              />
+            )}
           </LineChart>
         </div>
 

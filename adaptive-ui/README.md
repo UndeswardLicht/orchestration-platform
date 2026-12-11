@@ -90,7 +90,7 @@ The same palette, type scale and components are used at every size; only the arr
 | Part | Contents |
 |---|---|
 | Cover | Device variants, how to read the pages, contents |
-| Screens S01–S15 | Every page at phone, tablet and desktop size, labelled with ID, name, purpose and address |
+| Screens S01–S16 | Every page at phone, tablet and desktop size, labelled with ID, name, purpose and address |
 | States T01–T07 | Navigation open, loading, empty, form errors, server error toast, confirmation dialog, not found |
 | Orientation O01–O03 | Phone and tablet in landscape |
 | Dark theme D01–D02 | Run and scenario pages in the dark theme |
@@ -139,12 +139,12 @@ Legend: ✅ met · ◐ partly · ✗ not done
 | Touch targets ≥ 44 px | ✅ | [Touch targets](#touch-targets) | touch-target check in `responsive.spec.ts` |
 | Contrast WCAG 2.1 AA, readability on every background | ✅ | [Colour and contrast](#colour-contrast-typography); axe on every page in the light and the dark theme | axe check, `dark-1280` |
 | Consistent palette and typography | ✅ | One Mantine theme for every size | mockups L01, L02 |
-| Responsive grid | ✅ | AppShell, SimpleGrid, wrapping rows, table ↔ cards | mockups S02–S15 |
+| Responsive grid | ✅ | AppShell, SimpleGrid, wrapping rows, table ↔ cards | mockups S02–S16 |
 | Blocks scale with the width | ✅ | Column counts per breakpoint | mockups, any page at 3 sizes |
 | Main navigation always available | ✅ | [Navigation](#navigation) | navigation check in `responsive.spec.ts`; mockup T01 |
 | **Document:** mockups (Figma / XD / PDF) | ✅ | [PDF](mockups/ltp-adaptive-ui-mockups.pdf), generated from the app | `npm run mockups` |
 | Clear labels for pages and components | ✅ | Every PDF page: ID, name, purpose, address; every variant: device, size, input | PDF |
-| 3 variants for different devices | ✅ | Phone, tablet, desktop for every screen; landscape in addition | PDF S01–S15 |
+| 3 variants for different devices | ✅ | Phone, tablet, desktop for every screen; landscape in addition | PDF S01–S16 |
 | Library of reusable components | ✅ | PDF L01–L08 from `ComponentSheet.tsx` | PDF |
 | States of interactive elements | ✅ | Default, hover, focus, pressed, disabled, loading, error, active; page states T01–T07 | PDF L03, L04, L07, T01–T07 |
 

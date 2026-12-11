@@ -6,7 +6,7 @@ or run it by hand, or run it with **Newman** (Postman's command-line runner) as 
 
 | File | What it is |
 |---|---|
-| [ltp.postman_collection.json](ltp.postman_collection.json) | The collection: 10 folders, 115 requests, 375 assertions per run |
+| [ltp.postman_collection.json](ltp.postman_collection.json) | The collection: 11 folders, 132 requests, 424 assertions per run |
 | [qa.postman_environment.json](qa.postman_environment.json) | Environment of the QA stack: `baseUrl`, `adminLogin`. `adminPassword` is empty on purpose |
 | [package.json](package.json) | Newman 6.2.3, pinned; `npm test` runs the collection with the CLI and JUnit reporters. No JSON reporter: it would write the environment, the password included, into the report |
 | `reports/` (not committed) | `newman-junit.xml` of the last run. The reports of each test cycle are copied to `testing/execution/cycle-N/` |
@@ -44,7 +44,7 @@ artifact `report-api-tests` and "API tests · Postman/Newman" in the run summary
   folders 6 and 7 start runs with (`scenarioId`), folder 3 creates the users of each role, and folder 6 adds the
   target (`targetId`) that folder 8 checks the rights on and folder 9 deletes. Waiting for a run uses
   `setNextRequest` with a try counter (`tries`), not fixed sleeps, so the suite is not timing-dependent;
-  this is why Newman executes about 123 requests for 115 in the collection.
+  this is why Newman executes about 141 requests for 132 in the collection.
 - **Design techniques** (see [test-design.md](../test-design.md)): boundary values for the password and login
   length (folder 3), max requests/s (folder 5) and the run limits (folder 6); a decision table of role × action
   for the roles (folder 8); state transitions of a run (start, cancel, finish) in folder 7; equivalence classes
@@ -62,6 +62,7 @@ artifact `report-api-tests` and "API tests · Postman/Newman" in the run summary
 | 8 · Roles | US-23, US-21, T-18 | Decision table role × action: viewer reads the scenario list, a scenario, its versions and version 1 with every author masked (`d***`) but cannot create a scenario, start or cancel a run, reads the targets without tokens and with masked creators but cannot add one; developer reads the limits but cannot change them, read the audit log, create users, or verify or delete a host the admin added |
 | 9 · Audit log | NFR-06, US-21 | Refused starts and started runs (with their parameters) are in the audit log; so is the failed check of the added host, with its reason; the admin deletes the host, which is then gone (404) |
 | 10 · API tokens | US-24, NFR-05 | The admin creates a token (shown once, `ltp_` + 43 characters, 90 days by default); names of 101 characters and blank names refused (BVA); with the token: signs in as the admin with DEVELOPER rights, adds a target without a CSRF header, gets 403 for users and for tokens; the list shows the prefix only; the target is audited as TOKEN with the prefix; revoke → the next call gets 401 (the acceptance criterion); revoking again changes nothing; unknown and malformed tokens get 401; `token.created` and `token.revoked` audited without the token; a viewer cannot create or list tokens |
+| 11 · Baselines | US-11, US-23 | A cancelled run is refused (409, with the reason) and an unknown run is 404; the admin makes the completed run of folder 7 the scenario's baseline (the acceptance criterion: active, with its p95 and requests/s); setting it again returns the same entry; the run, the run list and the scenario's baselines show it; `baseline.set` audited once with scenario and version; a viewer gets 403 and sees who set it masked |
 
 ## Results
 
