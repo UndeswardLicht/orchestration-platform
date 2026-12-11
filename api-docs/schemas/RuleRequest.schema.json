@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RuleRequest.schema.json",
+  "title": "RuleRequest",
+  "type": "object",
+  "description": "What a threshold rule checks",
+  "properties": {
+    "metric": {
+      "type": "string",
+      "description": "Which number of the run's summary to check",
+      "enum": [
+        "P95",
+        "P99",
+        "AVG",
+        "ERROR_RATE",
+        "RPS"
+      ],
+      "examples": [
+        "P95"
+      ]
+    },
+    "operator": {
+      "type": "string",
+      "description": "`LTE`: the run's value must be at most baseline + tolerance (latency, errors); `GTE`: at least baseline − tolerance (throughput)",
+      "enum": [
+        "LTE",
+        "GTE"
+      ],
+      "examples": [
+        "LTE"
+      ]
+    },
+    "tolerance": {
+      "type": "number",
+      "format": "double",
+      "description": "From 0 (no worse than the baseline) to 1000 for `PERCENT`, 100 percentage points for the error rate, 1000000 ms or requests per second otherwise",
+      "examples": [
+        10
+      ],
+      "maximum": 1000000,
+      "minimum": 0
+    },
+    "toleranceType": {
+      "type": "string",
+      "description": "`PERCENT` of the baseline value, or `ABSOLUTE` in the metric's unit (ms, requests per second, percentage points). The error rate takes `ABSOLUTE` only",
+      "enum": [
+        "PERCENT",
+        "ABSOLUTE"
+      ],
+      "examples": [
+        "PERCENT"
+      ]
+    }
+  },
+  "required": [
+    "metric",
+    "operator",
+    "tolerance",
+    "toleranceType"
+  ]
+}

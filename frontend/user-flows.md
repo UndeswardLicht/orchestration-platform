@@ -73,8 +73,17 @@ flowchart LR
 6. **Set as baseline** (Developer, Admin; with confirmation) on a COMPLETED run with complete results makes
    it the scenario's baseline: later runs are compared with it. The confirmation names the baseline it
    replaces and warns about many failed requests or a lost worker. The run gets a **Baseline** badge here and
-   in the run list; the scenario page lists every baseline, the replaced ones too.
-7. **Runs** lists all runs, newest first, with a status filter and pages; **Live** shows every active run.
+   in the run list; the scenario page lists every baseline, the replaced ones too. A scenario without
+   threshold rules gets two with its first baseline: p95 ≤ baseline + 10 % and error rate ≤ baseline + 1
+   percentage point; the confirmation says so.
+7. **Threshold rules** on the scenario page (Developer, Admin) say how far a later run may be from the
+   baseline: **Add rule** asks for the metric (p95, p99, mean response time, error rate, requests per second),
+   the direction (chosen with the metric: at least for throughput, at most for the rest) and the tolerance in
+   percent of the baseline or absolute (ms, req/s; the error rate in percentage points), and shows the
+   condition as it will be checked. Out-of-range values are named at the field before sending; a second rule
+   for the same metric and direction is refused with the rule to change instead. **Change** and **Delete**
+   (with confirmation) are on each rule; the last rule of a scenario with a baseline cannot be deleted.
+8. **Runs** lists all runs, newest first, with a status filter and pages; **Live** shows every active run.
 
 ### 4. Verify a target (Developer, Admin)
 
@@ -107,7 +116,7 @@ flowchart LR
 | | Viewer | Developer | Admin |
 |---|---|---|---|
 | Scenarios, runs, live, targets, workers, settings | read | read | read |
-| Create scenarios and versions, start and cancel runs, set baselines, add and verify targets | — | ✓ | ✓ |
+| Create scenarios and versions, start and cancel runs, set baselines, add, change and delete threshold rules, add and verify targets | — | ✓ | ✓ |
 | API tokens (acting with Developer rights at most) | — | ✓ | ✓ |
 | Change run limits | — | — | ✓ |
 | Audit log | — | — | ✓ |

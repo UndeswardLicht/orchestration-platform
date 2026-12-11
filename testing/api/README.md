@@ -6,7 +6,7 @@ or run it by hand, or run it with **Newman** (Postman's command-line runner) as 
 
 | File | What it is |
 |---|---|
-| [ltp.postman_collection.json](ltp.postman_collection.json) | The collection: 11 folders, 132 requests, 424 assertions per run |
+| [ltp.postman_collection.json](ltp.postman_collection.json) | The collection: 12 folders, 160 requests, 505 assertions per run |
 | [qa.postman_environment.json](qa.postman_environment.json) | Environment of the QA stack: `baseUrl`, `adminLogin`. `adminPassword` is empty on purpose |
 | [package.json](package.json) | Newman 6.2.3, pinned; `npm test` runs the collection with the CLI and JUnit reporters. No JSON reporter: it would write the environment, the password included, into the report |
 | `reports/` (not committed) | `newman-junit.xml` of the last run. The reports of each test cycle are copied to `testing/execution/cycle-N/` |
@@ -63,6 +63,7 @@ artifact `report-api-tests` and "API tests · Postman/Newman" in the run summary
 | 9 · Audit log | NFR-06, US-21 | Refused starts and started runs (with their parameters) are in the audit log; so is the failed check of the added host, with its reason; the admin deletes the host, which is then gone (404) |
 | 10 · API tokens | US-24, NFR-05 | The admin creates a token (shown once, `ltp_` + 43 characters, 90 days by default); names of 101 characters and blank names refused (BVA); with the token: signs in as the admin with DEVELOPER rights, adds a target without a CSRF header, gets 403 for users and for tokens; the list shows the prefix only; the target is audited as TOKEN with the prefix; revoke → the next call gets 401 (the acceptance criterion); revoking again changes nothing; unknown and malformed tokens get 401; `token.created` and `token.revoked` audited without the token; a viewer cannot create or list tokens |
 | 11 · Baselines | US-11, US-23 | A cancelled run is refused (409, with the reason) and an unknown run is 404; the admin makes the completed run of folder 7 the scenario's baseline (the acceptance criterion: active, with its p95 and requests/s); setting it again returns the same entry; the run, the run list and the scenario's baselines show it; `baseline.set` audited once with scenario and version; a viewer gets 403 and sees who set it masked |
+| 12 · Rules | US-12, US-23 | The scenario got the two default rules with its first baseline (folder 11); an unknown metric with a negative tolerance is refused naming both fields; 1000.001 % refused and 1000 % accepted (BVA); the error rate with a percentage refused; a throughput rule added (the acceptance criterion: attached to the scenario, `Location`); a second p95 ≤ rule refused (409); p95 widened, with who changed it; three rules deleted, the last one refused (409, a scenario with a baseline keeps one); the defaults restored; `rule.created` / `rule.updated` / `rule.deleted` audited, the defaults marked; a viewer gets 403 for add, change and delete and reads the rules with logins masked |
 
 ## Results
 

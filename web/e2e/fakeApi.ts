@@ -126,6 +126,17 @@ interface FakeApiOptions {
   tokens?: FakeToken[]
   /** US-11: ids of runs (100, 101, ...) that were made the baseline, in order; the last of a scenario is active. */
   baselines?: number[]
+  /** US-12: rules that exist from the start; a scenario without any gets the defaults with its first baseline. */
+  rules?: FakeRuleInput[]
+}
+
+/** A threshold rule (US-12); `scenarioId` refers to `scenarios` by position (1, 2, ...). */
+export interface FakeRuleInput {
+  scenarioId: number
+  metric: 'P95' | 'P99' | 'AVG' | 'ERROR_RATE' | 'RPS'
+  operator: 'LTE' | 'GTE'
+  toleranceType: 'PERCENT' | 'ABSOLUTE'
+  tolerance: number
 }
 
 /** How often the fake stream reads what it pushes: as often as the page read before it had a stream. */
@@ -269,6 +280,7 @@ export async function fakeApi(
     serving = [],
     tokens = [],
     baselines = [],
+    rules = [],
   }: FakeApiOptions,
 ) {
   await page.addInitScript(installFakeEventSource, { refused: live === 'refused', every: STREAM_EVERY_MS })
@@ -296,10 +308,34 @@ export async function fakeApi(
     setAt: string
     replacedAt: string | null
   }[] = []
+  // US-12: rules in the order they were added; changed ones carry who changed them
+  type StoredRule = FakeRuleInput & { id: number; createdAt: string; updatedAt: string | null }
+  const storedRules: StoredRule[] = rules.map((rule, index) => ({
+    ...rule,
+    id: index + 1,
+    createdAt: CREATED_AT,
+    updatedAt: null,
+  }))
+  const addRule = (rule: FakeRuleInput, at: string): StoredRule => {
+    const entry = { ...rule, id: Math.max(0, ...storedRules.map((r) => r.id)) + 1, createdAt: at, updatedAt: null }
+    storedRules.push(entry)
+    return entry
+  }
   const setBaseline = (run: FakeRun, at: string) => {
     const current = storedBaselines.find((b) => b.scenarioId === run.scenarioId && b.replacedAt === null)
     if (current?.runId === run.id) return current
     if (current) current.replacedAt = at
+    // D-1: a scenario without rules gets the defaults with its baseline
+    if (!storedRules.some((rule) => rule.scenarioId === run.scenarioId)) {
+      addRule(
+        { scenarioId: run.scenarioId, metric: 'P95', operator: 'LTE', toleranceType: 'PERCENT', tolerance: 10 },
+        at,
+      )
+      addRule(
+        { scenarioId: run.scenarioId, metric: 'ERROR_RATE', operator: 'LTE', toleranceType: 'ABSOLUTE', tolerance: 1 },
+        at,
+      )
+    }
     const entry = {
       id: storedBaselines.length + 1,
       scenarioId: run.scenarioId,
@@ -518,6 +554,34 @@ export async function fakeApi(
       errorRate: results.errorRate,
     }
   }
+  // US-12: the condition as the Control Service writes it (Rule.condition)
+  const condition = (rule: FakeRuleInput) => {
+    const name = { P95: 'p95', P99: 'p99', AVG: 'avg', ERROR_RATE: 'error rate', RPS: 'rps' }[rule.metric]
+    const unit =
+      rule.toleranceType === 'PERCENT'
+        ? '%'
+        : { P95: 'ms', P99: 'ms', AVG: 'ms', ERROR_RATE: 'pp', RPS: 'req/s' }[rule.metric]
+    const [sign, side] = rule.operator === 'LTE' ? ['<=', '+'] : ['>=', '-']
+    return `${name} ${sign} baseline ${side} ${rule.tolerance} ${unit}`
+  }
+  const ruleView = (rule: StoredRule) => ({
+    id: rule.id,
+    scenarioId: rule.scenarioId,
+    metric: rule.metric,
+    operator: rule.operator,
+    toleranceType: rule.toleranceType,
+    tolerance: rule.tolerance,
+    condition: condition(rule),
+    createdBy: ADMIN.login,
+    createdAt: rule.createdAt,
+    updatedBy: rule.updatedAt ? ADMIN.login : null,
+    updatedAt: rule.updatedAt,
+  })
+  const fieldProblem = (field: string, message: string) => ({
+    status: 400,
+    contentType: 'application/problem+json',
+    json: { type: 'about:blank', status: 400, detail: 'Validation failed', errors: [{ field, message }] },
+  })
   const runDetails = (run: FakeRun) => ({
     run: runSummary(run),
     baseline: activeBaseline(run.scenarioId) ? baselineView(activeBaseline(run.scenarioId)!) : null,
@@ -716,6 +780,59 @@ export async function fakeApi(
           .filter((b) => b.scenarioId === id)
           .sort((a, b) => Number(a.replacedAt !== null) - Number(b.replacedAt !== null) || b.id - a.id)
         return route.fulfill({ json: list.map(baselineView) })
+      }
+
+      // US-12: list, add, change, delete; one rule per metric and direction; the last rule stays with a baseline
+      const rulesMatch = /^(GET|POST) \/api\/v1\/scenarios\/(\d+)\/rules$/.exec(key)
+      const ruleMatch = /^(GET|PUT|DELETE) \/api\/v1\/scenarios\/(\d+)\/rules\/(\d+)$/.exec(key)
+      if (rulesMatch || ruleMatch) {
+        const scenarioId = Number((rulesMatch ?? ruleMatch)![2])
+        if (!saved.some((scenario) => scenario.id === scenarioId))
+          return route.fulfill(problem(404, `No scenario with id ${scenarioId}`))
+        const ofScenario = storedRules.filter((rule) => rule.scenarioId === scenarioId)
+        if (rulesMatch?.[1] === 'GET') return route.fulfill({ json: ofScenario.map(ruleView) })
+        const rule = ruleMatch ? ofScenario.find((r) => r.id === Number(ruleMatch[3])) : undefined
+        if (ruleMatch && !rule) {
+          return route.fulfill(problem(404, `Scenario ${scenarioId} has no rule with id ${ruleMatch[3]}`))
+        }
+        if (ruleMatch?.[1] === 'GET') return route.fulfill({ json: ruleView(rule!) })
+        if (ruleMatch?.[1] === 'DELETE') {
+          if (ofScenario.length === 1 && activeBaseline(scenarioId)) {
+            return route.fulfill(
+              problem(
+                409,
+                `Rule ${rule!.id} (${condition(rule!)}) is the last rule of scenario ${scenarioId}, which has a baseline. ` +
+                  'A scenario with a baseline keeps at least one rule, so its runs are always checked: add another rule first, or change this one.',
+              ),
+            )
+          }
+          storedRules.splice(storedRules.indexOf(rule!), 1)
+          return route.fulfill({ status: 204 })
+        }
+        const body = request.postDataJSON() as Omit<FakeRuleInput, 'scenarioId'>
+        const max = body.toleranceType === 'PERCENT' ? 1000 : body.metric === 'ERROR_RATE' ? 100 : 1_000_000
+        if (!(body.tolerance >= 0 && body.tolerance <= max)) {
+          return route.fulfill(fieldProblem('tolerance', `The tolerance must be a number from 0 up to ${max}.`))
+        }
+        const twin = ofScenario.find(
+          (r) => r.metric === body.metric && r.operator === body.operator && r.id !== rule?.id,
+        )
+        if (twin) {
+          return route.fulfill(
+            problem(
+              409,
+              `Scenario ${scenarioId} already has a rule for ${condition(twin).split(' baseline')[0]}: rule ${twin.id} (${condition(twin)}). Change that rule instead.`,
+            ),
+          )
+        }
+        if (rule) {
+          Object.assign(rule, body, { updatedAt: new Date().toISOString() })
+          return route.fulfill({ json: ruleView(rule) })
+        }
+        return route.fulfill({
+          status: 201,
+          json: ruleView(addRule({ ...body, scenarioId }, new Date().toISOString())),
+        })
       }
 
       // US-04: QUEUED or RUNNING → CANCELLING; repeated → unchanged; ended → 409

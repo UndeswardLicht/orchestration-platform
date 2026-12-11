@@ -4,7 +4,7 @@
 
 Every request and response body of the API, in alphabetical order.
 
-[Assign](#assign) · [AuditEntry](#auditentry) · [AuditPage](#auditpage) · [Baseline](#baseline) · [Cancel](#cancel) · [ChangeRoleRequest](#changerolerequest) · [ClusterSecond](#clustersecond) · [Command](#command) · [ConstantArrivalRateProfile](#constantarrivalrateprofile) · [ConstantArrivalRateSegmentLoad](#constantarrivalratesegmentload) · [ConstantVusProfile](#constantvusprofile) · [ConstantVusSegmentLoad](#constantvussegmentload) · [CreateScenarioRequest](#createscenariorequest) · [CreateTargetRequest](#createtargetrequest) · [CreateTokenRequest](#createtokenrequest) · [CreateUserRequest](#createuserrequest) · [CreatedToken](#createdtoken) · [CurrentUserResponse](#currentuserresponse) · [HeartbeatRequest](#heartbeatrequest) · [HeartbeatResponse](#heartbeatresponse) · [LimitsResponse](#limitsresponse) · [LiveActiveRun](#liveactiverun) · [LiveOverview](#liveoverview) · [LivePoint](#livepoint) · [LiveSecond](#livesecond) · [LiveSegmentShare](#livesegmentshare) · [LiveWindow](#livewindow) · [LiveWorkerCounts](#liveworkercounts) · [LoadProfile](#loadprofile) · [LoginRequest](#loginrequest) · [MetricsBatch](#metricsbatch) · [MetricsSummary](#metricssummary) · [ProblemDetail](#problemdetail) · [Proof](#proof) · [RegisterResponse](#registerresponse) · [RegisterWorkerRequest](#registerworkerrequest) · [ReportedMetrics](#reportedmetrics) · [RunDetails](#rundetails) · [RunPage](#runpage) · [RunSegment](#runsegment) · [RunStarted](#runstarted) · [RunSummary](#runsummary) · [SaveVersionRequest](#saveversionrequest) · [SavedVersion](#savedversion) · [ScenarioDetails](#scenariodetails) · [ScenarioSummary](#scenariosummary) · [ScenarioVersionDetails](#scenarioversiondetails) · [ScenarioVersionSummary](#scenarioversionsummary) · [SecondMetrics](#secondmetrics) · [SegmentAttempt](#segmentattempt) · [SegmentFinishRequest](#segmentfinishrequest) · [SegmentLoad](#segmentload) · [StartRunRequest](#startrunrequest) · [TargetView](#targetview) · [TokenView](#tokenview) · [UpdateLimitsRequest](#updatelimitsrequest) · [UserResponse](#userresponse) · [WorkerSummary](#workersummary)
+[Assign](#assign) · [AuditEntry](#auditentry) · [AuditPage](#auditpage) · [Baseline](#baseline) · [Cancel](#cancel) · [ChangeRoleRequest](#changerolerequest) · [ClusterSecond](#clustersecond) · [Command](#command) · [ConstantArrivalRateProfile](#constantarrivalrateprofile) · [ConstantArrivalRateSegmentLoad](#constantarrivalratesegmentload) · [ConstantVusProfile](#constantvusprofile) · [ConstantVusSegmentLoad](#constantvussegmentload) · [CreateScenarioRequest](#createscenariorequest) · [CreateTargetRequest](#createtargetrequest) · [CreateTokenRequest](#createtokenrequest) · [CreateUserRequest](#createuserrequest) · [CreatedToken](#createdtoken) · [CurrentUserResponse](#currentuserresponse) · [HeartbeatRequest](#heartbeatrequest) · [HeartbeatResponse](#heartbeatresponse) · [LimitsResponse](#limitsresponse) · [LiveActiveRun](#liveactiverun) · [LiveOverview](#liveoverview) · [LivePoint](#livepoint) · [LiveSecond](#livesecond) · [LiveSegmentShare](#livesegmentshare) · [LiveWindow](#livewindow) · [LiveWorkerCounts](#liveworkercounts) · [LoadProfile](#loadprofile) · [LoginRequest](#loginrequest) · [MetricsBatch](#metricsbatch) · [MetricsSummary](#metricssummary) · [ProblemDetail](#problemdetail) · [Proof](#proof) · [RegisterResponse](#registerresponse) · [RegisterWorkerRequest](#registerworkerrequest) · [ReportedMetrics](#reportedmetrics) · [Rule](#rule) · [RuleRequest](#rulerequest) · [RunDetails](#rundetails) · [RunPage](#runpage) · [RunSegment](#runsegment) · [RunStarted](#runstarted) · [RunSummary](#runsummary) · [SaveVersionRequest](#saveversionrequest) · [SavedVersion](#savedversion) · [ScenarioDetails](#scenariodetails) · [ScenarioSummary](#scenariosummary) · [ScenarioVersionDetails](#scenarioversiondetails) · [ScenarioVersionSummary](#scenarioversionsummary) · [SecondMetrics](#secondmetrics) · [SegmentAttempt](#segmentattempt) · [SegmentFinishRequest](#segmentfinishrequest) · [SegmentLoad](#segmentload) · [StartRunRequest](#startrunrequest) · [TargetView](#targetview) · [TokenView](#tokenview) · [UpdateLimitsRequest](#updatelimitsrequest) · [UserResponse](#userresponse) · [WorkerSummary](#workersummary)
 
 ## Assign
 
@@ -439,6 +439,35 @@ Per-second metrics a worker reported for its segment, added up (T-05). Percentil
 | `peakVus` | integer (int32) | yes | Most VUs in any second (k6's vus metric). Example: `100` |
 | `requests` | integer (int64) | yes | Requests that ended. Example: `5812` |
 | `seconds` | integer (int32) | yes | Seconds received. Example: `58` |
+
+## Rule
+
+A threshold rule of a scenario: how far a run may be from the scenario's baseline
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `condition` | string | yes | The rule in words. Example: `p95 <= baseline + 10 %` |
+| `createdAt` | string (date-time) | yes | When it was added. Example: `2026-12-11T09:30:00Z` |
+| `createdBy` | string | yes | Login of the user who added the rule (`d***` for a VIEWER); for the default rules, the user who set the scenario's first baseline. Example: `dana` |
+| `id` | integer (int64) | yes | Id of the rule. Example: `31` |
+| `metric` | string: `P95`, `P99`, `AVG`, `ERROR_RATE`, `RPS` | yes | Which number of the run's summary is checked: percentiles and the mean in ms, the error rate, or requests per second. Example: `P95` |
+| `operator` | string: `LTE`, `GTE` | yes | `LTE`: the run's value must be at most the limit (baseline + tolerance); `GTE`: at least the limit (baseline − tolerance). Example: `LTE` |
+| `scenarioId` | integer (int64) | yes | Id of the scenario the rule belongs to. Example: `12` |
+| `tolerance` | number (double) | yes | How far from the baseline a run may be. Example: `10` |
+| `toleranceType` | string: `PERCENT`, `ABSOLUTE` | yes | `PERCENT`: the tolerance is a percentage of the baseline value; `ABSOLUTE`: in the metric's unit (ms, requests per second, or percentage points for the error rate). Example: `PERCENT` |
+| `updatedAt` | string (date-time), nullable | no | When it was changed last; null if never changed. Example: `2026-12-12T08:15:00Z` |
+| `updatedBy` | string, nullable | no | Login of the user who changed it last; null if never changed. Example: `omar` |
+
+## RuleRequest
+
+What a threshold rule checks
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `metric` | string: `P95`, `P99`, `AVG`, `ERROR_RATE`, `RPS` | yes | Which number of the run's summary to check. Example: `P95` |
+| `operator` | string: `LTE`, `GTE` | yes | `LTE`: the run's value must be at most baseline + tolerance (latency, errors); `GTE`: at least baseline − tolerance (throughput). Example: `LTE` |
+| `tolerance` | number (double) | yes | From 0 (no worse than the baseline) to 1000 for `PERCENT`, 100 percentage points for the error rate, 1000000 ms or requests per second otherwise. ≥ 0, ≤ 1000000. Example: `10` |
+| `toleranceType` | string: `PERCENT`, `ABSOLUTE` | yes | `PERCENT` of the baseline value, or `ABSOLUTE` in the metric's unit (ms, requests per second, percentage points). The error rate takes `ABSOLUTE` only. Example: `PERCENT` |
 
 ## RunDetails
 

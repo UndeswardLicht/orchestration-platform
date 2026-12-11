@@ -7,9 +7,9 @@ metrics concurrently, and the database keeps all of that consistent.
 | | |
 |---|---|
 | DBMS | PostgreSQL 18.7 (`postgres:18.7-alpine`, same image in Compose and in the tests) |
-| Schema source | [`control-service/src/main/resources/db/migration/`](../control-service/src/main/resources/db/migration) (`V1__init.sql` … `V13__baselines.sql`) |
+| Schema source | [`control-service/src/main/resources/db/migration/`](../control-service/src/main/resources/db/migration) (`V1__init.sql` … `V14__rules.sql`) |
 | Applied by | Flyway, when the Control Service starts; Hibernate only validates (`ddl-auto: validate`) |
-| Tables | 15 tables + Flyway's own `flyway_schema_history` |
+| Tables | 16 tables + Flyway's own `flyway_schema_history` |
 | Owner of the data | `control-service` (the only service that connects to the database) |
 | Access | Three roles, none a superuser: `ltp_owner` (schema), `ltp_app_write` (the application), `ltp_app_read` (read-only, no personal data) |
 
@@ -44,12 +44,12 @@ metrics concurrently, and the database keeps all of that consistent.
 
 ## Schema areas
 
-The [logical schema](logical-schema.md) groups the 15 tables into five areas, each with its own colour:
+The [logical schema](logical-schema.md) groups the 16 tables into five areas, each with its own colour:
 
 | Area | Tables | What it holds |
 |---|---|---|
 | Users and settings | `users`, `settings`, `api_tokens` | Accounts with roles; limits the admin can change; API tokens for CI |
-| Scenarios | `scenarios`, `scenario_versions`, `baselines` | k6 scripts; versions are immutable; each scenario's baseline run and the ones it replaced |
+| Scenarios | `scenarios`, `scenario_versions`, `baselines`, `rules` | k6 scripts; versions are immutable; each scenario's baseline run and the ones it replaced; threshold rules relative to the baseline |
 | Runs and execution | `targets`, `runs`, `run_segments`, `run_segment_attempts`, `workers` | Hosts whose ownership was proven, a load test against one of them, its split into segments, and the workers that ran them |
 | Metrics | `metric_points`, `run_metrics`, `run_summary` | Per-worker seconds → cluster seconds → one summary per run |
 | Audit | `audit_log` | Who did what; append-only |
@@ -110,6 +110,7 @@ no layers.
 | `V11__targets.sql` | US-21 | `targets` (hosts whose ownership was verified, soft-deleted), `runs.target_id`; grants on the new table |
 | `V12__api_tokens.sql` | US-24 | `api_tokens` (hash and prefix of tokens for CI, revoked by marking); grants without hash, owner and name for the read role |
 | `V13__baselines.sql` | US-11 | `baselines` (a scenario's known good run; one active per scenario by a partial unique index, the replaced ones kept as history by trigger); grants without `set_by` for the read role |
+| `V14__rules.sql` | US-12 | `rules` (threshold rules relative to the baseline; enums and tolerance ranges as CHECKs, one per metric and direction, the last rule of a scenario with a baseline kept by trigger); default rules for scenarios that had a baseline; grants without `created_by`/`updated_by` for the read role |
 
 ## Run it and look inside
 

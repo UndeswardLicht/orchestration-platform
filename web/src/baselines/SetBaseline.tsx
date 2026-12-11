@@ -49,7 +49,7 @@ export function SetBaseline({
             {run.scenarioVersion}).{' '}
             {current
               ? `It replaces the current baseline, run #${current.runId} (version ${current.scenarioVersion}), which stays in the scenario's history.`
-              : 'The scenario has no baseline yet.'}{' '}
+              : 'The scenario has no baseline yet; if it has no threshold rules either, it also gets two: p95 ≤ baseline + 10 % and error rate ≤ baseline + 1 percentage point.'}{' '}
             A baseline can be replaced later, but not removed.
           </Text>
           {failing && (

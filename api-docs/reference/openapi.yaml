@@ -14,7 +14,7 @@ info:
     name: GPL-3.0
     url: https://www.gnu.org/licenses/gpl-3.0.html
   title: LTP Control Service API
-  version: 1.4.0
+  version: 1.5.0
 servers:
 - description: The host this document is served from
   url: /
@@ -49,6 +49,8 @@ tags:
 - description: "Tokens for scripts and CI pipelines: `Authorization: Bearer ltp_...`\
     \ instead of a password"
   name: API tokens
+- description: "Threshold rules: how far a run may be from its scenario's baseline"
+  name: Rules
 paths:
   /api/v1/admin/audit:
     get:
@@ -2000,6 +2002,716 @@ paths:
       summary: List a scenario's baselines
       tags:
       - Baselines
+  /api/v1/scenarios/{id}/rules:
+    get:
+      description: "The scenario's threshold rules, oldest first; empty if it has\
+        \ none. Every run of the scenario is checked against all of them and the scenario's\
+        \ baseline (US-13). Every role may read; for a VIEWER, logins are masked (`d***`)."
+      operationId: listRules
+      parameters:
+      - description: Scenario id
+        example: 12
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                defaults:
+                  description: defaults
+                  summary: The two default rules a first baseline brings
+                  value:
+                  - id: 31
+                    scenarioId: 12
+                    metric: P95
+                    operator: LTE
+                    toleranceType: PERCENT
+                    tolerance: 10
+                    condition: p95 <= baseline + 10 %
+                    createdBy: dana
+                    createdAt: 2026-12-11T09:30:00Z
+                    updatedBy: null
+                    updatedAt: null
+                  - id: 32
+                    scenarioId: 12
+                    metric: ERROR_RATE
+                    operator: LTE
+                    toleranceType: ABSOLUTE
+                    tolerance: 1
+                    condition: error rate <= baseline + 1 pp
+                    createdBy: dana
+                    createdAt: 2026-12-11T09:30:00Z
+                    updatedBy: null
+                    updatedAt: null
+                none:
+                  description: none
+                  summary: A scenario without rules
+                  value: []
+                viewer:
+                  description: viewer
+                  summary: As a viewer sees a changed rule
+                  value:
+                  - id: 33
+                    scenarioId: 12
+                    metric: RPS
+                    operator: GTE
+                    toleranceType: PERCENT
+                    tolerance: 5
+                    condition: rps >= baseline - 5 %
+                    createdBy: d***
+                    createdAt: 2026-12-11T10:00:00Z
+                    updatedBy: o***
+                    updatedAt: 2026-12-12T08:15:00Z
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Rule"
+          description: The rules
+        "401":
+          content:
+            application/problem+json:
+              example:
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                detail: Sign in first.
+                instance: /api/v1/scenarios/1/rules
+                status: 401
+                title: Unauthorized
+                type: about:blank
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Not signed in, or the session has ended"
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: No scenario with id 12
+                instance: /api/v1/scenarios/12/rules
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: No such scenario
+        "500":
+          content:
+            application/problem+json:
+              example:
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                detail: "Something went wrong on the server. If it happens again,\
+                  \ report the correlationId of this answer."
+                instance: /api/v1/scenarios/1/rules
+                status: 500
+                title: Internal Server Error
+                type: about:blank
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Unexpected server error (a bug); quote the correlationId when
+            reporting it
+      summary: List a scenario's rules
+      tags:
+      - Rules
+    post:
+      description: "Adds a threshold rule to the scenario: the run's `metric` must\
+        \ be `LTE` baseline + tolerance or `GTE` baseline − tolerance. Rules may be\
+        \ added before the scenario has a baseline; its runs then get the verdict\
+        \ NO_BASELINE. One rule per metric and direction: change the existing one\
+        \ instead of adding a second. A scenario that gets its first baseline without\
+        \ rules gets two default rules (`p95 <= baseline + 10 %`, `error rate <= baseline\
+        \ + 1 pp`). DEVELOPER or ADMIN, also with an API token; audited as `rule.created`."
+      operationId: createRule
+      parameters:
+      - description: Scenario id
+        example: 12
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            examples:
+              error-rate-points:
+                description: error-rate-points
+                summary: Error rate at most 1 percentage point above the baseline
+                value:
+                  metric: ERROR_RATE
+                  operator: LTE
+                  toleranceType: ABSOLUTE
+                  tolerance: 1
+              p95-percent:
+                description: p95-percent
+                summary: p95 at most 10 % above the baseline
+                value:
+                  metric: P95
+                  operator: LTE
+                  toleranceType: PERCENT
+                  tolerance: 10
+              rps-at-least:
+                description: rps-at-least
+                summary: Throughput at least 5 % below the baseline
+                value:
+                  metric: RPS
+                  operator: GTE
+                  toleranceType: PERCENT
+                  tolerance: 5
+              strict:
+                description: strict
+                summary: "Smallest tolerance: p99 no worse than the baseline at all"
+                value:
+                  metric: P99
+                  operator: LTE
+                  toleranceType: ABSOLUTE
+                  tolerance: 0
+              widest:
+                description: widest
+                summary: "Largest percentage: ten times the baseline"
+                value:
+                  metric: AVG
+                  operator: LTE
+                  toleranceType: PERCENT
+                  tolerance: 1000
+            schema:
+              $ref: "#/components/schemas/RuleRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              example:
+                id: 31
+                scenarioId: 12
+                metric: P95
+                operator: LTE
+                toleranceType: PERCENT
+                tolerance: 10
+                condition: p95 <= baseline + 10 %
+                createdBy: dana
+                createdAt: 2026-12-11T09:30:00Z
+                updatedBy: null
+                updatedAt: null
+              schema:
+                $ref: "#/components/schemas/Rule"
+          description: Added; `Location` is the rule's URL
+        "400":
+          content:
+            application/problem+json:
+              examples:
+                error-rate-percent:
+                  description: error-rate-percent
+                  summary: Error rate with a percentage
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Validation failed
+                    instance: /api/v1/scenarios/12/rules
+                    correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                    errors:
+                    - field: toleranceType
+                      message: "The error rate takes ABSOLUTE only: its tolerance\
+                        \ is in percentage points (1 = baseline + 1 point). A percentage\
+                        \ of a 0 % error rate would fail on any failed request."
+                fields:
+                  description: fields
+                  summary: "Unknown metric, negative tolerance"
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Validation failed
+                    instance: /api/v1/scenarios/12/rules
+                    correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                    errors:
+                    - field: metric
+                      message: "'P90' is not one of P95, P99, AVG, ERROR_RATE, RPS."
+                    - field: tolerance
+                      message: The tolerance must be a number from 0 up (0 = no worse
+                        than the baseline at all).
+                range:
+                  description: range
+                  summary: Tolerance above the maximum (1000.001 %)
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Validation failed
+                    instance: /api/v1/scenarios/12/rules
+                    correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                    errors:
+                    - field: tolerance
+                      message: The tolerance must be at most 1000 (percent of the
+                        baseline).
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A field is missing or wrong; `errors` names every wrong field.
+            Nothing is saved
+        "401":
+          content:
+            application/problem+json:
+              example:
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                detail: Sign in first.
+                instance: /api/v1/scenarios/1/rules
+                status: 401
+                title: Unauthorized
+                type: about:blank
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Not signed in, or the session has ended"
+        "403":
+          content:
+            application/problem+json:
+              examples:
+                csrf:
+                  summary: No CSRF token
+                  value:
+                    correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                    detail: Missing or invalid CSRF token. Send the XSRF-TOKEN cookie
+                      value in the X-XSRF-TOKEN header.
+                    instance: /api/v1/scenarios/1/rules
+                    status: 403
+                    title: Forbidden
+                    type: about:blank
+                refused:
+                  summary: Viewers cannot add rules
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Your role does not allow this action.
+                    instance: /api/v1/scenarios/12/rules
+                    correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Viewers cannot add rules; or a missing or invalid CSRF token
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: No scenario with id 12
+                instance: /api/v1/scenarios/12/rules
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: No such scenario
+        "409":
+          content:
+            application/problem+json:
+              example:
+                type: about:blank
+                title: Conflict
+                status: 409
+                detail: "Scenario 12 already has a rule for p95 <=: rule 31 (p95 <=\
+                  \ baseline + 10 %). Change that rule instead."
+                instance: /api/v1/scenarios/12/rules
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: The scenario already has a rule for this metric and direction
+        "500":
+          content:
+            application/problem+json:
+              example:
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                detail: "Something went wrong on the server. If it happens again,\
+                  \ report the correlationId of this answer."
+                instance: /api/v1/scenarios/1/rules
+                status: 500
+                title: Internal Server Error
+                type: about:blank
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Unexpected server error (a bug); quote the correlationId when
+            reporting it
+      summary: Add a rule
+      tags:
+      - Rules
+  /api/v1/scenarios/{id}/rules/{ruleId}:
+    delete:
+      description: "Removes the rule; later runs are no longer checked against it,\
+        \ earlier verdicts keep it. The last rule of a scenario with a baseline cannot\
+        \ be deleted: change it, or add another rule first. DEVELOPER or ADMIN, also\
+        \ with an API token; audited as `rule.deleted`."
+      operationId: deleteRule
+      parameters:
+      - description: Scenario id
+        example: 12
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Rule id
+        example: 31
+        in: path
+        name: ruleId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          content:
+            application/problem+json:
+              example:
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                detail: Sign in first.
+                instance: /api/v1/scenarios/1/rules/1
+                status: 401
+                title: Unauthorized
+                type: about:blank
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Not signed in, or the session has ended"
+        "403":
+          content:
+            application/problem+json:
+              examples:
+                csrf:
+                  summary: No CSRF token
+                  value:
+                    correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                    detail: Missing or invalid CSRF token. Send the XSRF-TOKEN cookie
+                      value in the X-XSRF-TOKEN header.
+                    instance: /api/v1/scenarios/1/rules/1
+                    status: 403
+                    title: Forbidden
+                    type: about:blank
+                refused:
+                  summary: Viewers cannot delete rules
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Your role does not allow this action.
+                    instance: /api/v1/scenarios/12/rules
+                    correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Viewers cannot delete rules; or a missing or invalid CSRF token
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: Scenario 12 has no rule with id 31
+                instance: /api/v1/scenarios/12/rules/31
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No such scenario, or the scenario has no rule with this id"
+        "409":
+          content:
+            application/problem+json:
+              example:
+                type: about:blank
+                title: Conflict
+                status: 409
+                detail: "Rule 31 (p95 <= baseline + 10 %) is the last rule of scenario\
+                  \ 12, which has a baseline. A scenario with a baseline keeps at\
+                  \ least one rule, so its runs are always checked: add another rule\
+                  \ first, or change this one."
+                instance: /api/v1/scenarios/12/rules/31
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: It is the last rule of a scenario with a baseline; nothing
+            is deleted
+        "500":
+          content:
+            application/problem+json:
+              example:
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                detail: "Something went wrong on the server. If it happens again,\
+                  \ report the correlationId of this answer."
+                instance: /api/v1/scenarios/1/rules/1
+                status: 500
+                title: Internal Server Error
+                type: about:blank
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Unexpected server error (a bug); quote the correlationId when
+            reporting it
+      summary: Delete a rule
+      tags:
+      - Rules
+    get:
+      description: "One threshold rule of the scenario. Every role may read; for a\
+        \ VIEWER, logins are masked."
+      operationId: getRule
+      parameters:
+      - description: Scenario id
+        example: 12
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Rule id
+        example: 31
+        in: path
+        name: ruleId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                changed:
+                  description: changed
+                  summary: A throughput rule someone changed
+                  value:
+                    id: 33
+                    scenarioId: 12
+                    metric: RPS
+                    operator: GTE
+                    toleranceType: PERCENT
+                    tolerance: 5
+                    condition: rps >= baseline - 5 %
+                    createdBy: dana
+                    createdAt: 2026-12-11T10:00:00Z
+                    updatedBy: omar
+                    updatedAt: 2026-12-12T08:15:00Z
+                p95:
+                  description: p95
+                  summary: A latency rule
+                  value:
+                    id: 31
+                    scenarioId: 12
+                    metric: P95
+                    operator: LTE
+                    toleranceType: PERCENT
+                    tolerance: 10
+                    condition: p95 <= baseline + 10 %
+                    createdBy: dana
+                    createdAt: 2026-12-11T09:30:00Z
+                    updatedBy: null
+                    updatedAt: null
+              schema:
+                $ref: "#/components/schemas/Rule"
+          description: The rule
+        "401":
+          content:
+            application/problem+json:
+              example:
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                detail: Sign in first.
+                instance: /api/v1/scenarios/1/rules/1
+                status: 401
+                title: Unauthorized
+                type: about:blank
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Not signed in, or the session has ended"
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: Scenario 12 has no rule with id 31
+                instance: /api/v1/scenarios/12/rules/31
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No such scenario, or the scenario has no rule with this id"
+        "500":
+          content:
+            application/problem+json:
+              example:
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                detail: "Something went wrong on the server. If it happens again,\
+                  \ report the correlationId of this answer."
+                instance: /api/v1/scenarios/1/rules/1
+                status: 500
+                title: Internal Server Error
+                type: about:blank
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Unexpected server error (a bug); quote the correlationId when
+            reporting it
+      summary: Get a rule
+      tags:
+      - Rules
+    put:
+      description: "Replaces what the rule checks (all four fields). Verdicts of earlier\
+        \ runs keep the rule as it was when they were computed. Saving it unchanged\
+        \ changes nothing. DEVELOPER or ADMIN, also with an API token; audited as\
+        \ `rule.updated` with what the rule was."
+      operationId: updateRule
+      parameters:
+      - description: Scenario id
+        example: 12
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Rule id
+        example: 31
+        in: path
+        name: ruleId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            examples:
+              wider:
+                description: wider
+                summary: Widen the p95 tolerance to 15 %
+                value:
+                  metric: P95
+                  operator: LTE
+                  toleranceType: PERCENT
+                  tolerance: 15
+            schema:
+              $ref: "#/components/schemas/RuleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              example:
+                id: 33
+                scenarioId: 12
+                metric: RPS
+                operator: GTE
+                toleranceType: PERCENT
+                tolerance: 5
+                condition: rps >= baseline - 5 %
+                createdBy: dana
+                createdAt: 2026-12-11T10:00:00Z
+                updatedBy: omar
+                updatedAt: 2026-12-12T08:15:00Z
+              schema:
+                $ref: "#/components/schemas/Rule"
+          description: The changed rule
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                detail: Validation failed
+                instance: /api/v1/scenarios/12/rules
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                errors:
+                - field: tolerance
+                  message: The tolerance must be at most 1000 (percent of the baseline).
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A field is missing or wrong; `errors` names every wrong field.
+            The rule stays as it was
+        "401":
+          content:
+            application/problem+json:
+              example:
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                detail: Sign in first.
+                instance: /api/v1/scenarios/1/rules/1
+                status: 401
+                title: Unauthorized
+                type: about:blank
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Not signed in, or the session has ended"
+        "403":
+          content:
+            application/problem+json:
+              examples:
+                csrf:
+                  summary: No CSRF token
+                  value:
+                    correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                    detail: Missing or invalid CSRF token. Send the XSRF-TOKEN cookie
+                      value in the X-XSRF-TOKEN header.
+                    instance: /api/v1/scenarios/1/rules/1
+                    status: 403
+                    title: Forbidden
+                    type: about:blank
+                refused:
+                  summary: Viewers cannot change rules
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Your role does not allow this action.
+                    instance: /api/v1/scenarios/12/rules
+                    correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Viewers cannot change rules; or a missing or invalid CSRF token
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: Scenario 12 has no rule with id 31
+                instance: /api/v1/scenarios/12/rules/31
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No such scenario, or the scenario has no rule with this id"
+        "409":
+          content:
+            application/problem+json:
+              example:
+                type: about:blank
+                title: Conflict
+                status: 409
+                detail: "Scenario 12 already has a rule for p95 <=: rule 31 (p95 <=\
+                  \ baseline + 10 %). Change that rule instead."
+                instance: /api/v1/scenarios/12/rules
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Another rule of the scenario already has this metric and direction
+        "500":
+          content:
+            application/problem+json:
+              example:
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                detail: "Something went wrong on the server. If it happens again,\
+                  \ report the correlationId of this answer."
+                instance: /api/v1/scenarios/1/rules/1
+                status: 500
+                title: Internal Server Error
+                type: about:blank
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Unexpected server error (a bug); quote the correlationId when
+            reporting it
+      summary: Change a rule
+      tags:
+      - Rules
   /api/v1/scenarios/{id}/versions:
     get:
       description: "Every version of the scenario, newest first, without scripts.\
@@ -5543,6 +6255,134 @@ components:
       - peakVus
       - requests
       - seconds
+    Rule:
+      type: object
+      description: "A threshold rule of a scenario: how far a run may be from the\
+        \ scenario's baseline"
+      properties:
+        condition:
+          type: string
+          description: The rule in words
+          example: p95 <= baseline + 10 %
+        createdAt:
+          type: string
+          format: date-time
+          description: When it was added
+          example: 2026-12-11T09:30:00Z
+        createdBy:
+          type: string
+          description: "Login of the user who added the rule (`d***` for a VIEWER);\
+            \ for the default rules, the user who set the scenario's first baseline"
+          example: dana
+        id:
+          type: integer
+          format: int64
+          description: Id of the rule
+          example: 31
+        metric:
+          type: string
+          description: "Which number of the run's summary is checked: percentiles\
+            \ and the mean in ms, the error rate, or requests per second"
+          enum:
+          - P95
+          - P99
+          - AVG
+          - ERROR_RATE
+          - RPS
+          example: P95
+        operator:
+          type: string
+          description: "`LTE`: the run's value must be at most the limit (baseline\
+            \ + tolerance); `GTE`: at least the limit (baseline − tolerance)"
+          enum:
+          - LTE
+          - GTE
+          example: LTE
+        scenarioId:
+          type: integer
+          format: int64
+          description: Id of the scenario the rule belongs to
+          example: 12
+        tolerance:
+          type: number
+          format: double
+          description: How far from the baseline a run may be
+          example: 10
+        toleranceType:
+          type: string
+          description: "`PERCENT`: the tolerance is a percentage of the baseline value;\
+            \ `ABSOLUTE`: in the metric's unit (ms, requests per second, or percentage\
+            \ points for the error rate)"
+          enum:
+          - PERCENT
+          - ABSOLUTE
+          example: PERCENT
+        updatedAt:
+          type: string
+          format: date-time
+          description: When it was changed last; null if never changed
+          example: 2026-12-12T08:15:00Z
+          nullable: true
+        updatedBy:
+          type: string
+          description: Login of the user who changed it last; null if never changed
+          example: omar
+          nullable: true
+      required:
+      - condition
+      - createdAt
+      - createdBy
+      - id
+      - metric
+      - operator
+      - scenarioId
+      - tolerance
+      - toleranceType
+    RuleRequest:
+      type: object
+      description: What a threshold rule checks
+      properties:
+        metric:
+          type: string
+          description: Which number of the run's summary to check
+          enum:
+          - P95
+          - P99
+          - AVG
+          - ERROR_RATE
+          - RPS
+          example: P95
+        operator:
+          type: string
+          description: "`LTE`: the run's value must be at most baseline + tolerance\
+            \ (latency, errors); `GTE`: at least baseline − tolerance (throughput)"
+          enum:
+          - LTE
+          - GTE
+          example: LTE
+        tolerance:
+          type: number
+          format: double
+          description: "From 0 (no worse than the baseline) to 1000 for `PERCENT`,\
+            \ 100 percentage points for the error rate, 1000000 ms or requests per\
+            \ second otherwise"
+          example: 10
+          maximum: 1000000
+          minimum: 0
+        toleranceType:
+          type: string
+          description: "`PERCENT` of the baseline value, or `ABSOLUTE` in the metric's\
+            \ unit (ms, requests per second, percentage points). The error rate takes\
+            \ `ABSOLUTE` only"
+          enum:
+          - PERCENT
+          - ABSOLUTE
+          example: PERCENT
+      required:
+      - metric
+      - operator
+      - tolerance
+      - toleranceType
     RunDetails:
       type: object
       description: "A run with its parameters, segments and summary"

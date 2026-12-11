@@ -106,6 +106,8 @@ path also answers 404 (`No static resource …`): check the path against the [re
 | `Your changes are based on version <n>, but version <m> is the latest. …` | Someone saved a newer version: load it, apply your change again, save with `basedOnVersion` set to it ([conventions](conventions.md#concurrent-changes)) |
 | `A user with the login '<login>' already exists` | Choose another login |
 | `'<login>' is the last admin and must keep the ADMIN role` | Make another user an admin first |
+| `Scenario <id> already has a rule for <metric> <op>: rule <id> (…). Change that rule instead.` | `PUT` the existing rule (one rule per metric and direction) |
+| `Rule <id> (…) is the last rule of scenario <id>, which has a baseline. …` | Add another rule first, or change this one: a scenario with a baseline keeps at least one rule |
 
 ### 5xx: not your fault
 

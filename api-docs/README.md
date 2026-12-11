@@ -4,7 +4,7 @@ The REST API of LTP, the distributed load testing platform: store k6 scripts as 
 ownership of the hosts you load, start runs split over many workers, follow them live and read the
 results. Everything the web app does goes through this API, and so can your scripts and CI jobs.
 
-**Version 1.4.0** · base path `/api/v1` · OpenAPI 3.0.1 · JSON · session cookie + CSRF, or an API token ·
+**Version 1.5.0** · base path `/api/v1` · OpenAPI 3.0.1 · JSON · session cookie + CSRF, or an API token ·
 [changelog](CHANGELOG.md)
 
 ## Start here
@@ -56,6 +56,7 @@ api-docs/
 | [Targets](reference/targets.md) | List, add, get, verify, delete | DEVELOPER (own), ADMIN |
 | [Runs](reference/runs.md) | Start, list, get, metrics per second, cancel | DEVELOPER |
 | [Baselines](reference/baselines.md) | Make a run its scenario's baseline, list a scenario's baselines | DEVELOPER |
+| [Rules](reference/rules.md) | List, add, get, change, delete a scenario's threshold rules | DEVELOPER |
 | [Live](reference/live.md) | Stream a run, overview snapshot, stream the overview | — |
 | [Workers](reference/workers.md) | List | — |
 | [Users](reference/users.md) | List, create, change role | ADMIN |

@@ -29,6 +29,11 @@ public class ApiException extends RuntimeException {
         return new ApiException(HttpStatus.BAD_REQUEST, "Validation failed", Map.of(field, message));
     }
 
+    /** A request with several wrong fields at once: field name → message, each shown next to its field. */
+    public static ApiException badRequest(Map<String, String> fieldErrors) {
+        return new ApiException(HttpStatus.BAD_REQUEST, "Validation failed", fieldErrors);
+    }
+
     /**
      * A request over a limit an administrator set (US-22): 400 naming the field, plus a {@code limit}
      * property {@code {name, value, requested}} for API clients.

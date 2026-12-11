@@ -5,6 +5,7 @@ import {
   fakeWorker,
   SAMPLE_SCENARIO_SCRIPT,
   type FakeAuditEntry,
+  type FakeRuleInput,
   type FakeRunInput,
   type FakeTarget,
   type FakeToken,
@@ -92,6 +93,15 @@ const RUNS: FakeRunInput[] = [
 
 /** US-11: run 103 was the baseline of scenario 1, then run 104 (version 1) replaced it. */
 const BASELINES = [103, 104]
+
+/** US-12: every metric, both directions, the largest tolerances and a fraction, so the longest conditions wrap at 360 px. */
+const RULES: FakeRuleInput[] = [
+  { scenarioId: 1, metric: 'P95', operator: 'LTE', toleranceType: 'PERCENT', tolerance: 1000 },
+  { scenarioId: 1, metric: 'AVG', operator: 'LTE', toleranceType: 'ABSOLUTE', tolerance: 1_000_000 },
+  { scenarioId: 1, metric: 'ERROR_RATE', operator: 'LTE', toleranceType: 'ABSOLUTE', tolerance: 0.125 },
+  { scenarioId: 1, metric: 'RPS', operator: 'GTE', toleranceType: 'PERCENT', tolerance: 5 },
+  { scenarioId: 1, metric: 'P99', operator: 'GTE', toleranceType: 'ABSOLUTE', tolerance: 0 },
+]
 
 /**
  * Every status, the creator's own host (token and instructions shown), a colleague's host, a verified host
@@ -193,6 +203,8 @@ interface PageCase {
   withWorkers?: boolean
   withRuns?: boolean
   withAudit?: boolean
+  /** The threshold rules above (US-12); without them a scenario with a baseline has the default rules. */
+  withRules?: boolean
   /** The targets above instead of the Demo Target alone; [] for none. */
   targets?: FakeTarget[]
   /** The admin's API tokens (US-24). */
@@ -242,6 +254,35 @@ const PAGES: PageCase[] = [
     withScenarios: true,
     withRuns: true,
     ready: (page) => page.getByRole('link', { name: 'Run #104' }),
+  },
+  {
+    // US-12: rules with the longest conditions; a developer may change and delete them
+    title: '/scenarios/1 (rules)',
+    path: '/scenarios/1',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    withRules: true,
+    ready: (page) => page.getByRole('listitem', { name: 'avg ≤ baseline + 1000000 ms' }),
+  },
+  {
+    // US-12: the form, with an error and the preview of the condition
+    title: '/scenarios/1 (rule form)',
+    path: '/scenarios/1',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    ready: (page) => page.getByRole('listitem', { name: 'p95 ≤ baseline + 10 %' }),
+    prepare: async (page) => {
+      await page
+        .getByRole('listitem', { name: 'p95 ≤ baseline + 10 %' })
+        .getByRole('button', { name: 'Change' })
+        .click()
+      const dialog = page.getByRole('dialog', { name: 'Change the rule' })
+      await dialog.getByRole('textbox', { name: /^Tolerance/ }).fill('1000.5')
+      await dialog.getByRole('button', { name: 'Save the rule' }).click()
+      await expect(dialog.getByText('The tolerance must be at most 1,000 % of the baseline.')).toBeVisible()
+    },
   },
   {
     title: '/scenarios/1 (old version)',
@@ -510,7 +551,19 @@ const PAGES: PageCase[] = [
 ]
 
 async function open(page: Page, baseURL: string | undefined, pageCase: PageCase) {
-  const { path, signedIn, withScenarios, withWorkers, withRuns, withAudit, targets, tokens, ready, prepare } = pageCase
+  const {
+    path,
+    signedIn,
+    withScenarios,
+    withWorkers,
+    withRuns,
+    withAudit,
+    withRules,
+    targets,
+    tokens,
+    ready,
+    prepare,
+  } = pageCase
   await fakeApi(page, baseURL!, {
     signedIn,
     scenarios: withScenarios ? SCENARIOS : [],
@@ -518,6 +571,7 @@ async function open(page: Page, baseURL: string | undefined, pageCase: PageCase)
     runs: withRuns ? RUNS : [],
     baselines: withRuns ? BASELINES : [],
     audit: withAudit ? AUDIT : [],
+    rules: withRules ? RULES : [],
     ...(targets && { targets }),
     ...(tokens && { tokens }),
   })

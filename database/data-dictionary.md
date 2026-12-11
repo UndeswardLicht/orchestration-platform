@@ -38,6 +38,7 @@ every table are in the [demo data](test-data.md).
 | [`scenarios`](#scenarios) | Scenarios | — | a named k6 test | tens to hundreds |
 | [`scenario_versions`](#scenario_versions) | Scenarios | — | one saved script of a scenario | a few per scenario |
 | [`baselines`](#baselines) | Scenarios | — | a run that is or was the baseline of its scenario | a few per scenario |
+| [`rules`](#rules) | Scenarios | — | a threshold rule of a scenario, relative to its baseline | a few per scenario |
 | [`workers`](#workers) | Runs and execution | — | a worker host | a handful |
 | [`targets`](#targets) | Runs and execution | — | a host whose owner proves control of it | tens |
 | [`runs`](#runs) | Runs and execution | — | one load test | hundreds to thousands |
@@ -178,6 +179,37 @@ replaces the active row; the replaced row stays as history. A scenario never goe
   active row (`active` true → false with `replaced_at`); nothing else of a row changes.
 - **Data quality:** a run that did not complete, has no stored results or partial ones cannot be stored
   (the application answers 409 before that, with the reason). Who set it is left out of the read role (DB-6).
+
+## rules
+
+Threshold rules of a scenario, relative to its baseline (US-12, V14), e.g. "p95 ≤ baseline + 10 %"; the verdict
+(US-13) checks every rule of the scenario. Like the baseline, a rule belongs to the **scenario**. Rules may exist
+before the first baseline; setting the first baseline of a scenario without rules adds the two default rules
+(p95 ≤ baseline + 10 %, error rate ≤ baseline + 1 pp). Rules are settings: they are changed and deleted, and the
+verdict keeps its own copy of what it checked.
+
+| Column | Type | Null | Default | Key | Rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `bigint` identity | NO | identity | PK | | |
+| `scenario_id` | `bigint` | NO | | FK → `scenarios` | never changes (trigger `rules_stay`) | Whose rule it is |
+| `metric` | `varchar(16)` | NO | | UK `rules_metric_uq (scenario_id, metric, operator)` | `P95`, `P99`, `AVG`, `ERROR_RATE`, `RPS` (`rules_metric_ck`) | Which number of the run summary is checked |
+| `operator` | `varchar(8)` | NO | | UK (see `metric`) | `LTE`, `GTE` (`rules_operator_ck`) | `LTE`: the run's value must be at most the limit; `GTE`: at least |
+| `tolerance_type` | `varchar(16)` | NO | | | `PERCENT`, `ABSOLUTE` (`rules_tolerance_type_ck`); `ERROR_RATE` only `ABSOLUTE` (`rules_error_rate_ck`) | How `tolerance` is read |
+| `tolerance` | `double precision` | NO | | | 0 … 1000 for `PERCENT`, 0 … 100 for error rate, 0 … 1 000 000 otherwise; not NaN (`rules_tolerance_ck`) | `PERCENT`: percent of the baseline value; `ABSOLUTE`: ms (P95, P99, AVG), requests/s (RPS) or percentage points (ERROR_RATE). Limit = baseline + tolerance for `LTE`, baseline − tolerance for `GTE` |
+| `confirm_runs` | `smallint` | NO | `1` | | 1 … 5 (`rules_confirm_runs_ck`) | Consecutive violating runs before FAIL (US-14); 1 = the first fails |
+| `created_by` | `bigint` | NO | | FK → `users` | never changes | Who added it (for the default rules: who set the first baseline) |
+| `created_at` | `timestamptz` | NO | `now()` | | never changes | |
+| `updated_by` | `bigint` | yes | | FK → `users` | set together with `updated_at` (`rules_updated_ck`) | Who changed it last; NULL if never changed |
+| `updated_at` | `timestamptz` | yes | | | not before `created_at` (`rules_order_ck`) | When it was changed last |
+
+- **Unique:** `rules_metric_uq`: one rule per metric and direction in a scenario; a second "p95 ≤" rule is
+  refused (409) — change the existing one instead.
+- **At least one rule with a baseline:** trigger `rules_keep_one` refuses to delete the last rule of a scenario
+  that has an active baseline (the application answers 409 first and locks the scenario row, so two deletes
+  cannot remove the last two rules together).
+- **Data quality:** wrong enums and tolerances out of range are refused (the application answers 400 naming
+  the field first). Who created or changed a rule is left out of the read role (DB-6). V14 gave the scenarios
+  that already had a baseline the default rules.
 
 ## workers
 

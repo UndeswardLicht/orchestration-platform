@@ -54,6 +54,8 @@ outlive any change elsewhere. A delete that would leave an orphan is refused by 
 | Error rate between 0 and 1 | `CHECK (error_rate BETWEEN 0 AND 1)` |
 | **At most one active baseline per scenario** (US-11) | Partial unique index `baselines_active_uq` on `scenario_id WHERE active` |
 | A baseline is a COMPLETED run of its own scenario with complete results; replaced rows say when | Trigger `baselines_run_check`; `baselines_replaced_ck`, `baselines_order_ck` |
+| Rules use the API's enums; tolerances stay in range; error rate only in points (US-12) | `rules_metric_ck`, `rules_operator_ck`, `rules_tolerance_type_ck`, `rules_tolerance_ck`, `rules_error_rate_ck`, `rules_confirm_runs_ck` |
+| **One rule per metric and direction; a scenario with a baseline keeps at least one rule** (US-12) | Unique index `rules_metric_uq`; trigger `rules_keep_one` |
 | Audit entries are never changed; only the retention job deletes old ones | Triggers on `audit_log`, see below; `ltp_app_write` has no `UPDATE` on it |
 | Every audit entry names its actor, except the system's; actions are `area.verb`; details are a JSON object | `audit_log_actor_ck`, `CHECK` on `action` and `details` |
 
@@ -64,6 +66,8 @@ outlive any change elsewhere. A delete that would leave an orphan is refused by 
 | `reject_scenario_version_change()` (V1) | `scenario_versions_immutable` `BEFORE UPDATE OR DELETE … FOR EACH ROW`; `scenario_versions_no_truncate` `BEFORE TRUNCATE` | A saved version is the exact script that runs used; changing it would make their results meaningless. Raises `restrict_violation` |
 | `check_baseline_run()` (V13) | `baselines_run_check` `BEFORE INSERT … FOR EACH ROW` | Only a COMPLETED run of the same scenario with a stored, complete (not partial) summary can be a baseline: comparing with a run that did not finish would mislead. Raises `check_violation` |
 | `reject_baseline_change()` (V13) | `baselines_history` `BEFORE UPDATE OR DELETE … FOR EACH ROW` | The history stays as it was: the only change is replacing the active row (`active` → false, `replaced_at` set). Raises `restrict_violation` |
+| `keep_one_rule()` (V14) | `rules_keep_one` `BEFORE DELETE … FOR EACH ROW` | A scenario with an active baseline keeps at least one rule, so a quality gate never passes without a check. Raises `restrict_violation` |
+| `reject_rule_move()` (V14) | `rules_stay` `BEFORE UPDATE … FOR EACH ROW` | A rule keeps its id, scenario, creator and creation time; only what it checks changes. Raises `restrict_violation` |
 | `reject_audit_log_change()` (V7) | `audit_log_append_only` `BEFORE UPDATE OR DELETE … FOR EACH ROW`; `audit_log_no_truncate` `BEFORE TRUNCATE` | The audit log is append-only. A `DELETE` passes only in a transaction that has set `ltp.audit_purge = 'on'` (`SET LOCAL`), which only the retention job does |
 
 ## Transactions
@@ -89,6 +93,7 @@ migration in its own transaction, so a failing migration leaves no half-changed 
 | Two users add the same host at once | Two live targets for one host | Partial unique index `targets_host_live_uq`; the violation becomes "host already added" (409) |
 | A run starts while the target's owner deletes it | A run against a host that is no longer verified | The run start reads the live target with `SELECT … FOR SHARE`; delete and verify lock it with `FOR UPDATE`, so one waits for the other and the run either sees the target or is refused |
 | Two users set different baselines of one scenario at once | Two active baselines, or one replacing a row the other just replaced | The scenario row is locked (`SELECT … FOR UPDATE`) before the active baseline is read and replaced, so the second waits and then replaces the first one's. The partial unique index `baselines_active_uq` is the safety net |
+| Two users delete the last two rules of a scenario with a baseline at once | No rule left, so the gate passes without a check | The scenario row is locked (`SELECT … FOR UPDATE`) before the rules are counted; the second delete waits and is refused (409). Trigger `rules_keep_one` is the safety net. Setting a first baseline takes the same lock before it adds the default rules |
 | Two admins demote each other | No admin left | The active admin rows are locked (`PESSIMISTIC_WRITE`) while counting them; the last admin keeps the role |
 | Two requests create the same login or scenario name | Duplicates | Unique (expression) indexes; the violation becomes a 409 |
 | A worker resends a metrics batch after a timeout | Seconds counted twice | `INSERT … ON CONFLICT (run_segment_id, attempt, second) DO NOTHING`: the operation is idempotent |

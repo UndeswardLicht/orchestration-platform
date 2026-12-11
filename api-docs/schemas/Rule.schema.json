@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Rule.schema.json",
+  "title": "Rule",
+  "type": "object",
+  "description": "A threshold rule of a scenario: how far a run may be from the scenario's baseline",
+  "properties": {
+    "condition": {
+      "type": "string",
+      "description": "The rule in words",
+      "examples": [
+        "p95 <= baseline + 10 %"
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was added",
+      "examples": [
+        "2026-12-11T09:30:00Z"
+      ]
+    },
+    "createdBy": {
+      "type": "string",
+      "description": "Login of the user who added the rule (`d***` for a VIEWER); for the default rules, the user who set the scenario's first baseline",
+      "examples": [
+        "dana"
+      ]
+    },
+    "id": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the rule",
+      "examples": [
+        31
+      ]
+    },
+    "metric": {
+      "type": "string",
+      "description": "Which number of the run's summary is checked: percentiles and the mean in ms, the error rate, or requests per second",
+      "enum": [
+        "P95",
+        "P99",
+        "AVG",
+        "ERROR_RATE",
+        "RPS"
+      ],
+      "examples": [
+        "P95"
+      ]
+    },
+    "operator": {
+      "type": "string",
+      "description": "`LTE`: the run's value must be at most the limit (baseline + tolerance); `GTE`: at least the limit (baseline − tolerance)",
+      "enum": [
+        "LTE",
+        "GTE"
+      ],
+      "examples": [
+        "LTE"
+      ]
+    },
+    "scenarioId": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the scenario the rule belongs to",
+      "examples": [
+        12
+      ]
+    },
+    "tolerance": {
+      "type": "number",
+      "format": "double",
+      "description": "How far from the baseline a run may be",
+      "examples": [
+        10
+      ]
+    },
+    "toleranceType": {
+      "type": "string",
+      "description": "`PERCENT`: the tolerance is a percentage of the baseline value; `ABSOLUTE`: in the metric's unit (ms, requests per second, or percentage points for the error rate)",
+      "enum": [
+        "PERCENT",
+        "ABSOLUTE"
+      ],
+      "examples": [
+        "PERCENT"
+      ]
+    },
+    "updatedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When it was changed last; null if never changed",
+      "examples": [
+        "2026-12-12T08:15:00Z"
+      ]
+    },
+    "updatedBy": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Login of the user who changed it last; null if never changed",
+      "examples": [
+        "omar"
+      ]
+    }
+  },
+  "required": [
+    "condition",
+    "createdAt",
+    "createdBy",
+    "id",
+    "metric",
+    "operator",
+    "scenarioId",
+    "tolerance",
+    "toleranceType"
+  ]
+}

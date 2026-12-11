@@ -225,6 +225,21 @@ api -X POST "$BASE/api/v1/runs/481/baseline" | jq '{runId, scenarioVersion, p95,
 Only a `COMPLETED` run with complete results qualifies (`409` otherwise). A later baseline replaces this one,
 which stays in `GET /api/v1/scenarios/{id}/baselines`; every run then shows it as `baseline`.
 
+**Check its rules.** The first baseline gave the scenario two default threshold rules, which later runs must
+keep. Change them or add your own, for example a throughput rule:
+
+```sh
+api "$BASE/api/v1/scenarios/12/rules" | jq -r '.[].condition'
+api -X POST "$BASE/api/v1/scenarios/12/rules" \
+  -d '{"metric": "RPS", "operator": "GTE", "toleranceType": "PERCENT", "tolerance": 5}' | jq -r .condition
+```
+
+```text
+p95 <= baseline + 10 %
+error rate <= baseline + 1 pp
+rps >= baseline - 5 %
+```
+
 ## Step 8. Revoke the token
 
 A real pipeline keeps its token. For the tutorial, revoke it on the **API tokens** page (**Revoke**). The

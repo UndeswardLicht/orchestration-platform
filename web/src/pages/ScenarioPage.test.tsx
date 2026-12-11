@@ -34,6 +34,7 @@ const ONE_VERSION: FakeRoutes = {
       { id: 31, version: 1, sha256: CHECKOUT_V1.sha256, createdBy: 'dana', createdAt: CHECKOUT_V1.createdAt },
     ]),
   'GET /api/v1/scenarios/12/baselines': () => json(200, []),
+  'GET /api/v1/scenarios/12/rules': () => json(200, []),
 }
 
 /** Checkout with versions 1 and 2. */
@@ -42,6 +43,7 @@ const TWO_VERSIONS: FakeRoutes = {
   'GET /api/v1/scenarios/12/versions': () => json(200, CHECKOUT_WITH_V2.versions),
   'GET /api/v1/scenarios/12/versions/1': () => json(200, CHECKOUT_V1),
   'GET /api/v1/scenarios/12/baselines': () => json(200, []),
+  'GET /api/v1/scenarios/12/rules': () => json(200, []),
 }
 
 describe('ScenarioPage', () => {
@@ -192,6 +194,7 @@ describe('ScenarioPage', () => {
       'GET /api/v1/scenarios/12': () => json(200, latest),
       'GET /api/v1/scenarios/12/versions': () => json(200, CHECKOUT_WITH_V2.versions),
       'GET /api/v1/scenarios/12/baselines': () => json(200, []),
+      'GET /api/v1/scenarios/12/rules': () => json(200, []),
       'POST /api/v1/scenarios/12/versions': () => {
         latest = CHECKOUT_WITH_V2.details
         return problem(409, detail)

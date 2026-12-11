@@ -53,6 +53,8 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 | [TC-34](#tc-34) | What an API token may do, and which tokens are refused | P1 | Regression | US-24, US-23, NFR-05 | Decision table (role × action) + equivalence partitioning (token kinds) |
 | [TC-35](#tc-35) | Make a completed run the baseline, then replace it | P1 | Smoke | US-11 | Use case (happy path) + state transition (no baseline → active → replaced) |
 | [TC-36](#tc-36) | Which runs can be the baseline, and who may set it | P1 | Regression | US-11, US-23 | Equivalence partitioning (run status × results) + decision table (role × action) |
+| [TC-37](#tc-37) | Default rules with the first baseline, then add and change a rule | P1 | Smoke | US-12 | Use case (happy path) + state transition (no rules → defaults → changed) |
+| [TC-38](#tc-38) | Rule limits, the last rule, and who may change rules | P1 | Regression | US-12, US-23 | Boundary value analysis (tolerance) + decision table (role × action) |
 
 ## Set-up
 
@@ -331,3 +333,34 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
   3 `200` with the same entry, no new audit entry. 4 the viewer sees the baseline with "set by q***" and no
   button; the call answers `403`. 5 allowed. 6 `200`; the audit entry has actor kind TOKEN with the token's
   prefix; the list has run A active, the others replaced, newest first.
+
+### TC-37
+**Default rules with the first baseline, then add and change a rule** · P1 · Smoke · US-12
+- **Preconditions:** signed in as `qa-dev`; a scenario `qa-rules` with one COMPLETED run (10 VUs, 20 s), no
+  baseline and no rules.
+- **Steps:** 1. open the scenario and read *Threshold rules*. 2. open the run, press *Set as baseline* and read
+  the dialog; confirm. 3. open the scenario again. 4. press *Add rule*, choose *Requests per second*, read the
+  direction, enter 5 and read the line under the tolerance; press *Add the rule*. 5. on the p95 rule press
+  *Change*, enter 15, press *Save the rule*. 6. as `admin` open *Audit log*, actions *Rule added* and *Rule changed*.
+- **Expected:** 1 "No baseline yet, so runs cannot be checked …", naming the two rules the first baseline brings;
+  "No rules yet." 2 the dialog says the scenario gets p95 ≤ baseline + 10 % and error rate ≤ baseline + 1
+  percentage point. 3 two rules: "p95 ≤ baseline + 10 %" and "error rate ≤ baseline + 1 pp", added by `qa-dev`.
+  4 the direction switches to *at least (≥)*; "Later runs must keep: rps ≥ baseline - 5 %"; the dialog closes
+  and the rule is listed. 5 "p95 ≤ baseline + 15 %", "changed by qa-dev on …". 6 three *Rule added* entries (two
+  with `default: true`) and one *Rule changed* entry with `was: p95 <= baseline + 10 %`.
+
+### TC-38
+**Rule limits, the last rule, and who may change rules** · P1 · Regression · US-12, US-23 · BVA: tolerance −0.001 / 0 / 1000 / 1000.001 % and 100 / 100.001 percentage points; decision table: (viewer, developer, admin, developer's API token) × (add, change, delete, read)
+- **Preconditions:** the scenario of TC-37 with its baseline and three rules.
+- **Steps:** 1. as `qa-dev` add a p99 rule with tolerances −0.001, 1000.001 (*Percent*), then 1000. 2. add an
+  *Error rate* rule: read the *Tolerance in* choices; enter 100.001, then 100 (a second error-rate rule at most).
+  3. add a second *p95 response time* rule *at most*. 4. delete the rules one by one until one is left; read
+  the last one. 5. with a token of `qa-dev`: `DELETE /api/v1/scenarios/{id}/rules/{last}`. 6. as `qa-viewer`
+  open the scenario; then `POST`, `PUT` and `DELETE` on the rules with the viewer's session. 7. as `admin`
+  change the last rule.
+- **Expected:** 1 −0.001 and 1000.001 are refused at the field before sending ("The tolerance must be …");
+  1000 is saved. 2 only *Percentage points*; 100.001 is refused, 100 is refused by the server because an error
+  rate ≤ rule exists ("… already has a rule for error rate <= …"). 3 the dialog stays open with "Scenario … already
+  has a rule for p95 <=: rule … Change that rule instead." 4 the last rule has *Change* but no *Delete*, and the
+  section says why. 5 `409` "… is the last rule of scenario …, which has a baseline …". 6 the rules are shown
+  with "Added by q***", no buttons; each call answers `403`. 7 allowed.

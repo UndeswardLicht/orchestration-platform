@@ -49,7 +49,8 @@ class SchemaV10Tests {
             entry("audit_log", Set.of("SELECT", "INSERT", "DELETE")),
             entry("targets", Set.of("SELECT", "INSERT", "UPDATE")),
             entry("api_tokens", Set.of("SELECT", "INSERT", "UPDATE")),
-            entry("baselines", Set.of("SELECT", "INSERT", "UPDATE")));
+            entry("baselines", Set.of("SELECT", "INSERT", "UPDATE")),
+            entry("rules", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
 
     /** Columns the read-only role must not see: secrets and personal data. */
     static final Map<String, List<String>> HIDDEN_FROM_READERS = Map.of(
@@ -58,7 +59,8 @@ class SchemaV10Tests {
             "audit_log", List.of("actor", "ip", "details"),
             "targets", List.of("token", "created_by", "deleted_by"),
             "api_tokens", List.of("token_hash", "user_id", "name"),
-            "baselines", List.of("set_by"));
+            "baselines", List.of("set_by"),
+            "rules", List.of("created_by", "updated_by"));
 
     @Autowired
     JdbcTemplate jdbc;

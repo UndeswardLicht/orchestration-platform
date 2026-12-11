@@ -352,6 +352,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/scenarios/{id}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a scenario's rules
+         * @description The scenario's threshold rules, oldest first; empty if it has none. Every run of the scenario is checked against all of them and the scenario's baseline (US-13). Every role may read; for a VIEWER, logins are masked (`d***`).
+         */
+        get: operations["listRules"];
+        put?: never;
+        /**
+         * Add a rule
+         * @description Adds a threshold rule to the scenario: the run's `metric` must be `LTE` baseline + tolerance or `GTE` baseline − tolerance. Rules may be added before the scenario has a baseline; its runs then get the verdict NO_BASELINE. One rule per metric and direction: change the existing one instead of adding a second. A scenario that gets its first baseline without rules gets two default rules (`p95 <= baseline + 10 %`, `error rate <= baseline + 1 pp`). DEVELOPER or ADMIN, also with an API token; audited as `rule.created`.
+         */
+        post: operations["createRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenarios/{id}/rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a rule
+         * @description One threshold rule of the scenario. Every role may read; for a VIEWER, logins are masked.
+         */
+        get: operations["getRule"];
+        /**
+         * Change a rule
+         * @description Replaces what the rule checks (all four fields). Verdicts of earlier runs keep the rule as it was when they were computed. Saving it unchanged changes nothing. DEVELOPER or ADMIN, also with an API token; audited as `rule.updated` with what the rule was.
+         */
+        put: operations["updateRule"];
+        post?: never;
+        /**
+         * Delete a rule
+         * @description Removes the rule; later runs are no longer checked against it, earlier verdicts keep it. The last rule of a scenario with a baseline cannot be deleted: change it, or add another rule first. DEVELOPER or ADMIN, also with an API token; audited as `rule.deleted`.
+         */
+        delete: operations["deleteRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/scenarios/{id}/versions": {
         parameters: {
             query?: never;
@@ -1802,6 +1854,99 @@ export interface components {
              * @example 58
              */
             seconds: number;
+        };
+        /** @description A threshold rule of a scenario: how far a run may be from the scenario's baseline */
+        Rule: {
+            /**
+             * @description The rule in words
+             * @example p95 <= baseline + 10 %
+             */
+            condition: string;
+            /**
+             * Format: date-time
+             * @description When it was added
+             * @example 2026-12-11T09:30:00Z
+             */
+            createdAt: string;
+            /**
+             * @description Login of the user who added the rule (`d***` for a VIEWER); for the default rules, the user who set the scenario's first baseline
+             * @example dana
+             */
+            createdBy: string;
+            /**
+             * Format: int64
+             * @description Id of the rule
+             * @example 31
+             */
+            id: number;
+            /**
+             * @description Which number of the run's summary is checked: percentiles and the mean in ms, the error rate, or requests per second
+             * @example P95
+             * @enum {string}
+             */
+            metric: "P95" | "P99" | "AVG" | "ERROR_RATE" | "RPS";
+            /**
+             * @description `LTE`: the run's value must be at most the limit (baseline + tolerance); `GTE`: at least the limit (baseline − tolerance)
+             * @example LTE
+             * @enum {string}
+             */
+            operator: "LTE" | "GTE";
+            /**
+             * Format: int64
+             * @description Id of the scenario the rule belongs to
+             * @example 12
+             */
+            scenarioId: number;
+            /**
+             * Format: double
+             * @description How far from the baseline a run may be
+             * @example 10
+             */
+            tolerance: number;
+            /**
+             * @description `PERCENT`: the tolerance is a percentage of the baseline value; `ABSOLUTE`: in the metric's unit (ms, requests per second, or percentage points for the error rate)
+             * @example PERCENT
+             * @enum {string}
+             */
+            toleranceType: "PERCENT" | "ABSOLUTE";
+            /**
+             * Format: date-time
+             * @description When it was changed last; null if never changed
+             * @example 2026-12-12T08:15:00Z
+             */
+            updatedAt?: string | null;
+            /**
+             * @description Login of the user who changed it last; null if never changed
+             * @example omar
+             */
+            updatedBy?: string | null;
+        };
+        /** @description What a threshold rule checks */
+        RuleRequest: {
+            /**
+             * @description Which number of the run's summary to check
+             * @example P95
+             * @enum {string}
+             */
+            metric: "P95" | "P99" | "AVG" | "ERROR_RATE" | "RPS";
+            /**
+             * @description `LTE`: the run's value must be at most baseline + tolerance (latency, errors); `GTE`: at least baseline − tolerance (throughput)
+             * @example LTE
+             * @enum {string}
+             */
+            operator: "LTE" | "GTE";
+            /**
+             * Format: double
+             * @description From 0 (no worse than the baseline) to 1000 for `PERCENT`, 100 percentage points for the error rate, 1000000 ms or requests per second otherwise
+             * @example 10
+             */
+            tolerance: number;
+            /**
+             * @description `PERCENT` of the baseline value, or `ABSOLUTE` in the metric's unit (ms, requests per second, percentage points). The error rate takes `ABSOLUTE` only
+             * @example PERCENT
+             * @enum {string}
+             */
+            toleranceType: "PERCENT" | "ABSOLUTE";
         };
         /** @description A run with its parameters, segments and summary */
         RunDetails: {
@@ -4662,6 +4807,590 @@ export interface operations {
                      *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
                      *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
                      *       "instance": "/api/v1/scenarios/1/baselines",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Scenario id
+                 * @example 12
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rule"][];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/scenarios/1/rules",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such scenario */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No scenario with id 12",
+                     *       "instance": "/api/v1/scenarios/12/rules",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/scenarios/1/rules",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    createRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Scenario id
+                 * @example 12
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; `Location` is the rule's URL */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 31,
+                     *       "scenarioId": 12,
+                     *       "metric": "P95",
+                     *       "operator": "LTE",
+                     *       "toleranceType": "PERCENT",
+                     *       "tolerance": 10,
+                     *       "condition": "p95 <= baseline + 10 %",
+                     *       "createdBy": "dana",
+                     *       "createdAt": "2026-12-11T09:30:00Z",
+                     *       "updatedBy": null,
+                     *       "updatedAt": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Rule"];
+                };
+            };
+            /** @description A field is missing or wrong; `errors` names every wrong field. Nothing is saved */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/scenarios/1/rules",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Viewers cannot add rules; or a missing or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such scenario */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No scenario with id 12",
+                     *       "instance": "/api/v1/scenarios/12/rules",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The scenario already has a rule for this metric and direction */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Scenario 12 already has a rule for p95 <=: rule 31 (p95 <= baseline + 10 %). Change that rule instead.",
+                     *       "instance": "/api/v1/scenarios/12/rules",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/scenarios/1/rules",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Scenario id
+                 * @example 12
+                 */
+                id: number;
+                /**
+                 * @description Rule id
+                 * @example 31
+                 */
+                ruleId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rule"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/scenarios/1/rules/1",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such scenario, or the scenario has no rule with this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Scenario 12 has no rule with id 31",
+                     *       "instance": "/api/v1/scenarios/12/rules/31",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/scenarios/1/rules/1",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    updateRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Scenario id
+                 * @example 12
+                 */
+                id: number;
+                /**
+                 * @description Rule id
+                 * @example 31
+                 */
+                ruleId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleRequest"];
+            };
+        };
+        responses: {
+            /** @description The changed rule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 33,
+                     *       "scenarioId": 12,
+                     *       "metric": "RPS",
+                     *       "operator": "GTE",
+                     *       "toleranceType": "PERCENT",
+                     *       "tolerance": 5,
+                     *       "condition": "rps >= baseline - 5 %",
+                     *       "createdBy": "dana",
+                     *       "createdAt": "2026-12-11T10:00:00Z",
+                     *       "updatedBy": "omar",
+                     *       "updatedAt": "2026-12-12T08:15:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Rule"];
+                };
+            };
+            /** @description A field is missing or wrong; `errors` names every wrong field. The rule stays as it was */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Bad Request",
+                     *       "status": 400,
+                     *       "detail": "Validation failed",
+                     *       "instance": "/api/v1/scenarios/12/rules",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "errors": [
+                     *         {
+                     *           "field": "tolerance",
+                     *           "message": "The tolerance must be at most 1000 (percent of the baseline)."
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/scenarios/1/rules/1",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Viewers cannot change rules; or a missing or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such scenario, or the scenario has no rule with this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Scenario 12 has no rule with id 31",
+                     *       "instance": "/api/v1/scenarios/12/rules/31",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Another rule of the scenario already has this metric and direction */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Scenario 12 already has a rule for p95 <=: rule 31 (p95 <= baseline + 10 %). Change that rule instead.",
+                     *       "instance": "/api/v1/scenarios/12/rules",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/scenarios/1/rules/1",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    deleteRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Scenario id
+                 * @example 12
+                 */
+                id: number;
+                /**
+                 * @description Rule id
+                 * @example 31
+                 */
+                ruleId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/scenarios/1/rules/1",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Viewers cannot delete rules; or a missing or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such scenario, or the scenario has no rule with this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Scenario 12 has no rule with id 31",
+                     *       "instance": "/api/v1/scenarios/12/rules/31",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description It is the last rule of a scenario with a baseline; nothing is deleted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Rule 31 (p95 <= baseline + 10 %) is the last rule of scenario 12, which has a baseline. A scenario with a baseline keeps at least one rule, so its runs are always checked: add another rule first, or change this one.",
+                     *       "instance": "/api/v1/scenarios/12/rules/31",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/scenarios/1/rules/1",
                      *       "status": 500,
                      *       "title": "Internal Server Error",
                      *       "type": "about:blank"

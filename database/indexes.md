@@ -29,6 +29,10 @@ one), so joins from the parent and the existence check on a parent delete never 
 | `baselines_scenario_idx` | `baselines (scenario_id, set_at DESC)` | composite | A scenario's baseline history, newest first; also the `scenario_id` foreign key |
 | `baselines_run_idx` | `baselines (run_id)` | | Foreign key |
 | `baselines_set_by_idx` | `baselines (set_by)` | | Foreign key |
+| `rules_pkey` | `rules (id)` | PK | |
+| `rules_metric_uq` | `rules (scenario_id, metric, operator)` | unique, composite | Rule: one rule per metric and direction (US-12). Also serves "the rules of a scenario" (the rules editor, every verdict) and the `scenario_id` foreign key |
+| `rules_created_by_idx` | `rules (created_by)` | | Foreign key |
+| `rules_updated_by_idx` | `rules (updated_by)` | | Foreign key |
 | `scenario_versions_created_by_idx` | `scenario_versions (created_by)` | | Foreign key |
 
 ## Runs and execution
