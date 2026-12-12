@@ -180,6 +180,8 @@ export interface paths {
         /**
          * Start a run
          * @description Checks the scenario version, the target, the load profile, the administrator's limits (max requests/s and duration, US-22) and that enough workers are free, then saves the run as QUEUED with one execution segment per worker. k6 caps every worker at its share of the RPS limit and is stopped if it still runs 60 s (ltp.runs.stop-grace) after the duration. Each worker gets its segment with its next heartbeat (every 2 s); the run is RUNNING once every worker has started k6, and COMPLETED once all have finished. If not every worker starts within 30 s, the run FAILED. Needs the DEVELOPER or ADMIN role.
+         *
+         *     **From a pipeline (US-15):** send only `Authorization: Bearer ltp_…` (an API token, no CSRF header and no session). The run is stored with `source: API` and the audit entry `run.started` names the token by its prefix. Each call starts a new run: a retried CI step should first look for its run in `GET /api/v1/runs?status=QUEUED`.
          */
         post: operations["startRun"];
         delete?: never;
@@ -2234,7 +2236,7 @@ export interface components {
              */
             scenarioVersionId: number;
             /**
-             * @description Where the run was started: UI (web app) or API
+             * @description Where the run was started: UI (in the web app, signed in with a password) or API (with an API token, e.g. by a CI pipeline, US-15)
              * @example UI
              * @enum {string}
              */
@@ -3722,9 +3724,11 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Accepted and QUEUED; `Location` points at the run */
+            /** @description Accepted and QUEUED; `Location` points at the run (`GET` it with the same token to follow the run) */
             202: {
                 headers: {
+                    /** @description The run's path */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {

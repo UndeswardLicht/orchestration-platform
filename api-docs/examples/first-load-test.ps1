@@ -95,6 +95,7 @@ do {
 } until ($ended)
 
 Write-Host '7. Results'
+Write-Host "   started by $($details.run.startedBy), source $($details.run.source) (API: with a token)"
 if ($details.summary) {
     $s = $details.summary
     Write-Host "   requests $($s.requests), failed $($s.failed), $([math]::Round($s.rps, 1)) req/s," `

@@ -119,7 +119,8 @@ the request causes, on the Control Service and on the workers, carries it
 | `POST /api/v1/scenarios/{id}/versions` | no, but a repeat answers 409 (`basedOnVersion` is old) | yes; on 409 check the latest version |
 | `POST /api/v1/runs` | **no**: each call starts a new run | **no**: first look at `GET /api/v1/runs?status=QUEUED` (and `RUNNING`) for your run |
 
-The API has no `Idempotency-Key` header yet ([changelog](../CHANGELOG.md#planned)).
+The API has no `Idempotency-Key` header, and none is planned: a start is a deliberate, audited action, and
+a pipeline step that retries can find its run in the list first (decision of Sprint 4).
 
 ## Concurrent changes
 

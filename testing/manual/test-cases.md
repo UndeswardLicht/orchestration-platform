@@ -57,6 +57,7 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 | [TC-38](#tc-38) | Rule limits, the last rule, and who may change rules | P1 | Regression | US-12, US-23 | Boundary value analysis (tolerance) + decision table (role × action) |
 | [TC-39](#tc-39) | A run gets its verdict after it ends, and keeps it | P1 | Smoke | US-13, KPI-4 | Use case (happy path) + state transition (PENDING → PASS/FAIL, never changed) |
 | [TC-40](#tc-40) | Runs that are not compared, a broken rule, and who sees the verdict | P1 | Regression | US-13, US-23, US-25 | Decision table (verdict rules V1, V2, V6) |
+| [TC-41](#tc-41) | A pipeline starts and cancels a run with an API token | P1 | Smoke | US-15, US-24 | Use case (happy path) + equivalence partitioning (sign-in: token / web app / revoked token) |
 
 ## Set-up
 
@@ -397,3 +398,19 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
   3 *Error*: "The run FAILED …". 4 *Fail*: the rps rule *Broken* (the actual value about half the baseline's,
   below the limit), the other rules *Kept*; "1 of 3 rules was broken." 5 the same verdict and rows; at 360 px one
   card per rule, no horizontal scrolling. 6 allowed; the verdict of step 4 does not change.
+
+### TC-41
+**A pipeline starts and cancels a run with an API token** · P1 · Smoke · US-15, US-24
+- **Preconditions:** signed in as `qa-dev`; a token `qa-ci` created on *API tokens* (TC-33) and kept in
+  `LTP_TOKEN`; the scenario `qa-rules` (its id in `SCENARIO`); at least 2 workers ONLINE.
+- **Steps:** 1. in a shell, without signing in:
+  `curl -sk -D - -H "Authorization: Bearer $LTP_TOKEN" -H 'Content-Type: application/json' -d '{"scenarioId": '$SCENARIO', "targetUrl": "http://demo-target:8090", "profile": {"type": "constant-vus", "vus": 4}, "durationSec": 60, "workers": 2}' https://localhost:18543/api/v1/runs`.
+  2. `curl -sk -H "Authorization: Bearer $LTP_TOKEN" https://localhost:18543<Location of step 1>`. 3. in the
+  web app open the run, then *Runs*. 4. `curl -sk -X POST -H "Authorization: Bearer $LTP_TOKEN" https://localhost:18543/api/v1/runs/<id>/cancel`.
+  5. start a run of `qa-rules` in the web app and open it. 6. as `admin` open *Audit log*, action `run.started`.
+  7. revoke `qa-ci` and repeat step 1.
+- **Expected:** 1 `202 Accepted`, `Location: /api/v1/runs/<id>`, body `{"runId": <id>, "status": "QUEUED"}`; no
+  CSRF header was needed. 2 the run, `"source": "API"`, `"startedBy": "qa-dev"`. 3 *Started by* "qa-dev (API
+  token) on …"; the run is in the list. 4 `202`, CANCELLING, then CANCELLED. 5 *Started by* "qa-dev (web app)
+  on …". 6 the run of step 1: actor kind TOKEN with the token's prefix, source API; the run of step 5: USER,
+  source UI. 7 `401` "This API token was revoked. …"; no new run in *Runs*.
