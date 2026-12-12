@@ -2,7 +2,7 @@
 
 # API reference
 
-LTP Control Service API 1.7.0 — 47 operations, 62 data models. Source: [openapi.yaml](openapi.yaml) (OpenAPI 3.0.1). Interactive: Swagger UI at `/swagger-ui.html` of a running stack.
+LTP Control Service API 1.8.0 — 48 operations, 64 data models. Source: [openapi.yaml](openapi.yaml) (OpenAPI 3.0.1). Interactive: Swagger UI at `/swagger-ui.html` of a running stack.
 
 | Resource | Method and path | Summary |
 |---|---|---|
@@ -48,6 +48,7 @@ LTP Control Service API 1.7.0 — 47 operations, 62 data models. Source: [openap
 | [API tokens](api-tokens.md) | [`GET /api/v1/tokens`](api-tokens.md#listtokens) | List your API tokens |
 | [API tokens](api-tokens.md) | [`POST /api/v1/tokens`](api-tokens.md#createtoken) | Create an API token |
 | [API tokens](api-tokens.md) | [`DELETE /api/v1/tokens/{id}`](api-tokens.md#revoketoken) | Revoke an API token |
+| [Quality gate](quality-gate.md) | [`GET /api/v1/runs/{id}/gate`](quality-gate.md#getrungate) | Get a run's quality gate |
 | [Rules](rules.md) | [`GET /api/v1/scenarios/{id}/rules`](rules.md#listrules) | List a scenario's rules |
 | [Rules](rules.md) | [`POST /api/v1/scenarios/{id}/rules`](rules.md#createrule) | Add a rule |
 | [Rules](rules.md) | [`GET /api/v1/scenarios/{id}/rules/{ruleId}`](rules.md#getrule) | Get a rule |

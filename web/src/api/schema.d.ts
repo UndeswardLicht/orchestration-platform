@@ -250,6 +250,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{id}/gate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a run's quality gate
+         * @description The run's verdict (US-13) as a CI pipeline needs it: one word, a reason in plain words, and only the rules the run broke, with baseline, actual value, limit and difference. Always `200` for a run that exists: `PENDING` while the run goes and for about a second after its end, then `PASS`, `WARN`, `FAIL`, `NO_BASELINE` or `ERROR`, which never changes.
+         *
+         *     **In a pipeline (US-16):** start the run with an API token (`POST /api/v1/runs`), ask this every 5 s with the same token, and map the gate to the exit code: `PASS` 0 · `WARN` 0 with a warning · `FAIL` and `ERROR` 1 · `NO_BASELINE` your choice. Give up after the run's duration plus 5 minutes. `scripts/ltp-gate.sh` does all of it.
+         *
+         *     Every role may read. The answer holds no logins or target URLs, so a VIEWER sees the same. A run that ended before automatic verdicts existed gets `ERROR`.
+         */
+        get: operations["getRunGate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{id}/metrics": {
         parameters: {
             query?: never;
@@ -1265,6 +1289,56 @@ export interface components {
              */
             role?: "ADMIN" | "DEVELOPER" | "VIEWER";
         };
+        /** @description A threshold rule the run broke, as the rule was when it was checked */
+        GateViolatedRule: {
+            /**
+             * Format: double
+             * @description This run's value, in the same unit
+             * @example 101.2
+             */
+            actual: number;
+            /**
+             * Format: double
+             * @description The baseline run's value: ms, requests per second, or the error rate as a share from 0 to 1
+             * @example 77.4
+             */
+            baseline: number;
+            /**
+             * @description The rule in words
+             * @example p95 <= baseline + 10 %
+             */
+            condition: string;
+            /**
+             * Format: double
+             * @description `(actual − baseline) / baseline × 100`; null when the baseline value is 0
+             * @example 30.75
+             */
+            diffPct?: number | null;
+            /**
+             * Format: double
+             * @description The value the run had to stay at or below (`LTE`) or at or above (`GTE`)
+             * @example 85.14
+             */
+            limit: number;
+            /**
+             * @description The metric checked
+             * @example P95
+             * @enum {string}
+             */
+            metric: "P95" | "P99" | "AVG" | "ERROR_RATE" | "RPS";
+            /**
+             * Format: int64
+             * @description Id of the rule; it may have been changed or deleted since
+             * @example 31
+             */
+            ruleId: number;
+            /**
+             * @description `FAIL`, or `WARN` while not confirmed (US-14)
+             * @example FAIL
+             * @enum {string}
+             */
+            status: "PASS" | "WARN" | "FAIL";
+        };
         /** @description The worker's own state */
         HeartbeatRequest: {
             /**
@@ -2032,6 +2106,56 @@ export interface components {
             segments: components["schemas"]["RunSegment"][];
             summary?: components["schemas"]["MetricsSummary"];
             verdict?: components["schemas"]["RunVerdict"];
+        };
+        /** @description The quality gate of a run for a CI pipeline: `PENDING` while the run goes and for about a second after its end, then the run's verdict, which never changes */
+        RunGate: {
+            /**
+             * Format: int64
+             * @description Id of the baseline run the run was compared with; null unless the gate is `PASS`, `WARN` or `FAIL`
+             * @example 455
+             */
+            baselineRunId?: number | null;
+            /**
+             * Format: date-time
+             * @description When the verdict was computed; null while `PENDING`, and for runs that ended before automatic verdicts
+             * @example 2026-12-11T10:02:05Z
+             */
+            decidedAt?: string | null;
+            /**
+             * @description `PENDING`: wait and ask again · `PASS`: every rule kept · `WARN`: a rule broken, not confirmed yet (US-14, not produced yet) · `FAIL`: a rule broken · `NO_BASELINE`: the scenario has no baseline · `ERROR`: the run did not COMPLETE or could not be compared. A pipeline fails on `FAIL` and `ERROR`; `NO_BASELINE` is its own policy
+             * @example FAIL
+             * @enum {string}
+             */
+            gate: "PENDING" | "PASS" | "WARN" | "FAIL" | "NO_BASELINE" | "ERROR";
+            /**
+             * @description The gate in plain words, for the pipeline's log
+             * @example 1 of 2 rules broken: p95 <= baseline + 10 %
+             */
+            reason: string;
+            /**
+             * Format: int32
+             * @description How many threshold rules were checked; 0 unless the gate is `PASS`, `WARN` or `FAIL`
+             * @example 2
+             */
+            rulesChecked: number;
+            /**
+             * Format: int64
+             * @description Id of the run
+             * @example 481
+             */
+            runId: number;
+            /**
+             * @description The run's status: QUEUED, RUNNING, CANCELLING, COMPLETED, FAILED or CANCELLED
+             * @example COMPLETED
+             */
+            runStatus: string;
+            /**
+             * @description The run's page in the web app, built from the address the call was made to
+             * @example https://ltp.example.com/runs/481
+             */
+            runUrl: string;
+            /** @description The rules the run broke (status `FAIL` or `WARN`), in the rules' order; empty for every other gate */
+            violatedRules: components["schemas"]["GateViolatedRule"][];
         };
         /** @description One page of runs, newest first */
         RunPage: {
@@ -4170,6 +4294,89 @@ export interface operations {
                      *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
                      *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
                      *       "instance": "/api/v1/runs/1/cancel",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getRunGate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Run id
+                 * @example 481
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The gate */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunGate"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/runs/1/gate",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such run */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No run with id 481",
+                     *       "instance": "/api/v1/runs/481/gate",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/runs/1/gate",
                      *       "status": 500,
                      *       "title": "Internal Server Error",
                      *       "type": "about:blank"

@@ -13,6 +13,9 @@
 		# flush_interval -1: no buffering, so SSE events reach the browser immediately (NFR-01)
 		reverse_proxy control:8080 {
 			flush_interval -1
+			# Tomcat drops the port of X-Forwarded-Host and takes it from X-Forwarded-Port (else 443 for https),
+			# so links the API builds (the gate's runUrl, US-16) keep a port such as 18443 of the test stack
+			header_up X-Forwarded-Port {http.request.port}
 		}
 	}
 

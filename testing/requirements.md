@@ -28,7 +28,8 @@ web unit, e2e, Postman, manual, experiment.
 | | US-13 Automatic verdict | done (Sprint 4) | US-13.1 a run that ends gets a stored verdict within 5 s of the last worker report (KPI-4), PASS or FAIL, each rule with baseline value, actual value, limit and status · .2 not compared, fail closed: FAILED/CANCELLED → ERROR, no baseline → NO_BASELINE with how to set one, no requests or a missing value → ERROR; runs that ended before V15 get none · .3 computed once (D-2): later rule, baseline or summary changes do not change it, the rule as checked is kept · .4 in the run DTO, the run list and the run page, live through the stream; every role sees the same verdict; table/cards at every width · .5 V15 insert-only, set-once `runs.verdict`, status agrees with the limit, grants, demo rows | P1–P2 |
 | | US-14 Confirmation before FAIL | not yet | — | — |
 | E6 CI quality gate | US-15 Start a run from CI | done (Sprint 4) | US-15.1 with a valid token, `POST /api/v1/runs` with scenario and target → 202, a run id and `Location`, no CSRF header or session · .2 the run is `source: API` in the run, the list and the `run.started` audit entry (TOKEN, prefix); web app runs stay `UI` · .3 a revoked token starts nothing (401); the pipeline cancels its run with the same token; no `Idempotency-Key` (each call starts a run, documented) | P1–P2 |
-| | US-16 Quality gate; US-17 OpenAPI | not yet; US-17 partly (the OpenAPI document exists and is checked by Postman folder 1) | — | — |
+| | US-16 Quality gate for the pipeline, with T-07 (`scripts/ltp-gate.sh`) and T-17 (the gate in our own pipeline) | done (Sprint 4) | US-16.1 with an API token, `GET /api/v1/runs/{id}/gate` → 200: `PENDING` while the run is active, then the verdict with only the broken rules (baseline, actual, limit, diffPct) and the run page's URL on the called address · .2 the gate follows the stored verdict: PENDING → PASS / FAIL / NO_BASELINE / ERROR, never changes afterwards (D-2); a run from before verdicts is ERROR; an unknown run 404 · .3 every role reads the same gate, which holds no login or target URL (RT-2) · T-07.1 the script's exit codes: PASS 0, WARN 0 with a warning, FAIL / ERROR / timeout 1, NO_BASELINE by `--on-no-baseline`, wrong arguments or a refused call 2 · T-17.1 every push to `main` runs an A/A gate on the test stack: a baseline run, then the same load must PASS | P1–P2 |
+| | US-17 OpenAPI | partly (the OpenAPI document exists and is checked by Postman folder 1) | — | — |
 | E7 History and comparison | US-18–20 | not yet (a run list with a status filter exists, TC-23) | — | — |
 | E8 Misuse protection | US-21 Target ownership | done (Sprint 3) | US-21.1 file or DNS token verifies, runs allowed · .2 never added, wrong token, other sub-domain refused (exact host) · .3 reason per method, no redirects, size and time limits · .4 rights (creator or admin) · .5 never expires, delete keeps runs · .6 V11 rules and audit; refusal itself: US-03.3 | P1–P2 |
 | | T-06 Egress control (closes DEF-07) | done (Sprint 3) | T-06.1 a request to another host aborts the run with the reason, other workers stopped, audited · .2 the verified host on any port/scheme passes; sub-domain, its IP or a redirect to another host count as other hosts · .3 known gap: a request `name` tag or the `hosts` option hides the host (URL-only check, accepted; ES-02) · .4 k6 runs only the pinned binary: a script importing a `k6/x/…` extension stops with "unknown modules", no download (DEF-12, ES-02) | P1–P2 |
@@ -44,15 +45,15 @@ web unit, e2e, Postman, manual, experiment.
 
 | | Count |
 |---|---|
-| Stories implemented and in scope | 18 of 26 (US-01–08, 10, 11, 12, 13, 15, 21, 22, 23, 24, 25), plus the technical items T-06 and T-18 |
-| Testable items (stories, technical items, NFRs, audit) | 76 |
-| Items with at least one automated test | 76 (100 %) |
-| Items also covered by a manual case | 66 (87 %). The other 10 are checked better by machine: script size, worker tokens, container limits, password lengths, percentile accuracy, the egress gaps, the pinned k6 binary and the database rules of the verdict tables |
+| Stories implemented and in scope | 19 of 26 (US-01–08, 10, 11, 12, 13, 15, 16, 21, 22, 23, 24, 25), plus the technical items T-06, T-07, T-17 and T-18 |
+| Testable items (stories, technical items, NFRs, audit) | 81 |
+| Items with at least one automated test | 81 (100 %) |
+| Items also covered by a manual case | 70 (86 %). The other 10 are checked better by machine: script size, worker tokens, container limits, password lengths, percentile accuracy, the egress gaps, the pinned k6 binary and the database rules of the verdict tables |
 | Items whose tests all pass in cycle 2 | 39 of 40; NFR-06 only partly met (DEF-07, deferred). The backend part is confirmed by `mvn verify` ([cycle-2.md](execution/cycle-2.md#exit-criteria)) |
 | Items only partly met | 1: NFR-06, because of DEF-07 (deferred, [strategy.md §5](strategy.md#5-risk-analysis-and-priorities)) |
 
 ## Not implemented yet
-US-09, US-14, US-16 to US-20 and US-26 are planned for Sprints 3–5 (US-26 is *Won't*). They are not tested
+US-09, US-14, US-17 to US-20 and US-26 are planned for Sprints 3–5 (US-26 is *Won't*). They are not tested
 because there is nothing to run. Where the platform has a stand-in, the stand-in is tested: polling
 instead of SSE (US-09); the host allow-list that stood in for US-21 was replaced by target verification in Sprint 3. When a story is
 delivered, its items are added here and to the traceability matrix, and they get cases in the next cycle.

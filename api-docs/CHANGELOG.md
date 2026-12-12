@@ -16,13 +16,27 @@ Not built yet. Each item is a minor version (additions only) unless it says othe
 
 | Item | Story | API change |
 |---|---|---|
-| Confirmation before FAIL and the quality gate | US-14, US-16 | `WARN` produced for a rule broken on fewer consecutive runs than it asks; `GET /api/v1/runs/{id}/gate` for pipelines: the gate value and the violated rules, `PENDING` while the run is active |
+| Confirmation before FAIL | US-14 | `WARN` produced for a rule broken on fewer consecutive runs than it asks (verdict, run and gate) |
 | Run history filters | US-18 | The runs of a scenario, filtered by status, verdict and time, newest first, paged |
 | Compare two runs | US-19 | `GET /api/v1/runs/compare?a=&b=` |
 | Problem type URIs | — | `type` names the kind of problem instead of `about:blank` |
 
 Not planned: an `Idempotency-Key` on `POST /api/v1/runs` (left out of US-15, Sprint 4 decision D-4; see
 [conventions](guides/conventions.md#retries-and-idempotency)).
+
+## [1.8.0] – 2026-12-12
+
+### Added
+
+- **Quality gate for pipelines** (US-16): `GET /api/v1/runs/{id}/gate` answers `200` for every run that
+  exists with `gate` (`PENDING` while the run goes and until its verdict is stored, then `PASS`, `WARN`,
+  `FAIL`, `NO_BASELINE` or `ERROR`, which never changes), a `reason` in plain words, the number of rules
+  checked, only the `violatedRules` (baseline, actual, limit, `diffPct`) and `runUrl`, the run's page on
+  the address that was called. A run that ended before automatic verdicts gets `ERROR`. Every role may
+  read, with a session or an API token. New tag *Quality gate*, models `RunGate` and `GateViolatedRule`.
+- `scripts/ltp-gate.sh`: starts a run with an API token, waits for the gate and turns it into the exit
+  code (`PASS` 0, `WARN` 0 with a warning, `FAIL`/`ERROR`/timeout 1, `NO_BASELINE` by `--on-no-baseline`).
+  The tutorial ends with the gate call.
 
 ## [1.7.0] – 2026-12-12
 

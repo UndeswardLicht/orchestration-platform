@@ -1,5 +1,6 @@
 # The integration tutorial (guides/tutorial-first-load-test.md) in PowerShell 7: check the API token,
-# create a scenario, start a run on the verified Demo Target, follow it to its end and print the results.
+# create a scenario, start a run on the verified Demo Target, follow it to its end, print the results and
+# the run's quality gate (NO_BASELINE for the new scenario).
 # Nothing secret has a default; the API token (ltp_..., from the API tokens page) is read from
 # $env:LTP_TOKEN or asked for.
 #   ./first-load-test.ps1 -Url https://localhost:18543 -SkipCertificateCheck
@@ -106,6 +107,17 @@ if ($details.summary) {
 $metrics = Invoke-Ltp GET "/api/v1/runs/$($started.runId)/metrics"
 $seconds = @($metrics | ForEach-Object { $_ }).Count
 Write-Host "   $seconds cluster seconds in GET /api/v1/runs/$($started.runId)/metrics"
+
+Write-Host '8. Quality gate (what a CI pipeline asks; scripts/ltp-gate.sh turns it into an exit code)'
+$tries = 0
+do {
+    $gate = Invoke-Ltp GET "/api/v1/runs/$($started.runId)/gate"
+    $tries++
+    if ($gate.gate -eq 'PENDING' -and $tries -lt 15) { Start-Sleep -Seconds 2 }
+} while ($gate.gate -eq 'PENDING' -and $tries -lt 15)
+Write-Host "   $($gate.gate): $($gate.reason)"
+$gate.violatedRules | ForEach-Object { Write-Host "   broken: $($_.condition), actual $($_.actual)" }
+Write-Host "   $($gate.runUrl)"
 
 Write-Host "Done. Correlation ID of every call: $correlation"
 if ($details.run.status -ne 'COMPLETED') { exit 1 }

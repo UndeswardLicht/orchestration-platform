@@ -128,6 +128,22 @@
     {
       "key": "ciRunId",
       "value": ""
+    },
+    {
+      "key": "gateToken",
+      "value": ""
+    },
+    {
+      "key": "gateTokenId",
+      "value": ""
+    },
+    {
+      "key": "gateJson",
+      "value": ""
+    },
+    {
+      "key": "gateRunId",
+      "value": ""
     }
   ],
   "item": [
@@ -7260,6 +7276,796 @@
                 "exec": [
                   "pm.test('Status 401', () => pm.response.to.have.status(401));",
                   "pm.test('Says it was revoked', () => pm.expect(pm.response.json().detail).to.match(/revoked/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Signed out\", () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "15 · Quality gate (US-16): the verdict for a pipeline",
+      "description": "The admin creates a token and signs out, so the pipeline has only the token. With it: the gate of the run of folder 13 (acceptance criterion: 200, the verdict PASS or FAIL and only the broken rules, the same as the run's verdict, `runUrl` on the called address through Caddy); the first run of folder 7 is NO_BASELINE; the cancelled run of folder 7 is ERROR. A run started with the token is PENDING at once and ERROR once cancelled (state transition, TS-6); an unknown run is 404. Signed in again, the admin revokes the token; a viewer reads the same gate, which holds no login (RT-2).",
+      "item": [
+        {
+          "name": "Get the CSRF cookie",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "csrf"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as the admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{adminLogin}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role ADMIN\", () => pm.expect(pm.response.json().role).to.eql(\"ADMIN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin creates a token for the pipeline",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tokens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tokens"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman gate {{suffix}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('gateToken', body.value);",
+                  "pm.collectionVariables.set('gateTokenId', body.token.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Signed out\", () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The pipeline reads the gate of a compared run (US-16 acceptance criterion)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{gateToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{verdictRunId}}/gate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{verdictRunId}}",
+                "gate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const g = pm.response.json();",
+                  "pm.test('The run asked for', () => pm.expect(g.runId).to.eql(Number(pm.collectionVariables.get('verdictRunId'))));",
+                  "pm.test('The verdict: PASS or FAIL', () => pm.expect(g.gate).to.be.oneOf(['PASS', 'FAIL']));",
+                  "pm.test('Both default rules were checked', () => pm.expect(g.rulesChecked).to.eql(2));",
+                  "pm.test('Only broken rules are listed', () => g.violatedRules.forEach(r => pm.expect(r.status).to.be.oneOf(['FAIL', 'WARN'])));",
+                  "pm.test('FAIL lists a broken rule, PASS none', () => pm.expect(g.violatedRules.length > 0).to.eql(g.gate === 'FAIL'));",
+                  "pm.test('Each broken rule has baseline, actual, limit', () => g.violatedRules.forEach(r => ['baseline', 'actual', 'limit'].forEach(k => pm.expect(r[k]).to.be.a('number'))));",
+                  "pm.test('A reason in words', () => pm.expect(g.reason).to.match(g.gate === 'PASS' ? /^All 2 rules kept$/ : /^\\d of 2 rules broken: /));",
+                  "pm.test('runUrl is the run page on the called address', () => pm.expect(g.runUrl).to.eql(pm.variables.get('baseUrl') + '/runs/' + g.runId));",
+                  "pm.collectionVariables.set('gateJson', JSON.stringify(g));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The gate is the run's stored verdict",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{gateToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{verdictRunId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{verdictRunId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json(), g = JSON.parse(pm.collectionVariables.get('gateJson'));",
+                  "pm.test('Same verdict', () => pm.expect(g.gate).to.eql(d.run.verdict));",
+                  "pm.test('Same baseline run', () => pm.expect(g.baselineRunId).to.eql(d.verdict.baselineRunId));",
+                  "pm.test('Decided when the verdict was computed', () => pm.expect(g.decidedAt).to.eql(d.verdict.computedAt));",
+                  "pm.test('The broken rules of the verdict', () => pm.expect(g.violatedRules.map(r => r.condition)).to.eql(d.verdict.rules.filter(r => r.status !== 'PASS').map(r => r.condition)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A run from before the baseline: NO_BASELINE",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{gateToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{runId}}/gate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{runId}}",
+                "gate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const g = pm.response.json();",
+                  "pm.test('NO_BASELINE', () => pm.expect(g.gate).to.eql('NO_BASELINE'));",
+                  "pm.test('The reason says so', () => pm.expect(g.reason).to.include('no baseline'));",
+                  "pm.test('Nothing checked, nothing broken', () => { pm.expect(g.rulesChecked).to.eql(0); pm.expect(g.violatedRules).to.eql([]); pm.expect(g.baselineRunId).to.eql(null); });",
+                  "pm.test('runUrl is the run page on the called address', () => pm.expect(g.runUrl).to.eql(pm.variables.get('baseUrl') + '/runs/' + g.runId));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A cancelled run: ERROR",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{gateToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{cancelRunId}}/gate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{cancelRunId}}",
+                "gate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const g = pm.response.json();",
+                  "pm.test('ERROR', () => pm.expect(g.gate).to.eql('ERROR'));",
+                  "pm.test('Run status CANCELLED', () => pm.expect(g.runStatus).to.eql('CANCELLED'));",
+                  "pm.test('The reason says why', () => pm.expect(g.reason).to.match(/^The run was CANCELLED/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The pipeline starts a run",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{gateToken}}"
+              },
+              {
+                "key": "X-Test-Without-Csrf",
+                "value": "1"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenarioId\": {{scenarioId}},\n  \"targetUrl\": \"http://demo-target:8090\",\n  \"profile\": {\"type\": \"constant-vus\", \"vus\": 4},\n  \"durationSec\": 60,\n  \"workers\": 2\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 202', () => pm.response.to.have.status(202));",
+                  "pm.collectionVariables.set('gateRunId', pm.response.json().runId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "While it goes the gate is PENDING",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{gateToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{gateRunId}}/gate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{gateRunId}}",
+                "gate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const g = pm.response.json();",
+                  "pm.test('PENDING', () => pm.expect(g.gate).to.eql('PENDING'));",
+                  "pm.test('The run is QUEUED or RUNNING', () => pm.expect(g.runStatus).to.be.oneOf(['QUEUED', 'RUNNING']));",
+                  "pm.test('Ask again', () => pm.expect(g.reason).to.include('Ask again'));",
+                  "pm.test('Not decided yet', () => { pm.expect(g.decidedAt).to.eql(null); pm.expect(g.violatedRules).to.eql([]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The pipeline cancels it",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{gateToken}}"
+              },
+              {
+                "key": "X-Test-Without-Csrf",
+                "value": "1"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{gateRunId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{gateRunId}}",
+                "cancel"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 202', () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait until the gate leaves PENDING: ERROR",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{gateToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{gateRunId}}/gate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{gateRunId}}",
+                "gate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const g = pm.response.json();",
+                  "const tries = (pm.collectionVariables.get('tries') || 0) + 1;",
+                  "if (g.gate === 'PENDING' && tries < 10) {",
+                  "    pm.collectionVariables.set('tries', tries);",
+                  "    setTimeout(() => {}, 2000);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('tries', 0);",
+                  "    pm.test('PENDING → ERROR', () => pm.expect(g.gate).to.eql('ERROR'));",
+                  "    pm.test('Run status CANCELLED', () => pm.expect(g.runStatus).to.eql('CANCELLED'));",
+                  "    pm.test('Decided', () => pm.expect(g.decidedAt).to.be.a('string'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "An unknown run is 404",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{gateToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/999999999/gate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "999999999",
+                "gate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Names the run', () => pm.expect(pm.response.json().detail).to.eql('No run with id 999999999'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get the CSRF cookie",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "csrf"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as the admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{adminLogin}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role ADMIN\", () => pm.expect(pm.response.json().role).to.eql(\"ADMIN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin revokes the pipeline token",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tokens/{{gateTokenId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tokens",
+                "{{gateTokenId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Revoked', () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Signed out\", () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get the CSRF cookie",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "csrf"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as the viewer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"viewer-{{suffix}}\",\n  \"password\": \"{{userPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role VIEWER\", () => pm.expect(pm.response.json().role).to.eql(\"VIEWER\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Viewer reads the same gate, which holds no login (RT-2)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{verdictRunId}}/gate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{verdictRunId}}",
+                "gate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const g = pm.response.json();",
+                  "pm.test('The same answer as the pipeline got', () => pm.expect(g).to.eql(JSON.parse(pm.collectionVariables.get('gateJson'))));",
+                  "pm.test('No login in it', () => pm.expect(pm.response.text()).to.not.include('\"' + pm.variables.get('adminLogin') + '\"'));"
                 ]
               }
             }

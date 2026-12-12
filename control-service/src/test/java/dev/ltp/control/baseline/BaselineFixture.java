@@ -73,14 +73,24 @@ public final class BaselineFixture {
     public long run(long scenarioId, long userId, String status, Double p95, Double p99, Double mean, double rps, double errorRate,
             long requests) {
         long runId = run(scenarioId, 1, userId, status, Results.NONE, 0);
+        summary(runId, p95, p99, mean, rps, errorRate, requests, !status.equals("COMPLETED"));
+        return runId;
+    }
+
+    /** Stores the summary of a run that has none yet, with exactly these values (see the method above). */
+    public void summary(long runId, Double p95, Double p99, Double mean, double rps, double errorRate, long requests) {
+        summary(runId, p95, p99, mean, rps, errorRate, requests, false);
+    }
+
+    private void summary(long runId, Double p95, Double p99, Double mean, double rps, double errorRate, long requests,
+            boolean partial) {
         jdbc.update("""
                         insert into run_summary (run_id, window_from, window_to, seconds, warmup_left_out, reqs, failed, rps,
                                                  error_rate, p50, p95, p99, mean, max, digest, partial, points, computed_at)
                         values (?, now() - interval '30 seconds', now() - interval '6 seconds', 25, true, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                                 ?, 25, now())""",
                 runId, requests, Math.round(requests * errorRate), rps, errorRate, p95 == null ? null : p95 / 2, p95, p99, mean,
-                p99 == null ? null : p99 * 2, digest(p95 == null ? 1 : p95), !status.equals("COMPLETED"));
-        return runId;
+                p99 == null ? null : p99 * 2, digest(p95 == null ? 1 : p95), partial);
     }
 
     /** Makes the run the active baseline of its scenario (replacing any other); returns the baseline id. */
