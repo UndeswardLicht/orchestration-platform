@@ -1,6 +1,7 @@
 package dev.ltp.control.live;
 
 import dev.ltp.control.config.ApiException;
+import dev.ltp.control.regression.Verdict;
 import dev.ltp.control.run.RunDetails;
 import dev.ltp.control.run.RunMasking;
 import dev.ltp.control.run.RunService;
@@ -204,8 +205,9 @@ class LiveProcessor implements SmartLifecycle {
 
     /**
      * Publishes the run's state: as {@code status} while it may still change, as {@code summary} once it has
-     * ended and its summary is stored (then its streams end). A run that ended without any second has no
-     * summary; the browser stops listening when it sees that.
+     * ended, its summary is stored and its verdict is no longer PENDING (US-13: the verdict follows the summary
+     * by up to half a second; then its streams end). A run that ended without any second has no summary; the
+     * browser stops listening when it sees that and the verdict.
      */
     private void run(long runId) {
         RunDetails details;
@@ -224,7 +226,8 @@ class LiveProcessor implements SmartLifecycle {
         boolean ended = !(details.run().status() == RunStatus.QUEUED
                 || details.run().status() == RunStatus.RUNNING
                 || details.run().status() == RunStatus.CANCELLING);
-        boolean done = ended && details.summary() != null && details.summary().done();
+        boolean done = ended && details.summary() != null && details.summary().done()
+                && details.run().verdict() != Verdict.PENDING;
         if (done) {
             hub.publishRun(runId, new LiveEvent("summary", null, role -> RunMasking.mask(details, role)));
             hub.completeRun(runId);

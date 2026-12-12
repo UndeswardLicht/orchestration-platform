@@ -50,6 +50,8 @@ import { SetBaseline } from '../baselines/SetBaseline.tsx'
 import { PerSecond } from '../runs/PerSecond.tsx'
 import { Results } from '../runs/Results.tsx'
 import { ReassignedBadge, RunStatusBadge, SegmentStatusBadge } from '../runs/StatusBadge.tsx'
+import { VerdictBadge } from '../verdicts/VerdictBadge.tsx'
+import { VerdictPanel } from '../verdicts/VerdictPanel.tsx'
 import layout from '../styles/layout.module.css'
 import text from '../styles/text.module.css'
 import touch from '../styles/touch.module.css'
@@ -62,7 +64,8 @@ const WIDE = '(min-width: 62em)'
  * every parameter, and which worker runs which segment
  * with its share of the load (US-05). Developers and admins can cancel it while it is QUEUED or RUNNING
  * (US-04). While the run can change, its live stream (US-09) pushes every change and every second; only
- * while the stream is unavailable is the run read again every 2 s. The verdict (US-13) arrives later.
+ * while the stream is unavailable is the run read again every 2 s. Once the run has ended, its verdict (US-13)
+ * follows by the same way, about a second after its results.
  */
 export function RunPage() {
   const id = Number(useParams().id)
@@ -115,7 +118,7 @@ function RunView({ id }: { id: number }) {
     )
   }
 
-  const { run, segments, summary, baseline } = query.data
+  const { run, segments, summary, baseline, verdict } = query.data
   return (
     <Stack maw={1200}>
       <BackLink />
@@ -123,6 +126,7 @@ function RunView({ id }: { id: number }) {
         <Group gap="sm" wrap="wrap">
           <Title order={2}>Run #{run.id}</Title>
           <RunStatusBadge status={run.status} />
+          {run.verdict && <VerdictBadge verdict={run.verdict} labelled />}
           {run.reassigned && <ReassignedBadge />}
           {run.baseline && <BaselineBadge />}
         </Group>
@@ -160,6 +164,7 @@ function RunView({ id }: { id: number }) {
       {live.latest && (run.status === 'RUNNING' || run.status === 'CANCELLING') && (
         <LiveNow latest={live.latest} workers={run.workers} />
       )}
+      {!isActive(run.status) && <VerdictPanel run={run} verdict={verdict} wide={wide} />}
       <Results run={run} summary={summary} />
       {seconds.data && seconds.data.length > 0 && (
         <PerSecond

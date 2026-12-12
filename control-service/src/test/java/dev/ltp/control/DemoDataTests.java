@@ -8,6 +8,15 @@ import com.tdunning.math.stats.Centroid;
 import com.tdunning.math.stats.TDigest;
 import dev.ltp.common.digest.DigestCodec;
 import dev.ltp.control.metrics.ClusterService;
+import dev.ltp.control.regression.Measured;
+import dev.ltp.control.regression.RegressionDetector;
+import dev.ltp.control.regression.RegressionDetector.Check;
+import dev.ltp.control.regression.RegressionDetector.Decision;
+import dev.ltp.control.regression.RegressionDetector.Ended;
+import dev.ltp.control.regression.Rule;
+import dev.ltp.control.regression.RuleMetric;
+import dev.ltp.control.regression.RuleOperator;
+import dev.ltp.control.regression.ToleranceType;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -47,17 +56,19 @@ class DemoDataTests {
             entry("scenarios", 3),
             entry("scenario_versions", 6),
             entry("workers", 4),
-            entry("runs", 8),
-            entry("run_segments", 13),
+            entry("runs", 9),
+            entry("run_segments", 15),
             entry("run_segment_attempts", 1),
-            entry("metric_points", 242),
-            entry("run_metrics", 145),
-            entry("run_summary", 6),
-            entry("audit_log", 38),
+            entry("metric_points", 282),
+            entry("run_metrics", 165),
+            entry("run_summary", 7),
+            entry("audit_log", 39),
             entry("targets", 8),
             entry("api_tokens", 5),
             entry("baselines", 2),
-            entry("rules", 5));
+            entry("rules", 5),
+            entry("verdicts", 8),
+            entry("verdict_rule_results", 5));
 
     /** After every demo run ended, so the application closes all their seconds. */
     static final Instant LATER = Instant.parse("2026-12-04T00:00:00Z");
@@ -200,6 +211,17 @@ class DemoDataTests {
                 from rules ru join scenarios s on s.id = ru.scenario_id
                 left join baselines b on b.scenario_id = ru.scenario_id and b.active
                 where s.name like 'Demo:%'""");
+        cases.put("verdicts PASS, FAIL, NO_BASELINE and ERROR; a run from before verdicts has none, none is PENDING", """
+                select count(distinct v.verdict) = 4 and count(*) filter (where r.verdict is null) = 1
+                    and count(*) filter (where r.verdict = 'PENDING') = 0
+                    and count(*) filter (where v.verdict is distinct from r.verdict) = 0
+                from runs r join users u on u.id = r.started_by left join verdicts v on v.run_id = r.id
+                where u.login like 'demo-%'""");
+        cases.put("a verdict against a baseline replaced since, and a rule copy that differs from today's rule", """
+                select bool_or(not b.active) and bool_or(vr.tolerance <> ru.tolerance)
+                from verdict_rule_results vr join verdicts v on v.run_id = vr.run_id join baselines b on b.id = v.baseline_id
+                join rules ru on ru.id = vr.rule_id join users u on u.id = b.set_by
+                where u.login like 'demo-%'""");
         cases.put("runs of a deleted target keep it, older runs have none", """
                 select bool_or(t.deleted_at is not null) and bool_or(r.target_id is null)
                 from runs r join users u on u.id = r.started_by left join targets t on t.id = r.target_id
@@ -260,6 +282,64 @@ class DemoDataTests {
         compare(softly, "second", seededSeconds, jdbc.queryForList(seconds));
         compare(softly, "summary", seededSummaries, jdbc.queryForList(summaries));
         softly.assertAll();
+    }
+
+    /**
+     * Every demo verdict is what the application's detector decides from the stored summaries, with the
+     * baseline the verdict names and its copies of the rules: verdict, reason, limits and statuses.
+     */
+    @Test
+    void theVerdictsAreWhatTheApplicationDecides() {
+        load();
+        SoftAssertions softly = new SoftAssertions();
+        jdbc.query("""
+                        select v.run_id, r.status, v.verdict, v.reason, b.run_id as baseline_run
+                        from verdicts v join runs r on r.id = v.run_id left join baselines b on b.id = v.baseline_id
+                        where v.run_id in (%s) order by v.run_id""".formatted(demoRunList()),
+                rs -> {
+                    long run = rs.getLong("run_id");
+                    Long baselineRun = (Long) rs.getObject("baseline_run");
+                    List<Map<String, Object>> results = jdbc.queryForList(
+                            "select * from verdict_rule_results where run_id = ? order by id", run);
+                    List<Rule> rules = results.stream()
+                            .map(row -> new Rule(
+                                    RuleMetric.valueOf((String) row.get("metric")),
+                                    RuleOperator.valueOf((String) row.get("operator")),
+                                    ToleranceType.valueOf((String) row.get("tolerance_type")),
+                                    ((Number) row.get("tolerance")).doubleValue(),
+                                    1))
+                            .toList();
+                    Decision decision = RegressionDetector.decide(
+                            Ended.valueOf(rs.getString("status")),
+                            measured(run),
+                            baselineRun == null ? null : measured(baselineRun),
+                            rules);
+                    softly.assertThat(decision.verdict().name()).as("verdict of run " + run).isEqualTo(rs.getString("verdict"));
+                    softly.assertThat(decision.reason()).as("reason of run " + run).isEqualTo(rs.getString("reason"));
+                    softly.assertThat(decision.checks()).as("rule results of run " + run).hasSameSizeAs(results);
+                    for (int i = 0; i < Math.min(results.size(), decision.checks().size()); i++) {
+                        Check check = decision.checks().get(i);
+                        Map<String, Object> row = results.get(i);
+                        String label = "run " + run + " " + check.rule().condition();
+                        softly.assertThat(((Number) row.get("limit_value")).doubleValue()).as(label + ": limit")
+                                .isCloseTo(check.limit(), Percentage.withPercentage(1e-9));
+                        softly.assertThat(row.get("status")).as(label + ": status").isEqualTo(check.status().name());
+                        softly.assertThat(((Number) row.get("baseline_value")).doubleValue()).as(label + ": baseline")
+                                .isEqualTo(check.baseline());
+                        softly.assertThat(((Number) row.get("actual_value")).doubleValue()).as(label + ": actual")
+                                .isEqualTo(check.actual());
+                    }
+                });
+        softly.assertAll();
+    }
+
+    private Measured measured(long runId) {
+        return jdbc.query("select p95, p99, mean, rps, error_rate, reqs from run_summary where run_id = ?",
+                        (rs, n) -> new Measured(
+                                (Double) rs.getObject("p95"), (Double) rs.getObject("p99"), (Double) rs.getObject("mean"),
+                                rs.getDouble("rps"), rs.getDouble("error_rate"), rs.getLong("reqs")),
+                        runId)
+                .stream().findFirst().orElse(Measured.NONE);
     }
 
     /**

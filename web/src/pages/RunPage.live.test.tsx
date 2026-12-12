@@ -34,7 +34,8 @@ const LIVE_SECOND: LiveSecond = {
 
 const FINISHED: RunDetails = {
   ...RUN_DETAILS,
-  run: { ...RUN, status: 'COMPLETED', finishedAt: '2026-11-30T10:02:03Z' },
+  // Its summary is final and its verdict stored (US-13)
+  run: { ...RUN, status: 'COMPLETED', finishedAt: '2026-11-30T10:02:03Z', verdict: 'PASS' },
   summary: { ...RUN_DETAILS.summary!, done: true },
 }
 

@@ -202,6 +202,25 @@
         "http://demo-target:8090"
       ]
     },
+    "verdict": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The run compared with its scenario's baseline (US-13): `PENDING` while it goes and for about a second after its end · `PASS` every threshold rule kept · `FAIL` a rule broken · `WARN` broken, not confirmed yet (from US-14, not produced yet) · `NO_BASELINE` the scenario has no baseline · `ERROR` the run did not COMPLETE, or could not be compared. Null for runs that ended before automatic verdicts. Set once, never changed",
+      "enum": [
+        "PENDING",
+        "PASS",
+        "WARN",
+        "FAIL",
+        "NO_BASELINE",
+        "ERROR",
+        null
+      ],
+      "examples": [
+        "PASS"
+      ]
+    },
     "warmupSec": {
       "type": [
         "integer",

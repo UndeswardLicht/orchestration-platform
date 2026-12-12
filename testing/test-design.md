@@ -7,7 +7,7 @@ came from it, and **what it found**. The impact column is what makes a technique
 |---|---|---|---|
 | [Equivalence partitioning](#1-equivalence-partitioning) | target URL, sign-in, scenario names | TC-02, 08, 19; Postman 1, 4, 6; KPI-6 | **DEF-09** (KPI-6: the class "malformed URL" was refused but not audited). It also showed that the host check parses URLs properly (12 trick URLs in ES-01, 40 in KPI-6) |
 | [Boundary value analysis](#2-boundary-value-analysis) | 11 numeric limits | TC-14, 17, 18, 20, 25; Postman 3, 5, 6; RunPage test | **DEF-02** (duration 0), **DEF-03** (VUs = workers − 1) |
-| [Decision tables](#3-decision-tables) | roles × actions; run start conditions | TC-03, 04; Postman 7, 8 | no defect. It gave the 17 role checks of folder 8 instead of 24 (21 with the 4 target checks of US-21) |
+| [Decision tables](#3-decision-tables) | roles × actions; run start conditions; the verdict of a run | TC-03, 04; Postman 7, 8 | no defect. It gave the 17 role checks of folder 8 instead of 24 (21 with the 4 target checks of US-21) |
 | [State transitions](#4-state-transitions) | run, segment, worker, scenario version | TC-09, 13, 15, 21, 22; RunTransitionsTest; Postman 7 | **DEF-01** (QUEUED → FAILED on a k6 start) |
 | [Cause–effect](#5-causeeffect-graph) | changing a limit | TC-24 | no defect |
 | [Error guessing / exploratory](#6-error-guessing) | double submit, parallel edits, markup, broken scripts; ways round verification and egress control | ES-01 P1–P9, ES-02 E1–E17 V1–V3, TC-28 | **DEF-04**, **DEF-07**, **DEF-08**, **DEF-12**, **DEF-13**, **DEF-14** |
@@ -99,6 +99,26 @@ earlier rule already decided.
 The full table has 2⁵ = 32 combinations. The "don't care" entries reduce it to 6 rules, and each rule gets at
 least one test. The order of the checks is part of the design: a refused host is reported even when the
 limits are also exceeded.
+
+### 3.3 The verdict of a run (US-13)
+
+`RegressionDetector` checks the conditions in this order; the first that decides ends the table. Fail closed:
+a run that cannot be compared never passes.
+
+| Rule | C1 run COMPLETED | C2 scenario has a baseline | C3 scenario has rules | C4 run measured requests | C5 every value present (run and baseline) | C6 every rule kept | Verdict | Tests |
+|---|---|---|---|---|---|---|---|---|
+| V1 | no (FAILED, CANCELLED) | – | – | – | – | – | ERROR "The run FAILED / was CANCELLED …" | `RegressionDetectorTest`, `VerdictApiTests`, TC-40, Postman 13 |
+| V2 | yes | no | – | – | – | – | NO_BASELINE, with how to set one | `RegressionDetectorTest`, `VerdictApiTests`, TC-40, Postman 13 |
+| V3 | yes | yes | no | – | – | – | ERROR "… no threshold rules …" (the database keeps at least one rule once there is a baseline) | `RegressionDetectorTest` |
+| V4 | yes | yes | yes | no | – | – | ERROR "… measured no requests …" | `RegressionDetectorTest`, `VerdictApiTests` |
+| V5 | yes | yes | yes | yes | no | – | ERROR naming the value and the rule | `RegressionDetectorTest` |
+| V6 | yes | yes | yes | yes | yes | no | FAIL | `RegressionDetectorTest`, `VerdictApiTests`, TC-39 |
+| V7 | yes | yes | yes | yes | yes | yes | PASS | `RegressionDetectorTest`, `VerdictApiTests`, `VerdictTimingTests`, TC-39, Postman 13 |
+
+C6 is itself a table: each rule is metric × operator × tolerance type, and the run's value is checked **at** the
+limit (kept), **just beyond** it (broken) and **well inside** it, also with a baseline of 0 and tolerances 0
+and at their maximum: 27 rows in `RegressionDetectorTest.decisionTable`. The database repeats the last step
+(`verdict_rule_results_status_limit_ck`), so a stored status can never disagree with its values.
 
 ## 4. State transitions
 

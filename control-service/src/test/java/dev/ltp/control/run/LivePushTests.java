@@ -114,7 +114,7 @@ class LivePushTests {
         Instant emitted = Instant.parse(data.path("emittedAt").asString());
         assertThat(Duration.between(reported, emitted)).as("server side of NFR-01").isLessThan(NFR_01);
 
-        // Both workers finish: the run COMPLETES, its summary is stored, the stream says so and ends
+        // Both workers finish: the run COMPLETES, its summary and its verdict are stored, the stream says so and ends
         one.finish(segmentOne, 1, 0, null).andExpect(status().is2xxSuccessful());
         two.finish(segmentTwo, 1, 0, null).andExpect(status().is2xxSuccessful());
         events = waitFor(stream, all -> all.stream().anyMatch(e -> e.name().equals("summary")), Duration.ofSeconds(10));
@@ -123,6 +123,10 @@ class LivePushTests {
         assertThat(events.getLast().name()).isEqualTo("summary");
         assertThat(summary.path("run").path("status").asString()).isEqualTo("COMPLETED");
         assertThat(summary.path("summary").path("done").asBoolean()).isTrue();
+        // US-13: the stream ends only once the verdict is stored, so the open page gets it live (RT-1)
+        assertThat(summary.path("run").path("verdict").asString()).isEqualTo("NO_BASELINE");
+        assertThat(summary.path("verdict").path("verdict").asString()).isEqualTo("NO_BASELINE");
+        assertThat(summary.path("verdict").path("reason").asString()).contains("no baseline yet");
         stream.getAsyncResult(5_000);
     }
 

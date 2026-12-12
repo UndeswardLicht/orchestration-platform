@@ -2,6 +2,7 @@ package dev.ltp.control.run;
 
 import dev.ltp.control.baseline.BaselineView;
 import dev.ltp.control.metrics.MetricsService;
+import dev.ltp.control.regression.VerdictView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
@@ -21,7 +22,12 @@ public record RunDetails(
                         description = "The active baseline of the run's scenario (US-11), which this run is compared with; "
                                 + "null if the scenario has none. It may be this run itself (`run.baseline`), or a run of "
                                 + "another scenario version")
-                BaselineView baseline) {
+                BaselineView baseline,
+        @Schema(
+                        nullable = true,
+                        description = "The run's verdict with one result per threshold rule (US-13); null while "
+                                + "`run.verdict` is `PENDING`, and for runs that ended before automatic verdicts")
+                VerdictView verdict) {
 
     @Schema(name = "RunSegment", description = "One k6 execution segment of the run, the worker that runs it, its share of the load and what it reported")
     public record Segment(
@@ -125,7 +131,8 @@ public record RunDetails(
             List<SegmentAttempt> attempts,
             Map<Long, MetricsService.SegmentMetrics> metrics,
             RunResults.Summary summary,
-            BaselineView baseline) {
+            BaselineView baseline,
+            VerdictView verdict) {
         Map<Long, List<SegmentAttempt>> earlier =
                 attempts.stream().collect(Collectors.groupingBy(SegmentAttempt::getRunSegmentId));
         return new RunDetails(
@@ -138,6 +145,7 @@ public record RunDetails(
                                 earlier.getOrDefault(segment.getId(), List.of())))
                         .toList(),
                 summary,
-                baseline);
+                baseline,
+                verdict);
     }
 }

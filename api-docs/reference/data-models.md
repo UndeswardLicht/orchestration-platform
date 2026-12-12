@@ -4,7 +4,7 @@
 
 Every request and response body of the API, in alphabetical order.
 
-[Assign](#assign) · [AuditEntry](#auditentry) · [AuditPage](#auditpage) · [Baseline](#baseline) · [Cancel](#cancel) · [ChangeRoleRequest](#changerolerequest) · [ClusterSecond](#clustersecond) · [Command](#command) · [ConstantArrivalRateProfile](#constantarrivalrateprofile) · [ConstantArrivalRateSegmentLoad](#constantarrivalratesegmentload) · [ConstantVusProfile](#constantvusprofile) · [ConstantVusSegmentLoad](#constantvussegmentload) · [CreateScenarioRequest](#createscenariorequest) · [CreateTargetRequest](#createtargetrequest) · [CreateTokenRequest](#createtokenrequest) · [CreateUserRequest](#createuserrequest) · [CreatedToken](#createdtoken) · [CurrentUserResponse](#currentuserresponse) · [HeartbeatRequest](#heartbeatrequest) · [HeartbeatResponse](#heartbeatresponse) · [LimitsResponse](#limitsresponse) · [LiveActiveRun](#liveactiverun) · [LiveOverview](#liveoverview) · [LivePoint](#livepoint) · [LiveSecond](#livesecond) · [LiveSegmentShare](#livesegmentshare) · [LiveWindow](#livewindow) · [LiveWorkerCounts](#liveworkercounts) · [LoadProfile](#loadprofile) · [LoginRequest](#loginrequest) · [MetricsBatch](#metricsbatch) · [MetricsSummary](#metricssummary) · [ProblemDetail](#problemdetail) · [Proof](#proof) · [RegisterResponse](#registerresponse) · [RegisterWorkerRequest](#registerworkerrequest) · [ReportedMetrics](#reportedmetrics) · [Rule](#rule) · [RuleRequest](#rulerequest) · [RunDetails](#rundetails) · [RunPage](#runpage) · [RunSegment](#runsegment) · [RunStarted](#runstarted) · [RunSummary](#runsummary) · [SaveVersionRequest](#saveversionrequest) · [SavedVersion](#savedversion) · [ScenarioDetails](#scenariodetails) · [ScenarioSummary](#scenariosummary) · [ScenarioVersionDetails](#scenarioversiondetails) · [ScenarioVersionSummary](#scenarioversionsummary) · [SecondMetrics](#secondmetrics) · [SegmentAttempt](#segmentattempt) · [SegmentFinishRequest](#segmentfinishrequest) · [SegmentLoad](#segmentload) · [StartRunRequest](#startrunrequest) · [TargetView](#targetview) · [TokenView](#tokenview) · [UpdateLimitsRequest](#updatelimitsrequest) · [UserResponse](#userresponse) · [WorkerSummary](#workersummary)
+[Assign](#assign) · [AuditEntry](#auditentry) · [AuditPage](#auditpage) · [Baseline](#baseline) · [Cancel](#cancel) · [ChangeRoleRequest](#changerolerequest) · [ClusterSecond](#clustersecond) · [Command](#command) · [ConstantArrivalRateProfile](#constantarrivalrateprofile) · [ConstantArrivalRateSegmentLoad](#constantarrivalratesegmentload) · [ConstantVusProfile](#constantvusprofile) · [ConstantVusSegmentLoad](#constantvussegmentload) · [CreateScenarioRequest](#createscenariorequest) · [CreateTargetRequest](#createtargetrequest) · [CreateTokenRequest](#createtokenrequest) · [CreateUserRequest](#createuserrequest) · [CreatedToken](#createdtoken) · [CurrentUserResponse](#currentuserresponse) · [HeartbeatRequest](#heartbeatrequest) · [HeartbeatResponse](#heartbeatresponse) · [LimitsResponse](#limitsresponse) · [LiveActiveRun](#liveactiverun) · [LiveOverview](#liveoverview) · [LivePoint](#livepoint) · [LiveSecond](#livesecond) · [LiveSegmentShare](#livesegmentshare) · [LiveWindow](#livewindow) · [LiveWorkerCounts](#liveworkercounts) · [LoadProfile](#loadprofile) · [LoginRequest](#loginrequest) · [MetricsBatch](#metricsbatch) · [MetricsSummary](#metricssummary) · [ProblemDetail](#problemdetail) · [Proof](#proof) · [RegisterResponse](#registerresponse) · [RegisterWorkerRequest](#registerworkerrequest) · [ReportedMetrics](#reportedmetrics) · [Rule](#rule) · [RuleRequest](#rulerequest) · [RuleResult](#ruleresult) · [RunDetails](#rundetails) · [RunPage](#runpage) · [RunSegment](#runsegment) · [RunStarted](#runstarted) · [RunSummary](#runsummary) · [RunVerdict](#runverdict) · [SaveVersionRequest](#saveversionrequest) · [SavedVersion](#savedversion) · [ScenarioDetails](#scenariodetails) · [ScenarioSummary](#scenariosummary) · [ScenarioVersionDetails](#scenarioversiondetails) · [ScenarioVersionSummary](#scenarioversionsummary) · [SecondMetrics](#secondmetrics) · [SegmentAttempt](#segmentattempt) · [SegmentFinishRequest](#segmentfinishrequest) · [SegmentLoad](#segmentload) · [StartRunRequest](#startrunrequest) · [TargetView](#targetview) · [TokenView](#tokenview) · [UpdateLimitsRequest](#updatelimitsrequest) · [UserResponse](#userresponse) · [WorkerSummary](#workersummary)
 
 ## Assign
 
@@ -469,6 +469,25 @@ What a threshold rule checks
 | `tolerance` | number (double) | yes | From 0 (no worse than the baseline) to 1000 for `PERCENT`, 100 percentage points for the error rate, 1000000 ms or requests per second otherwise. ≥ 0, ≤ 1000000. Example: `10` |
 | `toleranceType` | string: `PERCENT`, `ABSOLUTE` | yes | `PERCENT` of the baseline value, or `ABSOLUTE` in the metric's unit (ms, requests per second, percentage points). The error rate takes `ABSOLUTE` only. Example: `PERCENT` |
 
+## RuleResult
+
+How the run did against one threshold rule, as the rule was then
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `actual` | number (double) | yes | This run's value, in the same unit. Example: `101.2` |
+| `baseline` | number (double) | yes | The baseline run's value: ms, requests per second, or the error rate as a share from 0 to 1. Example: `77.4` |
+| `condition` | string | yes | The rule in words. Example: `p95 <= baseline + 10 %` |
+| `diff` | number (double) | yes | `actual − baseline`, in the same unit. Example: `23.8` |
+| `diffPct` | number (double), nullable | no | `(actual − baseline) / baseline × 100`; null when the baseline value is 0. Example: `30.75` |
+| `limit` | number (double) | yes | The value the run had to stay at or below (`LTE`) or at or above (`GTE`). Example: `85.14` |
+| `metric` | string: `P95`, `P99`, `AVG`, `ERROR_RATE`, `RPS` | yes | The metric checked. Example: `P95` |
+| `operator` | string: `LTE`, `GTE` | yes | `LTE`: at most the limit; `GTE`: at least the limit. Example: `LTE` |
+| `ruleId` | integer (int64) | yes | Id of the rule; it may have been changed or deleted since. Example: `31` |
+| `status` | string: `PASS`, `WARN`, `FAIL` | yes | `PASS`: within the limit · `FAIL`: outside it · `WARN`: outside, not confirmed yet (US-14). Example: `FAIL` |
+| `tolerance` | number (double) | yes | The rule's tolerance. Example: `10` |
+| `toleranceType` | string: `PERCENT`, `ABSOLUTE` | yes | `PERCENT` of the baseline, or `ABSOLUTE` in the metric's unit. Example: `PERCENT` |
+
 ## RunDetails
 
 A run with its parameters, segments and summary
@@ -479,6 +498,7 @@ A run with its parameters, segments and summary
 | `run` | [RunSummary](#runsummary) | yes | A run with all its parameters |
 | `segments` | array of [RunSegment](#runsegment) | yes | Execution segments, one per worker, in segment order |
 | `summary` | [MetricsSummary](#metricssummary) | no | The run's numbers over its steady seconds: from every worker started + warm-up to every worker started + duration. Percentiles come from the merged t-digests of all workers, never from averaging |
+| `verdict` | [RunVerdict](#runverdict) | no | The run compared with its scenario's baseline by the scenario's threshold rules. Computed once, less than a second after the run's summary is stored, and never changed |
 
 ## RunPage
 
@@ -549,8 +569,23 @@ A run with all its parameters
 | `startedBy` | string | yes | Login of the user who started the run. Example: `dana` |
 | `status` | string: `QUEUED`, `RUNNING`, `CANCELLING`, `COMPLETED`, `FAILED`, `CANCELLED` | yes | QUEUED (waiting for workers), RUNNING, CANCELLING (stop requested); then COMPLETED, FAILED or CANCELLED. Example: `RUNNING` |
 | `targetUrl` | string | yes | Base URL of the system under test. Example: `http://demo-target:8090` |
+| `verdict` | string: `PENDING`, `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR`, null | no | The run compared with its scenario's baseline (US-13): `PENDING` while it goes and for about a second after its end · `PASS` every threshold rule kept · `FAIL` a rule broken · `WARN` broken, not confirmed yet (from US-14, not produced yet) · `NO_BASELINE` the scenario has no baseline · `ERROR` the run did not COMPLETE, or could not be compared. Null for runs that ended before automatic verdicts. Set once, never changed. Example: `PASS` |
 | `warmupSec` | integer (int32), nullable | no | Seconds after every worker started that the summary leaves out, the administrator's setting when the run started (US-10). Null for runs from before this setting. Example: `10` |
 | `workers` | integer (int32) | yes | Number of workers (segments). Example: `4` |
+
+## RunVerdict
+
+The run compared with its scenario's baseline by the scenario's threshold rules. Computed once, less than a second after the run's summary is stored, and never changed
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `baselineId` | integer (int64), nullable | no | Id of the baseline entry the run was compared with; null for `NO_BASELINE` and for a run that did not COMPLETE. Example: `7` |
+| `baselineRunId` | integer (int64), nullable | no | Id of that baseline's run. Example: `481` |
+| `computedAt` | string (date-time) | yes | When the verdict was computed. Example: `2026-12-11T10:02:05Z` |
+| `lastReportAt` | string (date-time), nullable | no | The latest report of the run's workers (a second or the end of k6); null if none reported. KPI-4: the verdict is computed within 5 s of it. Example: `2026-12-11T10:02:04Z` |
+| `reason` | string, nullable | no | Why the run was not compared (`NO_BASELINE`, `ERROR`), in plain words; null for `PASS`, `WARN` and `FAIL`. Example: `The scenario has no baseline yet, so there is nothing to compare with. Set a COMPLETED run as its baseline; the runs after it are compared with it.` |
+| `rules` | array of [RuleResult](#ruleresult) | yes | One result per threshold rule of the scenario, in the rules' order; empty when the run was not compared |
+| `verdict` | string: `PENDING`, `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR` | yes | `PASS`: every rule kept · `FAIL`: a rule broken · `WARN`: broken, not confirmed yet (from US-14, not produced yet) · `NO_BASELINE`: the scenario has no baseline · `ERROR`: the run did not COMPLETE, or could not be compared (no requests measured, a value missing). Example: `FAIL` |
 
 ## SaveVersionRequest
 

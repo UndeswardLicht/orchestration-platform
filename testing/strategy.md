@@ -87,6 +87,7 @@ first, in every cycle and at every level. P4 only gets the full regression.
 | R10 | Admin settings out of range break runs | 1 | 2 | 2 | P3 | TC-25, Postman 5 |
 | R11 | Audit log misses an entry | 1 | 2 | 2 | P3 | TC-26, Postman 9, KPI-6 — found **DEF-09** (cycle 2) |
 | R12 | Cosmetic: wording, 404 page | 1 | 1 | 1 | P4 | TC-28 |
+| R13 | Wrong verdict or gate: a regression passes (false PASS) or a good build is stopped (false FAIL); a run that cannot be compared passes | 2 | 3 | 6 | **P1** | unit decision table (`RegressionDetectorTest`, 27 rows: every metric, operator and tolerance type at, beyond and inside the limit), integration (`VerdictApiTests`, `SchemaV15Tests`, `DemoDataTests`), **KPI-4** (`VerdictTimingTests`), TC-39, TC-40, Postman 13 |
 
 \* R6 is raised to P2 by a project rule: *scenario versions are immutable* (CLAUDE.md). A broken version
 history destroys the comparison of runs, which is the purpose of the tool.

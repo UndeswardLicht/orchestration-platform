@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RuleResult.schema.json",
+  "title": "RuleResult",
+  "type": "object",
+  "description": "How the run did against one threshold rule, as the rule was then",
+  "properties": {
+    "actual": {
+      "type": "number",
+      "format": "double",
+      "description": "This run's value, in the same unit",
+      "examples": [
+        101.2
+      ]
+    },
+    "baseline": {
+      "type": "number",
+      "format": "double",
+      "description": "The baseline run's value: ms, requests per second, or the error rate as a share from 0 to 1",
+      "examples": [
+        77.4
+      ]
+    },
+    "condition": {
+      "type": "string",
+      "description": "The rule in words",
+      "examples": [
+        "p95 <= baseline + 10 %"
+      ]
+    },
+    "diff": {
+      "type": "number",
+      "format": "double",
+      "description": "`actual − baseline`, in the same unit",
+      "examples": [
+        23.8
+      ]
+    },
+    "diffPct": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double",
+      "description": "`(actual − baseline) / baseline × 100`; null when the baseline value is 0",
+      "examples": [
+        30.75
+      ]
+    },
+    "limit": {
+      "type": "number",
+      "format": "double",
+      "description": "The value the run had to stay at or below (`LTE`) or at or above (`GTE`)",
+      "examples": [
+        85.14
+      ]
+    },
+    "metric": {
+      "type": "string",
+      "description": "The metric checked",
+      "enum": [
+        "P95",
+        "P99",
+        "AVG",
+        "ERROR_RATE",
+        "RPS"
+      ],
+      "examples": [
+        "P95"
+      ]
+    },
+    "operator": {
+      "type": "string",
+      "description": "`LTE`: at most the limit; `GTE`: at least the limit",
+      "enum": [
+        "LTE",
+        "GTE"
+      ],
+      "examples": [
+        "LTE"
+      ]
+    },
+    "ruleId": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the rule; it may have been changed or deleted since",
+      "examples": [
+        31
+      ]
+    },
+    "status": {
+      "type": "string",
+      "description": "`PASS`: within the limit · `FAIL`: outside it · `WARN`: outside, not confirmed yet (US-14)",
+      "enum": [
+        "PASS",
+        "WARN",
+        "FAIL"
+      ],
+      "examples": [
+        "FAIL"
+      ]
+    },
+    "tolerance": {
+      "type": "number",
+      "format": "double",
+      "description": "The rule's tolerance",
+      "examples": [
+        10
+      ]
+    },
+    "toleranceType": {
+      "type": "string",
+      "description": "`PERCENT` of the baseline, or `ABSOLUTE` in the metric's unit",
+      "enum": [
+        "PERCENT",
+        "ABSOLUTE"
+      ],
+      "examples": [
+        "PERCENT"
+      ]
+    }
+  },
+  "required": [
+    "actual",
+    "baseline",
+    "condition",
+    "diff",
+    "limit",
+    "metric",
+    "operator",
+    "ruleId",
+    "status",
+    "tolerance",
+    "toleranceType"
+  ]
+}

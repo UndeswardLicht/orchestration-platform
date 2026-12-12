@@ -16,6 +16,8 @@ import dev.ltp.control.auth.Role;
 import dev.ltp.control.auth.UserRepository;
 import dev.ltp.control.auth.UserService;
 import dev.ltp.control.metrics.ClusterService;
+import dev.ltp.control.regression.Verdict;
+import dev.ltp.control.regression.VerdictService;
 import dev.ltp.control.scenario.ScenarioService;
 import dev.ltp.control.worker.WorkerProperties;
 import java.time.Instant;
@@ -44,6 +46,9 @@ import tools.jackson.databind.json.JsonMapper;
 @IntegrationTest
 @Transactional
 class LiveStreamApiTests {
+
+    @Autowired
+    VerdictService verdicts;
 
     @Autowired
     MockMvc mvc;
@@ -174,6 +179,9 @@ class LiveStreamApiTests {
         one.finish(segment, 1, 0, null).andExpect(status().is2xxSuccessful());
         entityManager.flush();
         cluster.aggregate(runId, Instant.now());
+        // The stream ends only once the verdict is stored too (US-13); written with plain SQL, so the cached run goes
+        assertThat(verdicts.decide(runId, Instant.now())).contains(Verdict.NO_BASELINE);
+        entityManager.clear();
 
         MvcResult result = mvc.perform(get("/api/v1/runs/" + runId + "/stream").session(developer))
                 .andExpect(request().asyncStarted())
@@ -186,6 +194,8 @@ class LiveStreamApiTests {
         assertThat(summary.path("run").path("status").asString()).isEqualTo("COMPLETED");
         assertThat(summary.path("summary").path("done").asBoolean()).isTrue();
         assertThat(summary.path("summary").path("requests").asLong()).isEqualTo(40);
+        assertThat(summary.path("run").path("verdict").asString()).isEqualTo("NO_BASELINE");
+        assertThat(summary.path("verdict").path("verdict").asString()).isEqualTo("NO_BASELINE");
     }
 
     @Test

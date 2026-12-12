@@ -25,7 +25,8 @@ web unit, e2e, Postman, manual, experiment.
 | | US-10 Correct percentiles | done | US-10.1 p95/p99 within 5 % (merged t-digests) · .2 warm-up and tail left out | P1 |
 | E5 Baseline and verdict | US-11 Mark run as baseline | done (Sprint 3) | US-11.1 a COMPLETED run becomes the only active baseline, the previous one stays in history · .2 only COMPLETED runs with complete results, refusals 409, setting again changes nothing · .3 developers and admins (also by token), viewers read masked · .4 flag in the run DTO, live, p95 line, version warning · .5 V13 rules and audit | P1–P2 |
 | | US-12 Threshold rules | done (Sprint 4) | US-12.1 a valid rule is saved and attached to the scenario · .2 invalid values refused with a message per field (BVA 0 / 1000 % / 100 pp / 1 000 000), the error rate in points only, one rule per metric and direction · .3 the first baseline brings p95 and error-rate rules when there are none (D-1) · .4 the last rule of a scenario with a baseline stays · .5 developers and admins (also by token), viewers read masked · .6 V14 rules and audit | P1–P2 |
-| | US-13–14 verdict, confirmation | not yet | — | — |
+| | US-13 Automatic verdict | done (Sprint 4) | US-13.1 a run that ends gets a stored verdict within 5 s of the last worker report (KPI-4), PASS or FAIL, each rule with baseline value, actual value, limit and status · .2 not compared, fail closed: FAILED/CANCELLED → ERROR, no baseline → NO_BASELINE with how to set one, no requests or a missing value → ERROR; runs that ended before V15 get none · .3 computed once (D-2): later rule, baseline or summary changes do not change it, the rule as checked is kept · .4 in the run DTO, the run list and the run page, live through the stream; every role sees the same verdict; table/cards at every width · .5 V15 insert-only, set-once `runs.verdict`, status agrees with the limit, grants, demo rows | P1–P2 |
+| | US-14 Confirmation before FAIL | not yet | — | — |
 | E6 CI quality gate | US-15, 16; US-17 OpenAPI | not yet; US-17 partly (the OpenAPI document exists and is checked by Postman folder 1) | — | — |
 | E7 History and comparison | US-18–20 | not yet (a run list with a status filter exists, TC-23) | — | — |
 | E8 Misuse protection | US-21 Target ownership | done (Sprint 3) | US-21.1 file or DNS token verifies, runs allowed · .2 never added, wrong token, other sub-domain refused (exact host) · .3 reason per method, no redirects, size and time limits · .4 rights (creator or admin) · .5 never expires, delete keeps runs · .6 V11 rules and audit; refusal itself: US-03.3 | P1–P2 |
@@ -42,15 +43,15 @@ web unit, e2e, Postman, manual, experiment.
 
 | | Count |
 |---|---|
-| Stories implemented and in scope | 16 of 26 (US-01–08, 10, 11, 12, 21, 22, 23, 24, 25), plus the technical items T-06 and T-18 |
-| Testable items (stories, technical items, NFRs, audit) | 68 |
-| Items with at least one automated test | 68 (100 %) |
-| Items also covered by a manual case | 59 (87 %). The other 9 are checked better by machine: script size, worker tokens, container limits, password lengths, percentile accuracy, the egress gaps and the pinned k6 binary |
+| Stories implemented and in scope | 17 of 26 (US-01–08, 10, 11, 12, 13, 21, 22, 23, 24, 25), plus the technical items T-06 and T-18 |
+| Testable items (stories, technical items, NFRs, audit) | 73 |
+| Items with at least one automated test | 73 (100 %) |
+| Items also covered by a manual case | 63 (86 %). The other 10 are checked better by machine: script size, worker tokens, container limits, password lengths, percentile accuracy, the egress gaps, the pinned k6 binary and the database rules of the verdict tables |
 | Items whose tests all pass in cycle 2 | 39 of 40; NFR-06 only partly met (DEF-07, deferred). The backend part is confirmed by `mvn verify` ([cycle-2.md](execution/cycle-2.md#exit-criteria)) |
 | Items only partly met | 1: NFR-06, because of DEF-07 (deferred, [strategy.md §5](strategy.md#5-risk-analysis-and-priorities)) |
 
 ## Not implemented yet
-US-09, US-13 to US-20 and US-26 are planned for Sprints 3–5 (US-26 is *Won't*). They are not tested
+US-09, US-14 to US-20 and US-26 are planned for Sprints 3–5 (US-26 is *Won't*). They are not tested
 because there is nothing to run. Where the platform has a stand-in, the stand-in is tested: polling
 instead of SSE (US-09); the host allow-list that stood in for US-21 was replaced by target verification in Sprint 3. When a story is
 delivered, its items are added here and to the traceability matrix, and they get cases in the next cycle.

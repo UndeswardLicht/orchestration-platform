@@ -3,7 +3,7 @@
 ![LTP logical database schema](logical-schema.svg)
 
 Also as [PNG](logical-schema.png). The diagram is drawn by
-[`tools/draw_logical_schema.py`](tools/draw_logical_schema.py) from the tables of migrations V1–V14; column
+[`tools/draw_logical_schema.py`](tools/draw_logical_schema.py) from the tables of migrations V1–V15; column
 details are in the [data dictionary](data-dictionary.md).
 
 **Reading the diagram**
@@ -24,6 +24,7 @@ details are in the [data dictionary](data-dictionary.md).
 | **Scenarios** (green) | `scenarios`, `scenario_versions`, `baselines`, `rules` | k6 scripts. A scenario has numbered versions that never change once saved, and one baseline run that later runs are compared with; the ones it replaced stay as history. Its threshold rules say how far a run may be from the baseline |
 | **Runs and execution** (orange) | `targets`, `runs`, `run_segments`, `run_segment_attempts`, `workers` | A run executes one scenario version against a host whose owner proved control of it (a verified target); it is split into one segment per worker; a segment moved away from a lost worker keeps its earlier attempts |
 | **Metrics** (purple) | `metric_points` → `run_metrics` → `run_summary` | Raw per-worker seconds, cluster seconds, and the result of the run: three layers |
+| **Verdicts** (red) | `verdicts`, `verdict_rule_results` | The result of comparing an ended run with its scenario's baseline by the rules, computed once; each rule's result keeps a copy of the rule as it was checked |
 | **Audit** (grey) | `audit_log` | Append-only record of actions; deliberately not linked to `users` |
 
 ## Relationships
@@ -55,6 +56,9 @@ details are in the [data dictionary](data-dictionary.md).
 | `metric_points.run_id` | `runs` | 1 : 0..n | Copy of the segment's run, for per-run reads |
 | `run_metrics.run_id` | `runs` | 1 : 0..n | Cluster seconds of a run |
 | `run_summary.run_id` | `runs` | 1 : 0..1 | The result of an ended run |
+| `verdicts.run_id` | `runs` | 1 : 0..1 | The verdict of an ended run; none while it goes, and for runs that ended before V15 |
+| `verdicts.baseline_id` | `baselines` | 0..1 : 0..n | The baseline the run was compared with |
+| `verdict_rule_results.run_id` | `verdicts` | 1 : 0..n | One result per rule checked; none when the run was not compared. `rule_id` has no foreign key: the rule may change or go, the result stays |
 
 `runs` and `workers` are in a many-to-many relationship through `run_segments`, which carries its own
 attributes (position, status, attempt, times).
@@ -73,6 +77,8 @@ application writes and can rebuild:
 | `metric_points.run_id` | Derivable from `run_segment_id` | Per-run reads of every second need no join; rows are never updated |
 | `run_metrics` | Derivable from `metric_points` | Merging t-digests on every read of the live view would be repeated work |
 | `run_summary` | Derivable from `run_metrics` | Read by run history and comparisons; computed once when the run ends |
+| `runs.verdict` | Copy of `verdicts.verdict` (or PENDING) | The run list and later filters (US-18) show it without a join; set once, by trigger only to the stored verdict |
+| `verdict_rule_results.metric`, `operator`, `tolerance_type`, `tolerance` | Copies of the `rules` row | Not redundant in time: the rule may change or be deleted, the result must keep what was checked |
 | `runs.rps_limit`, `k6_cpus`, `k6_mem_mb`, `warmup_sec` | Copies of `settings` values | Not redundant in time: the settings may change later, and the run must keep the values it ran with |
 
 ## Same model as a Mermaid ER diagram
@@ -106,6 +112,9 @@ erDiagram
     scenarios ||--o{ rules : "scenario_id"
     users ||--o{ rules : "created_by"
     users |o--o{ rules : "updated_by"
+    runs ||--o| verdicts : "run_id"
+    baselines |o--o{ verdicts : "baseline_id"
+    verdicts ||--o{ verdict_rule_results : "run_id"
 
     users {
         bigint id PK
@@ -216,6 +225,7 @@ erDiagram
         int warmup_sec
         varchar status
         varchar failure_reason
+        varchar verdict
         varchar source
         timestamptz created_at
         timestamptz started_at
@@ -292,6 +302,28 @@ erDiagram
         boolean partial
         int points
         timestamptz computed_at
+    }
+    verdicts {
+        bigint run_id PK, FK
+        bigint baseline_id FK
+        varchar verdict
+        varchar reason
+        timestamptz last_report_at
+        timestamptz computed_at
+    }
+    verdict_rule_results {
+        bigint id PK
+        bigint run_id FK
+        bigint rule_id
+        varchar metric
+        varchar operator
+        varchar tolerance_type
+        float8 tolerance
+        float8 baseline_value
+        float8 actual_value
+        float8 limit_value
+        float8 diff_pct
+        varchar status
     }
     audit_log {
         bigint id PK

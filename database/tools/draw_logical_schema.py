@@ -23,6 +23,7 @@ AREAS = {
     "exec": ("Runs and execution", "#c2410c", "#fff7ed", "#fed7aa"),
     "metrics": ("Metrics (raw → aggregated → mart)", "#7c3aed", "#f5f3ff", "#ddd6fe"),
     "audit": ("Audit", "#475569", "#f8fafc", "#cbd5e1"),
+    "verdict": ("Verdicts", "#be123c", "#fff1f2", "#fecdd3"),
 }
 
 # (name, type, key, nullable)
@@ -70,7 +71,8 @@ table("runs", "exec", 3, 125, [
     ("rate", "int", "", N), ("pre_allocated_vus", "int", "", N), ("max_vus", "int", "", N),
     ("duration_sec", "int", "", 0), ("worker_count", "int", "", 0), ("rps_limit", "int", "", N),
     ("k6_cpus", "numeric(4,2)", "", N), ("k6_mem_mb", "int", "", N), ("warmup_sec", "int", "", N),
-    ("status", "varchar(16)", "", 0), ("failure_reason", "varchar(1000)", "", N), ("source", "varchar(8)", "", 0),
+    ("status", "varchar(16)", "", 0), ("failure_reason", "varchar(1000)", "", N), ("verdict", "varchar(16)", "", N),
+    ("source", "varchar(8)", "", 0),
     ("created_at", "timestamptz", "", 0), ("started_at", "timestamptz", "", N), ("finished_at", "timestamptz", "", N),
     ("cancel_requested_at", "timestamptz", "", N), ("reassigned", "bool", "", 0), ("version", "bigint", "", 0)])
 table("run_segments", "exec", 4, 125, [
@@ -109,6 +111,15 @@ table("run_summary", "metrics", 2, 955, [
     ("p50", "float8", "", N), ("p95", "float8", "", N), ("p99", "float8", "", N), ("mean", "float8", "", N),
     ("max", "float8", "", N), ("digest", "bytea", "", 0), ("partial", "bool", "", 0), ("points", "int", "", 0),
     ("computed_at", "timestamptz", "", 0)], "mart")
+table("verdicts", "verdict", 5, 770, [
+    ("run_id", "bigint", "PK FK", 0), ("baseline_id", "bigint", "FK", N), ("verdict", "varchar(16)", "", 0),
+    ("reason", "varchar(1000)", "", N), ("last_report_at", "timestamptz", "", N),
+    ("computed_at", "timestamptz", "", 0)], "insert-only")
+table("verdict_rule_results", "verdict", 5, 960, [
+    ("id", "bigint", "PK", 0), ("run_id", "bigint", "FK UK", 0), ("rule_id", "bigint", "", 0),
+    ("metric", "varchar(16)", "UK", 0), ("operator", "varchar(8)", "UK", 0), ("tolerance_type", "varchar(16)", "", 0),
+    ("tolerance", "float8", "", 0), ("baseline_value", "float8", "", 0), ("actual_value", "float8", "", 0),
+    ("limit_value", "float8", "", 0), ("diff_pct", "float8", "", N), ("status", "varchar(8)", "", 0)], "insert-only")
 
 def h(t): return HEAD + 4 + len(T[t]["rows"]) * ROW + 4
 def top(t): return T[t]["y"]
@@ -177,6 +188,13 @@ edge([(right("rules"), y), (330, y), (330, 274), (left("users"), 274)], "zero-ma
 y = ry("rules", "updated_by")
 edge([(right("rules"), y), (346, y), (346, 280), (left("users"), 280)], "zero-many", "zero-one")
 
+# Verdicts (US-13): from the top into runs below the targets, left straight into the baseline, and the rule
+# results up into their verdict
+edge([(1500, top("verdicts")), (1500, 655), (right("runs"), 655)], "zero-one", "one")
+y = ry("verdicts", "baseline_id")
+edge([(left("verdicts"), y), (right("baselines"), y)], "zero-many", "zero-one")
+edge([(1640, top("verdict_rule_results")), (1640, bottom("verdicts"))], "zero-many", "one")
+
 REGIONS = [
     # Users and settings is an L: both columns at the top, the left one down to the API tokens
     ("access", [(25, 90), (655, 90), (655, 312), (315, 312), (315, 465), (25, 465)]),
@@ -185,6 +203,7 @@ REGIONS = [
     ("scen", [(365, 320), (655, 320), (655, 900), (345, 900), (345, 1060), (25, 1060), (25, 765), (365, 765)]),
     ("exec", 745, 90, 1715, 700),
     ("metrics", 365, 920, 1375, 1350),
+    ("verdict", 1400, 730, 1715, 1350),
 ]
 
 SANS = "Segoe UI, Helvetica, Arial, sans-serif"
@@ -195,7 +214,7 @@ WIDTH, HEIGHT = 1740, 1370
 out.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}" font-family="{SANS}">')
 out.append(f'<rect width="{WIDTH}" height="{HEIGHT}" fill="#ffffff"/>')
 out.append(f'<text x="25" y="36" font-size="22" font-weight="700" fill="#0f172a">LTP — logical database schema</text>')
-out.append(f'<text x="25" y="60" font-size="13" fill="#475569">PostgreSQL 18 · 16 tables · Flyway migrations V1–V14 · keys are listed first in each table; italic = nullable</text>')
+out.append(f'<text x="25" y="60" font-size="13" fill="#475569">PostgreSQL 18 · 18 tables · Flyway migrations V1–V15 · keys are listed first in each table; italic = nullable</text>')
 
 # Legend: notation (top right)
 lx = 1000
