@@ -28,10 +28,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  // CI: annotations on the run page, an HTML report to download, JUnit XML for the test summary
-  reporter: process.env.CI
-    ? [['github'], ['html', { open: 'never' }], ['junit', { outputFile: 'reports/e2e-junit.xml' }]]
-    : 'list',
+  // CI: annotations on the run page and a blob report per part (--shard); the job test-e2e merges the parts
+  // into the HTML report and the JUnit XML of the test summary
+  reporter: process.env.CI ? [['github'], ['blob']] : 'list',
   // Eight projects share the machine; a page under that load can need more than the default 5 s
   expect: { timeout: 10_000 },
   use: {
@@ -50,7 +49,13 @@ export default defineConfig({
       metadata,
     })),
   ],
+  // LTP_E2E_BUILT=1 (CI): serve the built dist/ instead of the dev server: a page loads a few bundles instead
+  // of hundreds of modules, and the tests check what is deployed
   webServer: process.env.LTP_WEB_URL
     ? undefined
-    : { command: 'npm run dev', url: 'http://localhost:5173', reuseExistingServer: !process.env.CI },
+    : {
+        command: process.env.LTP_E2E_BUILT ? 'npm run preview -- --port 5173 --strictPort' : 'npm run dev',
+        url: 'http://localhost:5173',
+        reuseExistingServer: !process.env.CI,
+      },
 })
