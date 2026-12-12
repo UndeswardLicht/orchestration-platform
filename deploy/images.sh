@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # Build pipeline for the LTP images: build (with timing), list, prune old versions, scan for CVEs.
-# Runs on Linux, macOS and Git Bash on Windows; needs Docker with Compose v2.
+# Runs on Linux, macOS and Git Bash on Windows; needs Docker Compose 5.6 or newer.
 #
 #   deploy/images.sh build [--no-cache]   build java-base + all service images, print the time of each
 #   deploy/images.sh list                 LTP images with tag, size and age

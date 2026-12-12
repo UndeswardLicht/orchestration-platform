@@ -9,6 +9,7 @@ Compose merges the files given with `-f` in order, so the base stays the single 
 | [`deploy/docker-compose.dev.yml`](../deploy/docker-compose.dev.yml) | Development | Debugger ports, database on localhost, plain-text DEBUG logs, one worker |
 | [`deploy/docker-compose.test.yml`](../deploy/docker-compose.test.yml) | Test (local and CI) | Separate project, database in memory, other port, smoke test container |
 | [`deploy/docker-compose.prod.yml`](../deploy/docker-compose.prod.yml) | Production (server) | Registry images only, secrets from files, log rotation, secure cookies forced |
+| [`deploy/docker-compose.registry.yml`](../deploy/docker-compose.registry.yml) | Test in CI (added after `docker-compose.test.yml`) | Registry images only: no build sections |
 
 ```mermaid
 flowchart LR
@@ -57,6 +58,21 @@ docker compose -p ltp -f deploy/docker-compose.yml -f deploy/docker-compose.test
 
 Without `--no-deps`, Compose would apply the test settings to that stack (database in memory, HTTPS on
 port 18443) and recreate its containers.
+
+**In CI** (job "5 · Deploy · test environment") the test stack runs the images stage 4 pushed, so a third
+file, [`deploy/docker-compose.registry.yml`](../deploy/docker-compose.registry.yml), removes the build
+sections (`build: !reset null`, as in production):
+
+```sh
+F="-f deploy/docker-compose.yml -f deploy/docker-compose.test.yml -f deploy/docker-compose.registry.yml --profile demo"
+LTP_IMAGE_PREFIX=ghcr.io/<owner>/ltp LTP_VERSION=sha-<commit> docker compose $F pull
+```
+
+It is also what lets the runner's Docker Compose (2.38) load the project at all. The Java services build
+`FROM` the `java-base` service (`additional_contexts: service:java-base`), which is in the `build-only`
+profile; Compose before 5.6 stops with *service "worker" declares unknown service "java-base" as additional
+contexts* when that profile is off. That is why the project requires Compose 5.6 or newer on a developer
+machine; with it, the commands above work as they are.
 
 | Changed | Why |
 |---|---|

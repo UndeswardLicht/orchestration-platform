@@ -72,7 +72,7 @@ reports (artifact `test-metrics`).
 
 ## Reproduce
 
-Prerequisites: Docker with Compose v2, Node 24, Python 3.11+, Git Bash (on Windows) or any POSIX shell.
+Prerequisites: Docker with Compose 5.6 or newer, Node 24, Python 3.11+, Git Bash (on Windows) or any POSIX shell.
 
 ```sh
 # 1. QA stack (builds the images from this checkout; about 5 minutes the first time)

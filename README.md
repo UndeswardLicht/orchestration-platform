@@ -84,6 +84,9 @@ testing, KPI experiments, metrics per test cycle) is in [`testing/`](testing/REA
 
 ## Run locally
 
+Requires Docker Compose 5.6 or newer (`docker compose version`); older versions stop with *declares unknown
+service "java-base" as additional contexts* ([why](containerization/environments.md#test)).
+
 ```sh
 cp deploy/.env.example deploy/.env   # then set every secret marked REQUIRED
 docker compose -f deploy/docker-compose.yml up -d                   # caddy + control + postgres

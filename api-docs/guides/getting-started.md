@@ -3,7 +3,7 @@
 Ten minutes from nothing to your first authenticated API call. Afterwards, the
 [tutorial](tutorial-first-load-test.md) runs a whole load test through the API.
 
-**You need:** Docker with Compose v2, `curl` (and `jq` for the scripts), a clone of the repository.
+**You need:** Docker with Compose 5.6 or newer, `curl` (and `jq` for the scripts), a clone of the repository.
 
 ## 1. Start a stack
 
