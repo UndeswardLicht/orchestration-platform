@@ -16,12 +16,27 @@ Not built yet. Each item is a minor version (additions only) unless it says othe
 
 | Item | Story | API change |
 |---|---|---|
-| Start a run from CI | US-15 | `POST /api/v1/runs` with a token; `source: API` on runs started that way |
 | Confirmation before FAIL and the quality gate | US-14, US-16 | `WARN` produced for a rule broken on fewer consecutive runs than it asks; `GET /api/v1/runs/{id}/gate` for pipelines: the gate value and the violated rules, `PENDING` while the run is active |
 | Run history filters | US-18 | The runs of a scenario, filtered by status, verdict and time, newest first, paged |
 | Compare two runs | US-19 | `GET /api/v1/runs/compare?a=&b=` |
-| `Idempotency-Key` on `POST /api/v1/runs` | — | A repeated call with the same key returns the first run instead of starting another |
 | Problem type URIs | — | `type` names the kind of problem instead of `about:blank` |
+
+Not planned: an `Idempotency-Key` on `POST /api/v1/runs` (left out of US-15, Sprint 4 decision D-4; see
+[conventions](guides/conventions.md#retries-and-idempotency)).
+
+## [1.7.0] – 2026-12-12
+
+### Changed
+
+- **Runs started from a pipeline** (US-15): a run started with an API token is now stored with
+  `source: API` (run, run list, live stream, the `run.started` audit entry); before, every run said `UI`.
+  Runs started with a token before this version keep `UI`. A run started in the web app is still `UI`.
+
+### Added
+
+- `POST /api/v1/runs`: the `202` answer documents its `Location` header, and the operation describes the
+  call from a pipeline (only `Authorization: Bearer ltp_…`, no CSRF header). The tutorial and the example
+  scripts show the run's `source`.
 
 ## [1.6.0] – 2026-12-11
 

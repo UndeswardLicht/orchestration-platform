@@ -4,6 +4,7 @@ import dev.ltp.control.auth.AuthenticatedUser;
 import dev.ltp.control.auth.Role;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -269,7 +270,11 @@ class RunController {
                     + "limit and is stopped if it still runs 60 s (ltp.runs.stop-grace) after the duration. Each worker gets "
                     + "its segment with its next heartbeat (every 2 s); the run is RUNNING once every worker has "
                     + "started k6, and COMPLETED once all have finished. If not every worker starts within 30 s, "
-                    + "the run FAILED. Needs the DEVELOPER or ADMIN role.",
+                    + "the run FAILED. Needs the DEVELOPER or ADMIN role.\n\n"
+                    + "**From a pipeline (US-15):** send only `Authorization: Bearer ltp_…` (an API token, no CSRF "
+                    + "header and no session). The run is stored with `source: API` and the audit entry `run.started` "
+                    + "names the token by its prefix. Each call starts a new run: a retried CI step should first look "
+                    + "for its run in `GET /api/v1/runs?status=QUEUED`.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     content = @Content(examples = {
                         @ExampleObject(name = "constant VUs", value = START_EXAMPLE),
@@ -277,7 +282,11 @@ class RunController {
                     })))
     @ApiResponse(
             responseCode = "202",
-            description = "Accepted and QUEUED; `Location` points at the run",
+            description = "Accepted and QUEUED; `Location` points at the run (`GET` it with the same token to follow the run)",
+            headers = @Header(
+                    name = "Location",
+                    description = "The run's path",
+                    schema = @Schema(type = "string", format = "uri-reference", example = "/api/v1/runs/481")),
             content = @Content(
                     schema = @Schema(implementation = RunStarted.class),
                     examples = @ExampleObject(value = "{\"runId\": 481, \"status\": \"QUEUED\"}")))
@@ -324,7 +333,8 @@ class RunController {
                         body.durationSec(),
                         body.workers()),
                 user.id(),
-                RunSource.UI);
+                // A pipeline signs in with an API token, the web app with a password (US-15)
+                user.isToken() ? RunSource.API : RunSource.UI);
         return ResponseEntity.accepted()
                 .location(URI.create("/api/v1/runs/" + started.runId()))
                 .body(started);

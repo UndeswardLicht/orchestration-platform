@@ -93,6 +93,7 @@ while :; do
 done
 
 echo "7. Results"
+printf '%s' "$details" | jq -r '"   started by \(.run.startedBy), source \(.run.source) (API: with a token)"'
 printf '%s' "$details" | jq -r '
     if .summary == null then "   no metrics: \(.run.failureReason // "the run produced no data")"
     else .summary | "   requests \(.requests), failed \(.failed), \(.rps * 10 | round / 10) req/s, p95 \(.p95 | round) ms, p99 \(.p99 | round) ms" end'

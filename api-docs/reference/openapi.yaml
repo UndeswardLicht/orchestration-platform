@@ -14,7 +14,7 @@ info:
     name: GPL-3.0
     url: https://www.gnu.org/licenses/gpl-3.0.html
   title: LTP Control Service API
-  version: 1.6.0
+  version: 1.7.0
 servers:
 - description: The host this document is served from
   url: /
@@ -763,15 +763,10 @@ paths:
       tags:
       - Runs
     post:
-      description: "Checks the scenario version, the target, the load profile, the\
-        \ administrator's limits (max requests/s and duration, US-22) and that enough\
-        \ workers are free, then saves the run as QUEUED with one execution segment\
-        \ per worker. k6 caps every worker at its share of the RPS limit and is stopped\
-        \ if it still runs 60 s (ltp.runs.stop-grace) after the duration. Each worker\
-        \ gets its segment with its next heartbeat (every 2 s); the run is RUNNING\
-        \ once every worker has started k6, and COMPLETED once all have finished.\
-        \ If not every worker starts within 30 s, the run FAILED. Needs the DEVELOPER\
-        \ or ADMIN role."
+      description: |-
+        Checks the scenario version, the target, the load profile, the administrator's limits (max requests/s and duration, US-22) and that enough workers are free, then saves the run as QUEUED with one execution segment per worker. k6 caps every worker at its share of the RPS limit and is stopped if it still runs 60 s (ltp.runs.stop-grace) after the duration. Each worker gets its segment with its next heartbeat (every 2 s); the run is RUNNING once every worker has started k6, and COMPLETED once all have finished. If not every worker starts within 30 s, the run FAILED. Needs the DEVELOPER or ADMIN role.
+
+        **From a pipeline (US-15):** send only `Authorization: Bearer ltp_…` (an API token, no CSRF header and no session). The run is stored with `source: API` and the audit entry `run.started` names the token by its prefix. Each call starts a new run: a retried CI step should first look for its run in `GET /api/v1/runs?status=QUEUED`.
       operationId: startRun
       requestBody:
         content:
@@ -812,7 +807,16 @@ paths:
                 status: QUEUED
               schema:
                 $ref: "#/components/schemas/RunStarted"
-          description: Accepted and QUEUED; `Location` points at the run
+          description: Accepted and QUEUED; `Location` points at the run (`GET` it
+            with the same token to follow the run)
+          headers:
+            Location:
+              description: The run's path
+              schema:
+                type: string
+                format: uri-reference
+                example: /api/v1/runs/481
+              style: simple
         "400":
           content:
             application/problem+json:
@@ -7182,7 +7186,8 @@ components:
           example: 31
         source:
           type: string
-          description: "Where the run was started: UI (web app) or API"
+          description: "Where the run was started: UI (in the web app, signed in with\
+            \ a password) or API (with an API token, e.g. by a CI pipeline, US-15)"
           enum:
           - UI
           - API

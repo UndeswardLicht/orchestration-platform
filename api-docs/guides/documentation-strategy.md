@@ -182,7 +182,7 @@ What the documentation (or the API it documents) does not do yet, and why:
 | Roles are not machine-readable | The required role is in each 403's description and in [authentication](authentication.md#roles), not in `security` | An `x-required-role` extension |
 | No mock server | Clients test against the QA stack (`testing/qa-env.sh`) | Prism from the committed YAML; the examples are complete enough for it |
 | No contract tests on the consumer side | The web app's types come from the document; behaviour is covered by Postman/Newman and Playwright | Pact if a second client appears |
-| No rate limiting and no `Idempotency-Key` | Documented as such in [conventions](conventions.md#limits) | `Idempotency-Key` with US-15 (start a run from CI) |
+| No rate limiting and no `Idempotency-Key` | Documented as such in [conventions](conventions.md#limits) | Not planned: US-15 left out `Idempotency-Key` (Sprint 4 decision D-4); a retrying pipeline checks `GET /api/v1/runs?status=QUEUED` |
 | Problem `type` is always `about:blank` | Clients branch on status and fields | Problem type URIs in a minor version |
 | Script syntax is not checked when saved | A broken script fails at run time | Validate with `k6 inspect` on save |
 | Docs are published only in the repository and Swagger UI | No hosted portal | Enough for the team's size |

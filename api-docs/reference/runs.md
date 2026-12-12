@@ -168,6 +168,8 @@ Authentication: `session` or `apiToken` · Operation id: `listRuns`
 
 Checks the scenario version, the target, the load profile, the administrator's limits (max requests/s and duration, US-22) and that enough workers are free, then saves the run as QUEUED with one execution segment per worker. k6 caps every worker at its share of the RPS limit and is stopped if it still runs 60 s (ltp.runs.stop-grace) after the duration. Each worker gets its segment with its next heartbeat (every 2 s); the run is RUNNING once every worker has started k6, and COMPLETED once all have finished. If not every worker starts within 30 s, the run FAILED. Needs the DEVELOPER or ADMIN role.
 
+**From a pipeline (US-15):** send only `Authorization: Bearer ltp_…` (an API token, no CSRF header and no session). The run is stored with `source: API` and the audit entry `run.started` names the token by its prefix. Each call starts a new run: a retried CI step should first look for its run in `GET /api/v1/runs?status=QUEUED`.
+
 Authentication: `session` or `apiToken` · Operation id: `startRun`
 
 **Request body** (`application/json`): [StartRunRequest](data-models.md#startrunrequest)
@@ -209,7 +211,7 @@ Authentication: `session` or `apiToken` · Operation id: `startRun`
 
 | Status | Meaning | Body |
 |---|---|---|
-| 202 | Accepted and QUEUED; `Location` points at the run | [RunStarted](data-models.md#runstarted) (`application/json`) |
+| 202 | Accepted and QUEUED; `Location` points at the run (`GET` it with the same token to follow the run) | [RunStarted](data-models.md#runstarted) (`application/json`) |
 | 400 | A field is missing or wrong, the target host is not a verified target, or a limit is exceeded; `errors` names the field, and `limit` names the exceeded limit | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |
 | 401 | Not signed in, or the session has ended | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |
 | 403 | Viewers cannot start runs; no run is created; or a missing or invalid CSRF token | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |

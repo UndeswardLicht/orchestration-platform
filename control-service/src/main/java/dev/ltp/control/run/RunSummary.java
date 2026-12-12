@@ -53,7 +53,7 @@ public record RunSummary(
                 String failureReason,
         @Schema(example = "dana", description = "Login of the user who started the run", requiredMode = Schema.RequiredMode.REQUIRED)
                 String startedBy,
-        @Schema(description = "Where the run was started: UI (web app) or API", example = "UI", requiredMode = Schema.RequiredMode.REQUIRED) RunSource source,
+        @Schema(description = "Where the run was started: UI (in the web app, signed in with a password) or API (with an API token, e.g. by a CI pipeline, US-15)", example = "UI", requiredMode = Schema.RequiredMode.REQUIRED) RunSource source,
         @Schema(description = "When the run was requested", example = "2026-11-30T10:00:00Z", requiredMode = Schema.RequiredMode.REQUIRED) Instant createdAt,
         @Schema(example = "2026-11-30T10:00:03Z", nullable = true, description = "When every worker had started k6")
                 Instant startedAt,

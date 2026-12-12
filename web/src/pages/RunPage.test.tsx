@@ -431,6 +431,18 @@ describe('RunPage', () => {
     expect(screen.getByText('Reassigned')).toBeInTheDocument()
   })
 
+  // US-15: a pipeline starts runs with an API token; the run says so
+  it.each([
+    ['UI', 'web app'],
+    ['API', 'API token'],
+  ] as const)('says a run with source %s was started from the %s', async (source, label) => {
+    const details: RunDetails = { ...RUN_DETAILS, run: { ...RUN, source } }
+    signedInAs(DEVELOPER, { 'GET /api/v1/runs/481': () => json(200, details) })
+    renderRoute('/runs/481')
+
+    expect(await screen.findByText(new RegExp(`^dana \\(${label}\\) on `))).toBeInTheDocument()
+  })
+
   it('says when there is no such run', async () => {
     signedInAs(DEVELOPER, { 'GET /api/v1/runs/9': () => problem(404, 'No run with id 9') })
     renderRoute('/runs/9')

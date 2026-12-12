@@ -112,6 +112,22 @@
     {
       "key": "rpsRuleId",
       "value": ""
+    },
+    {
+      "key": "ciToken",
+      "value": ""
+    },
+    {
+      "key": "ciTokenId",
+      "value": ""
+    },
+    {
+      "key": "ciTokenPrefix",
+      "value": ""
+    },
+    {
+      "key": "ciRunId",
+      "value": ""
     }
   ],
   "item": [
@@ -6653,6 +6669,597 @@
                   "const d = pm.response.json();",
                   "pm.test('Verdict with its rule results', () => { pm.expect(d.run.verdict).to.be.oneOf(['PASS', 'FAIL']); pm.expect(d.verdict.rules).to.have.lengthOf(2); });",
                   "pm.test('Who started it is masked', () => pm.expect(d.run.startedBy).to.match(/^.\\*\\*\\*$/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Signed out\", () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "14 · Start from CI (US-15): a run started with an API token",
+      "description": "A pipeline signs in with an API token only: the admin creates a token and signs out. The token starts a run without a CSRF header (acceptance criterion: 202, a run id, `Location` of the run). Following `Location` and the run list show `source: API`, while the web app's run of folder 7 stays `UI`. The pipeline cancels its run with the same token. Signed in again, the admin finds `run.started` audited as TOKEN with `source: API` and the token's prefix, revokes the token, and the revoked token starts nothing (401).",
+      "item": [
+        {
+          "name": "Get the CSRF cookie",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "csrf"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as the admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{adminLogin}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role ADMIN\", () => pm.expect(pm.response.json().role).to.eql(\"ADMIN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin creates a token for the pipeline",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tokens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tokens"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman CI {{suffix}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('ciToken', body.value);",
+                  "pm.collectionVariables.set('ciTokenId', body.token.id);",
+                  "pm.collectionVariables.set('ciTokenPrefix', body.token.prefix);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Signed out\", () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The pipeline starts a run with only the token (US-15 acceptance criterion)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ciToken}}"
+              },
+              {
+                "key": "X-Test-Without-Csrf",
+                "value": "1"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenarioId\": {{scenarioId}},\n  \"targetUrl\": \"http://demo-target:8090\",\n  \"profile\": {\"type\": \"constant-vus\", \"vus\": 4},\n  \"durationSec\": 60,\n  \"workers\": 2\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 202', () => pm.response.to.have.status(202));",
+                  "const body = pm.response.json();",
+                  "pm.test('A run id', () => pm.expect(body.runId).to.be.a('number').and.above(0));",
+                  "pm.test('QUEUED', () => pm.expect(body.status).to.eql('QUEUED'));",
+                  "pm.test('Location points at the run', () => pm.expect(pm.response.headers.get('Location')).to.eql('/api/v1/runs/' + body.runId));",
+                  "pm.collectionVariables.set('ciRunId', body.runId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Following Location shows source API",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ciToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{ciRunId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{ciRunId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const run = pm.response.json().run;",
+                  "pm.test('The run of the Location', () => pm.expect(run.id).to.eql(Number(pm.collectionVariables.get('ciRunId'))));",
+                  "pm.test('source API: started with a token', () => pm.expect(run.source).to.eql('API'));",
+                  "pm.test('Started by the token\\'s owner', () => pm.expect(run.startedBy).to.eql(pm.variables.get('adminLogin')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The run list shows it as API",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ciToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs?size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const run = pm.response.json().items.find(r => r.id === Number(pm.collectionVariables.get('ciRunId')));",
+                  "pm.test('Listed', () => pm.expect(run).to.be.an('object'));",
+                  "pm.test('source API', () => pm.expect(run.source).to.eql('API'));",
+                  "pm.test('The web app\\'s runs stay UI', () => pm.expect(pm.response.json().items.filter(r => r.id === Number(pm.collectionVariables.get('runId'))).map(r => r.source)).to.eql(['UI']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The pipeline cancels its run with the same token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ciToken}}"
+              },
+              {
+                "key": "X-Test-Without-Csrf",
+                "value": "1"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{ciRunId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{ciRunId}}",
+                "cancel"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 202', () => pm.response.to.have.status(202));",
+                  "const body = pm.response.json(), st = (body.run || body).status;",
+                  "pm.test('CANCELLING or CANCELLED', () => pm.expect(st).to.be.oneOf(['CANCELLING', 'CANCELLED']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait until it is CANCELLED",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ciToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{ciRunId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{ciRunId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const run = pm.response.json().run;",
+                  "const tries = (pm.collectionVariables.get('tries') || 0) + 1;",
+                  "if (!/^(CANCELLED|FAILED|COMPLETED)$/.test(run.status) && tries < 8) {",
+                  "    pm.collectionVariables.set('tries', tries);",
+                  "    setTimeout(() => {}, 2000);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('tries', 0);",
+                  "    pm.test('CANCELLED', () => pm.expect(run.status).to.eql('CANCELLED'));",
+                  "    pm.test('Still source API', () => pm.expect(run.source).to.eql('API'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get the CSRF cookie",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "csrf"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as the admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{adminLogin}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role ADMIN\", () => pm.expect(pm.response.json().role).to.eql(\"ADMIN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The start is audited as TOKEN, source API, with the token's prefix",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/audit?action=run.started&size=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "audit"
+              ],
+              "query": [
+                {
+                  "key": "action",
+                  "value": "run.started"
+                },
+                {
+                  "key": "size",
+                  "value": "50"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const entry = pm.response.json().items.find(i => i.details.run === Number(pm.collectionVariables.get('ciRunId')));",
+                  "pm.test('Audited', () => pm.expect(entry).to.be.an('object'));",
+                  "pm.test('Actor kind TOKEN, the owner as actor', () => { pm.expect(entry.actorKind).to.eql('TOKEN'); pm.expect(entry.actor).to.eql(pm.variables.get('adminLogin')); });",
+                  "pm.test('source API', () => pm.expect(entry.details.source).to.eql('API'));",
+                  "pm.test('The prefix, not the token', () => pm.expect(entry.details.token).to.eql(pm.collectionVariables.get('ciTokenPrefix')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revoke the pipeline's token",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tokens/{{ciTokenId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tokens",
+                "{{ciTokenId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A revoked token starts no run",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ciToken}}"
+              },
+              {
+                "key": "X-Test-Without-Csrf",
+                "value": "1"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenarioId\": {{scenarioId}},\n  \"targetUrl\": \"http://demo-target:8090\",\n  \"profile\": {\"type\": \"constant-vus\", \"vus\": 4},\n  \"durationSec\": 60,\n  \"workers\": 2\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Says it was revoked', () => pm.expect(pm.response.json().detail).to.match(/revoked/));"
                 ]
               }
             }
