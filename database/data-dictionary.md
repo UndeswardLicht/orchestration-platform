@@ -47,6 +47,8 @@ every table are in the [demo data](test-data.md).
 | [`metric_points`](#metric_points) | Metrics | raw | one worker's measurements in one second | ≤ workers × seconds per run (4 × 1 800 = 7 200) |
 | [`run_metrics`](#run_metrics) | Metrics | aggregated | the whole cluster in one second | ≤ seconds per run (1 800) |
 | [`run_summary`](#run_summary) | Metrics | mart | the result of one run | 1 per ended run |
+| [`verdicts`](#verdicts) | Verdicts | — | the verdict of one ended run | 1 per run ended since V15 |
+| [`verdict_rule_results`](#verdict_rule_results) | Verdicts | — | how one rule came out for one run | rules per compared run (a few) |
 | [`audit_log`](#audit_log) | Audit | — | one action | grows; entries older than the retention (90 days by default) are deleted |
 
 `flyway_schema_history` is created and owned by Flyway (one row per applied migration) and is not part
@@ -288,6 +290,7 @@ be repeated exactly even after the admin changes the settings.
 | `warmup_sec` | `integer` | yes | | | 0 – 600 | `warmup_sec` at the start. NULL only before V6 |
 | `status` | `varchar(16)` | NO | | | `QUEUED`, `RUNNING`, `CANCELLING`, `COMPLETED`, `FAILED`, `CANCELLED` | See the life cycle below |
 | `failure_reason` | `varchar(1000)` | yes | | | see rules | Why it FAILED; for CANCELLED, which workers did not confirm the stop |
+| `verdict` | `varchar(16)` | yes | `'PENDING'` | | `PENDING`, `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR` (`runs_verdict_ck`); a new run starts `PENDING`, which changes once, to the run's row in `verdicts` (trigger `runs_verdict_once`) | Copy of `verdicts.verdict` for lists and filters (US-13). `PENDING` while the run goes and until its verdict is stored; NULL for runs that ended before V15 |
 | `started_by` | `bigint` | NO | | FK → `users` | | |
 | `source` | `varchar(8)` | NO | | | `UI`, `API` | Where it was started |
 | `created_at` | `timestamptz` | NO | `now()` | | | When it was queued |
@@ -420,6 +423,44 @@ At most one row per run.
 | `partial` | `boolean` | NO | | | | The run did not COMPLETE (FAILED or CANCELLED) |
 | `points` | `integer` | NO | | | `>= 1` | `metric_points` rows it was computed from; more rows later = recompute |
 | `computed_at` | `timestamptz` | NO | | | | |
+
+## verdicts
+
+The verdict of one ended run (US-13, V15): its summary compared with the active baseline of its scenario by
+the scenario's threshold rules. Computed once, about a second after the run's summary is stored (D-2), and
+never changed: a later rule, baseline or summary does not rewrite it. Insert-only.
+
+| Column | Type | Null | Default | Key | Rules | Description |
+|---|---|---|---|---|---|---|
+| `run_id` | `bigint` | NO | | PK, FK → `runs` (`ON DELETE CASCADE`) | the run has ended; a run that did not COMPLETE gets only `ERROR` (trigger `verdicts_run_check`) | One verdict per run (1 : 0..1) |
+| `verdict` | `varchar(16)` | NO | | | `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR` (`verdicts_verdict_ck`) | `PASS`: every rule kept; `FAIL`: a rule broken; `WARN`: broken but not confirmed yet (US-14); `NO_BASELINE`: nothing to compare with; `ERROR`: the run did not COMPLETE or could not be compared |
+| `baseline_id` | `bigint` | yes | | FK → `baselines` | set for `PASS`/`WARN`/`FAIL`, NULL for `NO_BASELINE` (`verdicts_compared_ck`); a baseline of the run's scenario that was active at `computed_at` (trigger) | The baseline the run was compared with |
+| `reason` | `varchar(1000)` | yes | | | NULL exactly for `PASS`/`WARN`/`FAIL` (`verdicts_compared_ck`); not empty (`verdicts_reason_ck`) | Why the run was not compared, in plain words |
+| `last_report_at` | `timestamptz` | yes | | | | The run's last worker report (a second, or the end of k6 in a segment or an attempt); NULL if there was none |
+| `computed_at` | `timestamptz` | NO | `now()` | | | When the verdict was stored. `computed_at − last_report_at` is KPI-4 (at most 5 s) |
+
+- **Insert-only:** trigger `verdicts_insert_only` refuses every `UPDATE` and `DELETE`, and
+  `verdicts_no_truncate` refuses `TRUNCATE`. A row goes only with its run (`ON DELETE CASCADE`), which the
+  application cannot delete (no `DELETE` on `runs`); the owner's clean-up of test data can.
+- **Data quality:** all of it is visible to the read role: a verdict holds no personal data.
+
+## verdict_rule_results
+
+How one rule came out for one compared run (US-13, V15): the rule as it was checked, the two values and the
+limit. Only for `PASS`, `WARN` and `FAIL` verdicts (trigger `verdict_rule_results_verdict_check`).
+Insert-only, like `verdicts`.
+
+| Column | Type | Null | Default | Key | Rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `bigint` identity | NO | identity | PK | | Also the order the rules are shown in |
+| `run_id` | `bigint` | NO | | FK → `verdicts` (`ON DELETE CASCADE`), UK `verdict_rule_results_rule_uq (run_id, metric, operator)` | | Whose verdict it belongs to |
+| `rule_id` | `bigint` | NO | | (no FK) | | The rule checked. No foreign key on purpose: the rule may be changed or deleted later, the result stays |
+| `metric`, `operator`, `tolerance_type`, `tolerance` | as in `rules` | NO | | UK (`metric`, `operator`) | the same CHECKs as `rules` | A copy of the rule as it was checked |
+| `baseline_value` | `double precision` | NO | | | not NaN | The baseline run's value (ms, requests per second, or the error rate as a share 0–1) |
+| `actual_value` | `double precision` | NO | | | not NaN | The run's value, in the same unit |
+| `limit_value` | `double precision` | NO | | | not NaN | The limit the rule allows, from the baseline and the tolerance |
+| `diff_pct` | `double precision` | yes | | | | (actual − baseline) / baseline × 100; NULL when the baseline is 0 |
+| `status` | `varchar(8)` | NO | | | `PASS`, `WARN`, `FAIL`; `PASS` exactly when the value is within the limit (`verdict_rule_results_status_limit_ck`) | How the rule came out |
 
 ## audit_log
 

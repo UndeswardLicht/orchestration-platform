@@ -69,12 +69,43 @@ Authentication: `session` or `apiToken` · Operation id: `listRuns`
       "cancelledBy": null,
       "cancelRequestedAt": null,
       "reassigned": false,
-      "baseline": false
+      "baseline": false,
+      "verdict": "PENDING"
+    },
+    {
+      "id": 482,
+      "scenarioId": 12,
+      "scenarioName": "Checkout API",
+      "scenarioVersion": 3,
+      "scenarioVersionId": 31,
+      "targetUrl": "http://demo-target:8090",
+      "profile": {
+        "type": "constant-vus",
+        "vus": 200
+      },
+      "durationSec": 120,
+      "workers": 1,
+      "rpsLimit": 1000,
+      "k6Cpus": 1,
+      "k6MemoryMb": 512,
+      "warmupSec": 10,
+      "startedBy": "dana",
+      "source": "API",
+      "createdAt": "2026-12-11T10:00:00Z",
+      "startedAt": "2026-12-11T10:00:03Z",
+      "finishedAt": "2026-12-11T10:02:04Z",
+      "cancelledBy": null,
+      "cancelRequestedAt": null,
+      "reassigned": false,
+      "baseline": false,
+      "status": "COMPLETED",
+      "failureReason": null,
+      "verdict": "FAIL"
     }
   ],
   "page": 0,
   "size": 20,
-  "total": 1
+  "total": 2
 }
 ```
 
@@ -338,7 +369,7 @@ Authentication: `session` or `apiToken` · Operation id: `startRun`
 
 **`GET /api/v1/runs/{id}`** — Get a run
 
-Every parameter of the run and its segments: which worker runs which part, and how far it is. The summary (US-10) covers the steady seconds; it is final (`done`) once the run has ended. For a VIEWER, logins are masked (`d***`) and the target URL loses user-info, query and fragment. Live updates of the same data: `GET /api/v1/runs/{id}/stream`.
+Every parameter of the run and its segments: which worker runs which part, and how far it is. The summary (US-10) covers the steady seconds; it is final (`done`) once the run has ended. The verdict (US-13) compares the run with its scenario's baseline by the threshold rules: `PENDING` while the run goes and for about a second after its end, then `PASS`, `FAIL`, `NO_BASELINE` or `ERROR` (a run that did not COMPLETE, or could not be compared), with one result per rule. It is computed once and never changes. For a VIEWER, logins are masked (`d***`) and the target URL loses user-info, query and fragment. Live updates of the same data: `GET /api/v1/runs/{id}/stream`.
 
 Authentication: `session` or `apiToken` · Operation id: `getRun`
 
@@ -356,6 +387,8 @@ Authentication: `session` or `apiToken` · Operation id: `getRun`
 | 500 | Unexpected server error (a bug); quote the correlationId when reporting it | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |
 
 <details><summary>200 example (application/json)</summary>
+
+*running (verdict PENDING)*
 
 ```json
 {
@@ -386,7 +419,8 @@ Authentication: `session` or `apiToken` · Operation id: `getRun`
     "cancelledBy": null,
     "cancelRequestedAt": null,
     "reassigned": true,
-    "baseline": false
+    "baseline": false,
+    "verdict": "PENDING"
   },
   "segments": [
     {
@@ -532,6 +566,475 @@ Authentication: `session` or `apiToken` · Operation id: `getRun`
     "p99": 290.2,
     "rps": 49.1,
     "errorRate": 0
+  },
+  "verdict": null
+}
+```
+
+*verdict ERROR*
+
+```json
+{
+  "run": {
+    "id": 482,
+    "scenarioId": 12,
+    "scenarioName": "Checkout API",
+    "scenarioVersion": 3,
+    "scenarioVersionId": 31,
+    "targetUrl": "http://demo-target:8090",
+    "profile": {
+      "type": "constant-vus",
+      "vus": 200
+    },
+    "durationSec": 120,
+    "workers": 1,
+    "rpsLimit": 1000,
+    "k6Cpus": 1,
+    "k6MemoryMb": 512,
+    "warmupSec": 10,
+    "startedBy": "dana",
+    "source": "API",
+    "createdAt": "2026-12-11T10:00:00Z",
+    "startedAt": "2026-12-11T10:00:03Z",
+    "finishedAt": "2026-12-11T10:02:04Z",
+    "cancelledBy": null,
+    "cancelRequestedAt": null,
+    "reassigned": false,
+    "baseline": false,
+    "status": "FAILED",
+    "verdict": "ERROR",
+    "failureReason": "k6 on worker 'worker-1' (segment 1 of 1) ended with exit code 107: the script threw an error"
+  },
+  "segments": [
+    {
+      "index": 0,
+      "segment": "0:1",
+      "workerId": 3,
+      "workerName": "worker-1",
+      "attempt": 1,
+      "status": "FAILED",
+      "assignedAt": "2026-12-11T10:00:00Z",
+      "startedAt": "2026-12-11T10:00:03Z",
+      "finishedAt": "2026-12-11T10:00:40Z",
+      "exitCode": 107,
+      "load": {
+        "type": "constant-vus",
+        "vus": 200
+      },
+      "rpsLimit": 1000,
+      "metrics": {
+        "seconds": 37,
+        "requests": 14021,
+        "failed": 3120,
+        "peakVus": 200,
+        "lastSecond": "2026-12-11T10:00:39Z"
+      },
+      "previousAttempts": []
+    }
+  ],
+  "summary": {
+    "p50": 48.2,
+    "p95": 95,
+    "p99": 402.7,
+    "mean": 58.8,
+    "max": 1388,
+    "rps": 383.9,
+    "errorRate": 0.223,
+    "requests": 10364,
+    "failed": 2311,
+    "seconds": 27,
+    "from": "2026-12-11T10:00:13Z",
+    "to": "2026-12-11T10:00:39Z",
+    "warmupSec": 10,
+    "warmupLeftOut": true,
+    "gapSeconds": 0,
+    "partial": true,
+    "done": true
+  },
+  "baseline": {
+    "id": 7,
+    "scenarioId": 12,
+    "runId": 455,
+    "scenarioVersion": 3,
+    "active": true,
+    "setBy": "dana",
+    "setAt": "2026-12-02T16:00:00Z",
+    "replacedAt": null,
+    "p95": 77.4,
+    "p99": 301.9,
+    "rps": 398.6,
+    "errorRate": 0.002
+  },
+  "verdict": {
+    "verdict": "ERROR",
+    "reason": "The run FAILED, so it is not compared with the baseline. Only a COMPLETED run gets PASS or FAIL.",
+    "baselineId": null,
+    "baselineRunId": null,
+    "lastReportAt": "2026-12-11T10:00:40Z",
+    "computedAt": "2026-12-11T10:00:40Z",
+    "rules": []
+  }
+}
+```
+
+*verdict FAIL*
+
+```json
+{
+  "run": {
+    "id": 482,
+    "scenarioId": 12,
+    "scenarioName": "Checkout API",
+    "scenarioVersion": 3,
+    "scenarioVersionId": 31,
+    "targetUrl": "http://demo-target:8090",
+    "profile": {
+      "type": "constant-vus",
+      "vus": 200
+    },
+    "durationSec": 120,
+    "workers": 1,
+    "rpsLimit": 1000,
+    "k6Cpus": 1,
+    "k6MemoryMb": 512,
+    "warmupSec": 10,
+    "startedBy": "dana",
+    "source": "API",
+    "createdAt": "2026-12-11T10:00:00Z",
+    "startedAt": "2026-12-11T10:00:03Z",
+    "finishedAt": "2026-12-11T10:02:04Z",
+    "cancelledBy": null,
+    "cancelRequestedAt": null,
+    "reassigned": false,
+    "baseline": false,
+    "status": "COMPLETED",
+    "failureReason": null,
+    "verdict": "FAIL"
+  },
+  "segments": [
+    {
+      "index": 0,
+      "segment": "0:1",
+      "workerId": 3,
+      "workerName": "worker-1",
+      "attempt": 1,
+      "status": "FINISHED",
+      "assignedAt": "2026-12-11T10:00:00Z",
+      "startedAt": "2026-12-11T10:00:03Z",
+      "finishedAt": "2026-12-11T10:02:04Z",
+      "exitCode": 0,
+      "load": {
+        "type": "constant-vus",
+        "vus": 200
+      },
+      "rpsLimit": 1000,
+      "metrics": {
+        "seconds": 121,
+        "requests": 48210,
+        "failed": 96,
+        "peakVus": 200,
+        "lastSecond": "2026-12-11T10:02:03Z"
+      },
+      "previousAttempts": []
+    }
+  ],
+  "summary": {
+    "p50": 50.1,
+    "p95": 101.2,
+    "p99": 390.4,
+    "mean": 61.3,
+    "max": 1502,
+    "rps": 401.2,
+    "errorRate": 0.002,
+    "requests": 44132,
+    "failed": 88,
+    "seconds": 110,
+    "from": "2026-12-11T10:00:13Z",
+    "to": "2026-12-11T10:02:02Z",
+    "warmupSec": 10,
+    "warmupLeftOut": true,
+    "gapSeconds": 0,
+    "partial": false,
+    "done": true
+  },
+  "baseline": {
+    "id": 7,
+    "scenarioId": 12,
+    "runId": 455,
+    "scenarioVersion": 3,
+    "active": true,
+    "setBy": "dana",
+    "setAt": "2026-12-02T16:00:00Z",
+    "replacedAt": null,
+    "p95": 77.4,
+    "p99": 301.9,
+    "rps": 398.6,
+    "errorRate": 0.002
+  },
+  "verdict": {
+    "verdict": "FAIL",
+    "reason": null,
+    "baselineId": 7,
+    "baselineRunId": 455,
+    "lastReportAt": "2026-12-11T10:02:04Z",
+    "computedAt": "2026-12-11T10:02:05Z",
+    "rules": [
+      {
+        "ruleId": 31,
+        "metric": "P95",
+        "operator": "LTE",
+        "toleranceType": "PERCENT",
+        "tolerance": 10,
+        "condition": "p95 <= baseline + 10 %",
+        "baseline": 77.4,
+        "actual": 101.2,
+        "limit": 85.14,
+        "diff": 23.8,
+        "diffPct": 30.75,
+        "status": "FAIL"
+      },
+      {
+        "ruleId": 32,
+        "metric": "ERROR_RATE",
+        "operator": "LTE",
+        "toleranceType": "ABSOLUTE",
+        "tolerance": 1,
+        "condition": "error rate <= baseline + 1 pp",
+        "baseline": 0.002,
+        "actual": 0.002,
+        "limit": 0.012,
+        "diff": 0,
+        "diffPct": 0,
+        "status": "PASS"
+      }
+    ]
+  }
+}
+```
+
+*verdict NO_BASELINE*
+
+```json
+{
+  "run": {
+    "id": 482,
+    "scenarioId": 12,
+    "scenarioName": "Checkout API",
+    "scenarioVersion": 3,
+    "scenarioVersionId": 31,
+    "targetUrl": "http://demo-target:8090",
+    "profile": {
+      "type": "constant-vus",
+      "vus": 200
+    },
+    "durationSec": 120,
+    "workers": 1,
+    "rpsLimit": 1000,
+    "k6Cpus": 1,
+    "k6MemoryMb": 512,
+    "warmupSec": 10,
+    "startedBy": "dana",
+    "source": "API",
+    "createdAt": "2026-12-11T10:00:00Z",
+    "startedAt": "2026-12-11T10:00:03Z",
+    "finishedAt": "2026-12-11T10:02:04Z",
+    "cancelledBy": null,
+    "cancelRequestedAt": null,
+    "reassigned": false,
+    "baseline": false,
+    "status": "COMPLETED",
+    "failureReason": null,
+    "verdict": "NO_BASELINE"
+  },
+  "segments": [
+    {
+      "index": 0,
+      "segment": "0:1",
+      "workerId": 3,
+      "workerName": "worker-1",
+      "attempt": 1,
+      "status": "FINISHED",
+      "assignedAt": "2026-12-11T10:00:00Z",
+      "startedAt": "2026-12-11T10:00:03Z",
+      "finishedAt": "2026-12-11T10:02:04Z",
+      "exitCode": 0,
+      "load": {
+        "type": "constant-vus",
+        "vus": 200
+      },
+      "rpsLimit": 1000,
+      "metrics": {
+        "seconds": 121,
+        "requests": 48210,
+        "failed": 96,
+        "peakVus": 200,
+        "lastSecond": "2026-12-11T10:02:03Z"
+      },
+      "previousAttempts": []
+    }
+  ],
+  "summary": {
+    "p50": 39,
+    "p95": 79,
+    "p99": 305.2,
+    "mean": 48,
+    "max": 1190,
+    "rps": 399.1,
+    "errorRate": 0.002,
+    "requests": 43901,
+    "failed": 88,
+    "seconds": 110,
+    "from": "2026-12-11T10:00:13Z",
+    "to": "2026-12-11T10:02:02Z",
+    "warmupSec": 10,
+    "warmupLeftOut": true,
+    "gapSeconds": 0,
+    "partial": false,
+    "done": true
+  },
+  "verdict": {
+    "verdict": "NO_BASELINE",
+    "reason": "The scenario has no baseline yet, so there is nothing to compare with. Set a COMPLETED run as its baseline; the runs after it are compared with it.",
+    "baselineId": null,
+    "baselineRunId": null,
+    "lastReportAt": "2026-12-11T10:02:04Z",
+    "computedAt": "2026-12-11T10:02:05Z",
+    "rules": []
+  }
+}
+```
+
+*verdict PASS*
+
+```json
+{
+  "run": {
+    "id": 482,
+    "scenarioId": 12,
+    "scenarioName": "Checkout API",
+    "scenarioVersion": 3,
+    "scenarioVersionId": 31,
+    "targetUrl": "http://demo-target:8090",
+    "profile": {
+      "type": "constant-vus",
+      "vus": 200
+    },
+    "durationSec": 120,
+    "workers": 1,
+    "rpsLimit": 1000,
+    "k6Cpus": 1,
+    "k6MemoryMb": 512,
+    "warmupSec": 10,
+    "startedBy": "dana",
+    "source": "API",
+    "createdAt": "2026-12-11T10:00:00Z",
+    "startedAt": "2026-12-11T10:00:03Z",
+    "finishedAt": "2026-12-11T10:02:04Z",
+    "cancelledBy": null,
+    "cancelRequestedAt": null,
+    "reassigned": false,
+    "baseline": false,
+    "status": "COMPLETED",
+    "failureReason": null,
+    "verdict": "PASS"
+  },
+  "segments": [
+    {
+      "index": 0,
+      "segment": "0:1",
+      "workerId": 3,
+      "workerName": "worker-1",
+      "attempt": 1,
+      "status": "FINISHED",
+      "assignedAt": "2026-12-11T10:00:00Z",
+      "startedAt": "2026-12-11T10:00:03Z",
+      "finishedAt": "2026-12-11T10:02:04Z",
+      "exitCode": 0,
+      "load": {
+        "type": "constant-vus",
+        "vus": 200
+      },
+      "rpsLimit": 1000,
+      "metrics": {
+        "seconds": 121,
+        "requests": 48210,
+        "failed": 96,
+        "peakVus": 200,
+        "lastSecond": "2026-12-11T10:02:03Z"
+      },
+      "previousAttempts": []
+    }
+  ],
+  "summary": {
+    "p50": 39,
+    "p95": 79,
+    "p99": 305.2,
+    "mean": 48,
+    "max": 1190,
+    "rps": 399.1,
+    "errorRate": 0.002,
+    "requests": 43901,
+    "failed": 88,
+    "seconds": 110,
+    "from": "2026-12-11T10:00:13Z",
+    "to": "2026-12-11T10:02:02Z",
+    "warmupSec": 10,
+    "warmupLeftOut": true,
+    "gapSeconds": 0,
+    "partial": false,
+    "done": true
+  },
+  "baseline": {
+    "id": 7,
+    "scenarioId": 12,
+    "runId": 455,
+    "scenarioVersion": 3,
+    "active": true,
+    "setBy": "dana",
+    "setAt": "2026-12-02T16:00:00Z",
+    "replacedAt": null,
+    "p95": 77.4,
+    "p99": 301.9,
+    "rps": 398.6,
+    "errorRate": 0.002
+  },
+  "verdict": {
+    "verdict": "PASS",
+    "reason": null,
+    "baselineId": 7,
+    "baselineRunId": 455,
+    "lastReportAt": "2026-12-11T10:02:04Z",
+    "computedAt": "2026-12-11T10:02:05Z",
+    "rules": [
+      {
+        "ruleId": 31,
+        "metric": "P95",
+        "operator": "LTE",
+        "toleranceType": "PERCENT",
+        "tolerance": 10,
+        "condition": "p95 <= baseline + 10 %",
+        "baseline": 77.4,
+        "actual": 79,
+        "limit": 85.14,
+        "diff": 1.6,
+        "diffPct": 2.07,
+        "status": "PASS"
+      },
+      {
+        "ruleId": 32,
+        "metric": "ERROR_RATE",
+        "operator": "LTE",
+        "toleranceType": "ABSOLUTE",
+        "tolerance": 1,
+        "condition": "error rate <= baseline + 1 pp",
+        "baseline": 0.002,
+        "actual": 0.002,
+        "limit": 0.012,
+        "diff": 0,
+        "diffPct": 0,
+        "status": "PASS"
+      }
+    ]
   }
 }
 ```
@@ -636,7 +1139,8 @@ Authentication: `session` or `apiToken` · Operation id: `cancelRun`
   "cancelledBy": "vera",
   "cancelRequestedAt": "2026-11-30T10:01:10Z",
   "reassigned": false,
-  "baseline": false
+  "baseline": false,
+  "verdict": "PENDING"
 }
 ```
 

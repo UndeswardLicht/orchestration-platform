@@ -320,6 +320,11 @@ public class ClusterService {
                 summary.p50(), summary.p95(), summary.p99(), summary.mean(), summary.max(),
                 DigestCodec.toBytes(summary.digest()), partial, points, Timestamp.from(now));
         bus.send(LiveSignal.summary(run.id()));
+        if (!stored.isEmpty()) {
+            // Decision D-2 of 11 Dec: a verdict (US-13) already computed from the earlier summary stays as it is
+            log.info("Run {} summary recomputed from {} worker-second(s) (was {}) after a late report; a verdict already "
+                    + "computed stays as it is", run.id(), points, stored.getFirst());
+        }
         log.info("Run {} summary ({} s from {}{}{}): p95 {} ms, p99 {} ms, {} requests/s, error rate {}",
                 run.id(), summary.seconds(), Instant.ofEpochSecond(summary.window().from()),
                 summary.warmupLeftOut() ? "" : ", warm-up not left out",

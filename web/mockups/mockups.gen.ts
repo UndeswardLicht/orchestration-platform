@@ -61,7 +61,8 @@ const WORKERS = [
 
 /**
  * Run ids start at 100: #100 running, #101 completed, #102 failed, #103 cancelled; #104 (version 2) is the
- * baseline of the first scenario (US-11), #105 a completed run of its latest version.
+ * baseline of the first scenario (US-11), #105 a completed run of its latest version, #106 one that broke the
+ * p95 rule against that baseline (US-13).
  */
 const RUNS: FakeRunInput[] = [
   { scenarioId: 1, status: 'RUNNING', profile: { type: 'constant-vus', vus: 400 }, workers: 2, durationSec: 600 },
@@ -91,6 +92,14 @@ const RUNS: FakeRunInput[] = [
     version: 2,
   },
   { scenarioId: 1, status: 'COMPLETED', profile: { type: 'constant-vus', vus: 400 }, workers: 2, durationSec: 600 },
+  {
+    scenarioId: 1,
+    status: 'COMPLETED',
+    profile: { type: 'constant-vus', vus: 400 },
+    workers: 2,
+    durationSec: 600,
+    results: { p95: 90, errorRate: 0.004 },
+  },
 ]
 
 const TARGETS: FakeTarget[] = [
@@ -263,7 +272,8 @@ const GROUPS: Group[] = [
       {
         id: 'S09',
         title: 'Run: results',
-        description: 'A completed run with its final percentiles, merged from every worker’s t-digest.',
+        description:
+          'A completed run with its final percentiles, merged from every worker’s t-digest. Its scenario has no baseline, so the verdict says why the run was not compared and how to set one (US-13).',
         path: '/runs/101',
         api: FULL,
         ready: (page) => visible(page.getByRole('region', { name: 'Results' })),
@@ -353,6 +363,15 @@ const GROUPS: Group[] = [
           await visible(dialog.getByText('rps ≥ baseline - 5 %'))
           await page.waitForTimeout(400)
         },
+      },
+      {
+        id: 'S18',
+        title: 'Run: verdict',
+        description:
+          'An ended run compared with its scenario’s baseline by the threshold rules (US-13): the verdict in the header and the run list, and each rule with the baseline value, the actual value, the limit, the difference and its status. A table from 992 px, a card per rule below. Computed once, about a second after the end.',
+        path: '/runs/106',
+        api: FULL,
+        ready: (page) => visible(page.getByText('1 of 2 rules was broken.', { exact: false })),
       },
     ],
   },

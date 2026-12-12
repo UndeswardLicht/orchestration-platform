@@ -47,6 +47,7 @@ one), so joins from the parent and the existence check on a parent delete never 
 | `runs_started_by_idx` | `runs (started_by)` | | Foreign key |
 | `runs_cancelled_by_idx` | `runs (cancelled_by)` | | Foreign key |
 | `runs_target_idx` | `runs (target_id)` | | Foreign key (`target_id`, `target_host`): its leading column; also "runs against this target" |
+| `runs_verdict_pending_idx` | `runs (id) WHERE verdict = 'PENDING'` | partial | The verdict check every 0.5 s looks for ended runs still PENDING; holds only the few runs that are going or just ended (US-13) |
 | `api_tokens_pkey` | `api_tokens (id)` | PK | Revoke by id |
 | `api_tokens_token_hash_key` | `api_tokens (token_hash)` | unique | Every call with a token looks its hash up here; also: a token is never stored twice |
 | `api_tokens_user_idx` | `api_tokens (user_id)` | | Foreign key; the owner's token list and the revocation when the owner becomes a VIEWER |
@@ -75,6 +76,15 @@ one), so joins from the parent and the existence check on a parent delete never 
 | `metric_points_run_second_idx` | `metric_points (run_id, second)` | composite | The aggregator reads all workers' rows of a run second by second; also the `run_id` foreign key |
 | `run_metrics_pkey` | `run_metrics (run_id, second)` | PK | The live chart and the run page read a run's seconds in order; also the upsert target |
 | `run_summary_pkey` | `run_summary (run_id)` | PK | One summary per run, read by id |
+
+## Verdicts
+
+| Index | Table (columns) | Kind | Why |
+|---|---|---|---|
+| `verdicts_pkey` | `verdicts (run_id)` | PK | One verdict per run, read with the run; also the `run_id` foreign key |
+| `verdicts_baseline_idx` | `verdicts (baseline_id)` | | Foreign key; later the runs compared with one baseline |
+| `verdict_rule_results_pkey` | `verdict_rule_results (id)` | PK | |
+| `verdict_rule_results_rule_uq` | `verdict_rule_results (run_id, metric, operator)` | unique, composite | Rule: one result per rule of a scenario. Also the rule results of a run (the run page) and the `run_id` foreign key |
 
 ## Audit
 

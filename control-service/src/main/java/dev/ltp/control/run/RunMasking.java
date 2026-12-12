@@ -50,7 +50,8 @@ public final class RunMasking {
                 login(run.cancelledBy()),
                 run.cancelRequestedAt(),
                 run.reassigned(),
-                run.baseline());
+                run.baseline(),
+                run.verdict());
     }
 
     public static RunDetails mask(RunDetails details, Role role) {
@@ -59,7 +60,8 @@ public final class RunMasking {
                         mask(details.run(), role),
                         details.segments(),
                         details.summary(),
-                        details.baseline() == null ? null : details.baseline().shownTo(role))
+                        details.baseline() == null ? null : details.baseline().shownTo(role),
+                        details.verdict())
                 : details;
     }
 

@@ -59,13 +59,15 @@ there is no "unload" script. For a database without demo data, start from a new 
 | `api_tokens` | 5 | Three of `demo-developer`, one of `demo-admin`, one of the deleted `demo-former-developer` (see the edge cases below) |
 | `baselines` | 2 | Product catalogue: the run of 1 Dec 09:00 (v2), replaced by the run of 1 Dec 10:15 (v3), which is active |
 | `rules` | 5 | Product catalogue: the two default rules of its first baseline (p95 widened to 15 % later), rps ≥ baseline − 5 %; Checkout and Smoke test: one prepared rule each |
-| `runs` | 8 | One per row of the table below; the two of 3 December refer to their verified target |
-| `run_segments` | 13 | One per worker of each run |
+| `runs` | 9 | One per row of the table below; the three of 3 December refer to their verified target |
+| `run_segments` | 15 | One per worker of each run |
 | `run_segment_attempts` | 1 | The attempt that a lost worker left behind |
-| `metric_points` | 242 | Raw layer: one per segment attempt and second |
-| `run_metrics` | 145 | Aggregated layer: one per run and second |
-| `run_summary` | 6 | Mart layer: one per run with metrics |
-| `audit_log` | 38 | Sign-ins that failed, users created, limits changed, runs started, refused, cancelled and reassigned, a purge, tokens created and revoked, a call with a token, two baselines set, rules created and changed |
+| `metric_points` | 282 | Raw layer: one per segment attempt and second |
+| `run_metrics` | 165 | Aggregated layer: one per run and second |
+| `run_summary` | 7 | Mart layer: one per run with metrics |
+| `audit_log` | 39 | Sign-ins that failed, users created, limits changed, runs started, refused, cancelled and reassigned, a purge, tokens created and revoked, a call with a token, two baselines set, rules created and changed |
+| `verdicts` | 8 | One per run that ended since verdicts exist (all but the run of 25 Nov): two compared (FAIL, PASS), three NO_BASELINE, three ERROR |
+| `verdict_rule_results` | 5 | The run of 1 Dec 10:15 under the two default rules (p95 broken); the run of 3 Dec 16:00 under the three rules of that day (all kept) |
 
 ### The runs
 
@@ -79,6 +81,19 @@ there is no "unload" script. For a database without demo data, start from a new 
 | 2 Dec 14:00 | Catalogue v2 | 40 VUs, 60 s | 2 | CANCELLED | Cancelled by another user after 12 s; one worker did not confirm the stop; request limit 2 000/s that afternoon; `partial` summary |
 | 3 Dec 10:00 | Smoke test v2 | 8 VUs, 40 s | 2 | COMPLETED | `demo-worker-3` was lost; its segment moved to `demo-worker-4` (attempt 2, the first attempt is in `run_segment_attempts`). The 5 seconds with one worker are left out of the summary (`gap_seconds = 5`) |
 | 3 Dec 15:00 | Checkout v1 | 4 VUs, 60 s, warm-up 10 s | 1 | COMPLETED | Its only worker was lost 8 s before the end: too late to move, the segment ended LOST. Error rate 4.4 % |
+| 3 Dec 16:00 | Catalogue v3 | 50 requests/s (arrival rate, 10–40 VUs), 20 s, warm-up 5 s | 2 | COMPLETED | A pipeline's run (API) against the baseline of 1 Dec 10:15, with the same version and profile and a median 1 ms slower: PASS |
+
+**Verdicts (US-13).** As the application decides them a moment after each end:
+
+| Run | Verdict | Why |
+|---|---|---|
+| 25 Nov 16:00 | none (NULL) | Ended before verdicts existed; nothing is computed after the fact |
+| 1 Dec 09:00 | NO_BASELINE | The catalogue had no baseline yet (this run became its first one later) |
+| 1 Dec 10:15 | FAIL | Compared with 1 Dec 09:00 under the two default rules: p95 about 12 % above the baseline, more than the 10 % of that day. The admin widened the rule to 15 % the next morning; the result keeps the 10 % |
+| 1 Dec 11:00, 2 Dec 09:30 | ERROR | FAILED: not compared |
+| 2 Dec 14:00 | ERROR | CANCELLED: not compared |
+| 3 Dec 10:00, 3 Dec 15:00 | NO_BASELINE | Smoke test and Checkout have no baseline |
+| 3 Dec 16:00 | PASS | Compared with 1 Dec 10:15 (the active baseline) under p95 ≤ +15 %, error rate ≤ +1 pp and rps ≥ −5 % |
 
 ### Other edge cases
 
@@ -98,6 +113,7 @@ there is no "unload" script. For a database without demo data, start from a new 
 | API tokens: active (90 days, recently used), never expiring and never used, revoked, expired (a 7-day lifetime, which only the table allows), and one of a deleted user. None can sign in: each hash is of text that is not a token | `api_tokens`, prefixes `ltp_Demo…` |
 | Baselines: one active and one replaced, of different versions of the same scenario; scenarios without one (Checkout, Smoke test). The run of 25 Nov could not be one: it has no summary | `baselines` |
 | Rules: the defaults that came with a first baseline, one changed later (by another user), a `GTE` rule, rules prepared on scenarios without a baseline, the smallest tolerance (0) and the largest absolute one (1 000 000 ms), one of a deleted user | `rules` |
+| Verdicts of every kind except WARN (US-14); a run without one (from before V15); a verdict against a baseline that was replaced later; a rule result that keeps a rule as it was, not as it is today | `verdicts`, `verdict_rule_results` |
 | Audit entries by users, by the system, by anonymous callers and through an API token; an IPv6 address; refused runs, which leave no row in `runs` | `audit_log` |
 
 ## How the metrics are made
@@ -131,3 +147,4 @@ same roles as production, each test in a transaction that is rolled back:
 | `coversTheEdgeCases` | Each edge case listed on this page is present |
 | `everyDigestHoldsItsRequests` | Every digest decodes with the application's codec; its weight equals the row's request count; its first and last centroids hold one request; the summary's `max` is the digest's |
 | `theMetricsAreWhatTheApplicationComputesFromTheRawRows` | Deletes the seeded `run_metrics` and `run_summary`, lets the application's aggregator (`ClusterService`) rebuild them from `metric_points`, and compares. Counts, windows, gap seconds, request rate, error rate, mean, max, `partial` and `points` are equal. Percentiles: the application estimates them from t-digests, the script computes them exactly, so the application's value must lie within two requests of the exact one (by rank) |
+| `theVerdictsAreWhatTheApplicationDecides` | For every demo verdict, the application's `RegressionDetector` decides again from the stored summaries of the run and of the baseline the verdict names, and the copies of the rules: the same verdict, reason, limits and statuses |

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RunVerdict.schema.json",
+  "title": "RunVerdict",
+  "type": [
+    "object",
+    "null"
+  ],
+  "description": "The run compared with its scenario's baseline by the scenario's threshold rules. Computed once, less than a second after the run's summary is stored, and never changed",
+  "properties": {
+    "baselineId": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64",
+      "description": "Id of the baseline entry the run was compared with; null for `NO_BASELINE` and for a run that did not COMPLETE",
+      "examples": [
+        7
+      ]
+    },
+    "baselineRunId": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64",
+      "description": "Id of that baseline's run",
+      "examples": [
+        481
+      ]
+    },
+    "computedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the verdict was computed",
+      "examples": [
+        "2026-12-11T10:02:05Z"
+      ]
+    },
+    "lastReportAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "The latest report of the run's workers (a second or the end of k6); null if none reported. KPI-4: the verdict is computed within 5 s of it",
+      "examples": [
+        "2026-12-11T10:02:04Z"
+      ]
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Why the run was not compared (`NO_BASELINE`, `ERROR`), in plain words; null for `PASS`, `WARN` and `FAIL`",
+      "examples": [
+        "The scenario has no baseline yet, so there is nothing to compare with. Set a COMPLETED run as its baseline; the runs after it are compared with it."
+      ]
+    },
+    "rules": {
+      "type": "array",
+      "description": "One result per threshold rule of the scenario, in the rules' order; empty when the run was not compared",
+      "items": {
+        "$ref": "RuleResult.schema.json"
+      }
+    },
+    "verdict": {
+      "type": "string",
+      "description": "`PASS`: every rule kept · `FAIL`: a rule broken · `WARN`: broken, not confirmed yet (from US-14, not produced yet) · `NO_BASELINE`: the scenario has no baseline · `ERROR`: the run did not COMPLETE, or could not be compared (no requests measured, a value missing)",
+      "enum": [
+        "PENDING",
+        "PASS",
+        "WARN",
+        "FAIL",
+        "NO_BASELINE",
+        "ERROR"
+      ],
+      "examples": [
+        "FAIL"
+      ]
+    }
+  },
+  "required": [
+    "computedAt",
+    "rules",
+    "verdict"
+  ]
+}

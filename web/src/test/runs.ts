@@ -1,5 +1,6 @@
 import type { Baseline } from '../baselines/api.ts'
 import type { ClusterSecond, RunDetails, RunSummary } from '../runs/api.ts'
+import type { RunVerdict } from '../verdicts/describe.ts'
 import type { RunLimits } from '../settings/api.ts'
 import type { WorkerSummary } from '../workers/api.ts'
 
@@ -26,6 +27,7 @@ export const RUN: RunSummary = {
   finishedAt: null,
   reassigned: false,
   baseline: false,
+  verdict: 'PENDING',
 }
 
 export const RUN_DETAILS: RunDetails = {
@@ -171,3 +173,46 @@ export const SECONDS: ClusterSecond[] = Array.from({ length: 70 }, (_, i) => ({
   p99: i < 10 ? 420 : 300,
   mean: i < 10 ? 70 : 47,
 }))
+
+/**
+ * US-13: the verdict of run 481 against the baseline run 455 under the two default rules: p95 10.3 % above
+ * the baseline (broken), the error rate 0.1 percentage points above it (kept); stored 0.8 s after the last report.
+ */
+export const VERDICT_FAIL: RunVerdict = {
+  verdict: 'FAIL',
+  reason: null,
+  baselineId: 7,
+  baselineRunId: 455,
+  lastReportAt: '2026-11-30T10:02:04Z',
+  computedAt: '2026-11-30T10:02:04.800Z',
+  rules: [
+    {
+      ruleId: 1,
+      metric: 'P95',
+      operator: 'LTE',
+      toleranceType: 'PERCENT',
+      tolerance: 10,
+      condition: 'p95 <= baseline + 10 %',
+      baseline: 70.2,
+      actual: 77.41,
+      limit: 77.22,
+      diff: 7.21,
+      diffPct: 10.27,
+      status: 'FAIL',
+    },
+    {
+      ruleId: 2,
+      metric: 'ERROR_RATE',
+      operator: 'LTE',
+      toleranceType: 'ABSOLUTE',
+      tolerance: 1,
+      condition: 'error rate <= baseline + 1 pp',
+      baseline: 0.001,
+      actual: 0.002,
+      limit: 0.011,
+      diff: 0.001,
+      diffPct: 100,
+      status: 'PASS',
+    },
+  ],
+}

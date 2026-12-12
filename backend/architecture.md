@@ -55,7 +55,7 @@ feature**. A class's role is in its name, and dependencies only go down:
 | `target` | `TargetController` | `TargetService`, `HttpFileCheck`, `DnsTxtCheck` | `TargetRepository` |
 | `run` | `RunController`, `SegmentProtocolController` | `RunService`, `RunCoordinator`, `RunWatchdog`, `RunTransitions` | `RunRepository`, `RunSegmentRepository`, `SegmentAttemptRepository` |
 | `baseline` | `BaselineController` | `BaselineService`, `BaselineView` | JDBC (one table, reads joined with runs and summaries) |
-| `regression` | `RuleController` | `RuleService`, `Rule` (pure: limit and check of one rule), `RuleView` | JDBC (one table) |
+| `regression` | `RuleController` | `RuleService`, `Rule` (pure: limit and check of one rule), `RuleView`; `VerdictWatch` (every 0.5 s), `VerdictService`, `RegressionDetector` (pure: the verdict of one run), `VerdictView` | JDBC (rules; insert-only verdicts and rule results) |
 | `worker` | `WorkerController`, `WorkerProtocolController` | `WorkerService`, `HeartbeatMonitor` | `WorkerRepository` |
 | `metrics` | `MetricsProtocolController` | `MetricsService`, `ClusterService`, `ClusterAggregator` | JDBC (bulk inserts, merges) |
 | `live` | `LiveController` | `LiveHub`, `LiveProcessor`, `LiveListener` | `LiveQueries` (JDBC) |
@@ -71,6 +71,7 @@ service follows the same idea: `registration`, `heartbeat`, `runner`, `tailer`, 
 | Principle | Where | How |
 |---|---|---|
 | **Single responsibility** | `run` package | `RunService` = use cases of the API (start, cancel, read); `RunCoordinator` = what the workers are told and how segments change state; `RunTransitions` = which status changes are allowed; `RunWatchdog` = time-outs on a schedule; `RunMasking` = what a VIEWER may see. Each changes for one reason |
+| | Verdicts (US-13) | `RegressionDetector` only decides (a pure function of the run's and the baseline's values and the rules, tested by a decision table); `VerdictService` reads and stores in one transaction; `VerdictWatch` only says when. Each changes for one reason |
 | | `config` package | `CorrelationIdFilter` names requests, `LogContextInterceptor` adds run/segment/worker IDs to the log context, `WebConfig` only registers the interceptor, `ApiExceptionHandler` only turns exceptions into problem bodies |
 | **Open/closed** | Errors | New refusals are new `ApiException` factory calls; Spring MVC's own errors are handled by the base class `ResponseEntityExceptionHandler`; `ApiExceptionHandler` extends it through its documented hooks (`handleMethodArgumentNotValid`, `createResponseEntity`) without changing it |
 | | Target verification | Each method is its own class (`HttpFileCheck`, `DnsTxtCheck`) behind its own small interface (`WellKnownFetcher`, `TxtResolver`); another method is another class, not a change to the existing ones |
@@ -80,6 +81,7 @@ service follows the same idea: `registration`, `heartbeat`, `runner`, `tailer`, 
 | | `SegmentWork` | The worker agent sees only `state()`, `handle(commands)`, `prepare()`, not the runner's container API |
 | | `run` → `baseline` | `RunService` asks `BaselineService` for the scenario's baseline and the flag of each listed run; `baseline` reads runs with plain SQL and never uses the `run` package's classes, so the dependency goes one way |
 | | `baseline` → `regression` | `BaselineService` needs one thing from rules: `addDefaultsIfNone` when a baseline is set. It runs in the caller's transaction (`MANDATORY`), so a baseline and its default rules are saved together or not at all; `regression` never calls `baseline` |
+| | `run` → `regression` | `RunService` asks `VerdictService.view` for a run's stored verdict; `VerdictService` reads runs, summaries and baselines with plain SQL and tells the live views through `LiveBus`, so `regression` never uses the `run` package |
 | **Dependency inversion** | `worker` → `run` | `WorkerService` depends on its own interface `WorkerCommands`, and the `run` package implements it, so the lower-level worker package does not depend on runs (no cycle) |
 | | Everywhere | Constructor injection only (no `@Autowired` fields, no `new` of services); configuration through typed `@ConfigurationProperties` records (`RunProperties`, `WorkerProperties`, `AuditProperties`, `AdminProperties`, `LtpSecurityProperties`) |
 

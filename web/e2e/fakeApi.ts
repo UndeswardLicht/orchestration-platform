@@ -61,6 +61,8 @@ export interface FakeRunInput {
   reassigned?: boolean
   /** The scenario version it ran; by default the scenario's latest. */
   version?: number
+  /** US-13: what it measured instead of the usual numbers, e.g. to break a rule against the baseline. */
+  results?: Partial<Record<'p95' | 'p99' | 'mean' | 'rps' | 'errorRate', number>>
 }
 
 interface FakeRun extends FakeRunInput {
@@ -474,6 +476,7 @@ export async function fakeApi(
     cancelRequestedAt: run.cancelRequestedAt ?? null,
     reassigned: run.reassigned ?? false,
     baseline: activeBaseline(run.scenarioId)?.runId === run.id,
+    verdict: verdictOf(run)?.verdict ?? 'PENDING',
   })
   // US-05: k6's split, as the Control Service computes it (SegmentMath, SegmentLoad)
   const share = (total: number, index: number, workers: number) =>
@@ -519,12 +522,12 @@ export async function fakeApi(
       ? null
       : {
           p50: 38.24,
-          p95: 77.41,
-          p99: 301.9,
-          mean: 47.08,
+          p95: run.results?.p95 ?? 77.41,
+          p99: run.results?.p99 ?? 301.9,
+          mean: run.results?.mean ?? 47.08,
           max: 1210.5,
-          rps: 400,
-          errorRate: 0.002,
+          rps: run.results?.rps ?? 400,
+          errorRate: run.results?.errorRate ?? 0.002,
           requests: 4800,
           failed: 10,
           seconds: 12,
@@ -582,8 +585,69 @@ export async function fakeApi(
     contentType: 'application/problem+json',
     json: { type: 'about:blank', status: 400, detail: 'Validation failed', errors: [{ field, message }] },
   })
+  // US-13: the verdict, as the Control Service decides it (RegressionDetector), computed once when the run is first
+  // seen ended: against the scenario's active baseline if that is an earlier run, by the rules of that moment
+  const verdicts = new Map<number, ReturnType<typeof decide>>()
+  const METRIC_KEY = { P95: 'p95', P99: 'p99', AVG: 'mean', ERROR_RATE: 'errorRate', RPS: 'rps' } as const
+  const decide = (run: FakeRun) => {
+    const common = {
+      lastReportAt: CREATED_AT,
+      computedAt: new Date(Date.parse(CREATED_AT) + 800).toISOString(),
+      baselineId: null as number | null,
+      baselineRunId: null as number | null,
+      reason: null as string | null,
+    }
+    if (run.status !== 'COMPLETED') {
+      const reason = `${run.status === 'FAILED' ? 'The run FAILED' : 'The run was CANCELLED'}, so it is not compared with the baseline. Only a COMPLETED run gets PASS or FAIL.`
+      return { ...common, verdict: 'ERROR' as const, reason, rules: [] }
+    }
+    const baseline = activeBaseline(run.scenarioId)
+    if (!baseline || baseline.runId >= run.id) {
+      const reason =
+        'The scenario has no baseline yet, so there is nothing to compare with. Set a COMPLETED run as its baseline; the runs after it are compared with it.'
+      return { ...common, verdict: 'NO_BASELINE' as const, reason, rules: [] }
+    }
+    const was = runResults(storedRuns.find((candidate) => candidate.id === baseline.runId)!)!
+    const now = runResults(run)!
+    const results = storedRules
+      .filter((rule) => rule.scenarioId === run.scenarioId)
+      .map((rule) => {
+        const base = was[METRIC_KEY[rule.metric]]
+        const actual = now[METRIC_KEY[rule.metric]]
+        const room =
+          rule.toleranceType === 'PERCENT'
+            ? (base * rule.tolerance) / 100
+            : rule.metric === 'ERROR_RATE'
+              ? rule.tolerance / 100
+              : rule.tolerance
+        const limit = rule.operator === 'LTE' ? base + room : base - room
+        const kept = rule.operator === 'LTE' ? actual <= limit : actual >= limit
+        return {
+          ruleId: rule.id,
+          metric: rule.metric,
+          operator: rule.operator,
+          toleranceType: rule.toleranceType,
+          tolerance: rule.tolerance,
+          condition: condition(rule),
+          baseline: base,
+          actual,
+          limit,
+          diff: actual - base,
+          diffPct: base === 0 ? null : ((actual - base) / base) * 100,
+          status: kept ? ('PASS' as const) : ('FAIL' as const),
+        }
+      })
+    const verdict = results.some((result) => result.status === 'FAIL') ? ('FAIL' as const) : ('PASS' as const)
+    return { ...common, verdict, baselineId: baseline.id, baselineRunId: baseline.runId, rules: results }
+  }
+  const verdictOf = (run: FakeRun) => {
+    if (!ended(run)) return null
+    if (!verdicts.has(run.id)) verdicts.set(run.id, decide(run))
+    return verdicts.get(run.id)!
+  }
   const runDetails = (run: FakeRun) => ({
     run: runSummary(run),
+    verdict: verdictOf(run),
     baseline: activeBaseline(run.scenarioId) ? baselineView(activeBaseline(run.scenarioId)!) : null,
     summary: runResults(run),
     segments: Array.from({ length: run.workers }, (_, index) => {

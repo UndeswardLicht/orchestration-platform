@@ -1,6 +1,7 @@
 package dev.ltp.control.live;
 
 import dev.ltp.control.auth.AuthenticatedUser;
+import dev.ltp.control.regression.Verdict;
 import dev.ltp.control.run.RunDetails;
 import dev.ltp.control.run.RunMasking;
 import dev.ltp.control.run.RunService;
@@ -53,7 +54,7 @@ class LiveController {
             :ping
 
             event: summary
-            data: {"run": {"id": 481, "status": "COMPLETED", "...": "..."}, "segments": [...], "summary": {"p95": 77.4, "done": true, "...": "..."}}
+            data: {"run": {"id": 481, "status": "COMPLETED", "verdict": "PASS", "...": "..."}, "segments": [...], "summary": {"p95": 77.4, "done": true, "...": "..."}, "verdict": {"verdict": "PASS", "rules": [...], "...": "..."}}
             """;
 
     private static final String OVERVIEW_EXAMPLE = """
@@ -108,8 +109,9 @@ class LiveController {
                     happen: `second` (a new cluster second, `id` = its epoch second, with the run's rolling 10-second \
                     window), `second-updated` (a second merged again after a late worker row), `status` (the run, a \
                     segment or a worker changed: QUEUED → RUNNING, cancel, reassignment; and at most every 5 s while \
-                    seconds arrive, with the summary so far) and finally `summary` (the run ended and its summary is \
-                    stored), after which the \
+                    seconds arrive, with the summary so far; after the end, with the verdict once it is stored) and finally \
+                    `summary` (the run ended, its summary is stored and its verdict (US-13) is no longer `PENDING`), after \
+                    which the \
                     server ends the stream. A second is pushed about 1 s after the first worker's report of it, at most \
                     about 1.25 s (NFR-01: 2 s). A comment line `:ping` every 15 s keeps proxies from closing the stream; \
                     it is closed after 30 min and the browser reconnects with `Last-Event-ID`.""")
@@ -230,11 +232,11 @@ class LiveController {
         }
     }
 
-    /** The run has ended and its summary is final: nothing will follow. */
+    /** The run has ended, its summary is final and its verdict stored (US-13): nothing will follow. */
     private static boolean finished(RunDetails details) {
         RunStatus status = details.run().status();
         boolean ended = status != RunStatus.QUEUED && status != RunStatus.RUNNING && status != RunStatus.CANCELLING;
-        return ended && details.summary() != null && details.summary().done();
+        return ended && details.summary() != null && details.summary().done() && details.run().verdict() != Verdict.PENDING;
     }
 
     /** The epoch second from {@code Last-Event-ID}; 0 (everything) if missing or not a number. */
