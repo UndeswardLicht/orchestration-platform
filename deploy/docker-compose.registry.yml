@@ -1,0 +1,22 @@
+# Registry override (containerization/environments.md): the LTP images come only from the registry, nothing
+# is built. CI uses it for the test stack (job "5 · Deploy · test environment" in .github/workflows/pipeline.yml):
+#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml -f deploy/docker-compose.registry.yml --profile demo pull
+# with LTP_IMAGE_PREFIX=ghcr.io/<owner>/ltp and LTP_VERSION=sha-<commit> (the images stage 4 pushed).
+# Why it is needed: the Java services build FROM the java-base service (additional_contexts "service:java-base"),
+# which is in the build-only profile. Docker Compose before 5.6 (the GitHub runner has 2.38) refuses to load a
+# project where a service's build names a service whose profile is off ('service "worker" declares unknown
+# service "java-base" as additional contexts'), so every command failed. Without the build sections there is
+# no such reference. docker-compose.prod.yml does the same for the server.
+
+services:
+  control:
+    build: !reset null
+
+  caddy:
+    build: !reset null
+
+  worker:
+    build: !reset null
+
+  demo-target:
+    build: !reset null

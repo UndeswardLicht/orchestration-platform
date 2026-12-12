@@ -6,7 +6,7 @@ repository; PostgreSQL, the Docker socket proxy and k6 use official or upstream 
 
 | | |
 |---|---|
-| Runtime | Docker Engine 24+ with Compose v2 (checked on Docker 29.9) |
+| Runtime | Docker Engine 24+ with Docker Compose 5.6 or newer (checked on Docker 29.9, Compose 5.7); older Compose cannot load the stack ([why](environments.md#test)) |
 | Our images | `ltp/control`, `ltp/worker`, `ltp/demo-target`, `ltp/web`: one Dockerfile each, all multi-stage; the Java ones on the custom Alpine base `ltp/java-base` |
 | Third-party images | `postgres:18.7-alpine`, `tecnativa/docker-socket-proxy:v0.5.0`, `grafana/k6:2.4.0` (started by the worker) |
 | Compose file | [`deploy/docker-compose.yml`](../deploy/docker-compose.yml), commented line by line |
@@ -30,6 +30,7 @@ repository; PostgreSQL, the Docker socket proxy and k6 use official or upstream 
 | [`deploy/docker-compose.dev.yml`](../deploy/docker-compose.dev.yml) | Development override: debugger ports (JDWP), database port on localhost, readable logs |
 | [`deploy/docker-compose.test.yml`](../deploy/docker-compose.test.yml) | Test override: separate project, database in memory, smoke test container |
 | [`deploy/docker-compose.prod.yml`](../deploy/docker-compose.prod.yml) | Production override: pulled images only, secrets from files, log rotation |
+| [`deploy/docker-compose.registry.yml`](../deploy/docker-compose.registry.yml) | CI override for the test stack: registry images only, no build sections |
 | [`deploy/images.sh`](../deploy/images.sh) | Build pipeline: build with timing, list, prune old versions, Trivy scan |
 | [`deploy/smoke/smoke.sh`](../deploy/smoke/smoke.sh) | Smoke test of a running stack (13 checks, up to a finished load test) |
 | [`deploy/secrets/README.md`](../deploy/secrets/README.md) | How to create the secret files on a server |
