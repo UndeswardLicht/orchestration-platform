@@ -147,7 +147,9 @@ X-Correlation-Id: c55f6a4b-a956-45e1-b173-6c6bc74876d6
 ```
 
 `Location` is relative to the server. `202 Accepted`: the run is queued, not finished. The workers pick it up with their next heartbeat (every
-2 s); it is `RUNNING` once all of them have started k6.
+2 s); it is `RUNNING` once all of them have started k6. The run remembers that a token started it:
+`.run.source` is `API` (the web app shows "(API token)" next to your login), and the audit log names the
+token by its prefix.
 
 | Answer | Meaning | What to do |
 |---|---|---|
@@ -156,8 +158,8 @@ X-Correlation-Id: c55f6a4b-a956-45e1-b173-6c6bc74876d6
 | 404 | No such scenario or version | Check `scenarioId` |
 | 409 | Fewer free workers than `workers` | Wait for a run to end, or ask for fewer workers |
 
-Repeating the call starts **another** run: `POST /api/v1/runs` is not idempotent
-([Conventions](conventions.md#retries-and-idempotency)). After a network error, look at
+Repeating the call starts **another** run: `POST /api/v1/runs` is not idempotent and has no
+`Idempotency-Key` ([Conventions](conventions.md#retries-and-idempotency)). After a network error, look at
 `GET /api/v1/runs?status=QUEUED` before you retry.
 
 ## Step 6. Follow it

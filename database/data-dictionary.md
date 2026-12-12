@@ -292,7 +292,7 @@ be repeated exactly even after the admin changes the settings.
 | `failure_reason` | `varchar(1000)` | yes | | | see rules | Why it FAILED; for CANCELLED, which workers did not confirm the stop |
 | `verdict` | `varchar(16)` | yes | `'PENDING'` | | `PENDING`, `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR` (`runs_verdict_ck`); a new run starts `PENDING`, which changes once, to the run's row in `verdicts` (trigger `runs_verdict_once`) | Copy of `verdicts.verdict` for lists and filters (US-13). `PENDING` while the run goes and until its verdict is stored; NULL for runs that ended before V15 |
 | `started_by` | `bigint` | NO | | FK → `users` | | |
-| `source` | `varchar(8)` | NO | | | `UI`, `API` | Where it was started |
+| `source` | `varchar(8)` | NO | | | `UI`, `API` | Where it was started: `UI` in the web app (password sign-in), `API` with an API token (US-15). Runs started with a token before US-15 say `UI`; their `run.started` audit entry has actor kind `TOKEN` |
 | `created_at` | `timestamptz` | NO | `now()` | | | When it was queued |
 | `started_at` | `timestamptz` | yes | | | | When every worker had started k6 |
 | `finished_at` | `timestamptz` | yes | | | | When it ended |

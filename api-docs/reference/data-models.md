@@ -564,7 +564,7 @@ A run with all its parameters
 | `scenarioName` | string | yes | Name of the scenario. Example: `Checkout API` |
 | `scenarioVersion` | integer (int32) | yes | Version number within the scenario. Example: `3` |
 | `scenarioVersionId` | integer (int64) | yes | Id of the exact scenario version. Example: `31` |
-| `source` | string: `UI`, `API` | yes | Where the run was started: UI (web app) or API. Example: `UI` |
+| `source` | string: `UI`, `API` | yes | Where the run was started: UI (in the web app, signed in with a password) or API (with an API token, e.g. by a CI pipeline, US-15). Example: `UI` |
 | `startedAt` | string (date-time), nullable | no | When every worker had started k6. Example: `2026-11-30T10:00:03Z` |
 | `startedBy` | string | yes | Login of the user who started the run. Example: `dana` |
 | `status` | string: `QUEUED`, `RUNNING`, `CANCELLING`, `COMPLETED`, `FAILED`, `CANCELLED` | yes | QUEUED (waiting for workers), RUNNING, CANCELLING (stop requested); then COMPLETED, FAILED or CANCELLED. Example: `RUNNING` |
