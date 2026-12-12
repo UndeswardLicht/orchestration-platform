@@ -90,7 +90,12 @@ sequenceDiagram
 - [`LogContextInterceptor`](../control-service/src/main/java/dev/ltp/control/config/LogContextInterceptor.java)
   adds `runId` (`/api/v1/runs/{id}/…`), `segmentId` (`/internal/v1/segments/{segmentId}/…`) and `workerId`
   (`/internal/v1/workers/{id}/…`); only numeric IDs are taken from the path.
-- Scheduled checks (`RunWatchdog`, `ClusterAggregator`) log with the `runId` of the run they are working on.
+- Scheduled checks (`RunWatchdog`, `ClusterAggregator`, `VerdictWatch`) log with the `runId` of the run they are
+  working on.
+- Each verdict (US-13) is one line with the time since the last worker report, which is KPI-4 (at most 5 s):
+  `Run 42 verdict FAIL: 1 of 2 rule(s) kept, against baseline 7; 812 ms after the last worker report (KPI-4)`,
+  followed by one line per broken rule with its baseline, actual value and limit. The same time is stored as
+  `verdicts.computed_at − verdicts.last_report_at`.
 
 **Worker**
 

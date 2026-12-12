@@ -61,10 +61,36 @@ describe('RunsPage', () => {
 
     const table = await screen.findByRole('table', { name: 'Runs' })
     const rows = within(table).getAllByRole('row')
-    expect(rows[0]!.textContent).toBe('RunStatusScenarioLoadTargetStarted')
+    expect(rows[0]!.textContent).toBe('RunStatusVerdictScenarioLoadTargetStarted')
     expect(rows[1]!.textContent).toMatch(
-      /^Run #481RUNNINGCheckout API v1200 VUs on 2 workers, 2 minhttp:\/\/demo-target:8090.* by dana$/,
+      /^Run #481RUNNINGPendingCheckout API v1200 VUs on 2 workers, 2 minhttp:\/\/demo-target:8090.* by dana$/,
     )
+  })
+
+  // US-13: the verdict of each run; none for a run that ended before verdicts existed
+  it("shows each run's verdict", async () => {
+    wideScreen()
+    const old = { ...FAILED, id: 470, status: 'COMPLETED' as const, failureReason: null, verdict: null }
+    signedInAs(DEVELOPER, {
+      'GET /api/v1/runs': () =>
+        page([{ ...RUN, status: 'COMPLETED', verdict: 'FAIL' }, { ...FAILED, verdict: 'ERROR' }, old]),
+    })
+    renderRoute('/runs')
+
+    const rows = within(await screen.findByRole('table', { name: 'Runs' })).getAllByRole('row')
+    const verdicts = rows.slice(1).map((row) => within(row).getAllByRole('cell')[2]!.textContent)
+    expect(verdicts).toEqual(['Fail', 'Error', '–'])
+    expect(
+      within(rows[1]!).getByTitle('At least one threshold rule was broken compared with the baseline'),
+    ).toHaveTextContent('Fail')
+  })
+
+  it('names the verdict on the cards of narrow screens', async () => {
+    signedInAs(DEVELOPER, { 'GET /api/v1/runs': () => page([{ ...RUN, status: 'COMPLETED', verdict: 'PASS' }]) })
+    renderRoute('/runs')
+
+    const [card] = within(await screen.findByRole('list', { name: 'Runs' })).getAllByRole('listitem')
+    expect(within(card!).getByText('Verdict: Pass')).toBeInTheDocument()
   })
 
   it('filters by status', async () => {

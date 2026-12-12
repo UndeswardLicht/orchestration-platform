@@ -197,7 +197,7 @@ export interface paths {
         };
         /**
          * Get a run
-         * @description Every parameter of the run and its segments: which worker runs which part, and how far it is. The summary (US-10) covers the steady seconds; it is final (`done`) once the run has ended. For a VIEWER, logins are masked (`d***`) and the target URL loses user-info, query and fragment. Live updates of the same data: `GET /api/v1/runs/{id}/stream`.
+         * @description Every parameter of the run and its segments: which worker runs which part, and how far it is. The summary (US-10) covers the steady seconds; it is final (`done`) once the run has ended. The verdict (US-13) compares the run with its scenario's baseline by the threshold rules: `PENDING` while the run goes and for about a second after its end, then `PASS`, `FAIL`, `NO_BASELINE` or `ERROR` (a run that did not COMPLETE, or could not be compared), with one result per rule. It is computed once and never changes. For a VIEWER, logins are masked (`d***`) and the target URL loses user-info, query and fragment. Live updates of the same data: `GET /api/v1/runs/{id}/stream`.
          */
         get: operations["getRun"];
         put?: never;
@@ -277,7 +277,7 @@ export interface paths {
         };
         /**
          * Stream a run live
-         * @description Server-sent events of one run (US-09). On connect: a `status` event with the run as `GET /api/v1/runs/{id}` shows it, then every cluster second stored so far (or only those after `Last-Event-ID`). Then, as they happen: `second` (a new cluster second, `id` = its epoch second, with the run's rolling 10-second window), `second-updated` (a second merged again after a late worker row), `status` (the run, a segment or a worker changed: QUEUED → RUNNING, cancel, reassignment; and at most every 5 s while seconds arrive, with the summary so far) and finally `summary` (the run ended and its summary is stored), after which the server ends the stream. A second is pushed about 1 s after the first worker's report of it, at most about 1.25 s (NFR-01: 2 s). A comment line `:ping` every 15 s keeps proxies from closing the stream; it is closed after 30 min and the browser reconnects with `Last-Event-ID`.
+         * @description Server-sent events of one run (US-09). On connect: a `status` event with the run as `GET /api/v1/runs/{id}` shows it, then every cluster second stored so far (or only those after `Last-Event-ID`). Then, as they happen: `second` (a new cluster second, `id` = its epoch second, with the run's rolling 10-second window), `second-updated` (a second merged again after a late worker row), `status` (the run, a segment or a worker changed: QUEUED → RUNNING, cancel, reassignment; and at most every 5 s while seconds arrive, with the summary so far; after the end, with the verdict once it is stored) and finally `summary` (the run ended, its summary is stored and its verdict (US-13) is no longer `PENDING`), after which the server ends the stream. A second is pushed about 1 s after the first worker's report of it, at most about 1.25 s (NFR-01: 2 s). A comment line `:ping` every 15 s keeps proxies from closing the stream; it is closed after 30 min and the browser reconnects with `Last-Event-ID`.
          */
         get: operations["streamRun"];
         put?: never;
@@ -1948,6 +1948,80 @@ export interface components {
              */
             toleranceType: "PERCENT" | "ABSOLUTE";
         };
+        /** @description How the run did against one threshold rule, as the rule was then */
+        RuleResult: {
+            /**
+             * Format: double
+             * @description This run's value, in the same unit
+             * @example 101.2
+             */
+            actual: number;
+            /**
+             * Format: double
+             * @description The baseline run's value: ms, requests per second, or the error rate as a share from 0 to 1
+             * @example 77.4
+             */
+            baseline: number;
+            /**
+             * @description The rule in words
+             * @example p95 <= baseline + 10 %
+             */
+            condition: string;
+            /**
+             * Format: double
+             * @description `actual − baseline`, in the same unit
+             * @example 23.8
+             */
+            diff: number;
+            /**
+             * Format: double
+             * @description `(actual − baseline) / baseline × 100`; null when the baseline value is 0
+             * @example 30.75
+             */
+            diffPct?: number | null;
+            /**
+             * Format: double
+             * @description The value the run had to stay at or below (`LTE`) or at or above (`GTE`)
+             * @example 85.14
+             */
+            limit: number;
+            /**
+             * @description The metric checked
+             * @example P95
+             * @enum {string}
+             */
+            metric: "P95" | "P99" | "AVG" | "ERROR_RATE" | "RPS";
+            /**
+             * @description `LTE`: at most the limit; `GTE`: at least the limit
+             * @example LTE
+             * @enum {string}
+             */
+            operator: "LTE" | "GTE";
+            /**
+             * Format: int64
+             * @description Id of the rule; it may have been changed or deleted since
+             * @example 31
+             */
+            ruleId: number;
+            /**
+             * @description `PASS`: within the limit · `FAIL`: outside it · `WARN`: outside, not confirmed yet (US-14)
+             * @example FAIL
+             * @enum {string}
+             */
+            status: "PASS" | "WARN" | "FAIL";
+            /**
+             * Format: double
+             * @description The rule's tolerance
+             * @example 10
+             */
+            tolerance: number;
+            /**
+             * @description `PERCENT` of the baseline, or `ABSOLUTE` in the metric's unit
+             * @example PERCENT
+             * @enum {string}
+             */
+            toleranceType: "PERCENT" | "ABSOLUTE";
+        };
         /** @description A run with its parameters, segments and summary */
         RunDetails: {
             baseline?: components["schemas"]["Baseline"];
@@ -1955,6 +2029,7 @@ export interface components {
             /** @description Execution segments, one per worker, in segment order */
             segments: components["schemas"]["RunSegment"][];
             summary?: components["schemas"]["MetricsSummary"];
+            verdict?: components["schemas"]["RunVerdict"];
         };
         /** @description One page of runs, newest first */
         RunPage: {
@@ -2187,6 +2262,12 @@ export interface components {
              */
             targetUrl: string;
             /**
+             * @description The run compared with its scenario's baseline (US-13): `PENDING` while it goes and for about a second after its end · `PASS` every threshold rule kept · `FAIL` a rule broken · `WARN` broken, not confirmed yet (from US-14, not produced yet) · `NO_BASELINE` the scenario has no baseline · `ERROR` the run did not COMPLETE, or could not be compared. Null for runs that ended before automatic verdicts. Set once, never changed
+             * @example PASS
+             * @enum {string|null}
+             */
+            verdict?: "PENDING" | "PASS" | "WARN" | "FAIL" | "NO_BASELINE" | "ERROR" | null;
+            /**
              * Format: int32
              * @description Seconds after every worker started that the summary leaves out, the administrator's setting when the run started (US-10). Null for runs from before this setting.
              * @example 10
@@ -2199,6 +2280,46 @@ export interface components {
              */
             workers: number;
         };
+        /** @description The run compared with its scenario's baseline by the scenario's threshold rules. Computed once, less than a second after the run's summary is stored, and never changed */
+        RunVerdict: {
+            /**
+             * Format: int64
+             * @description Id of the baseline entry the run was compared with; null for `NO_BASELINE` and for a run that did not COMPLETE
+             * @example 7
+             */
+            baselineId?: number | null;
+            /**
+             * Format: int64
+             * @description Id of that baseline's run
+             * @example 481
+             */
+            baselineRunId?: number | null;
+            /**
+             * Format: date-time
+             * @description When the verdict was computed
+             * @example 2026-12-11T10:02:05Z
+             */
+            computedAt: string;
+            /**
+             * Format: date-time
+             * @description The latest report of the run's workers (a second or the end of k6); null if none reported. KPI-4: the verdict is computed within 5 s of it
+             * @example 2026-12-11T10:02:04Z
+             */
+            lastReportAt?: string | null;
+            /**
+             * @description Why the run was not compared (`NO_BASELINE`, `ERROR`), in plain words; null for `PASS`, `WARN` and `FAIL`
+             * @example The scenario has no baseline yet, so there is nothing to compare with. Set a COMPLETED run as its baseline; the runs after it are compared with it.
+             */
+            reason?: string | null;
+            /** @description One result per threshold rule of the scenario, in the rules' order; empty when the run was not compared */
+            rules: components["schemas"]["RuleResult"][];
+            /**
+             * @description `PASS`: every rule kept · `FAIL`: a rule broken · `WARN`: broken, not confirmed yet (from US-14, not produced yet) · `NO_BASELINE`: the scenario has no baseline · `ERROR`: the run did not COMPLETE, or could not be compared (no requests measured, a value missing)
+             * @example FAIL
+             * @enum {string}
+             */
+            verdict: "PENDING" | "PASS" | "WARN" | "FAIL" | "NO_BASELINE" | "ERROR";
+        } | null;
         /** @description A changed script, and the version it was edited from */
         SaveVersionRequest: {
             /**
@@ -3481,12 +3602,43 @@ export interface operations {
                      *           "cancelledBy": null,
                      *           "cancelRequestedAt": null,
                      *           "reassigned": false,
-                     *           "baseline": false
+                     *           "baseline": false,
+                     *           "verdict": "PENDING"
+                     *         },
+                     *         {
+                     *           "id": 482,
+                     *           "scenarioId": 12,
+                     *           "scenarioName": "Checkout API",
+                     *           "scenarioVersion": 3,
+                     *           "scenarioVersionId": 31,
+                     *           "targetUrl": "http://demo-target:8090",
+                     *           "profile": {
+                     *             "type": "constant-vus",
+                     *             "vus": 200
+                     *           },
+                     *           "durationSec": 120,
+                     *           "workers": 1,
+                     *           "rpsLimit": 1000,
+                     *           "k6Cpus": 1,
+                     *           "k6MemoryMb": 512,
+                     *           "warmupSec": 10,
+                     *           "startedBy": "dana",
+                     *           "source": "API",
+                     *           "createdAt": "2026-12-11T10:00:00Z",
+                     *           "startedAt": "2026-12-11T10:00:03Z",
+                     *           "finishedAt": "2026-12-11T10:02:04Z",
+                     *           "cancelledBy": null,
+                     *           "cancelRequestedAt": null,
+                     *           "reassigned": false,
+                     *           "baseline": false,
+                     *           "status": "COMPLETED",
+                     *           "failureReason": null,
+                     *           "verdict": "FAIL"
                      *         }
                      *       ],
                      *       "page": 0,
                      *       "size": 20,
-                     *       "total": 1
+                     *       "total": 2
                      *     }
                      */
                     "application/json": components["schemas"]["RunPage"];
@@ -3702,184 +3854,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "run": {
-                     *         "id": 481,
-                     *         "scenarioId": 12,
-                     *         "scenarioName": "Checkout API",
-                     *         "scenarioVersion": 3,
-                     *         "scenarioVersionId": 31,
-                     *         "targetUrl": "http://demo-target:8090",
-                     *         "profile": {
-                     *           "type": "constant-vus",
-                     *           "vus": 200
-                     *         },
-                     *         "durationSec": 120,
-                     *         "workers": 4,
-                     *         "rpsLimit": 1000,
-                     *         "k6Cpus": 1,
-                     *         "k6MemoryMb": 512,
-                     *         "warmupSec": 10,
-                     *         "status": "RUNNING",
-                     *         "failureReason": null,
-                     *         "startedBy": "dana",
-                     *         "source": "UI",
-                     *         "createdAt": "2026-11-30T10:00:00Z",
-                     *         "startedAt": "2026-11-30T10:00:03Z",
-                     *         "finishedAt": null,
-                     *         "cancelledBy": null,
-                     *         "cancelRequestedAt": null,
-                     *         "reassigned": true,
-                     *         "baseline": false
-                     *       },
-                     *       "segments": [
-                     *         {
-                     *           "index": 0,
-                     *           "segment": "0:1/4",
-                     *           "workerId": 3,
-                     *           "workerName": "worker-1",
-                     *           "attempt": 1,
-                     *           "status": "RUNNING",
-                     *           "assignedAt": "2026-11-30T10:00:00Z",
-                     *           "startedAt": "2026-11-30T10:00:02Z",
-                     *           "finishedAt": null,
-                     *           "exitCode": null,
-                     *           "load": {
-                     *             "type": "constant-vus",
-                     *             "vus": 50
-                     *           },
-                     *           "rpsLimit": 250,
-                     *           "metrics": {
-                     *             "seconds": 57,
-                     *             "requests": 2871,
-                     *             "failed": 0,
-                     *             "peakVus": 50,
-                     *             "lastSecond": "2026-11-30T10:00:59Z"
-                     *           },
-                     *           "previousAttempts": []
-                     *         },
-                     *         {
-                     *           "index": 1,
-                     *           "segment": "1/4:2/4",
-                     *           "workerId": 7,
-                     *           "workerName": "worker-5",
-                     *           "attempt": 2,
-                     *           "status": "RUNNING",
-                     *           "assignedAt": "2026-11-30T10:00:48Z",
-                     *           "startedAt": "2026-11-30T10:00:51Z",
-                     *           "finishedAt": null,
-                     *           "exitCode": null,
-                     *           "load": {
-                     *             "type": "constant-vus",
-                     *             "vus": 50
-                     *           },
-                     *           "rpsLimit": 250,
-                     *           "metrics": {
-                     *             "seconds": 38,
-                     *             "requests": 1903,
-                     *             "failed": 0,
-                     *             "peakVus": 50,
-                     *             "lastSecond": "2026-11-30T10:00:59Z"
-                     *           },
-                     *           "previousAttempts": [
-                     *             {
-                     *               "attempt": 1,
-                     *               "workerId": 4,
-                     *               "workerName": "worker-2",
-                     *               "assignedAt": "2026-11-30T10:00:00Z",
-                     *               "startedAt": "2026-11-30T10:00:02Z",
-                     *               "endedAt": "2026-11-30T10:00:48Z",
-                     *               "endedBecause": "LOST"
-                     *             }
-                     *           ]
-                     *         },
-                     *         {
-                     *           "index": 2,
-                     *           "segment": "2/4:3/4",
-                     *           "workerId": 5,
-                     *           "workerName": "worker-3",
-                     *           "attempt": 1,
-                     *           "status": "RUNNING",
-                     *           "assignedAt": "2026-11-30T10:00:00Z",
-                     *           "startedAt": "2026-11-30T10:00:02Z",
-                     *           "finishedAt": null,
-                     *           "exitCode": null,
-                     *           "load": {
-                     *             "type": "constant-vus",
-                     *             "vus": 50
-                     *           },
-                     *           "rpsLimit": 250,
-                     *           "metrics": {
-                     *             "seconds": 57,
-                     *             "requests": 2871,
-                     *             "failed": 0,
-                     *             "peakVus": 50,
-                     *             "lastSecond": "2026-11-30T10:00:59Z"
-                     *           },
-                     *           "previousAttempts": []
-                     *         },
-                     *         {
-                     *           "index": 3,
-                     *           "segment": "3/4:1",
-                     *           "workerId": 6,
-                     *           "workerName": "worker-4",
-                     *           "attempt": 1,
-                     *           "status": "RUNNING",
-                     *           "assignedAt": "2026-11-30T10:00:00Z",
-                     *           "startedAt": "2026-11-30T10:00:03Z",
-                     *           "finishedAt": null,
-                     *           "exitCode": null,
-                     *           "load": {
-                     *             "type": "constant-vus",
-                     *             "vus": 50
-                     *           },
-                     *           "rpsLimit": 250,
-                     *           "metrics": {
-                     *             "seconds": 57,
-                     *             "requests": 2871,
-                     *             "failed": 0,
-                     *             "peakVus": 50,
-                     *             "lastSecond": "2026-11-30T10:00:59Z"
-                     *           },
-                     *           "previousAttempts": []
-                     *         }
-                     *       ],
-                     *       "summary": {
-                     *         "p50": 38.2,
-                     *         "p95": 77.4,
-                     *         "p99": 301.9,
-                     *         "mean": 47.1,
-                     *         "max": 1210.5,
-                     *         "rps": 398.6,
-                     *         "errorRate": 0.002,
-                     *         "requests": 19930,
-                     *         "failed": 40,
-                     *         "seconds": 50,
-                     *         "from": "2026-11-30T10:00:13Z",
-                     *         "to": "2026-11-30T10:01:02Z",
-                     *         "warmupSec": 10,
-                     *         "warmupLeftOut": true,
-                     *         "gapSeconds": 0,
-                     *         "partial": false,
-                     *         "done": false
-                     *       },
-                     *       "baseline": {
-                     *         "id": 7,
-                     *         "scenarioId": 12,
-                     *         "runId": 455,
-                     *         "scenarioVersion": 2,
-                     *         "active": true,
-                     *         "setBy": "dana",
-                     *         "setAt": "2026-12-02T16:00:00Z",
-                     *         "replacedAt": null,
-                     *         "p95": 81,
-                     *         "p99": 290.2,
-                     *         "rps": 49.1,
-                     *         "errorRate": 0
-                     *       }
-                     *     }
-                     */
                     "application/json": components["schemas"]["RunDetails"];
                 };
             };
@@ -4108,7 +4082,8 @@ export interface operations {
                      *       "cancelledBy": "vera",
                      *       "cancelRequestedAt": "2026-11-30T10:01:10Z",
                      *       "reassigned": false,
-                     *       "baseline": false
+                     *       "baseline": false,
+                     *       "verdict": "PENDING"
                      *     }
                      */
                     "application/json": components["schemas"]["RunSummary"];
@@ -4352,7 +4327,7 @@ export interface operations {
                      *     :ping
                      *
                      *     event: summary
-                     *     data: {"run": {"id": 481, "status": "COMPLETED", "...": "..."}, "segments": [...], "summary": {"p95": 77.4, "done": true, "...": "..."}}
+                     *     data: {"run": {"id": 481, "status": "COMPLETED", "verdict": "PASS", "...": "..."}, "segments": [...], "summary": {"p95": 77.4, "done": true, "...": "..."}, "verdict": {"verdict": "PASS", "rules": [...], "...": "..."}}
                      */
                     "text/event-stream": components["schemas"]["LiveSecond"];
                 };

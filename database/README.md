@@ -7,9 +7,9 @@ metrics concurrently, and the database keeps all of that consistent.
 | | |
 |---|---|
 | DBMS | PostgreSQL 18.7 (`postgres:18.7-alpine`, same image in Compose and in the tests) |
-| Schema source | [`control-service/src/main/resources/db/migration/`](../control-service/src/main/resources/db/migration) (`V1__init.sql` … `V14__rules.sql`) |
+| Schema source | [`control-service/src/main/resources/db/migration/`](../control-service/src/main/resources/db/migration) (`V1__init.sql` … `V15__verdicts.sql`) |
 | Applied by | Flyway, when the Control Service starts; Hibernate only validates (`ddl-auto: validate`) |
-| Tables | 16 tables + Flyway's own `flyway_schema_history` |
+| Tables | 18 tables + Flyway's own `flyway_schema_history` |
 | Owner of the data | `control-service` (the only service that connects to the database) |
 | Access | Three roles, none a superuser: `ltp_owner` (schema), `ltp_app_write` (the application), `ltp_app_read` (read-only, no personal data) |
 
@@ -52,6 +52,7 @@ The [logical schema](logical-schema.md) groups the 16 tables into five areas, ea
 | Scenarios | `scenarios`, `scenario_versions`, `baselines`, `rules` | k6 scripts; versions are immutable; each scenario's baseline run and the ones it replaced; threshold rules relative to the baseline |
 | Runs and execution | `targets`, `runs`, `run_segments`, `run_segment_attempts`, `workers` | Hosts whose ownership was proven, a load test against one of them, its split into segments, and the workers that ran them |
 | Metrics | `metric_points`, `run_metrics`, `run_summary` | Per-worker seconds → cluster seconds → one summary per run |
+| Verdicts | `verdicts`, `verdict_rule_results` | The result of comparing an ended run with its scenario's baseline by the rules, with one result per rule; insert-only |
 | Audit | `audit_log` | Who did what; append-only |
 
 ## Data layers in the metrics area
@@ -111,6 +112,7 @@ no layers.
 | `V12__api_tokens.sql` | US-24 | `api_tokens` (hash and prefix of tokens for CI, revoked by marking); grants without hash, owner and name for the read role |
 | `V13__baselines.sql` | US-11 | `baselines` (a scenario's known good run; one active per scenario by a partial unique index, the replaced ones kept as history by trigger); grants without `set_by` for the read role |
 | `V14__rules.sql` | US-12 | `rules` (threshold rules relative to the baseline; enums and tolerance ranges as CHECKs, one per metric and direction, the last rule of a scenario with a baseline kept by trigger); default rules for scenarios that had a baseline; grants without `created_by`/`updated_by` for the read role |
+| `V15__verdicts.sql` | US-13 | `verdicts`, `verdict_rule_results` (insert-only by trigger, a copy of each rule as it was checked, status agrees with the limit by CHECK), `runs.verdict` (PENDING, then set once to the stored verdict; NULL for runs that ended before); grants: insert-only for the application, all of it for the read role (no personal data) |
 
 ## Run it and look inside
 

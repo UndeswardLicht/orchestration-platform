@@ -200,7 +200,7 @@ data: {"at": "2026-11-30T10:00:20.104Z", "upTo": "2026-11-30T10:00:17Z", "worker
 
 **`GET /api/v1/runs/{id}/stream`** — Stream a run live
 
-Server-sent events of one run (US-09). On connect: a `status` event with the run as `GET /api/v1/runs/{id}` shows it, then every cluster second stored so far (or only those after `Last-Event-ID`). Then, as they happen: `second` (a new cluster second, `id` = its epoch second, with the run's rolling 10-second window), `second-updated` (a second merged again after a late worker row), `status` (the run, a segment or a worker changed: QUEUED → RUNNING, cancel, reassignment; and at most every 5 s while seconds arrive, with the summary so far) and finally `summary` (the run ended and its summary is stored), after which the server ends the stream. A second is pushed about 1 s after the first worker's report of it, at most about 1.25 s (NFR-01: 2 s). A comment line `:ping` every 15 s keeps proxies from closing the stream; it is closed after 30 min and the browser reconnects with `Last-Event-ID`.
+Server-sent events of one run (US-09). On connect: a `status` event with the run as `GET /api/v1/runs/{id}` shows it, then every cluster second stored so far (or only those after `Last-Event-ID`). Then, as they happen: `second` (a new cluster second, `id` = its epoch second, with the run's rolling 10-second window), `second-updated` (a second merged again after a late worker row), `status` (the run, a segment or a worker changed: QUEUED → RUNNING, cancel, reassignment; and at most every 5 s while seconds arrive, with the summary so far; after the end, with the verdict once it is stored) and finally `summary` (the run ended, its summary is stored and its verdict (US-13) is no longer `PENDING`), after which the server ends the stream. A second is pushed about 1 s after the first worker's report of it, at most about 1.25 s (NFR-01: 2 s). A comment line `:ping` every 15 s keeps proxies from closing the stream; it is closed after 30 min and the browser reconnects with `Last-Event-ID`.
 
 Authentication: `session` or `apiToken` · Operation id: `streamRun`
 
@@ -236,7 +236,7 @@ data: {"metrics": {"second": "2026-11-30T10:00:14Z", "workers": 4, "...": "..."}
 :ping
 
 event: summary
-data: {"run": {"id": 481, "status": "COMPLETED", "...": "..."}, "segments": [...], "summary": {"p95": 77.4, "done": true, "...": "..."}}
+data: {"run": {"id": 481, "status": "COMPLETED", "verdict": "PASS", "...": "..."}, "segments": [...], "summary": {"p95": 77.4, "done": true, "...": "..."}, "verdict": {"verdict": "PASS", "rules": [...], "...": "..."}}
 ```
 
 </details>

@@ -49,6 +49,8 @@ access gets a login of its own and `GRANT ltp_app_read`, without sharing a passw
 | `metric_points` | ✓ | ✓ | | | Raw layer: rows are only added |
 | `run_metrics` | ✓ | ✓ | ✓ | | Rewritten when a late second arrives (upsert) |
 | `run_summary` | ✓ | ✓ | ✓ | | Recomputed when more raw rows arrive (upsert) |
+| `verdicts` | ✓ | ✓ | | | Computed once, never changed (V15; also a trigger) |
+| `verdict_rule_results` | ✓ | ✓ | | | Insert-only, like the verdict (V15; also a trigger) |
 | `audit_log` | ✓ | ✓ | | ✓ | DELETE only for the retention job; the append-only trigger refuses every other delete |
 | `flyway_schema_history` | | | | | Only Flyway reads it |
 
@@ -80,7 +82,7 @@ Also: `USAGE, SELECT` on the identity sequences. No `TRUNCATE`, `REFERENCES` or 
 | What | Where | Why there |
 |---|---|---|
 | Roles, logins, passwords, database and schema rights | [`deploy/postgres/initdb/10-ltp-roles.sh`](../deploy/postgres/initdb/10-ltp-roles.sh), run as superuser | Roles belong to the PostgreSQL cluster, not to the schema; passwords come from `deploy/.env` and must not be in Git |
-| Which role may do what with each table | [`V10__roles_and_privileges.sql`](../control-service/src/main/resources/db/migration/V10__roles_and_privileges.sql); later tables in their own migration (`V11__targets.sql`, `V12__api_tokens.sql`, `V13__baselines.sql`, `V14__rules.sql`) | Grants change together with the tables, so they are migrations |
+| Which role may do what with each table | [`V10__roles_and_privileges.sql`](../control-service/src/main/resources/db/migration/V10__roles_and_privileges.sql); later tables in their own migration (`V11__targets.sql`, `V12__api_tokens.sql`, `V13__baselines.sql`, `V14__rules.sql`, `V15__verdicts.sql`) | Grants change together with the tables, so they are migrations |
 | Which login the application and Flyway use | [`application.yml`](../control-service/src/main/resources/application.yml), [`docker-compose.yml`](../deploy/docker-compose.yml) | |
 
 **When a migration adds a table**, it grants on it in the same file. `SchemaV10Tests` fails until it does:

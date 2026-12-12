@@ -89,6 +89,15 @@ const RUNS: FakeRunInput[] = [
     durationSec: 120,
     version: 1,
   },
+  // US-13: compared with the baseline 104, it breaks three of the rules below: a verdict with every metric
+  {
+    scenarioId: 1,
+    status: 'COMPLETED',
+    profile: { type: 'constant-vus', vus: 40 },
+    workers: 2,
+    durationSec: 120,
+    results: { p99: 290, errorRate: 0.004, rps: 372.5 },
+  },
 ]
 
 /** US-11: run 103 was the baseline of scenario 1, then run 104 (version 1) replaced it. */
@@ -373,7 +382,7 @@ const PAGES: PageCase[] = [
     signedIn: true,
     withScenarios: true,
     withRuns: true,
-    ready: (page) => page.getByText('The run failed'),
+    ready: (page) => page.getByText('The run failed', { exact: true }),
   },
   {
     // US-04: the confirmation, with its red buttons
@@ -400,6 +409,16 @@ const PAGES: PageCase[] = [
       await page.getByRole('button', { name: 'Set as baseline' }).click()
       await expect(page.getByRole('dialog', { name: 'Make run #103 the baseline?' })).toBeVisible()
     },
+  },
+  {
+    // US-13: the verdict with all five rules, the longest conditions and values (table from md, cards below)
+    title: '/runs/105 (verdict)',
+    path: '/runs/105',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    withRules: true,
+    ready: (page) => page.getByText('3 of 5 rules were broken.', { exact: false }),
   },
   {
     title: '/runs/102 (cancelled)',

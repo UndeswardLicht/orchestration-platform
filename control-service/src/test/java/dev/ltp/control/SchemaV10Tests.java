@@ -50,7 +50,9 @@ class SchemaV10Tests {
             entry("targets", Set.of("SELECT", "INSERT", "UPDATE")),
             entry("api_tokens", Set.of("SELECT", "INSERT", "UPDATE")),
             entry("baselines", Set.of("SELECT", "INSERT", "UPDATE")),
-            entry("rules", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
+            entry("rules", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")),
+            entry("verdicts", Set.of("SELECT", "INSERT")),
+            entry("verdict_rule_results", Set.of("SELECT", "INSERT")));
 
     /** Columns the read-only role must not see: secrets and personal data. */
     static final Map<String, List<String>> HIDDEN_FROM_READERS = Map.of(

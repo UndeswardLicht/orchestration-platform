@@ -61,20 +61,28 @@ export function useRuns(status: RunStatus | undefined, page: number) {
       return data
     },
     placeholderData: keepPreviousData,
-    refetchInterval: (query) => (query.state.data?.items.some((run) => isActive(run.status)) ? RUNS_REFRESH_MS : false),
+    // Also while an ended run waits for its verdict (US-13), so the list shows it without a reload
+    refetchInterval: (query) =>
+      query.state.data?.items.some((run) => isActive(run.status) || run.verdict === 'PENDING')
+        ? RUNS_REFRESH_MS
+        : false,
     retry: retryOnce,
   })
 }
 
 /**
  * Whether a run's page should keep asking: while the run is active, and after its end until its summary
- * is final. The summary and the last seconds are stored about a second after the run ends (US-10), so the
- * answer that shows the end does not have them yet. A run that ended without any second has no summary
- * and is not asked for again.
+ * is final and its verdict stored. The summary and the last seconds are stored about a second after the run
+ * ends (US-10), and the verdict a moment after that (US-13), so the answer that shows the end has neither yet.
+ * A run that ended before verdicts existed has none (`null`) and is not asked for again.
  */
 export function stillChanging(details: Pick<RunDetails, 'run' | 'summary'> | undefined): boolean {
   if (!details) return false
-  return isActive(details.run.status) || (details.summary != null && !details.summary.done)
+  return (
+    isActive(details.run.status) ||
+    (details.summary != null && !details.summary.done) ||
+    details.run.verdict === 'PENDING'
+  )
 }
 
 /**

@@ -31,9 +31,9 @@ how.
 | `GET /api/v1/scenarios/{id}/versions` | Scenario page, launch form | Its versions |
 | `GET /api/v1/scenarios/{id}/versions/{version}` | Scenario page | One version's script |
 | `POST /api/v1/scenarios/{id}/versions` | Scenario page | Save a new version (409 if a newer one exists) |
-| `GET /api/v1/runs?status=&page=&size=` | Runs | Runs, newest first, filtered by status |
+| `GET /api/v1/runs?status=&page=&size=` | Runs | Runs, newest first, filtered by status, each with its verdict |
 | `POST /api/v1/runs` | Launch form | Start a run (202) |
-| `GET /api/v1/runs/{id}` | Run page | The run, its segments and summary |
+| `GET /api/v1/runs/{id}` | Run page | The run, its segments, summary and verdict (with each rule's result) |
 | `GET /api/v1/runs/{id}/metrics` | Run page | The run second by second |
 | `POST /api/v1/runs/{id}/cancel` | Run page | Cancel a run (202) |
 | `POST /api/v1/runs/{id}/baseline` | Run page | Make the run its scenario's baseline (Developer, Admin) |
@@ -42,7 +42,7 @@ how.
 | `POST /api/v1/scenarios/{id}/rules` | Scenario page | Add a rule (Developer, Admin; 400 names the fields, 409 a rule for this metric and direction exists) |
 | `PUT /api/v1/scenarios/{id}/rules/{ruleId}` | Scenario page | Change a rule (Developer, Admin) |
 | `DELETE /api/v1/scenarios/{id}/rules/{ruleId}` | Scenario page | Delete a rule (Developer, Admin; 409 for the last rule of a scenario with a baseline) |
-| `GET /api/v1/runs/{id}/stream` | Run page | **SSE**: live status, seconds and summary |
+| `GET /api/v1/runs/{id}/stream` | Run page | **SSE**: live status, seconds, summary and verdict; ends once the verdict is stored |
 | `GET /api/v1/live/overview` | Live page | Active runs, worker counts, recent throughput |
 | `GET /api/v1/live/overview/stream` | Live page | **SSE**: the same, pushed |
 | `GET /api/v1/targets` | Targets, launch form | Targets and their verification state |

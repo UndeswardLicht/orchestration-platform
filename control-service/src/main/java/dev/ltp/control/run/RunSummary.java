@@ -1,5 +1,6 @@
 package dev.ltp.control.run;
 
+import dev.ltp.control.regression.Verdict;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -71,7 +72,16 @@ public record RunSummary(
                         example = "false",
                         description = "This run is the active baseline of its scenario: later runs are compared with it (US-11)",
                         requiredMode = Schema.RequiredMode.REQUIRED)
-                boolean baseline) {
+                boolean baseline,
+        @Schema(
+                        example = "PASS",
+                        nullable = true,
+                        description = "The run compared with its scenario's baseline (US-13): `PENDING` while it goes and "
+                                + "for about a second after its end · `PASS` every threshold rule kept · `FAIL` a rule "
+                                + "broken · `WARN` broken, not confirmed yet (from US-14, not produced yet) · `NO_BASELINE` "
+                                + "the scenario has no baseline · `ERROR` the run did not COMPLETE, or could not be "
+                                + "compared. Null for runs that ended before automatic verdicts. Set once, never changed")
+                Verdict verdict) {
 
     static RunSummary of(Run run, boolean baseline) {
         var version = run.getScenarioVersion();
@@ -99,6 +109,7 @@ public record RunSummary(
                 run.getCancelledBy() == null ? null : run.getCancelledBy().getLogin(),
                 run.getCancelRequestedAt(),
                 run.isReassigned(),
-                baseline);
+                baseline,
+                run.getVerdict());
     }
 }

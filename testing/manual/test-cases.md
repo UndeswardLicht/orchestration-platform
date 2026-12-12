@@ -55,6 +55,8 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 | [TC-36](#tc-36) | Which runs can be the baseline, and who may set it | P1 | Regression | US-11, US-23 | Equivalence partitioning (run status × results) + decision table (role × action) |
 | [TC-37](#tc-37) | Default rules with the first baseline, then add and change a rule | P1 | Smoke | US-12 | Use case (happy path) + state transition (no rules → defaults → changed) |
 | [TC-38](#tc-38) | Rule limits, the last rule, and who may change rules | P1 | Regression | US-12, US-23 | Boundary value analysis (tolerance) + decision table (role × action) |
+| [TC-39](#tc-39) | A run gets its verdict after it ends, and keeps it | P1 | Smoke | US-13, KPI-4 | Use case (happy path) + state transition (PENDING → PASS/FAIL, never changed) |
+| [TC-40](#tc-40) | Runs that are not compared, a broken rule, and who sees the verdict | P1 | Regression | US-13, US-23, US-25 | Decision table (verdict rules V1, V2, V6) |
 
 ## Set-up
 
@@ -364,3 +366,34 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
   has a rule for p95 <=: rule … Change that rule instead." 4 the last rule has *Change* but no *Delete*, and the
   section says why. 5 `409` "… is the last rule of scenario …, which has a baseline …". 6 the rules are shown
   with "Added by q***", no buttons; each call answers `403`. 7 allowed.
+
+### TC-39
+**A run gets its verdict after it ends, and keeps it** · P1 · Smoke · US-13, KPI-4
+- **Preconditions:** signed in as `qa-dev`; the scenario `qa-rules` of TC-37 with its baseline and its rules
+  restored to the two defaults (p95 ≤ baseline + 10 %, error rate ≤ baseline + 1 pp).
+- **Steps:** 1. start a run of `qa-rules` with the baseline's load (10 VUs, 20 s) and keep its page open; read
+  the header while it runs. 2. watch the page when the run ends, without reloading; note the time of the end and
+  the time the verdict appears. 3. read the *Verdict* section. 4. open *Runs*. 5. change the p95 rule to 1000 %
+  on the scenario, open the run again. 6. restore the rule to 10 %.
+- **Expected:** 1 "Verdict: Pending" next to RUNNING; no *Verdict* section yet. 2 "Comparing the run with its
+  scenario's baseline…", then within 5 s of the end the verdict PASS or FAIL in the header and the section
+  (KPI-4), without a reload. 3 "Compared with the baseline, run #…", one row (cards below 992 px) per rule with
+  the baseline value, the actual value, the limit, the difference and *Kept* or *Broken*; the status agrees with
+  the limit; FAIL exactly when a rule is *Broken*; "Computed …, x s after the last worker report" with x ≤ 5.
+  4 the same verdict in the run's *Verdict* column (*Verdict:* on the cards). 5 unchanged: the row still says
+  "p95 ≤ baseline + 10 %" with the same status (computed once, D-2). 6 allowed.
+
+### TC-40
+**Runs that are not compared, a broken rule, and who sees the verdict** · P1 · Regression · US-13, US-23, US-25 · decision table rules V1, V2, V6 ([test-design.md §3.3](../test-design.md#33-the-verdict-of-a-run-us-13))
+- **Preconditions:** signed in as `qa-dev`; `qa-rules` as after TC-39; a new scenario `qa-verdict` without a
+  baseline.
+- **Steps:** 1. start a run of `qa-verdict` (10 VUs, 20 s) and wait for its end. 2. start a 60 s run of
+  `qa-rules` and cancel it. 3. save a version of `qa-verdict` whose script throws, start it and wait for FAILED.
+  4. on `qa-rules` add the rule *Requests per second* at least, 0 %; start a run with 5 VUs (half the
+  baseline's load) and wait for the verdict. 5. as `qa-viewer` open the run of step 4, at 360 px width too.
+  6. remove the rule of step 4.
+- **Expected:** 1 *No baseline*: "The scenario has no baseline yet …" and how to set one, with a link to the
+  scenario's threshold rules; no rule rows. 2 *Error*: "The run was CANCELLED, so it is not compared …".
+  3 *Error*: "The run FAILED …". 4 *Fail*: the rps rule *Broken* (the actual value about half the baseline's,
+  below the limit), the other rules *Kept*; "1 of 3 rules was broken." 5 the same verdict and rows; at 360 px one
+  card per rule, no horizontal scrolling. 6 allowed; the verdict of step 4 does not change.

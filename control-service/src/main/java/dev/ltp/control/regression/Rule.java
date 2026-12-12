@@ -44,17 +44,27 @@ public record Rule(RuleMetric metric, RuleOperator operator, ToleranceType toler
      * The value a run must stay at or below ({@code LTE}) or at or above ({@code GTE}), given the baseline's
      * value of the metric in the summary's own unit (ms, requests per second, or the error rate as a share
      * from 0 to 1).
+     *
+     * <p>Computed in decimal, then rounded once to the nearest {@code double}: {@code 100 * 1.1} in binary
+     * floating point is {@code 110.00000000000001}, which would make a run of exactly 110 ms break
+     * "p95 &lt;= baseline + 10 %".
      */
     public double limit(double baseline) {
-        double delta = switch (toleranceType) {
-            case PERCENT -> baseline * tolerance / 100;
+        BigDecimal base = BigDecimal.valueOf(baseline);
+        BigDecimal by = BigDecimal.valueOf(tolerance);
+        BigDecimal delta = switch (toleranceType) {
+            case PERCENT -> base.multiply(by).movePointLeft(2);
             // The error rate is stored as a share; its tolerance is in percentage points
-            case ABSOLUTE -> metric == RuleMetric.ERROR_RATE ? tolerance / 100 : tolerance;
+            case ABSOLUTE -> metric == RuleMetric.ERROR_RATE ? by.movePointLeft(2) : by;
         };
-        return operator == RuleOperator.LTE ? baseline + delta : baseline - delta;
+        return (operator == RuleOperator.LTE ? base.add(delta) : base.subtract(delta)).doubleValue();
     }
 
-    /** Whether a run's value keeps the rule against this baseline value (both in the summary's units). */
+    /**
+     * Whether a run's value keeps the rule against this baseline value (both in the summary's units). A value
+     * exactly at the limit keeps it. The comparison is the one the database's {@code
+     * verdict_rule_results_status_limit_ck} makes on the stored numbers.
+     */
     public boolean holds(double actual, double baseline) {
         double limit = limit(baseline);
         return operator == RuleOperator.LTE ? actual <= limit : actual >= limit;

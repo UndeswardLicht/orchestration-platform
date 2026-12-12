@@ -40,7 +40,7 @@ flowchart TB
     subgraph Features["feature folders"]
       f1["scenarios/<br/>api.ts · ScriptEditor · VersionPicker · UnsavedChangesGuard"]
       f2["runs/<br/>api.ts · live.ts · Results · PerSecond · LiveNow · StatusBadge"]
-      f3["baselines/ · rules/ · live/ · targets/ · workers/ · settings/ · tokens/ · audit/ · auth/"]
+      f3["baselines/ · rules/ · verdicts/ · live/ · targets/ · workers/ · settings/ · tokens/ · audit/ · auth/"]
     end
     subgraph Shared["shared"]
       api["api/<br/>client.ts (openapi-fetch + CSRF + 401 middleware)<br/>schema.d.ts (generated) · problem.ts · globalErrors.ts"]
@@ -68,7 +68,7 @@ flowchart TB
 | `src/pages/` | Containers / pages | One component per route; reads data through feature hooks; decides the layout for 360, 768 and 1280 px |
 | `src/components/` | Shared components | `RouteErrorPage`, `AppErrorBoundary` |
 | `src/layout/` | Layout components | `AppLayout` (header, navigation, burger menu) |
-| `src/scenarios/`, `src/runs/`, `src/baselines/`, `src/rules/`, `src/live/`, `src/targets/`, `src/workers/`, `src/settings/`, `src/tokens/`, `src/audit/`, `src/auth/` | Feature modules | `api.ts` = the feature's **service** (query and mutation hooks) and **data models** (types taken from the generated schema); the feature's reusable components (`ScriptEditor`, `VersionPicker`, `Results`, `PerSecond`, `StatusBadge`, `SetBaseline`, `BaselineHistory`, `RulesPanel`, `RuleForm`, `LiveStatus`, ...) and pure helpers (`describe.ts`, `live.ts`) |
+| `src/scenarios/`, `src/runs/`, `src/baselines/`, `src/rules/`, `src/verdicts/`, `src/live/`, `src/targets/`, `src/workers/`, `src/settings/`, `src/tokens/`, `src/audit/`, `src/auth/` | Feature modules | `api.ts` = the feature's **service** (query and mutation hooks) and **data models** (types taken from the generated schema); the feature's reusable components (`ScriptEditor`, `VersionPicker`, `Results`, `PerSecond`, `StatusBadge`, `SetBaseline`, `BaselineHistory`, `RulesPanel`, `RuleForm`, `VerdictBadge`, `VerdictPanel`, `LiveStatus`, ...) and pure helpers (`describe.ts`, `live.ts`) |
 | `src/api/` | Services: API layer | `client.ts` (the one fetch wrapper), `schema.d.ts` (types generated from OpenAPI), `problem.ts` (error body, `ApiError`), `globalErrors.ts` (global error handler) |
 | `src/styles/` | Styles | Shared CSS modules (`text`, `layout`, `theme`); a component's own rules sit next to it as `<Component>.module.css` |
 | `src/logging/` | Services | `logger.ts` |

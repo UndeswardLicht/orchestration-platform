@@ -34,7 +34,7 @@ flowchart LR
     subgraph s3["3 · Tests and security"]
         tb["backend: unit + integration<br/>(Testcontainers), JaCoCo"]
         tw["web unit: Vitest"]
-        te["web e2e: Playwright<br/>360/768/1280 px + axe"]
+        te["web e2e: Playwright<br/>360/768/1280 px + axe,<br/>3 parts at once on web-dist"]
         sec["npm audit,<br/>Trivy on the jars"]
     end
     subgraph s4["4 · Package"]
@@ -86,7 +86,7 @@ never cut off halfway.
 | **2 · Build · web** | `npm run build` (tsc + Vite); uploads `dist/` | The production UI bundle, as it goes into the web image | Build fails |
 | **3 · Tests · backend** | `mvn verify`: unit tests and integration tests against real PostgreSQL and k6 (Testcontainers); JaCoCo coverage with a gate of 70 % of lines per module | The main safety net: the API, the database migrations, the worker protocol and the metrics maths | Any test fails, or a module's tests cover less than 70 % of its lines |
 | **3 · Tests · web unit** | Vitest: components and pages in jsdom | UI logic and forms | Any test fails |
-| **3 · Tests · web e2e** | Playwright in Chromium at 360, 768 and 1280 px, with axe accessibility checks (NFR-08) | The UI must work on phone, tablet and desktop widths | Any test or accessibility check fails |
+| **3 · Tests · web e2e** | Playwright in Chromium at 360, 768 and 1280 px, with axe accessibility checks (NFR-08), against the built UI of stage 2 (`vite preview` of `web-dist`). The suite (about 1 600 tests) runs in 3 parts at once (`test-e2e-part`, `--shard`); `test-e2e` merges their reports into one HTML report and one JUnit file | The UI must work on phone, tablet and desktop widths, as it is deployed. One runner for the whole suite went over the 20-minute job limit (Sprint 4); with the built UI and 3 parts each part should take about 4 min | Any test or accessibility check fails in any part |
 | **3 · Security · dependencies** | `npm audit` on the web dependencies; Trivy on the Java libraries inside the built jars | Known vulnerabilities in third-party code are found before release | A high or critical vulnerability (Trivy: one with a fix available) |
 | **4 · Package · Docker images** | Builds and pushes `java-base`, then `control`, `worker`, `demo-target` (on that base) and `web` to GHCR; Trivy scans the pushed images | Images are the deployable artifact; every commit on `main` gets its own immutable tag | A build fails, a push fails, or an image has a critical vulnerability with a fix |
 | **5 · Deploy · test environment** | Starts the whole stack from the pushed images on the runner (`docker-compose.yml` + `docker-compose.test.yml`, 4 workers), waits until all containers are healthy, runs the smoke test, then the Postman collection with Newman ([testing/api](../testing/api/README.md)), prints logs on failure, removes everything | Proves the images work together: database migrations, sign-in, worker registration and a real 10-second load test; the API tests check every endpoint group, the validation rules, roles and the run life cycle on the deployed stack | A container does not become healthy within 5 min, a smoke check fails, or an API test fails |

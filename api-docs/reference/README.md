@@ -2,7 +2,7 @@
 
 # API reference
 
-LTP Control Service API 1.5.0 — 47 operations, 60 data models. Source: [openapi.yaml](openapi.yaml) (OpenAPI 3.0.1). Interactive: Swagger UI at `/swagger-ui.html` of a running stack.
+LTP Control Service API 1.6.0 — 47 operations, 62 data models. Source: [openapi.yaml](openapi.yaml) (OpenAPI 3.0.1). Interactive: Swagger UI at `/swagger-ui.html` of a running stack.
 
 | Resource | Method and path | Summary |
 |---|---|---|

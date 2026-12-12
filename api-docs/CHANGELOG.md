@@ -17,11 +17,27 @@ Not built yet. Each item is a minor version (additions only) unless it says othe
 | Item | Story | API change |
 |---|---|---|
 | Start a run from CI | US-15 | `POST /api/v1/runs` with a token; `source: API` on runs started that way |
-| Verdicts and the quality gate | US-13, US-14, US-16 | `verdict` (`PENDING`, `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR`) on runs with the result of every rule; `GET /api/v1/runs/{id}/gate` for pipelines: the gate value and the violated rules, `PENDING` while the run is active |
+| Confirmation before FAIL and the quality gate | US-14, US-16 | `WARN` produced for a rule broken on fewer consecutive runs than it asks; `GET /api/v1/runs/{id}/gate` for pipelines: the gate value and the violated rules, `PENDING` while the run is active |
 | Run history filters | US-18 | The runs of a scenario, filtered by status, verdict and time, newest first, paged |
 | Compare two runs | US-19 | `GET /api/v1/runs/compare?a=&b=` |
 | `Idempotency-Key` on `POST /api/v1/runs` | — | A repeated call with the same key returns the first run instead of starting another |
 | Problem type URIs | — | `type` names the kind of problem instead of `about:blank` |
+
+## [1.6.0] – 2026-12-11
+
+### Added
+
+- **Automatic verdict** (US-13): every run that ends gets a verdict, computed once about a second after its
+  summary is stored and never changed. `RunSummary.verdict` (run list, run, live stream) is `PENDING` while the
+  run goes and until the verdict is stored, then `PASS` (every threshold rule kept), `FAIL` (a rule broken),
+  `NO_BASELINE` (the scenario has no baseline) or `ERROR` (the run did not COMPLETE, or measured nothing to
+  compare). `WARN` is listed for US-14 and not produced yet. `null` for runs that ended before this version.
+- `RunDetails.verdict` (`GET /api/v1/runs/{id}` and the stream's `status`/`summary` events): the verdict with the
+  reason it was not compared, the baseline it was compared with, the time of the last worker report and of the
+  verdict (KPI-4), and one result per rule: the rule as it was then, baseline value, actual value, limit, difference
+  (absolute and in percent) and `PASS`/`FAIL`. Every role sees the same verdict (no logins in it).
+- The run stream's final `summary` event now waits for the verdict as well, so an open run page gets it live.
+- Named examples of `GET /api/v1/runs/{id}` for every verdict; new schemas `RunVerdict` and `RuleResult`.
 
 ## [1.5.0] – 2026-12-11
 

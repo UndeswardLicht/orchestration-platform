@@ -6103,6 +6103,592 @@
           ]
         }
       ]
+    },
+    {
+      "name": "13 · Verdicts (US-13): automatic verdict after each run",
+      "description": "Signs in as the admin. The run of folder 7 ended before its scenario had a baseline: NO_BASELINE with the reason; the cancelled run of folder 7 is ERROR. Starts a run of the same scenario, which now has a baseline (folder 11) and the two default rules (folder 12), and waits until its verdict is stored (acceptance criterion): PASS or FAIL, compared with the baseline, each rule with baseline value, actual value, limit and status, consistent with each other, and within 5 s of the last worker report (KPI-4). The run list shows the verdicts. A rule widened afterwards does not change the stored verdict (computed once, D-2); the rule is restored. A viewer reads the same verdict with the logins masked.",
+      "item": [
+        {
+          "name": "Get the CSRF cookie",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "csrf"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as the admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{adminLogin}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role ADMIN\", () => pm.expect(pm.response.json().role).to.eql(\"ADMIN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The first run ended before its scenario had a baseline: NO_BASELINE",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{runId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{runId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('run.verdict NO_BASELINE', () => pm.expect(d.run.verdict).to.eql('NO_BASELINE'));",
+                  "pm.test('Says why, no rule results, no baseline', () => {",
+                  "    pm.expect(d.verdict.verdict).to.eql('NO_BASELINE');",
+                  "    pm.expect(d.verdict.reason).to.include('no baseline yet');",
+                  "    pm.expect(d.verdict.rules).to.eql([]);",
+                  "    pm.expect(d.verdict.baselineId).to.eql(null);",
+                  "});",
+                  "const v = d.verdict;",
+                  "pm.test('KPI-4: verdict within 5 s of the last worker report', () => {",
+                  "    pm.expect(v.lastReportAt).to.be.a('string');",
+                  "    pm.expect(Date.parse(v.computedAt) - Date.parse(v.lastReportAt)).to.be.within(0, 5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A cancelled run is ERROR",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{cancelRunId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{cancelRunId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('run.verdict ERROR', () => pm.expect(d.run.verdict).to.eql('ERROR'));",
+                  "pm.test('Says it was CANCELLED, no rule results', () => {",
+                  "    pm.expect(d.verdict.reason).to.include('CANCELLED');",
+                  "    pm.expect(d.verdict.rules).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start a run against the baseline: 40 VUs on 4 workers for 10 s",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenarioId\": {{scenarioId}},\n  \"targetUrl\": \"http://demo-target:8090\",\n  \"profile\": {\"type\": \"constant-vus\", \"vus\": 40},\n  \"durationSec\": 10,\n  \"workers\": 4\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 202', () => pm.response.to.have.status(202));",
+                  "pm.collectionVariables.set('verdictRunId', pm.response.json().runId);",
+                  "pm.test('Run id returned', () => pm.expect(pm.collectionVariables.get('verdictRunId')).to.be.ok);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait until its verdict is stored (US-13 acceptance criterion)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{verdictRunId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{verdictRunId}}"
+              ]
+            },
+            "description": "Polls every 2 s, at most 45 times, until run.verdict is no longer PENDING."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "const tries = (pm.collectionVariables.get('tries') || 0) + 1;",
+                  "if (d.run.verdict === 'PENDING' && tries < 45) {",
+                  "    pm.collectionVariables.set('tries', tries);",
+                  "    setTimeout(() => {}, 2000);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('tries', 0);",
+                  "    pm.test('COMPLETED with a verdict', () => {",
+                  "        pm.expect(d.run.status).to.eql('COMPLETED');",
+                  "        pm.expect(d.run.verdict).to.be.oneOf(['PASS', 'FAIL']);",
+                  "        pm.expect(d.verdict.verdict).to.eql(d.run.verdict);",
+                  "    });",
+                  "    pm.test('Compared with the scenario\\'s baseline', () => {",
+                  "        pm.expect(d.verdict.baselineRunId).to.eql(Number(pm.collectionVariables.get('runId')));",
+                  "        pm.expect(d.verdict.baselineId).to.eql(d.baseline.id);",
+                  "        pm.expect(d.verdict.reason).to.eql(null);",
+                  "    });",
+                  "    const rules = d.verdict.rules;",
+                  "    pm.test('Each rule shows baseline value, actual value and status', () => {",
+                  "        pm.expect(rules.map(r => r.condition)).to.eql(['p95 <= baseline + 10 %', 'error rate <= baseline + 1 pp']);",
+                  "        rules.forEach(r => {",
+                  "            pm.expect(r.baseline).to.be.a('number');",
+                  "            pm.expect(r.actual).to.be.a('number');",
+                  "            pm.expect(r.limit).to.be.a('number');",
+                  "            pm.expect(r.status).to.be.oneOf(['PASS', 'FAIL']);",
+                  "        });",
+                  "    });",
+                  "    pm.test('Values come from the two summaries', () => {",
+                  "        pm.expect(rules[0].baseline).to.eql(d.baseline.p95);",
+                  "        pm.expect(rules[0].actual).to.eql(d.summary.p95);",
+                  "        pm.expect(rules[1].actual).to.eql(d.summary.errorRate);",
+                  "    });",
+                  "    pm.test('Status agrees with the limit; FAIL exactly when a rule fails', () => {",
+                  "        rules.forEach(r => pm.expect(r.status === 'PASS').to.eql(r.operator === 'LTE' ? r.actual <= r.limit : r.actual >= r.limit));",
+                  "        pm.expect(d.verdict.verdict === 'FAIL').to.eql(rules.some(r => r.status === 'FAIL'));",
+                  "    });",
+                  "    const v = d.verdict;",
+                  "    pm.test('KPI-4: verdict within 5 s of the last worker report', () => {",
+                  "        pm.expect(v.lastReportAt).to.be.a('string');",
+                  "        pm.expect(Date.parse(v.computedAt) - Date.parse(v.lastReportAt)).to.be.within(0, 5000);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The run list shows the verdict",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs?size=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "100"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "const run = items.find(r => r.id === Number(pm.collectionVariables.get('verdictRunId')));",
+                  "const first = items.find(r => r.id === Number(pm.collectionVariables.get('runId')));",
+                  "pm.test('PASS or FAIL in the list', () => pm.expect(run.verdict).to.be.oneOf(['PASS', 'FAIL']));",
+                  "pm.test('The first run NO_BASELINE in the list', () => pm.expect(first.verdict).to.eql('NO_BASELINE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Widen the p95 rule after the verdict",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/rules/{{p95RuleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "rules",
+                "{{p95RuleId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metric\": \"P95\",\n  \"operator\": \"LTE\",\n  \"toleranceType\": \"PERCENT\",\n  \"tolerance\": 1000\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The stored verdict keeps the rule as it was (computed once, D-2)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{verdictRunId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{verdictRunId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const p95 = pm.response.json().verdict.rules[0];",
+                  "pm.test('Still p95 <= baseline + 10 %', () => { pm.expect(p95.condition).to.eql('p95 <= baseline + 10 %'); pm.expect(p95.tolerance).to.eql(10); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Restore the p95 default (10 %)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/rules/{{p95RuleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "rules",
+                "{{p95RuleId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metric\": \"P95\",\n  \"operator\": \"LTE\",\n  \"toleranceType\": \"PERCENT\",\n  \"tolerance\": 10\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('p95 <= baseline + 10 %', () => pm.expect(pm.response.json().condition).to.eql('p95 <= baseline + 10 %'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Signed out\", () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get the CSRF cookie",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "csrf"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as the viewer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"viewer-{{suffix}}\",\n  \"password\": \"{{userPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role VIEWER\", () => pm.expect(pm.response.json().role).to.eql(\"VIEWER\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Viewer reads the same verdict, logins masked (RT-2)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{verdictRunId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{verdictRunId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('Verdict with its rule results', () => { pm.expect(d.run.verdict).to.be.oneOf(['PASS', 'FAIL']); pm.expect(d.verdict.rules).to.have.lengthOf(2); });",
+                  "pm.test('Who started it is masked', () => pm.expect(d.run.startedBy).to.match(/^.\\*\\*\\*$/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Signed out\", () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

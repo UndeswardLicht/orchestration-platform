@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1740" height="1370" viewBox="0 0 1740 1370" font-family="Segoe UI, Helvetica, Arial, sans-serif">
 <rect width="1740" height="1370" fill="#ffffff"/>
 <text x="25" y="36" font-size="22" font-weight="700" fill="#0f172a">LTP — logical database schema</text>
-<text x="25" y="60" font-size="13" fill="#475569">PostgreSQL 18 · 16 tables · Flyway migrations V1–V14 · keys are listed first in each table; italic = nullable</text>
+<text x="25" y="60" font-size="13" fill="#475569">PostgreSQL 18 · 18 tables · Flyway migrations V1–V15 · keys are listed first in each table; italic = nullable</text>
 <line x1="1010" y1="48" x2="1050" y2="48" stroke="#475569" stroke-width="1.4"/>
 <line x1="1044" y1="54" x2="1044" y2="42" stroke="#475569" stroke-width="1.4"/><line x1="1039" y1="54" x2="1039" y2="42" stroke="#475569" stroke-width="1.4"/>
 <text x="1060" y="52" font-size="12" fill="#334155">exactly one</text>
@@ -25,6 +25,8 @@
 <text x="757" y="112" font-size="14" font-weight="700" fill="#c2410c">Runs and execution</text>
 <rect x="365" y="920" width="1010" height="430" rx="10" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
 <text x="377" y="942" font-size="14" font-weight="700" fill="#7c3aed">Metrics (raw → aggregated → mart)</text>
+<rect x="1400" y="730" width="315" height="620" rx="10" fill="#fff1f2" stroke="#fecdd3" stroke-width="1.5"/>
+<text x="1412" y="752" font-size="14" font-weight="700" fill="#be123c">Verdicts</text>
 <path d="M300,184.0 L380,184.0" fill="none" stroke="#475569" stroke-width="1.4"/>
 <path d="M300,309.0 L325,309.0 L325,240 L380,240" fill="none" stroke="#475569" stroke-width="1.4"/>
 <path d="M380,414.0 L350,414.0 L350,268 L380,268" fill="none" stroke="#475569" stroke-width="1.4"/>
@@ -42,7 +44,7 @@
 <path d="M1100,469.0 L1068,469.0 L1068,706 L725,706 L725,262 L640,262" fill="none" stroke="#475569" stroke-width="1.4"/>
 <path d="M1100,487.0 L1076,487.0 L1076,714 L715,714 L715,276 L640,276" fill="none" stroke="#475569" stroke-width="1.4"/>
 <path d="M1100,1050.0 L1060,1050.0 L1060,600 L1020,600" fill="none" stroke="#475569" stroke-width="1.4"/>
-<path d="M890,955 L890,647" fill="none" stroke="#475569" stroke-width="1.4"/>
+<path d="M890,955 L890,665" fill="none" stroke="#475569" stroke-width="1.4"/>
 <path d="M640,996.0 L710,996.0 L710,630 L760,630" fill="none" stroke="#475569" stroke-width="1.4"/>
 <path d="M640,779.0 L666,779.0 L666,450 L640,450" fill="none" stroke="#475569" stroke-width="1.4"/>
 <path d="M640,797.0 L688,797.0 L688,590 L760,590" fill="none" stroke="#475569" stroke-width="1.4"/>
@@ -50,6 +52,9 @@
 <path d="M300,859.0 L358,859.0 L358,470 L380,470" fill="none" stroke="#475569" stroke-width="1.4"/>
 <path d="M300,877.0 L330,877.0 L330,274 L380,274" fill="none" stroke="#475569" stroke-width="1.4"/>
 <path d="M300,895.0 L346,895.0 L346,280 L380,280" fill="none" stroke="#475569" stroke-width="1.4"/>
+<path d="M1500,770 L1500,655 L1020,655" fill="none" stroke="#475569" stroke-width="1.4"/>
+<path d="M1440,829.0 L640,829.0" fill="none" stroke="#475569" stroke-width="1.4"/>
+<path d="M1640,960 L1640,914" fill="none" stroke="#475569" stroke-width="1.4"/>
 <rect x="380" y="125" width="260" height="162" rx="6" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
 <path d="M380,153 L380,131 Q380,125 386,125 L634,125 Q640,125 640,131 L640,153 Z" fill="#2563eb"/>
 <text x="390" y="144" font-size="13" font-weight="700" fill="#ffffff" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">users</text>
@@ -246,7 +251,7 @@
 <text x="292" y="1007.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">timestamptz</text>
 <text x="84" y="1025.0" font-size="11.5" fill="#64748b" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-style="italic">updated_at</text>
 <text x="292" y="1025.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">timestamptz</text>
-<rect x="760" y="125" width="260" height="522" rx="6" fill="#ffffff" stroke="#c2410c" stroke-width="1.5"/>
+<rect x="760" y="125" width="260" height="540" rx="6" fill="#ffffff" stroke="#c2410c" stroke-width="1.5"/>
 <path d="M760,153 L760,131 Q760,125 766,125 L1014,125 Q1020,125 1020,131 L1020,153 Z" fill="#c2410c"/>
 <text x="770" y="144" font-size="13" font-weight="700" fill="#ffffff" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">runs</text>
 <text x="768" y="170.0" font-size="9.5" font-weight="700" fill="#b45309">PK</text>
@@ -304,23 +309,26 @@
 <rect x="761" y="499.0" width="258" height="18" fill="#f8fafc"/>
 <text x="804" y="512.0" font-size="11.5" fill="#64748b" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-style="italic">failure_reason</text>
 <text x="1012" y="512.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">varchar(1000)</text>
-<text x="804" y="530.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">source</text>
-<text x="1012" y="530.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">varchar(8)</text>
+<text x="804" y="530.0" font-size="11.5" fill="#64748b" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-style="italic">verdict</text>
+<text x="1012" y="530.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">varchar(16)</text>
 <rect x="761" y="535.0" width="258" height="18" fill="#f8fafc"/>
-<text x="804" y="548.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">created_at</text>
-<text x="1012" y="548.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">timestamptz</text>
-<text x="804" y="566.0" font-size="11.5" fill="#64748b" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-style="italic">started_at</text>
+<text x="804" y="548.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">source</text>
+<text x="1012" y="548.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">varchar(8)</text>
+<text x="804" y="566.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">created_at</text>
 <text x="1012" y="566.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">timestamptz</text>
 <rect x="761" y="571.0" width="258" height="18" fill="#f8fafc"/>
-<text x="804" y="584.0" font-size="11.5" fill="#64748b" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-style="italic">finished_at</text>
+<text x="804" y="584.0" font-size="11.5" fill="#64748b" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-style="italic">started_at</text>
 <text x="1012" y="584.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">timestamptz</text>
-<text x="804" y="602.0" font-size="11.5" fill="#64748b" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-style="italic">cancel_requested_at</text>
+<text x="804" y="602.0" font-size="11.5" fill="#64748b" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-style="italic">finished_at</text>
 <text x="1012" y="602.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">timestamptz</text>
 <rect x="761" y="607.0" width="258" height="18" fill="#f8fafc"/>
-<text x="804" y="620.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">reassigned</text>
-<text x="1012" y="620.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">bool</text>
-<text x="804" y="638.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">version</text>
-<text x="1012" y="638.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">bigint</text>
+<text x="804" y="620.0" font-size="11.5" fill="#64748b" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-style="italic">cancel_requested_at</text>
+<text x="1012" y="620.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">timestamptz</text>
+<text x="804" y="638.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">reassigned</text>
+<text x="1012" y="638.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">bool</text>
+<rect x="761" y="643.0" width="258" height="18" fill="#f8fafc"/>
+<text x="804" y="656.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">version</text>
+<text x="1012" y="656.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">bigint</text>
 <rect x="1100" y="125" width="260" height="252" rx="6" fill="#ffffff" stroke="#c2410c" stroke-width="1.5"/>
 <path d="M1100,153 L1100,131 Q1100,125 1106,125 L1354,125 Q1360,125 1360,131 L1360,153 Z" fill="#c2410c"/>
 <text x="1110" y="144" font-size="13" font-weight="700" fill="#ffffff" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">run_segments</text>
@@ -567,6 +575,67 @@
 <text x="632" y="1306.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">int</text>
 <text x="424" y="1324.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">computed_at</text>
 <text x="632" y="1324.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">timestamptz</text>
+<rect x="1440" y="770" width="260" height="144" rx="6" fill="#ffffff" stroke="#be123c" stroke-width="1.5"/>
+<path d="M1440,798 L1440,776 Q1440,770 1446,770 L1694,770 Q1700,770 1700,776 L1700,798 Z" fill="#be123c"/>
+<text x="1450" y="789" font-size="13" font-weight="700" fill="#ffffff" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">verdicts</text>
+<text x="1690" y="789" font-size="11" fill="#ffffff" text-anchor="end" font-style="italic">insert-only</text>
+<text x="1448" y="815.0" font-size="9.5" font-weight="700" fill="#b45309">PK</text>
+<text x="1465" y="815.0" font-size="9.5" font-weight="700" fill="#1d4ed8">FK</text>
+<text x="1484" y="815.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-weight="700">run_id</text>
+<text x="1692" y="815.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">bigint</text>
+<rect x="1441" y="820.0" width="258" height="18" fill="#f8fafc"/>
+<text x="1448" y="833.0" font-size="9.5" font-weight="700" fill="#1d4ed8">FK</text>
+<text x="1484" y="833.0" font-size="11.5" fill="#64748b" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-style="italic">baseline_id</text>
+<text x="1692" y="833.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">bigint</text>
+<text x="1484" y="851.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">verdict</text>
+<text x="1692" y="851.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">varchar(16)</text>
+<rect x="1441" y="856.0" width="258" height="18" fill="#f8fafc"/>
+<text x="1484" y="869.0" font-size="11.5" fill="#64748b" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-style="italic">reason</text>
+<text x="1692" y="869.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">varchar(1000)</text>
+<text x="1484" y="887.0" font-size="11.5" fill="#64748b" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-style="italic">last_report_at</text>
+<text x="1692" y="887.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">timestamptz</text>
+<rect x="1441" y="892.0" width="258" height="18" fill="#f8fafc"/>
+<text x="1484" y="905.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">computed_at</text>
+<text x="1692" y="905.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">timestamptz</text>
+<rect x="1440" y="960" width="260" height="252" rx="6" fill="#ffffff" stroke="#be123c" stroke-width="1.5"/>
+<path d="M1440,988 L1440,966 Q1440,960 1446,960 L1694,960 Q1700,960 1700,966 L1700,988 Z" fill="#be123c"/>
+<text x="1450" y="979" font-size="13" font-weight="700" fill="#ffffff" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">verdict_rule_results</text>
+<text x="1690" y="979" font-size="11" fill="#ffffff" text-anchor="end" font-style="italic">insert-only</text>
+<text x="1448" y="1005.0" font-size="9.5" font-weight="700" fill="#b45309">PK</text>
+<text x="1484" y="1005.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-weight="700">id</text>
+<text x="1692" y="1005.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">bigint</text>
+<rect x="1441" y="1010.0" width="258" height="18" fill="#f8fafc"/>
+<text x="1448" y="1023.0" font-size="9.5" font-weight="700" fill="#1d4ed8">FK</text>
+<text x="1465" y="1023.0" font-size="9.5" font-weight="700" fill="#0f766e">UK</text>
+<text x="1484" y="1023.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">run_id</text>
+<text x="1692" y="1023.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">bigint</text>
+<text x="1484" y="1041.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">rule_id</text>
+<text x="1692" y="1041.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">bigint</text>
+<rect x="1441" y="1046.0" width="258" height="18" fill="#f8fafc"/>
+<text x="1448" y="1059.0" font-size="9.5" font-weight="700" fill="#0f766e">UK</text>
+<text x="1484" y="1059.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">metric</text>
+<text x="1692" y="1059.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">varchar(16)</text>
+<text x="1448" y="1077.0" font-size="9.5" font-weight="700" fill="#0f766e">UK</text>
+<text x="1484" y="1077.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">operator</text>
+<text x="1692" y="1077.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">varchar(8)</text>
+<rect x="1441" y="1082.0" width="258" height="18" fill="#f8fafc"/>
+<text x="1484" y="1095.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">tolerance_type</text>
+<text x="1692" y="1095.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">varchar(16)</text>
+<text x="1484" y="1113.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">tolerance</text>
+<text x="1692" y="1113.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">float8</text>
+<rect x="1441" y="1118.0" width="258" height="18" fill="#f8fafc"/>
+<text x="1484" y="1131.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">baseline_value</text>
+<text x="1692" y="1131.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">float8</text>
+<text x="1484" y="1149.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">actual_value</text>
+<text x="1692" y="1149.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">float8</text>
+<rect x="1441" y="1154.0" width="258" height="18" fill="#f8fafc"/>
+<text x="1484" y="1167.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">limit_value</text>
+<text x="1692" y="1167.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">float8</text>
+<text x="1484" y="1185.0" font-size="11.5" fill="#64748b" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-style="italic">diff_pct</text>
+<text x="1692" y="1185.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">float8</text>
+<rect x="1441" y="1190.0" width="258" height="18" fill="#f8fafc"/>
+<text x="1484" y="1203.0" font-size="11.5" fill="#0f172a" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">status</text>
+<text x="1692" y="1203.0" font-size="10.5" fill="#64748b" text-anchor="end" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">varchar(8)</text>
 <line x1="312.0" y1="184.0" x2="300.0" y2="191.0" stroke="#475569" stroke-width="1.4"/><line x1="312.0" y1="184.0" x2="300.0" y2="184.0" stroke="#475569" stroke-width="1.4"/><line x1="312.0" y1="184.0" x2="300.0" y2="177.0" stroke="#475569" stroke-width="1.4"/><circle cx="318.0" cy="184.0" r="4" fill="#ffffff" stroke="#475569" stroke-width="1.4"/>
 <line x1="374.0" y1="190.0" x2="374.0" y2="178.0" stroke="#475569" stroke-width="1.4"/><circle cx="364.0" cy="184.0" r="4" fill="#ffffff" stroke="#475569" stroke-width="1.4"/>
 <line x1="312.0" y1="309.0" x2="300.0" y2="316.0" stroke="#475569" stroke-width="1.4"/><line x1="312.0" y1="309.0" x2="300.0" y2="309.0" stroke="#475569" stroke-width="1.4"/><line x1="312.0" y1="309.0" x2="300.0" y2="302.0" stroke="#475569" stroke-width="1.4"/><circle cx="318.0" cy="309.0" r="4" fill="#ffffff" stroke="#475569" stroke-width="1.4"/>
@@ -602,7 +671,7 @@
 <line x1="1088.0" y1="1050.0" x2="1100.0" y2="1043.0" stroke="#475569" stroke-width="1.4"/><line x1="1088.0" y1="1050.0" x2="1100.0" y2="1050.0" stroke="#475569" stroke-width="1.4"/><line x1="1088.0" y1="1050.0" x2="1100.0" y2="1057.0" stroke="#475569" stroke-width="1.4"/><circle cx="1082.0" cy="1050.0" r="4" fill="#ffffff" stroke="#475569" stroke-width="1.4"/>
 <line x1="1026.0" y1="594.0" x2="1026.0" y2="606.0" stroke="#475569" stroke-width="1.4"/><line x1="1031.0" y1="594.0" x2="1031.0" y2="606.0" stroke="#475569" stroke-width="1.4"/>
 <line x1="890.0" y1="943.0" x2="897.0" y2="955.0" stroke="#475569" stroke-width="1.4"/><line x1="890.0" y1="943.0" x2="890.0" y2="955.0" stroke="#475569" stroke-width="1.4"/><line x1="890.0" y1="943.0" x2="883.0" y2="955.0" stroke="#475569" stroke-width="1.4"/><circle cx="890.0" cy="937.0" r="4" fill="#ffffff" stroke="#475569" stroke-width="1.4"/>
-<line x1="896.0" y1="653.0" x2="884.0" y2="653.0" stroke="#475569" stroke-width="1.4"/><line x1="896.0" y1="658.0" x2="884.0" y2="658.0" stroke="#475569" stroke-width="1.4"/>
+<line x1="896.0" y1="671.0" x2="884.0" y2="671.0" stroke="#475569" stroke-width="1.4"/><line x1="896.0" y1="676.0" x2="884.0" y2="676.0" stroke="#475569" stroke-width="1.4"/>
 <line x1="646.0" y1="990.0" x2="646.0" y2="1002.0" stroke="#475569" stroke-width="1.4"/><circle cx="656.0" cy="996.0" r="4" fill="#ffffff" stroke="#475569" stroke-width="1.4"/>
 <line x1="754.0" y1="636.0" x2="754.0" y2="624.0" stroke="#475569" stroke-width="1.4"/><line x1="749.0" y1="636.0" x2="749.0" y2="624.0" stroke="#475569" stroke-width="1.4"/>
 <line x1="652.0" y1="779.0" x2="640.0" y2="786.0" stroke="#475569" stroke-width="1.4"/><line x1="652.0" y1="779.0" x2="640.0" y2="779.0" stroke="#475569" stroke-width="1.4"/><line x1="652.0" y1="779.0" x2="640.0" y2="772.0" stroke="#475569" stroke-width="1.4"/><circle cx="658.0" cy="779.0" r="4" fill="#ffffff" stroke="#475569" stroke-width="1.4"/>
@@ -617,6 +686,12 @@
 <line x1="374.0" y1="280.0" x2="374.0" y2="268.0" stroke="#475569" stroke-width="1.4"/><line x1="369.0" y1="280.0" x2="369.0" y2="268.0" stroke="#475569" stroke-width="1.4"/>
 <line x1="312.0" y1="895.0" x2="300.0" y2="902.0" stroke="#475569" stroke-width="1.4"/><line x1="312.0" y1="895.0" x2="300.0" y2="895.0" stroke="#475569" stroke-width="1.4"/><line x1="312.0" y1="895.0" x2="300.0" y2="888.0" stroke="#475569" stroke-width="1.4"/><circle cx="318.0" cy="895.0" r="4" fill="#ffffff" stroke="#475569" stroke-width="1.4"/>
 <line x1="374.0" y1="286.0" x2="374.0" y2="274.0" stroke="#475569" stroke-width="1.4"/><circle cx="364.0" cy="280.0" r="4" fill="#ffffff" stroke="#475569" stroke-width="1.4"/>
+<line x1="1494.0" y1="764.0" x2="1506.0" y2="764.0" stroke="#475569" stroke-width="1.4"/><circle cx="1500.0" cy="754.0" r="4" fill="#ffffff" stroke="#475569" stroke-width="1.4"/>
+<line x1="1026.0" y1="649.0" x2="1026.0" y2="661.0" stroke="#475569" stroke-width="1.4"/><line x1="1031.0" y1="649.0" x2="1031.0" y2="661.0" stroke="#475569" stroke-width="1.4"/>
+<line x1="1428.0" y1="829.0" x2="1440.0" y2="822.0" stroke="#475569" stroke-width="1.4"/><line x1="1428.0" y1="829.0" x2="1440.0" y2="829.0" stroke="#475569" stroke-width="1.4"/><line x1="1428.0" y1="829.0" x2="1440.0" y2="836.0" stroke="#475569" stroke-width="1.4"/><circle cx="1422.0" cy="829.0" r="4" fill="#ffffff" stroke="#475569" stroke-width="1.4"/>
+<line x1="646.0" y1="823.0" x2="646.0" y2="835.0" stroke="#475569" stroke-width="1.4"/><circle cx="656.0" cy="829.0" r="4" fill="#ffffff" stroke="#475569" stroke-width="1.4"/>
+<line x1="1640.0" y1="948.0" x2="1647.0" y2="960.0" stroke="#475569" stroke-width="1.4"/><line x1="1640.0" y1="948.0" x2="1640.0" y2="960.0" stroke="#475569" stroke-width="1.4"/><line x1="1640.0" y1="948.0" x2="1633.0" y2="960.0" stroke="#475569" stroke-width="1.4"/><circle cx="1640.0" cy="942.0" r="4" fill="#ffffff" stroke="#475569" stroke-width="1.4"/>
+<line x1="1646.0" y1="920.0" x2="1634.0" y2="920.0" stroke="#475569" stroke-width="1.4"/><line x1="1646.0" y1="925.0" x2="1634.0" y2="925.0" stroke="#475569" stroke-width="1.4"/>
 <text x="40" y="697" font-size="11" fill="#475569">No foreign keys on purpose: entries keep</text>
 <text x="40" y="712" font-size="11" fill="#475569">their meaning after a user is renamed or</text>
 <text x="40" y="727" font-size="11" fill="#475569">deleted; failed sign-ins name unknown logins.</text>

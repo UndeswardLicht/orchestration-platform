@@ -22,6 +22,7 @@ import { RUN_STATUSES, RUNS_PAGE_SIZE, useRuns, type RunStatus, type RunSummary 
 import { describeProfile, formatDuration } from '../runs/describe.ts'
 import { BaselineBadge } from '../baselines/BaselineBadge.tsx'
 import { ReassignedBadge, RunStatusBadge } from '../runs/StatusBadge.tsx'
+import { VerdictBadge } from '../verdicts/VerdictBadge.tsx'
 import layout from '../styles/layout.module.css'
 import text from '../styles/text.module.css'
 import touch from '../styles/touch.module.css'
@@ -133,6 +134,7 @@ function RunTable({ runs }: { runs: RunSummary[] }) {
         <Table.Tr>
           <Table.Th>Run</Table.Th>
           <Table.Th>Status</Table.Th>
+          <Table.Th>Verdict</Table.Th>
           <Table.Th>Scenario</Table.Th>
           <Table.Th>Load</Table.Th>
           <Table.Th>Target</Table.Th>
@@ -152,6 +154,7 @@ function RunTable({ runs }: { runs: RunSummary[] }) {
                 {run.baseline && <BaselineBadge />}
               </Group>
             </Table.Td>
+            <Table.Td>{run.verdict ? <VerdictBadge verdict={run.verdict} /> : '–'}</Table.Td>
             <Table.Td className={text.wrapAnywhere}>
               {run.scenarioName} v{run.scenarioVersion}
             </Table.Td>
@@ -177,6 +180,7 @@ function RunCards({ runs }: { runs: RunSummary[] }) {
               <RunLink run={run} />
               <Group gap={4} wrap="wrap" justify="flex-end">
                 <RunStatusBadge status={run.status} />
+                {run.verdict && <VerdictBadge verdict={run.verdict} labelled />}
                 {run.reassigned && <ReassignedBadge />}
                 {run.baseline && <BaselineBadge />}
               </Group>

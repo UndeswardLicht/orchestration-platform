@@ -3,6 +3,7 @@ package dev.ltp.control.run;
 import dev.ltp.common.segment.SegmentMath;
 import dev.ltp.control.admin.RunLimits;
 import dev.ltp.control.auth.User;
+import dev.ltp.control.regression.Verdict;
 import dev.ltp.control.scenario.ScenarioVersion;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -121,6 +122,14 @@ public class Run {
     /** A worker was lost during the run and a segment was reissued or ended LOST (US-07). */
     @Column(nullable = false)
     private boolean reassigned;
+
+    /**
+     * The verdict (US-13): PENDING from the start; {@code VerdictService} sets it once with plain SQL after the
+     * run ended, so this mapping never writes it after the insert. {@code null} for runs that ended before V15.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 16, updatable = false)
+    private Verdict verdict = Verdict.PENDING;
 
     @Version
     private long version;
@@ -333,5 +342,9 @@ public class Run {
 
     public boolean isReassigned() {
         return reassigned;
+    }
+
+    public Verdict getVerdict() {
+        return verdict;
     }
 }

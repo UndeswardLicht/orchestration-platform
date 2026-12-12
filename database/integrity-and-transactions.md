@@ -56,6 +56,9 @@ outlive any change elsewhere. A delete that would leave an orphan is refused by 
 | A baseline is a COMPLETED run of its own scenario with complete results; replaced rows say when | Trigger `baselines_run_check`; `baselines_replaced_ck`, `baselines_order_ck` |
 | Rules use the API's enums; tolerances stay in range; error rate only in points (US-12) | `rules_metric_ck`, `rules_operator_ck`, `rules_tolerance_type_ck`, `rules_tolerance_ck`, `rules_error_rate_ck`, `rules_confirm_runs_ck` |
 | **One rule per metric and direction; a scenario with a baseline keeps at least one rule** (US-12) | Unique index `rules_metric_uq`; trigger `rules_keep_one` |
+| **A verdict is computed once and never changes** (US-13, D-2) | Triggers `verdicts_insert_only`, `verdict_rule_results_insert_only`, the `TRUNCATE` triggers, `runs_verdict_once`; `ltp_app_write` has no `UPDATE`/`DELETE` on them |
+| A verdict belongs to an ended run; one that did not COMPLETE is ERROR; a compared one names an active baseline of the run's scenario and has no reason | Trigger `verdicts_run_check`; `verdicts_verdict_ck`, `verdicts_compared_ck`, `verdicts_reason_ck` |
+| A rule result's status agrees with its values and limit; one result per rule; rule results only for compared verdicts | `verdict_rule_results_status_limit_ck`, `verdict_rule_results_rule_uq`, trigger `verdict_rule_results_verdict_check` |
 | Audit entries are never changed; only the retention job deletes old ones | Triggers on `audit_log`, see below; `ltp_app_write` has no `UPDATE` on it |
 | Every audit entry names its actor, except the system's; actions are `area.verb`; details are a JSON object | `audit_log_actor_ck`, `CHECK` on `action` and `details` |
 
@@ -68,6 +71,10 @@ outlive any change elsewhere. A delete that would leave an orphan is refused by 
 | `reject_baseline_change()` (V13) | `baselines_history` `BEFORE UPDATE OR DELETE … FOR EACH ROW` | The history stays as it was: the only change is replacing the active row (`active` → false, `replaced_at` set). Raises `restrict_violation` |
 | `keep_one_rule()` (V14) | `rules_keep_one` `BEFORE DELETE … FOR EACH ROW` | A scenario with an active baseline keeps at least one rule, so a quality gate never passes without a check. Raises `restrict_violation` |
 | `reject_rule_move()` (V14) | `rules_stay` `BEFORE UPDATE … FOR EACH ROW` | A rule keeps its id, scenario, creator and creation time; only what it checks changes. Raises `restrict_violation` |
+| `check_verdict_run()` (V15) | `verdicts_run_check` `BEFORE INSERT … FOR EACH ROW` | A verdict is for a run that has ended; a run that did not COMPLETE is not compared (ERROR only); the baseline it names is of the run's own scenario and was active when the verdict was computed. Raises `check_violation` |
+| `check_rule_result_verdict()` (V15) | `verdict_rule_results_verdict_check` `BEFORE INSERT … FOR EACH ROW` | Rule results only for a verdict that came from a comparison (PASS, WARN, FAIL). Raises `check_violation` |
+| `reject_verdict_change()`, `reject_verdict_truncate()` (V15) | `verdicts_insert_only`, `verdict_rule_results_insert_only` `BEFORE UPDATE OR DELETE … FOR EACH ROW`; `…_no_truncate` `BEFORE TRUNCATE` | Verdicts are history (computed once, D-2). A `DELETE` passes only when the run row is already gone, i.e. the cascade of a run deleted by the owner. Raises `restrict_violation` |
+| `check_run_verdict()` (V15) | `runs_verdict_once` `BEFORE INSERT OR UPDATE OF verdict … FOR EACH ROW` | A new run starts PENDING; `runs.verdict` changes once, from PENDING to the stored `verdicts.verdict` of the run. Raises `check_violation` / `restrict_violation` |
 | `reject_audit_log_change()` (V7) | `audit_log_append_only` `BEFORE UPDATE OR DELETE … FOR EACH ROW`; `audit_log_no_truncate` `BEFORE TRUNCATE` | The audit log is append-only. A `DELETE` passes only in a transaction that has set `ltp.audit_purge = 'on'` (`SET LOCAL`), which only the retention job does |
 
 ## Transactions
@@ -94,6 +101,8 @@ migration in its own transaction, so a failing migration leaves no half-changed 
 | A run starts while the target's owner deletes it | A run against a host that is no longer verified | The run start reads the live target with `SELECT … FOR SHARE`; delete and verify lock it with `FOR UPDATE`, so one waits for the other and the run either sees the target or is refused |
 | Two users set different baselines of one scenario at once | Two active baselines, or one replacing a row the other just replaced | The scenario row is locked (`SELECT … FOR UPDATE`) before the active baseline is read and replaced, so the second waits and then replaces the first one's. The partial unique index `baselines_active_uq` is the safety net |
 | Two users delete the last two rules of a scenario with a baseline at once | No rule left, so the gate passes without a check | The scenario row is locked (`SELECT … FOR UPDATE`) before the rules are counted; the second delete waits and is refused (409). Trigger `rules_keep_one` is the safety net. Setting a first baseline takes the same lock before it adds the default rules |
+| Two Control Service instances (or two passes) compute the verdict of one run | Two verdicts, or a verdict that changes | The pass locks the run with `SELECT … FOR UPDATE OF r SKIP LOCKED` and decides only while it is PENDING; the other skips it. The primary key of `verdicts` and the set-once trigger stop a second one in any case |
+| A baseline is replaced or a rule changed while a verdict is computed | A verdict against a mix of the old and the new | The verdict pass reads the scenario row `FOR SHARE` before the baseline and the rules; setting a baseline and changing rules lock it `FOR UPDATE`, so one waits for the other |
 | Two admins demote each other | No admin left | The active admin rows are locked (`PESSIMISTIC_WRITE`) while counting them; the last admin keeps the role |
 | Two requests create the same login or scenario name | Duplicates | Unique (expression) indexes; the violation becomes a 409 |
 | A worker resends a metrics batch after a timeout | Seconds counted twice | `INSERT … ON CONFLICT (run_segment_id, attempt, second) DO NOTHING`: the operation is idempotent |
@@ -111,7 +120,7 @@ migration in its own transaction, so a failing migration leaves no half-changed 
 
 ## How this is verified
 
-- `SchemaV1Tests` … `SchemaV9Tests`, `SchemaV11Tests` and `SchemaV12Tests` insert valid and invalid rows directly with SQL on a real PostgreSQL
+- `SchemaV1Tests` … `SchemaV9Tests` and `SchemaV11Tests` … `SchemaV15Tests` insert valid and invalid rows directly with SQL on a real PostgreSQL
   (Testcontainers) and check that each constraint and trigger accepts or refuses them.
 - `RunConcurrencyTests` and `ScenarioVersionConcurrencyTests` start the competing operations in parallel
   threads and check that exactly one wins and the other gets a 409.

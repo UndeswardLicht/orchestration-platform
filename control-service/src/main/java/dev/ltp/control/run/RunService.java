@@ -11,6 +11,7 @@ import dev.ltp.control.auth.UserRepository;
 import dev.ltp.control.config.ApiException;
 import dev.ltp.control.metrics.ClusterService;
 import dev.ltp.control.metrics.MetricsService;
+import dev.ltp.control.regression.VerdictService;
 import dev.ltp.control.scenario.ScenarioRepository;
 import dev.ltp.control.scenario.ScenarioVersion;
 import dev.ltp.control.scenario.ScenarioVersionRepository;
@@ -69,6 +70,7 @@ public class RunService {
     private final MetricsService metrics;
     private final ClusterService cluster;
     private final BaselineService baselines;
+    private final VerdictService verdicts;
 
     RunService(
             RunRepository runs,
@@ -84,7 +86,8 @@ public class RunService {
             Clock clock,
             MetricsService metrics,
             ClusterService cluster,
-            BaselineService baselines) {
+            BaselineService baselines,
+            VerdictService verdicts) {
         this.runs = runs;
         this.segments = segments;
         this.attempts = attempts;
@@ -99,6 +102,7 @@ public class RunService {
         this.metrics = metrics;
         this.cluster = cluster;
         this.baselines = baselines;
+        this.verdicts = verdicts;
     }
 
     @Transactional
@@ -208,7 +212,8 @@ public class RunService {
         Run run = runs.findDetailsById(id).orElseThrow(() -> ApiException.notFound("No run with id " + id));
         return RunDetails.of(run, segments.findByRunId(id), attempts.findByRunId(id), metrics.perSegment(id),
                 cluster.summary(id).map(RunResults.Summary::of).orElse(null),
-                baselines.active(run.getScenarioVersion().getScenario().getId()).orElse(null));
+                baselines.active(run.getScenarioVersion().getScenario().getId()).orElse(null),
+                verdicts.view(id).orElse(null));
     }
 
     /** The run's cluster seconds (US-10), oldest first. */

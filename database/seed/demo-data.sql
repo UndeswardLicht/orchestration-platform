@@ -192,12 +192,16 @@ SELECT '2026-12-03 15:00:00+00'::timestamptz, 'run.refused', 'TOKEN', 'demo-deve
 
 INSERT INTO runs (scenario_version_id, target_url, target_host, profile_type, vus, rate, pre_allocated_vus, max_vus,
                   duration_sec, worker_count, rps_limit, k6_cpus, k6_mem_mb, warmup_sec, status, failure_reason,
-                  started_by, source, created_at, started_at, finished_at, cancelled_by, cancel_requested_at, reassigned)
+                  started_by, source, created_at, started_at, finished_at, cancelled_by, cancel_requested_at, reassigned,
+                  verdict)
 SELECT sv.id, 'http://demo-target:8090', 'demo-target', v.profile_type, v.vus::integer, v.rate::integer,
        v.pre_allocated_vus::integer, v.max_vus::integer, v.duration_sec, v.worker_count, v.rps_limit::integer,
        v.k6_cpus::numeric, v.k6_mem_mb::integer, v.warmup_sec::integer, v.status, v.failure_reason, starter.id, v.source,
        v.created_at::timestamptz, v.started_at::timestamptz, v.finished_at::timestamptz, canceller.id,
-       v.cancel_requested_at::timestamptz, v.reassigned
+       v.cancel_requested_at::timestamptz, v.reassigned,
+       -- R8 ended before automatic verdicts existed (US-13): no verdict. The others start PENDING; their
+       -- verdicts are stored below, after the baselines and rules they were computed from
+       CASE WHEN v.rps_limit IS NULL THEN NULL ELSE 'PENDING' END
 FROM (VALUES
     -- R1 Completed: constant VUs on two workers
     ('2026-12-01 09:00:00+00', 'Demo: Product catalogue', 2, 'constant-vus', '20', NULL, NULL, NULL, 30, 2, '1000', '1.00', '512', '5',
@@ -225,7 +229,10 @@ FROM (VALUES
      'COMPLETED', NULL, 'demo-former-developer', 'UI', '2026-12-03 15:00:03+00', '2026-12-03 15:00:55+00', NULL, NULL, true),
     -- R8 From before the limits (V3, V4, V6) and the metrics (V5) existed: those columns are NULL, no metrics
     ('2026-11-25 16:00:00+00', 'Demo: Product catalogue', 1, 'constant-vus', '10', NULL, NULL, NULL, 60, 1, NULL, NULL, NULL, NULL,
-     'COMPLETED', NULL, 'demo-developer', 'UI', '2026-11-25 16:00:03+00', '2026-11-25 16:01:05+00', NULL, NULL, false)
+     'COMPLETED', NULL, 'demo-developer', 'UI', '2026-11-25 16:00:03+00', '2026-11-25 16:01:05+00', NULL, NULL, false),
+    -- R9 Completed: the pipeline's run of the product catalogue against its baseline R2 (same version and profile)
+    ('2026-12-03 16:00:00+00', 'Demo: Product catalogue', 3, 'constant-arrival-rate', NULL, '50', '10', '40', 20, 2, '1000', '1.00', '512', '5',
+     'COMPLETED', NULL, 'demo-developer', 'API', '2026-12-03 16:00:03+00', '2026-12-03 16:00:25+00', NULL, NULL, false)
 ) AS v(created_at, scenario, version, profile_type, vus, rate, pre_allocated_vus, max_vus, duration_sec, worker_count, rps_limit,
        k6_cpus, k6_mem_mb, warmup_sec, status, failure_reason, started_by, source, started_at, finished_at,
        cancelled_by, cancel_requested_at, reassigned)
@@ -261,7 +268,9 @@ FROM (VALUES
     -- R6: the second attempt of segment 2, on demo-worker-4 (attempt 1 is in run_segment_attempts)
     ('2026-12-03 10:00:00+00', 1, '1/2:1', '0,1/2,1', 'demo-worker-4', 2, 'FINISHED', '2026-12-03 10:00:23+00', '2026-12-03 10:00:24+00', '2026-12-03 10:00:45+00', '0'),
     ('2026-12-03 15:00:00+00', 0, '0:1',   '0,1',     'demo-worker-3', 1, 'LOST',     '2026-12-03 15:00:00+00', '2026-12-03 15:00:03+00', '2026-12-03 15:00:55+00', NULL),
-    ('2026-11-25 16:00:00+00', 0, '0:1',   '0,1',     'demo-worker-1', 1, 'FINISHED', '2026-11-25 16:00:00+00', '2026-11-25 16:00:03+00', '2026-11-25 16:01:04+00', '0')
+    ('2026-11-25 16:00:00+00', 0, '0:1',   '0,1',     'demo-worker-1', 1, 'FINISHED', '2026-11-25 16:00:00+00', '2026-11-25 16:00:03+00', '2026-11-25 16:01:04+00', '0'),
+    ('2026-12-03 16:00:00+00', 0, '0:1/2', '0,1/2,1', 'demo-worker-1', 1, 'FINISHED', '2026-12-03 16:00:00+00', '2026-12-03 16:00:03+00', '2026-12-03 16:00:24+00', '0'),
+    ('2026-12-03 16:00:00+00', 1, '1/2:1', '0,1/2,1', 'demo-worker-2', 1, 'FINISHED', '2026-12-03 16:00:00+00', '2026-12-03 16:00:03+00', '2026-12-03 16:00:25+00', '0')
 ) AS v(run_created_at, idx, segment, sequence, worker, attempt, status, assigned_at, started_at, finished_at, exit_code)
 JOIN runs r ON r.created_at = v.run_created_at::timestamptz
 JOIN users starter ON starter.id = r.started_by AND starter.login LIKE 'demo-%'
@@ -310,7 +319,10 @@ WITH plan (run_created_at, idx, attempt, first_second, last_second, requests, me
         -- R6: segment 2 on demo-worker-3 until it was lost, then on demo-worker-4 from second 20
         ('2026-12-03 10:00:00+00', 1, 1, 0, 14, 16,  15, 0.000,  4, NULL),
         ('2026-12-03 10:00:00+00', 1, 2, 20, 39, 16, 15, 0.000,  4, NULL),
-        ('2026-12-03 15:00:00+00', 0, 1, 0, 36, 10, 120, 0.030,  4, NULL)
+        ('2026-12-03 15:00:00+00', 0, 1, 0, 36, 10, 120, 0.030,  4, NULL),
+        -- R9: as R2, its baseline, with a median 1 ms slower: within every rule
+        ('2026-12-03 16:00:00+00', 0, 1, 0, 19, 25,  46, 0.010,  6, NULL),
+        ('2026-12-03 16:00:00+00', 1, 1, 0, 19, 25,  46, 0.010,  6, NULL)
 ),
 worker_seconds AS (
     SELECT r.id AS run_id, s.id AS run_segment_id, p.attempt, p.run_created_at, p.idx, o AS offset_s,
@@ -646,3 +658,83 @@ FROM (VALUES
 ) AS v(at, action, actor, scenario, metric, condition, was)
 JOIN scenarios s ON s.name = v.scenario
 JOIN rules r ON r.scenario_id = s.id AND r.metric = v.metric;
+
+-- Verdicts (US-13) -------------------------------------------------------------------------------------------
+-- Every run that ended since verdicts exist has one, as the application computes it a moment after the end
+-- (RegressionDetector): R1 ended before the product catalogue had a baseline, R6 and R7 belong to scenarios
+-- without one (NO_BASELINE); R3, R4 and R5 did not COMPLETE (ERROR). R2 was compared with R1 under the two
+-- default rules as they were then: its p95 is about 12 % above R1's, beyond the 10 % that day (FAIL), which is
+-- why the admin widened the tolerance to 15 % the next morning; its copy of the rule keeps the 10 %. R9 was
+-- compared with R2 under the three rules of 3 December and kept all of them (PASS). R8 has none (above).
+INSERT INTO verdicts (run_id, verdict, baseline_id, reason, last_report_at, computed_at)
+SELECT r.id, v.verdict, b.id, v.reason, r.finished_at, r.finished_at + interval '1 second'
+FROM (VALUES
+    ('2026-12-01 09:00:00+00', 'NO_BASELINE', NULL,
+     'The scenario has no baseline yet, so there is nothing to compare with. Set a COMPLETED run as its baseline; the runs after it are compared with it.'),
+    ('2026-12-01 10:15:00+00', 'FAIL', '2026-12-01 09:00:00+00', NULL),
+    ('2026-12-01 11:00:00+00', 'ERROR', NULL,
+     'The run FAILED, so it is not compared with the baseline. Only a COMPLETED run gets PASS or FAIL.'),
+    ('2026-12-02 09:30:00+00', 'ERROR', NULL,
+     'The run FAILED, so it is not compared with the baseline. Only a COMPLETED run gets PASS or FAIL.'),
+    ('2026-12-02 14:00:00+00', 'ERROR', NULL,
+     'The run was CANCELLED, so it is not compared with the baseline. Only a COMPLETED run gets PASS or FAIL.'),
+    ('2026-12-03 10:00:00+00', 'NO_BASELINE', NULL,
+     'The scenario has no baseline yet, so there is nothing to compare with. Set a COMPLETED run as its baseline; the runs after it are compared with it.'),
+    ('2026-12-03 15:00:00+00', 'NO_BASELINE', NULL,
+     'The scenario has no baseline yet, so there is nothing to compare with. Set a COMPLETED run as its baseline; the runs after it are compared with it.'),
+    ('2026-12-03 16:00:00+00', 'PASS', '2026-12-01 10:15:00+00', NULL)
+) AS v(run_created_at, verdict, baseline_run_created_at, reason)
+JOIN runs r ON r.created_at = v.run_created_at::timestamptz
+JOIN users starter ON starter.id = r.started_by AND starter.login LIKE 'demo-%'
+LEFT JOIN runs br ON br.created_at = v.baseline_run_created_at::timestamptz
+    AND br.started_by IN (SELECT id FROM users WHERE login LIKE 'demo-%')
+LEFT JOIN baselines b ON b.run_id = br.id;
+
+-- One result per rule the run was checked against, with the rule as it was and the values of both summaries.
+-- The limit is the baseline's value moved by the tolerance (percent of it, or points of the error rate), computed
+-- in decimal like the application; the database checks that the status agrees with it.
+INSERT INTO verdict_rule_results (run_id, rule_id, metric, operator, tolerance_type, tolerance, baseline_value, actual_value,
+                                  limit_value, diff_pct, status)
+SELECT c.run_id, c.rule_id, c.metric, c.operator, c.tolerance_type, c.tolerance, c.baseline_value, c.actual_value, c.limit_value,
+       CASE WHEN c.baseline_value = 0 THEN NULL ELSE (c.actual_value - c.baseline_value) / c.baseline_value * 100 END,
+       CASE WHEN (c.operator = 'LTE' AND c.actual_value <= c.limit_value) OR (c.operator = 'GTE' AND c.actual_value >= c.limit_value)
+            THEN 'PASS' ELSE 'FAIL' END
+FROM (
+    SELECT x.*,
+           (x.baseline_value::numeric
+               + CASE x.operator WHEN 'LTE' THEN 1 ELSE -1 END
+                 * CASE WHEN x.tolerance_type = 'PERCENT' THEN x.baseline_value::numeric * x.tolerance / 100
+                        WHEN x.metric = 'ERROR_RATE' THEN x.tolerance / 100
+                        ELSE x.tolerance END)::double precision AS limit_value
+    FROM (
+        SELECT r.id AS run_id, rule.id AS rule_id, v.metric, v.operator, v.tolerance_type, v.tolerance::numeric AS tolerance,
+               CASE v.metric WHEN 'P95' THEN bs.p95 WHEN 'P99' THEN bs.p99 WHEN 'AVG' THEN bs.mean
+                             WHEN 'ERROR_RATE' THEN bs.error_rate ELSE bs.rps END AS baseline_value,
+               CASE v.metric WHEN 'P95' THEN rs.p95 WHEN 'P99' THEN rs.p99 WHEN 'AVG' THEN rs.mean
+                             WHEN 'ERROR_RATE' THEN rs.error_rate ELSE rs.rps END AS actual_value,
+               v.position
+        FROM (VALUES
+            -- R2 under the rules of 1 December: the two defaults
+            ('2026-12-01 10:15:00+00', 1, 'P95',        'LTE', 'PERCENT',  10),
+            ('2026-12-01 10:15:00+00', 2, 'ERROR_RATE', 'LTE', 'ABSOLUTE', 1),
+            -- R9 under the rules of 3 December: p95 widened to 15 %, throughput rule added
+            ('2026-12-03 16:00:00+00', 1, 'P95',        'LTE', 'PERCENT',  15),
+            ('2026-12-03 16:00:00+00', 2, 'ERROR_RATE', 'LTE', 'ABSOLUTE', 1),
+            ('2026-12-03 16:00:00+00', 3, 'RPS',        'GTE', 'PERCENT',  5)
+        ) AS v(run_created_at, position, metric, operator, tolerance_type, tolerance)
+        JOIN runs r ON r.created_at = v.run_created_at::timestamptz
+        JOIN users starter ON starter.id = r.started_by AND starter.login LIKE 'demo-%'
+        JOIN verdicts vd ON vd.run_id = r.id
+        JOIN baselines b ON b.id = vd.baseline_id
+        JOIN run_summary bs ON bs.run_id = b.run_id
+        JOIN run_summary rs ON rs.run_id = r.id
+        JOIN scenario_versions sv ON sv.id = r.scenario_version_id
+        JOIN rules rule ON rule.scenario_id = sv.scenario_id AND rule.metric = v.metric AND rule.operator = v.operator
+    ) AS x
+) AS c
+ORDER BY c.run_id, c.position;
+
+-- runs.verdict is the copy for lists, set once from PENDING to the stored verdict
+UPDATE runs r SET verdict = v.verdict
+FROM verdicts v
+WHERE v.run_id = r.id;

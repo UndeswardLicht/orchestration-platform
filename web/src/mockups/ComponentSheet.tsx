@@ -27,6 +27,7 @@ import { ApiError } from '../api/problem.ts'
 import { LiveStatus } from '../live/LiveStatus.tsx'
 import { RUN_STATUSES } from '../runs/api.ts'
 import { ReassignedBadge, RunStatusBadge, SegmentStatusBadge } from '../runs/StatusBadge.tsx'
+import { RuleStatusBadge, VerdictBadge } from '../verdicts/VerdictBadge.tsx'
 import classes from './ComponentSheet.module.css'
 
 /**
@@ -183,6 +184,20 @@ export function ComponentSheet() {
                 <SegmentStatusBadge key={status} status={status} />
               ))}
               <ReassignedBadge />
+            </Group>
+          </Specimen>
+          <Specimen label="Verdict (dot: not a status); WARN keeps yellow in both themes for US-14">
+            <Group gap="xs">
+              {(['PENDING', 'PASS', 'WARN', 'FAIL', 'NO_BASELINE', 'ERROR'] as const).map((verdict) => (
+                <VerdictBadge key={verdict} verdict={verdict} />
+              ))}
+            </Group>
+          </Specimen>
+          <Specimen label="Rule result">
+            <Group gap="xs">
+              {(['PASS', 'WARN', 'FAIL'] as const).map((status) => (
+                <RuleStatusBadge key={status} status={status} />
+              ))}
             </Group>
           </Specimen>
           <Specimen label="Live data">

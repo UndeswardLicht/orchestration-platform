@@ -67,8 +67,12 @@ flowchart LR
 3. **Start run** → `/runs/:id`. The run is QUEUED, then RUNNING, without reloading: the run's live stream
    pushes status changes and every second's metrics (response-time percentiles, requests, errors).
 4. **Cancel** (with confirmation) stops the run on every worker: CANCELLING, then CANCELLED.
-5. When the run ends, the summary appears (p50, p90, p95, p99 from merged t-digests) and the stream closes.
-   The page names the scenario's baseline and draws its p95 as a dashed line in the response-time chart;
+5. When the run ends, the summary appears (p50, p90, p95, p99 from merged t-digests). About a second later
+   the **verdict** follows, without reloading: *Pass* or *Fail* against the scenario's baseline, with one
+   row per threshold rule (baseline value, actual value, limit, difference, *Kept* or *Broken*; a card per
+   rule below 992 px), or *No baseline* (with how to set one) or *Error* (the run did not complete or could
+   not be compared). Then the stream closes. The verdict never changes afterwards; it is also in the run
+   header and the run list. The page names the scenario's baseline and draws its p95 as a dashed line in the response-time chart;
    it warns when the baseline ran another version of the script.
 6. **Set as baseline** (Developer, Admin; with confirmation) on a COMPLETED run with complete results makes
    it the scenario's baseline: later runs are compared with it. The confirmation names the baseline it
@@ -83,7 +87,8 @@ flowchart LR
    condition as it will be checked. Out-of-range values are named at the field before sending; a second rule
    for the same metric and direction is refused with the rule to change instead. **Change** and **Delete**
    (with confirmation) are on each rule; the last rule of a scenario with a baseline cannot be deleted.
-8. **Runs** lists all runs, newest first, with a status filter and pages; **Live** shows every active run.
+8. **Runs** lists all runs, newest first, with their verdict, a status filter and pages; **Live** shows every
+   active run.
 
 ### 4. Verify a target (Developer, Admin)
 
@@ -115,7 +120,7 @@ flowchart LR
 
 | | Viewer | Developer | Admin |
 |---|---|---|---|
-| Scenarios, runs, live, targets, workers, settings | read | read | read |
+| Scenarios, runs and their verdicts, live, targets, workers, settings | read | read | read |
 | Create scenarios and versions, start and cancel runs, set baselines, add, change and delete threshold rules, add and verify targets | — | ✓ | ✓ |
 | API tokens (acting with Developer rights at most) | — | ✓ | ✓ |
 | Change run limits | — | — | ✓ |

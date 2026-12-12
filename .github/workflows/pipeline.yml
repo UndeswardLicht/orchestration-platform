@@ -231,11 +231,18 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  test-e2e:
-    name: 3 · Tests · web e2e (360/768/1280 px + axe)
+  # The e2e suite (about 1 600 tests: 3 widths, plus 5 layout variants of every page) runs in 3 parts at
+  # once, against the built UI of stage 2. One runner for all of it took more than 20 min.
+  test-e2e-part:
+    name: 3 · Tests · web e2e · part ${{ matrix.part }}/3
     needs: build-web
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      # Every part runs to its end, so the merged report lists all failures
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -246,12 +253,57 @@ jobs:
       - name: Install dependencies (npm ci, npm cache)
         working-directory: web
         run: npm ci --no-audit --no-fund
+      - name: Download the built UI (stage 2)
+        uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: web/dist
       - name: Install the browser (Chromium)
         working-directory: web
         run: npx playwright install --with-deps chromium
-      - name: Run end-to-end tests (Playwright)
+      - name: Run end-to-end tests (Playwright, part ${{ matrix.part }} of 3)
         working-directory: web
-        run: npm run e2e
+        env:
+          # Serve dist/ with vite preview instead of the dev server (playwright.config.ts)
+          LTP_E2E_BUILT: "1"
+        run: npm run e2e -- --shard=${{ matrix.part }}/3
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: blob-web-e2e-${{ matrix.part }}
+          path: web/blob-report/
+          retention-days: 1
+          if-no-files-found: ignore
+
+  # Merges the 3 parts into one HTML report and one JUnit file, as one job before did. It keeps the job's
+  # name, which the branch ruleset requires, and fails when a part failed.
+  test-e2e:
+    name: 3 · Tests · web e2e (360/768/1280 px + axe)
+    needs: test-e2e-part
+    if: ${{ !cancelled() && needs.test-e2e-part.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install dependencies (npm ci, npm cache)
+        working-directory: web
+        run: npm ci --no-audit --no-fund
+      - name: Download the reports of the parts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: blob-web-e2e-*
+          path: web/blob-reports
+          merge-multiple: true
+      - name: Merge them (HTML report, JUnit XML)
+        working-directory: web
+        env:
+          PLAYWRIGHT_JUNIT_OUTPUT_FILE: reports/e2e-junit.xml
+        run: npx playwright merge-reports --reporter=html,junit blob-reports
       - name: Report to the run summary
         if: always()
         run: $SUMMARY junit "Web e2e tests · Playwright" web/reports/e2e-junit.xml
@@ -264,6 +316,11 @@ jobs:
             web/reports/
           retention-days: 14
           if-no-files-found: ignore
+      - name: Fail when a part failed
+        if: needs.test-e2e-part.result != 'success'
+        run: |
+          echo "::error::A part of the e2e tests failed (${{ needs.test-e2e-part.result }}): see the report above"
+          exit 1
 
   security:
     name: 3 · Security · dependencies (npm audit, Trivy)
