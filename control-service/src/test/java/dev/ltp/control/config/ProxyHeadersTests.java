@@ -5,10 +5,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import dev.ltp.control.IntegrationTest;
 import dev.ltp.control.baseline.BaselineFixture;
 import dev.ltp.control.baseline.BaselineFixture.Results;
+import dev.ltp.control.regression.VerdictService;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +41,9 @@ class ProxyHeadersTests {
 
     @Autowired
     JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    VerdictService verdicts;
 
     final HttpClient http = HttpClient.newHttpClient();
 
@@ -85,25 +91,24 @@ class ProxyHeadersTests {
         BaselineFixture fixture = new BaselineFixture(jdbcTemplate);
         long adminId = jdbc.sql("select id from users where login = :login")
                 .param("login", IntegrationTest.ADMIN_LOGIN).query(Long.class).single();
+        // Committed, as the request goes over real HTTP; it stays: the application's role may not delete runs (V10).
+        // Its verdict is decided now, so the background check does not store one later, in another test's counts
         long runId = fixture.run(fixture.scenario(adminId), 1, adminId, "CANCELLED", Results.NONE, 0);
-        try {
-            HttpResponse<String> gate = http.send(
-                    HttpRequest.newBuilder(uri("/api/v1/runs/" + runId + "/gate"))
-                            .header("Cookie", SecurityConfig.SESSION_COOKIE + "=" + session)
-                            .header("X-Forwarded-Proto", "https")
-                            .header("X-Forwarded-Host", "ltp.example.com:18443")
-                            .header("X-Forwarded-Port", "18443")
-                            .header("X-Forwarded-For", CLIENT)
-                            .GET()
-                            .build(),
-                    HttpResponse.BodyHandlers.ofString());
+        decided(runId);
+        HttpResponse<String> gate = http.send(
+                HttpRequest.newBuilder(uri("/api/v1/runs/" + runId + "/gate"))
+                        .header("Cookie", SecurityConfig.SESSION_COOKIE + "=" + session)
+                        .header("X-Forwarded-Proto", "https")
+                        .header("X-Forwarded-Host", "ltp.example.com:18443")
+                        .header("X-Forwarded-Port", "18443")
+                        .header("X-Forwarded-For", CLIENT)
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
 
-            assertThat(gate.statusCode()).isEqualTo(200);
-            assertThat(json.readTree(gate.body()).path("runUrl").asString())
-                    .isEqualTo("https://ltp.example.com:18443/runs/" + runId);
-        } finally {
-            jdbc.sql("delete from runs where id = :id").param("id", runId).update();
-        }
+        assertThat(gate.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(gate.body()).path("runUrl").asString())
+                .isEqualTo("https://ltp.example.com:18443/runs/" + runId);
     }
 
     /** Tomcat takes the client's address from X-Forwarded-For, so the audit log names the user's machine. */
@@ -130,6 +135,16 @@ class ProxyHeadersTests {
                         .query(String.class)
                         .single())
                 .isEqualTo(CLIENT);
+    }
+
+    /** Decides the run's verdict, or waits until the background check (VerdictWatch) has. */
+    private void decided(long runId) throws InterruptedException {
+        verdicts.decide(runId, Instant.now());
+        Instant deadline = Instant.now().plus(Duration.ofSeconds(5));
+        while ("PENDING".equals(jdbc.sql("select verdict from runs where id = :id").param("id", runId).query(String.class).single())) {
+            assertThat(Instant.now()).as("verdict of run %d stored", runId).isBefore(deadline);
+            Thread.sleep(50);
+        }
     }
 
     private String csrfToken() throws Exception {
