@@ -7,7 +7,7 @@ import { formatDateTime } from '../format.ts'
 import layout from '../styles/layout.module.css'
 import { useDeleteRule, useRules, type Rule } from './api.ts'
 import classes from './RulesPanel.module.css'
-import { metricLabel, showCondition, toleranceUnit } from './describe.ts'
+import { confirmation, metricLabel, showCondition, toleranceUnit } from './describe.ts'
 import { RuleForm } from './RuleForm.tsx'
 
 /**
@@ -71,7 +71,7 @@ export function RulesPanel({ scenarioId }: { scenarioId: number }) {
                         <Text size="sm">
                           {metricLabel(rule.metric)} {rule.operator === 'LTE' ? 'at most' : 'at least'} the baseline{' '}
                           {rule.operator === 'LTE' ? 'plus' : 'minus'} {rule.tolerance}{' '}
-                          {toleranceUnit(rule.metric, rule.toleranceType)}
+                          {toleranceUnit(rule.metric, rule.toleranceType)}. {confirmation(rule.confirmRuns)}.
                         </Text>
                         <Text size="xs" c="dimmed">
                           Added by {rule.createdBy} on {formatDateTime(rule.createdAt)}

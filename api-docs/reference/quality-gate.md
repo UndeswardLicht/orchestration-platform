@@ -57,10 +57,10 @@ Authentication: `session` or `apiToken` · Operation id: `getRunGate`
 
 ```json
 {
-  "runId": 481,
+  "runId": 482,
   "gate": "FAIL",
   "runStatus": "COMPLETED",
-  "reason": "1 of 2 rules broken: p95 <= baseline + 10 %",
+  "reason": "1 of 2 rules broken: p95 <= baseline + 10 % (2 of 2 runs in a row)",
   "baselineRunId": 455,
   "rulesChecked": 2,
   "violatedRules": [
@@ -72,7 +72,9 @@ Authentication: `session` or `apiToken` · Operation id: `getRunGate`
       "actual": 101.2,
       "limit": 85.14,
       "diffPct": 30.75,
-      "status": "FAIL"
+      "status": "FAIL",
+      "confirmRuns": 2,
+      "inARow": 2
     }
   ],
   "runUrl": "https://ltp.example.com/runs/481",
@@ -135,7 +137,7 @@ Authentication: `session` or `apiToken` · Operation id: `getRunGate`
   "runId": 481,
   "gate": "WARN",
   "runStatus": "COMPLETED",
-  "reason": "1 of 2 rules broken: p95 <= baseline + 10 %",
+  "reason": "Not confirmed yet: 1 of 2 rules broken: p95 <= baseline + 10 % (1 of 2 runs in a row)",
   "baselineRunId": 455,
   "rulesChecked": 2,
   "violatedRules": [
@@ -147,7 +149,9 @@ Authentication: `session` or `apiToken` · Operation id: `getRunGate`
       "actual": 88.9,
       "limit": 85.14,
       "diffPct": 14.86,
-      "status": "WARN"
+      "status": "WARN",
+      "confirmRuns": 2,
+      "inARow": 1
     }
   ],
   "runUrl": "https://ltp.example.com/runs/481",

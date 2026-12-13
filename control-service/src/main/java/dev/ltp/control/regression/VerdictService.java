@@ -4,13 +4,17 @@ import dev.ltp.control.live.LiveBus;
 import dev.ltp.control.live.LiveSignal;
 import dev.ltp.control.regression.RegressionDetector.Check;
 import dev.ltp.control.regression.RegressionDetector.Decision;
+import dev.ltp.control.regression.RegressionDetector.Earlier;
 import dev.ltp.control.regression.RegressionDetector.Ended;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -93,9 +97,13 @@ public class VerdictService {
         ActiveBaseline baseline = baseline(run.scenarioId()).orElse(null);
         List<StoredRule> rules = rules(run.scenarioId());
         Measured measured = run.hasSummary() ? measured(runId) : Measured.NONE;
+        List<List<Earlier>> earlier = baseline == null ? List.of() : earlier(runId, baseline.id(), rules);
+        List<Integer> brokenBefore = rules.stream()
+                .map(stored -> RegressionDetector.brokenInARow(stored.id(), stored.rule(), earlier))
+                .toList();
 
-        Decision decision = RegressionDetector.decide(
-                run.ended(), measured, baseline == null ? null : baseline.measured(), rules.stream().map(StoredRule::rule).toList());
+        Decision decision = RegressionDetector.decide(run.ended(), measured, baseline == null ? null : baseline.measured(),
+                rules.stream().map(StoredRule::rule).toList(), brokenBefore);
         Instant lastReport = lastReport(runId);
         Long baselineId = baseline != null && run.ended() == Ended.COMPLETED && decision.verdict() != Verdict.NO_BASELINE
                 ? baseline.id() : null;
@@ -107,8 +115,9 @@ public class VerdictService {
             log.info("Run {} verdict {}: {} of {} rule(s) kept, against baseline {}; {} (KPI-4)",
                     runId, decision.verdict(), decision.checks().size() - decision.broken().size(), decision.checks().size(),
                     baselineId, kpi4);
-            decision.broken().forEach(check -> log.info("Run {} broke \"{}\": baseline {}, actual {}, limit {}",
-                    runId, check.rule().condition(), check.baseline(), check.actual(), check.limit()));
+            decision.broken().forEach(check -> log.info("Run {} broke \"{}\": baseline {}, actual {}, limit {}; {} of {} run(s) in a row",
+                    runId, check.rule().condition(), check.baseline(), check.actual(), check.limit(), check.inARow(),
+                    check.rule().confirmRuns()));
         } else {
             log.info("Run {} verdict {}: {}; {} (KPI-4)", runId, decision.verdict(), decision.reason(), kpi4);
         }
@@ -120,7 +129,7 @@ public class VerdictService {
     public Optional<VerdictView> view(long runId) {
         List<VerdictView.RuleResult> results = jdbc.query("""
                         select rule_id, metric, operator, tolerance_type, tolerance, baseline_value, actual_value,
-                               limit_value, diff_pct, status
+                               limit_value, diff_pct, status, confirm_runs, in_a_row
                         from verdict_rule_results where run_id = ? order by id""",
                 (rs, n) -> result(rs), runId);
         return jdbc.query("""
@@ -177,6 +186,40 @@ public class VerdictService {
                 scenarioId);
     }
 
+    /**
+     * The rule results of the compared runs before this one against the same baseline, newest run first, as many
+     * runs as the rule that needs the most runs in a row can use (US-14). "Before" is by run id, the order in
+     * which runs were started. Runs that were not compared (ERROR, NO_BASELINE) have no verdict with this baseline,
+     * so they are skipped without breaking a streak (decision of 13 Dec).
+     */
+    private List<List<Earlier>> earlier(long runId, long baselineId, List<StoredRule> rules) {
+        int runs = rules.stream().mapToInt(stored -> stored.rule().confirmRuns()).max().orElse(1) - 1;
+        if (runs <= 0) {
+            return List.of();
+        }
+        Map<Long, List<Earlier>> byRun = new LinkedHashMap<>();
+        jdbc.query("""
+                        select vr.run_id, vr.rule_id, vr.metric, vr.operator, vr.tolerance_type, vr.tolerance, vr.confirm_runs,
+                               vr.status
+                        from verdict_rule_results vr
+                        where vr.run_id in (select v.run_id from verdicts v
+                                            where v.baseline_id = ? and v.verdict in ('PASS', 'WARN', 'FAIL') and v.run_id < ?
+                                            order by v.run_id desc limit ?)
+                        order by vr.run_id desc, vr.id""",
+                (ResultSet rs) -> {
+                    byRun.computeIfAbsent(rs.getLong("run_id"), id -> new ArrayList<>()).add(new Earlier(
+                            rs.getLong("rule_id"),
+                            new Rule(RuleMetric.valueOf(rs.getString("metric")),
+                                    RuleOperator.valueOf(rs.getString("operator")),
+                                    ToleranceType.valueOf(rs.getString("tolerance_type")),
+                                    rs.getDouble("tolerance"),
+                                    rs.getInt("confirm_runs")),
+                            !RuleStatus.PASS.name().equals(rs.getString("status"))));
+                },
+                baselineId, runId, runs);
+        return List.copyOf(byRun.values());
+    }
+
     private Measured measured(long runId) {
         return jdbc.query("select " + MEASURED + " from run_summary s where s.run_id = ?", (rs, n) -> measured(rs), runId)
                 .stream().findFirst().orElse(Measured.NONE);
@@ -209,10 +252,12 @@ public class VerdictService {
             Rule rule = check.rule();
             jdbc.update("""
                             insert into verdict_rule_results (run_id, rule_id, metric, operator, tolerance_type, tolerance,
-                                                              baseline_value, actual_value, limit_value, diff_pct, status)
-                            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                                              baseline_value, actual_value, limit_value, diff_pct, status,
+                                                              confirm_runs, in_a_row)
+                            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     runId, rules.get(i).id(), rule.metric().name(), rule.operator().name(), rule.toleranceType().name(),
-                    rule.tolerance(), check.baseline(), check.actual(), check.limit(), check.diffPct(), check.status().name());
+                    rule.tolerance(), check.baseline(), check.actual(), check.limit(), check.diffPct(), check.status().name(),
+                    rule.confirmRuns(), check.inARow());
         }
         jdbc.update("update runs set verdict = ? where id = ?", decision.verdict().name(), runId);
     }
@@ -228,7 +273,7 @@ public class VerdictService {
                 RuleOperator.valueOf(rs.getString("operator")),
                 ToleranceType.valueOf(rs.getString("tolerance_type")),
                 rs.getDouble("tolerance"),
-                1);
+                rs.getInt("confirm_runs"));
         double baseline = rs.getDouble("baseline_value");
         double actual = rs.getDouble("actual_value");
         return new VerdictView.RuleResult(
@@ -243,7 +288,9 @@ public class VerdictService {
                 rs.getDouble("limit_value"),
                 actual - baseline,
                 number(rs, "diff_pct"),
-                RuleStatus.valueOf(rs.getString("status")));
+                RuleStatus.valueOf(rs.getString("status")),
+                rule.confirmRuns(),
+                rs.getInt("in_a_row"));
     }
 
     private static Double number(ResultSet rs, String column) throws SQLException {

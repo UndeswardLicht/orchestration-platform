@@ -48,6 +48,7 @@ Authentication: `session` or `apiToken` · Operation id: `listRules`
     "operator": "LTE",
     "toleranceType": "PERCENT",
     "tolerance": 10,
+    "confirmRuns": 2,
     "condition": "p95 <= baseline + 10 %",
     "createdBy": "dana",
     "createdAt": "2026-12-11T09:30:00Z",
@@ -61,6 +62,7 @@ Authentication: `session` or `apiToken` · Operation id: `listRules`
     "operator": "LTE",
     "toleranceType": "ABSOLUTE",
     "tolerance": 1,
+    "confirmRuns": 1,
     "condition": "error rate <= baseline + 1 pp",
     "createdBy": "dana",
     "createdAt": "2026-12-11T09:30:00Z",
@@ -87,6 +89,7 @@ Authentication: `session` or `apiToken` · Operation id: `listRules`
     "operator": "GTE",
     "toleranceType": "PERCENT",
     "tolerance": 5,
+    "confirmRuns": 1,
     "condition": "rps >= baseline - 5 %",
     "createdBy": "d***",
     "createdAt": "2026-12-11T10:00:00Z",
@@ -147,7 +150,7 @@ Authentication: `session` or `apiToken` · Operation id: `listRules`
 
 **`POST /api/v1/scenarios/{id}/rules`** — Add a rule
 
-Adds a threshold rule to the scenario: the run's `metric` must be `LTE` baseline + tolerance or `GTE` baseline − tolerance. Rules may be added before the scenario has a baseline; its runs then get the verdict NO_BASELINE. One rule per metric and direction: change the existing one instead of adding a second. A scenario that gets its first baseline without rules gets two default rules (`p95 <= baseline + 10 %`, `error rate <= baseline + 1 pp`). DEVELOPER or ADMIN, also with an API token; audited as `rule.created`.
+Adds a threshold rule to the scenario: the run's `metric` must be `LTE` baseline + tolerance or `GTE` baseline − tolerance. Rules may be added before the scenario has a baseline; its runs then get the verdict NO_BASELINE. One rule per metric and direction: change the existing one instead of adding a second. A scenario that gets its first baseline without rules gets two default rules (`p95 <= baseline + 10 %`, `error rate <= baseline + 1 pp`). With `confirmRuns` N above 1, a run that breaks the rule gets WARN until N runs in a row have broken it, and only then FAIL (US-14). DEVELOPER or ADMIN, also with an API token; audited as `rule.created`.
 
 Authentication: `session` or `apiToken` · Operation id: `createRule`
 
@@ -156,6 +159,18 @@ Authentication: `session` or `apiToken` · Operation id: `createRule`
 | `id` | path | integer (int64) | yes | Scenario id. Example: `12` |
 
 **Request body** (`application/json`): [RuleRequest](data-models.md#rulerequest)
+
+*p95 at most 10 % above, failing only on 2 runs in a row (US-14)*
+
+```json
+{
+  "metric": "P95",
+  "operator": "LTE",
+  "toleranceType": "PERCENT",
+  "tolerance": 10,
+  "confirmRuns": 2
+}
+```
 
 *Error rate at most 1 percentage point above the baseline*
 
@@ -234,6 +249,7 @@ Authentication: `session` or `apiToken` · Operation id: `createRule`
   "operator": "LTE",
   "toleranceType": "PERCENT",
   "tolerance": 10,
+  "confirmRuns": 2,
   "condition": "p95 <= baseline + 10 %",
   "createdBy": "dana",
   "createdAt": "2026-12-11T09:30:00Z",
@@ -245,6 +261,25 @@ Authentication: `session` or `apiToken` · Operation id: `createRule`
 </details>
 
 <details><summary>400 example (application/problem+json)</summary>
+
+*Confirmation outside 1 to 5*
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Validation failed",
+  "instance": "/api/v1/scenarios/12/rules",
+  "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+  "errors": [
+    {
+      "field": "confirmRuns",
+      "message": "Confirmation must be a whole number from 1 to 5 (1 = the first broken run fails)."
+    }
+  ]
+}
+```
 
 *Error rate with a percentage*
 
@@ -433,6 +468,7 @@ Authentication: `session` or `apiToken` · Operation id: `getRule`
   "operator": "GTE",
   "toleranceType": "PERCENT",
   "tolerance": 5,
+  "confirmRuns": 1,
   "condition": "rps >= baseline - 5 %",
   "createdBy": "dana",
   "createdAt": "2026-12-11T10:00:00Z",
@@ -451,6 +487,7 @@ Authentication: `session` or `apiToken` · Operation id: `getRule`
   "operator": "LTE",
   "toleranceType": "PERCENT",
   "tolerance": 10,
+  "confirmRuns": 2,
   "condition": "p95 <= baseline + 10 %",
   "createdBy": "dana",
   "createdAt": "2026-12-11T09:30:00Z",
@@ -510,7 +547,7 @@ Authentication: `session` or `apiToken` · Operation id: `getRule`
 
 **`PUT /api/v1/scenarios/{id}/rules/{ruleId}`** — Change a rule
 
-Replaces what the rule checks (all four fields). Verdicts of earlier runs keep the rule as it was when they were computed. Saving it unchanged changes nothing. DEVELOPER or ADMIN, also with an API token; audited as `rule.updated` with what the rule was.
+Replaces what the rule checks (the four fields; `confirmRuns` stays as it is when left out). Verdicts of earlier runs keep the rule as it was when they were computed. Changing what the rule checks starts its count of broken runs in a row again; changing only `confirmRuns` does not (US-14). Saving it unchanged changes nothing. DEVELOPER or ADMIN, also with an API token; audited as `rule.updated` with what the rule was.
 
 Authentication: `session` or `apiToken` · Operation id: `updateRule`
 
@@ -520,6 +557,18 @@ Authentication: `session` or `apiToken` · Operation id: `updateRule`
 | `ruleId` | path | integer (int64) | yes | Rule id. Example: `31` |
 
 **Request body** (`application/json`): [RuleRequest](data-models.md#rulerequest)
+
+*Keep 10 %, but fail only on 3 runs in a row*
+
+```json
+{
+  "metric": "P95",
+  "operator": "LTE",
+  "toleranceType": "PERCENT",
+  "tolerance": 10,
+  "confirmRuns": 3
+}
+```
 
 *Widen the p95 tolerance to 15 %*
 
@@ -554,6 +603,7 @@ Authentication: `session` or `apiToken` · Operation id: `updateRule`
   "operator": "GTE",
   "toleranceType": "PERCENT",
   "tolerance": 5,
+  "confirmRuns": 1,
   "condition": "rps >= baseline - 5 %",
   "createdBy": "dana",
   "createdAt": "2026-12-11T10:00:00Z",

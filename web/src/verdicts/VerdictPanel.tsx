@@ -10,6 +10,7 @@ import {
   compared,
   describeDelay,
   describeOutcome,
+  describeStreak,
   formatDiff,
   formatValue,
   VERDICT_HINT,
@@ -122,6 +123,16 @@ function Computed({ verdict }: { verdict: RunVerdict }) {
   )
 }
 
+/** Confirmation (US-14): on how many runs in a row a broken rule was broken, when it asks for more than one. */
+function Streak({ rule }: { rule: RuleResult }) {
+  const streak = describeStreak(rule)
+  return streak ? (
+    <Text size="xs" c="dimmed" mt={4} className={text.wrapWords}>
+      Broken on {streak}
+    </Text>
+  ) : null
+}
+
 function ResultTable({ rules }: { rules: RuleResult[] }) {
   return (
     <Table striped verticalSpacing="sm" aria-label="Threshold rules checked">
@@ -148,6 +159,7 @@ function ResultTable({ rules }: { rules: RuleResult[] }) {
             <Table.Td>{formatDiff(rule)}</Table.Td>
             <Table.Td>
               <RuleStatusBadge status={rule.status} />
+              <Streak rule={rule} />
             </Table.Td>
           </Table.Tr>
         ))}
@@ -176,6 +188,7 @@ function ResultCards({ rules }: { rules: RuleResult[] }) {
               Limit {rule.operator === 'LTE' ? '≤' : '≥'} {formatValue(rule.metric, rule.limit)} · difference{' '}
               {formatDiff(rule)}
             </Text>
+            <Streak rule={rule} />
           </Stack>
         </Paper>
       ))}

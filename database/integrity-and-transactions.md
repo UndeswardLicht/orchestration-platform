@@ -74,6 +74,7 @@ outlive any change elsewhere. A delete that would leave an orphan is refused by 
 | `check_verdict_run()` (V15) | `verdicts_run_check` `BEFORE INSERT … FOR EACH ROW` | A verdict is for a run that has ended; a run that did not COMPLETE is not compared (ERROR only); the baseline it names is of the run's own scenario and was active when the verdict was computed. Raises `check_violation` |
 | `check_rule_result_verdict()` (V15) | `verdict_rule_results_verdict_check` `BEFORE INSERT … FOR EACH ROW` | Rule results only for a verdict that came from a comparison (PASS, WARN, FAIL). Raises `check_violation` |
 | `reject_verdict_change()`, `reject_verdict_truncate()` (V15) | `verdicts_insert_only`, `verdict_rule_results_insert_only` `BEFORE UPDATE OR DELETE … FOR EACH ROW`; `…_no_truncate` `BEFORE TRUNCATE` | Verdicts are history (computed once, D-2). A `DELETE` passes only when the run row is already gone, i.e. the cascade of a run deleted by the owner. Raises `restrict_violation` |
+| `check_verdict_rule_statuses()` (V16) | `verdict_rule_results_statuses_check` `AFTER INSERT … FOR EACH ROW`, a constraint trigger `DEFERRABLE INITIALLY DEFERRED` | The verdict follows its rule results: FAIL if a rule failed, else WARN if one warned, else PASS (US-14). Checked at commit, as the verdict row is written before its results. Raises `check_violation` |
 | `check_run_verdict()` (V15) | `runs_verdict_once` `BEFORE INSERT OR UPDATE OF verdict … FOR EACH ROW` | A new run starts PENDING; `runs.verdict` changes once, from PENDING to the stored `verdicts.verdict` of the run. Raises `check_violation` / `restrict_violation` |
 | `reject_audit_log_change()` (V7) | `audit_log_append_only` `BEFORE UPDATE OR DELETE … FOR EACH ROW`; `audit_log_no_truncate` `BEFORE TRUNCATE` | The audit log is append-only. A `DELETE` passes only in a transaction that has set `ltp.audit_purge = 'on'` (`SET LOCAL`), which only the retention job does |
 
@@ -120,7 +121,7 @@ migration in its own transaction, so a failing migration leaves no half-changed 
 
 ## How this is verified
 
-- `SchemaV1Tests` … `SchemaV9Tests` and `SchemaV11Tests` … `SchemaV15Tests` insert valid and invalid rows directly with SQL on a real PostgreSQL
+- `SchemaV1Tests` … `SchemaV9Tests` and `SchemaV11Tests` … `SchemaV16Tests` insert valid and invalid rows directly with SQL on a real PostgreSQL
   (Testcontainers) and check that each constraint and trigger accepts or refuses them.
 - `RunConcurrencyTests` and `ScenarioVersionConcurrencyTests` start the competing operations in parallel
   threads and check that exactly one wins and the other gets a 409.

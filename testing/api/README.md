@@ -6,7 +6,7 @@ or run it by hand, or run it with **Newman** (Postman's command-line runner) as 
 
 | File | What it is |
 |---|---|
-| [ltp.postman_collection.json](ltp.postman_collection.json) | The collection: 15 folders, 211 requests, 683 assertions per run |
+| [ltp.postman_collection.json](ltp.postman_collection.json) | The collection: 16 folders, 230 requests, 762 assertions per run |
 | [qa.postman_environment.json](qa.postman_environment.json) | Environment of the QA stack: `baseUrl`, `adminLogin`. `adminPassword` is empty on purpose |
 | [package.json](package.json) | Newman 6.2.3, pinned; `npm test` runs the collection with the CLI and JUnit reporters. No JSON reporter: it would write the environment, the password included, into the report |
 | `reports/` (not committed) | `newman-junit.xml` of the last run. The reports of each test cycle are copied to `testing/execution/cycle-N/` |
@@ -67,6 +67,7 @@ artifact `report-api-tests` and "API tests · Postman/Newman" in the run summary
 | 13 · Verdicts | US-13, KPI-4, US-23 | The run of folder 7 ended before its scenario had a baseline: NO_BASELINE with the reason, no rule results; the cancelled run of folder 7 is ERROR. A new run against the baseline (folder 11) and the default rules (folder 12) is waited for until its verdict is stored (the acceptance criterion): PASS or FAIL, compared with the baseline, each rule with baseline value, actual value, limit and status, consistent with each other and with the two summaries, within 5 s of the last worker report (KPI-4); the run list shows the verdicts; a rule widened afterwards does not change the stored verdict (computed once), then is restored; a viewer reads the same verdict with the logins masked |
 | 14 · Start from CI | US-15, US-24 | The admin creates a token and signs out, so only the token is left, as in a pipeline. The token starts a run without a CSRF header (the acceptance criterion: 202, a run id, `Location` of the run); following `Location` and the run list show `source: API`, while the web app's run of folder 7 stays `UI`; the token cancels its run. Signed in again: `run.started` audited as TOKEN with `source: API` and the prefix; the token is revoked and then starts nothing (401) |
 | 15 · Quality gate | US-16, RT-2 | The admin creates a token and signs out. With only the token: the gate of folder 13's run (the acceptance criterion: 200, PASS or FAIL, both rules checked, only the broken ones listed, the same as the run's stored verdict, `runUrl` on the called address through Caddy); folder 7's first run is NO_BASELINE and its cancelled run ERROR; a run started with the token is PENDING at once and ERROR once cancelled; an unknown run is 404. Signed in again, the admin revokes the token; a viewer reads the same gate, with no login in it |
+| 16 · Confirmation before FAIL | US-14 | The admin widens the p95 rule so only throughput decides, and adds an RPS rule (at least baseline − 5 %) that fails on 2 runs in a row; 6 and 0 runs are refused (400 naming `confirmRuns`). Three short runs of 4 VUs miss the throughput limit: the first is WARN (1 of 2 runs in a row; gate WARN, "Not confirmed yet"), the second FAIL (2 of 2; gate FAIL); after a change of the tolerance the third is WARN again. The audit log has the change with its confirmation; the rule is deleted and p95 restored |
 
 ## Results
 

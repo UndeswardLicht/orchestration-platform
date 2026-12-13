@@ -144,6 +144,22 @@
     {
       "key": "gateRunId",
       "value": ""
+    },
+    {
+      "key": "confirmRuleId",
+      "value": ""
+    },
+    {
+      "key": "confirmRun1Id",
+      "value": ""
+    },
+    {
+      "key": "confirmRun2Id",
+      "value": ""
+    },
+    {
+      "key": "confirmRun3Id",
+      "value": ""
     }
   ],
   "item": [
@@ -8066,6 +8082,813 @@
                   "const g = pm.response.json();",
                   "pm.test('The same answer as the pipeline got', () => pm.expect(g).to.eql(JSON.parse(pm.collectionVariables.get('gateJson'))));",
                   "pm.test('No login in it', () => pm.expect(pm.response.text()).to.not.include('\"' + pm.variables.get('adminLogin') + '\"'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Signed out\", () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "16 · Confirmation before FAIL (US-14): WARN, then FAIL",
+      "description": "With the p95 rule widened so that only throughput decides, the admin adds \"rps >= baseline - 5 %\" with `confirmRuns` 2 (0 and 6 refused, BVA). Three runs with a tenth of the baseline's load each break it. Run 1: WARN, broken on 1 of 2 runs in a row, and its gate says \"Not confirmed yet\" (acceptance criterion). Run 2: FAIL, 2 of 2 (acceptance criterion). Then the rule's tolerance changes to 6 %: run 3 is WARN again, as a change of what the rule checks starts the count again; the audit log names the confirmation. The rule is deleted and the p95 default restored.",
+      "item": [
+        {
+          "name": "Get the CSRF cookie",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "csrf"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as the admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{adminLogin}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role ADMIN\", () => pm.expect(pm.response.json().role).to.eql(\"ADMIN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Widen the p95 rule, so only throughput decides",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/rules/{{p95RuleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "rules",
+                "{{p95RuleId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metric\": \"P95\",\n  \"operator\": \"LTE\",\n  \"toleranceType\": \"PERCENT\",\n  \"tolerance\": 1000\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Confirmation left out stays 1', () => pm.expect(pm.response.json().confirmRuns).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin adds a throughput rule that fails on 2 runs in a row",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/rules",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "rules"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metric\": \"RPS\",\n  \"operator\": \"GTE\",\n  \"toleranceType\": \"PERCENT\",\n  \"tolerance\": 5,\n  \"confirmRuns\": 2\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set('confirmRuleId', r.id);",
+                  "pm.test('Confirmation 2', () => pm.expect(r.confirmRuns).to.eql(2));",
+                  "pm.test('The condition stays what is checked', () => pm.expect(r.condition).to.eql('rps >= baseline - 5 %'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmation 6 is refused (BVA: max + 1)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/rules/{{confirmRuleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "rules",
+                "{{confirmRuleId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metric\": \"RPS\",\n  \"operator\": \"GTE\",\n  \"toleranceType\": \"PERCENT\",\n  \"tolerance\": 5,\n  \"confirmRuns\": 6\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Names confirmRuns', () => pm.expect(pm.response.json().errors).to.eql([{field: 'confirmRuns', message: 'Confirmation must be a whole number from 1 to 5 (1 = the first broken run fails).'}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmation 0 is refused (BVA: min - 1)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/rules/{{confirmRuleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "rules",
+                "{{confirmRuleId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metric\": \"RPS\",\n  \"operator\": \"GTE\",\n  \"toleranceType\": \"PERCENT\",\n  \"tolerance\": 5,\n  \"confirmRuns\": 0\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Names confirmRuns', () => pm.expect(pm.response.json().errors[0].field).to.eql('confirmRuns'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start run 1: 4 VUs on 1 worker for 10 s, a tenth of the baseline's load",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenarioId\": {{scenarioId}},\n  \"targetUrl\": \"http://demo-target:8090\",\n  \"profile\": {\"type\": \"constant-vus\", \"vus\": 4},\n  \"durationSec\": 10,\n  \"workers\": 1\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 202', () => pm.response.to.have.status(202));",
+                  "pm.collectionVariables.set('confirmRun1Id', pm.response.json().runId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait: the first violating run is WARN (US-14 acceptance criterion)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{confirmRun1Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{confirmRun1Id}}"
+              ]
+            },
+            "description": "Polls every 2 s, at most 45 times, until run.verdict is no longer PENDING."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "const tries = (pm.collectionVariables.get('tries') || 0) + 1;",
+                  "if (d.run.verdict === 'PENDING' && tries < 45) {",
+                  "    pm.collectionVariables.set('tries', tries);",
+                  "    setTimeout(() => {}, 2000);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('tries', 0);",
+                  "    const rps = d.verdict.rules.find(r => r.ruleId === Number(pm.collectionVariables.get('confirmRuleId')));",
+                  "    const others = d.verdict.rules.filter(r => r !== rps);",
+                  "    pm.test('COMPLETED, verdict WARN', () => {",
+                  "        pm.expect(d.run.status).to.eql('COMPLETED');",
+                  "        pm.expect(d.run.verdict).to.eql('WARN');",
+                  "        pm.expect(d.verdict.verdict).to.eql('WARN');",
+                  "    });",
+                  "    pm.test('Throughput broken on 1 of 2 runs in a row: WARN', () => {",
+                  "        pm.expect(rps.actual).to.be.below(rps.limit);",
+                  "        pm.expect(rps.status).to.eql('WARN');",
+                  "        pm.expect(rps.confirmRuns).to.eql(2);",
+                  "        pm.expect(rps.inARow).to.eql(1);",
+                  "    });",
+                  "    pm.test('The other rules were kept and fail at once', () => {",
+                  "        others.forEach(r => {",
+                  "            pm.expect(r.status).to.eql('PASS');",
+                  "            pm.expect(r.confirmRuns).to.eql(1);",
+                  "            pm.expect(r.inARow).to.eql(0);",
+                  "        });",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Its gate is WARN, not confirmed yet",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{confirmRun1Id}}/gate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{confirmRun1Id}}",
+                "gate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const g = pm.response.json();",
+                  "pm.test('Gate WARN', () => pm.expect(g.gate).to.eql('WARN'));",
+                  "pm.test('The reason gives the count', () => pm.expect(g.reason).to.eql('Not confirmed yet: 1 of 3 rules broken: rps >= baseline - 5 % (1 of 2 runs in a row)'));",
+                  "pm.test('Only the throughput rule is listed, with its count', () => {",
+                  "    pm.expect(g.violatedRules).to.have.lengthOf(1);",
+                  "    pm.expect(g.violatedRules[0].status).to.eql('WARN');",
+                  "    pm.expect(g.violatedRules[0].confirmRuns).to.eql(2);",
+                  "    pm.expect(g.violatedRules[0].inARow).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start run 2: 4 VUs on 1 worker for 10 s, a tenth of the baseline's load",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenarioId\": {{scenarioId}},\n  \"targetUrl\": \"http://demo-target:8090\",\n  \"profile\": {\"type\": \"constant-vus\", \"vus\": 4},\n  \"durationSec\": 10,\n  \"workers\": 1\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 202', () => pm.response.to.have.status(202));",
+                  "pm.collectionVariables.set('confirmRun2Id', pm.response.json().runId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait: the second consecutive violation is FAIL (US-14 acceptance criterion)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{confirmRun2Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{confirmRun2Id}}"
+              ]
+            },
+            "description": "Polls every 2 s, at most 45 times, until run.verdict is no longer PENDING."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "const tries = (pm.collectionVariables.get('tries') || 0) + 1;",
+                  "if (d.run.verdict === 'PENDING' && tries < 45) {",
+                  "    pm.collectionVariables.set('tries', tries);",
+                  "    setTimeout(() => {}, 2000);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('tries', 0);",
+                  "    const rps = d.verdict.rules.find(r => r.ruleId === Number(pm.collectionVariables.get('confirmRuleId')));",
+                  "    const others = d.verdict.rules.filter(r => r !== rps);",
+                  "    pm.test('COMPLETED, verdict FAIL', () => {",
+                  "        pm.expect(d.run.status).to.eql('COMPLETED');",
+                  "        pm.expect(d.run.verdict).to.eql('FAIL');",
+                  "        pm.expect(d.verdict.verdict).to.eql('FAIL');",
+                  "    });",
+                  "    pm.test('Throughput broken on 2 of 2 runs in a row: FAIL', () => {",
+                  "        pm.expect(rps.actual).to.be.below(rps.limit);",
+                  "        pm.expect(rps.status).to.eql('FAIL');",
+                  "        pm.expect(rps.confirmRuns).to.eql(2);",
+                  "        pm.expect(rps.inARow).to.eql(2);",
+                  "    });",
+                  "    pm.test('The other rules were kept and fail at once', () => {",
+                  "        others.forEach(r => {",
+                  "            pm.expect(r.status).to.eql('PASS');",
+                  "            pm.expect(r.confirmRuns).to.eql(1);",
+                  "            pm.expect(r.inARow).to.eql(0);",
+                  "        });",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Its gate is FAIL",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{confirmRun2Id}}/gate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{confirmRun2Id}}",
+                "gate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const g = pm.response.json();",
+                  "pm.test('Gate FAIL', () => pm.expect(g.gate).to.eql('FAIL'));",
+                  "pm.test('The reason gives the count', () => pm.expect(g.reason).to.eql('1 of 3 rules broken: rps >= baseline - 5 % (2 of 2 runs in a row)'));",
+                  "pm.test('Only the throughput rule is listed, with its count', () => {",
+                  "    pm.expect(g.violatedRules).to.have.lengthOf(1);",
+                  "    pm.expect(g.violatedRules[0].status).to.eql('FAIL');",
+                  "    pm.expect(g.violatedRules[0].confirmRuns).to.eql(2);",
+                  "    pm.expect(g.violatedRules[0].inARow).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change what the rule checks: tolerance 6 %",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/rules/{{confirmRuleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "rules",
+                "{{confirmRuleId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metric\": \"RPS\",\n  \"operator\": \"GTE\",\n  \"toleranceType\": \"PERCENT\",\n  \"tolerance\": 6\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Confirmation left out stays 2', () => pm.expect(pm.response.json().confirmRuns).to.eql(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start run 3: 4 VUs on 1 worker for 10 s, a tenth of the baseline's load",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenarioId\": {{scenarioId}},\n  \"targetUrl\": \"http://demo-target:8090\",\n  \"profile\": {\"type\": \"constant-vus\", \"vus\": 4},\n  \"durationSec\": 10,\n  \"workers\": 1\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 202', () => pm.response.to.have.status(202));",
+                  "pm.collectionVariables.set('confirmRun3Id', pm.response.json().runId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait: after the change the count starts again: WARN",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{confirmRun3Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{confirmRun3Id}}"
+              ]
+            },
+            "description": "Polls every 2 s, at most 45 times, until run.verdict is no longer PENDING."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "const tries = (pm.collectionVariables.get('tries') || 0) + 1;",
+                  "if (d.run.verdict === 'PENDING' && tries < 45) {",
+                  "    pm.collectionVariables.set('tries', tries);",
+                  "    setTimeout(() => {}, 2000);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('tries', 0);",
+                  "    const rps = d.verdict.rules.find(r => r.ruleId === Number(pm.collectionVariables.get('confirmRuleId')));",
+                  "    const others = d.verdict.rules.filter(r => r !== rps);",
+                  "    pm.test('COMPLETED, verdict WARN', () => {",
+                  "        pm.expect(d.run.status).to.eql('COMPLETED');",
+                  "        pm.expect(d.run.verdict).to.eql('WARN');",
+                  "        pm.expect(d.verdict.verdict).to.eql('WARN');",
+                  "    });",
+                  "    pm.test('Throughput broken on 1 of 2 runs in a row: WARN', () => {",
+                  "        pm.expect(rps.actual).to.be.below(rps.limit);",
+                  "        pm.expect(rps.status).to.eql('WARN');",
+                  "        pm.expect(rps.confirmRuns).to.eql(2);",
+                  "        pm.expect(rps.inARow).to.eql(1);",
+                  "    });",
+                  "    pm.test('The other rules were kept and fail at once', () => {",
+                  "        others.forEach(r => {",
+                  "            pm.expect(r.status).to.eql('PASS');",
+                  "            pm.expect(r.confirmRuns).to.eql(1);",
+                  "            pm.expect(r.inARow).to.eql(0);",
+                  "        });",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The rule change is audited with the confirmation",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/audit?size=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "audit"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "100"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const entry = pm.response.json().items.find(e => e.action === 'rule.updated' && e.details.rule === Number(pm.collectionVariables.get('confirmRuleId')));",
+                  "pm.test('Condition and what it was, both with the confirmation', () => {",
+                  "    pm.expect(entry.details.condition).to.eql('rps >= baseline - 6 %, fails on 2 runs in a row');",
+                  "    pm.expect(entry.details.was).to.eql('rps >= baseline - 5 %, fails on 2 runs in a row');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete the throughput rule",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/rules/{{confirmRuleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "rules",
+                "{{confirmRuleId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Restore the p95 default (10 %)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/rules/{{p95RuleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "rules",
+                "{{p95RuleId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metric\": \"P95\",\n  \"operator\": \"LTE\",\n  \"toleranceType\": \"PERCENT\",\n  \"tolerance\": 10,\n  \"confirmRuns\": 1\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Back to the default', () => pm.expect(pm.response.json().condition).to.eql('p95 <= baseline + 10 %'));"
                 ]
               }
             }

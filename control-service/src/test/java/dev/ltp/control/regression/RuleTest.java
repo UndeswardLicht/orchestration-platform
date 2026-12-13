@@ -84,7 +84,7 @@ class RuleTest {
         "ERROR_RATE, ABSOLUTE, 100"
     })
     void toleranceBoundariesAreAllowed(String metric, String type, double tolerance) {
-        Rule rule = RuleService.validate(new RuleInput(metric, "LTE", type, tolerance));
+        Rule rule = RuleService.validate(new RuleInput(metric, "LTE", type, tolerance, null), 1);
         assertThat(rule.tolerance()).isEqualTo(tolerance);
     }
 
@@ -101,14 +101,14 @@ class RuleTest {
                 "AVG | ABSOLUTE | Infinity | The tolerance must be a number from 0 up (0 = no worse than the baseline at all)."
             })
     void toleranceOutsideItsRangeIsRefusedNamingTheField(String metric, String type, double tolerance, String message) {
-        assertThatThrownBy(() -> RuleService.validate(new RuleInput(metric, "LTE", type, tolerance)))
+        assertThatThrownBy(() -> RuleService.validate(new RuleInput(metric, "LTE", type, tolerance, null), 1))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.fieldErrors()).containsExactly(
                         java.util.Map.entry("tolerance", message)));
     }
 
     @Test
     void everyWrongFieldIsNamedAtOnce() {
-        assertThatThrownBy(() -> RuleService.validate(new RuleInput("P90", "LT", null, null)))
+        assertThatThrownBy(() -> RuleService.validate(new RuleInput("P90", "LT", null, null, null), 1))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.fieldErrors())
                         .containsEntry("metric", "'P90' is not one of P95, P99, AVG, ERROR_RATE, RPS.")
                         .containsEntry("operator", "'LT' is not one of LTE, GTE.")
@@ -119,7 +119,7 @@ class RuleTest {
 
     @Test
     void theErrorRateTakesPointsOnly() {
-        assertThatThrownBy(() -> RuleService.validate(new RuleInput("ERROR_RATE", "LTE", "PERCENT", 10.0)))
+        assertThatThrownBy(() -> RuleService.validate(new RuleInput("ERROR_RATE", "LTE", "PERCENT", 10.0, null), 1))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.fieldErrors()).containsOnlyKeys("toleranceType")
                         .extractingByKey("toleranceType")
                         .asString()
@@ -128,8 +128,31 @@ class RuleTest {
 
     @Test
     void enumNamesAreExactButSurroundingSpacesAreIgnored() {
-        assertThat(RuleService.validate(new RuleInput(" P95 ", "LTE", "PERCENT", 10.0)).metric()).isEqualTo(RuleMetric.P95);
-        assertThatThrownBy(() -> RuleService.validate(new RuleInput("p95", "LTE", "PERCENT", 10.0)))
+        assertThat(RuleService.validate(new RuleInput(" P95 ", "LTE", "PERCENT", 10.0, null), 1).metric()).isEqualTo(RuleMetric.P95);
+        assertThatThrownBy(() -> RuleService.validate(new RuleInput("p95", "LTE", "PERCENT", 10.0, null), 1))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.fieldErrors()).containsOnlyKeys("metric"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0", "6", "-1"})
+    void confirmationOutsideOneToFiveIsRefused(int confirmRuns) {
+        assertThatThrownBy(() -> RuleService.validate(new RuleInput("P95", "LTE", "PERCENT", 10.0, confirmRuns), 1))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.fieldErrors()).containsExactly(java.util.Map.entry(
+                        "confirmRuns", "Confirmation must be a whole number from 1 to 5 (1 = the first broken run fails).")));
+    }
+
+    @Test
+    void confirmationLeftOutTakesTheGivenValue() {
+        assertThat(RuleService.validate(new RuleInput("P95", "LTE", "PERCENT", 10.0, null), 1).confirmRuns()).isEqualTo(1);
+        assertThat(RuleService.validate(new RuleInput("P95", "LTE", "PERCENT", 10.0, null), 3).confirmRuns()).isEqualTo(3);
+        assertThat(RuleService.validate(new RuleInput("P95", "LTE", "PERCENT", 10.0, 5), 3).confirmRuns()).isEqualTo(5);
+    }
+
+    @Test
+    void theDescriptionNamesTheConfirmationOnlyAboveOne() {
+        Rule rule = new Rule(RuleMetric.P95, RuleOperator.LTE, ToleranceType.PERCENT, 10, 1);
+        assertThat(rule.described()).isEqualTo("p95 <= baseline + 10 %");
+        assertThat(new Rule(RuleMetric.P95, RuleOperator.LTE, ToleranceType.PERCENT, 10, 2).described())
+                .isEqualTo("p95 <= baseline + 10 %, fails on 2 runs in a row");
     }
 }

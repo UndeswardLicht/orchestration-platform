@@ -233,6 +233,48 @@ class RuleApiTests {
         assertThat(audit("rule.updated")).as("saving it unchanged is not a change").hasSize(1);
     }
 
+    // US-14: on how many runs in a row the rule must be broken before a run fails
+    @Test
+    void aRuleAsksForOneToFiveRunsInARowAndKeepsItWhenAChangeLeavesItOut() throws Exception {
+        JsonNode created = read(create(developer, """
+                {"metric": "P95", "operator": "LTE", "toleranceType": "PERCENT", "tolerance": 10, "confirmRuns": 2}""")
+                .andExpect(status().isCreated()));
+        long id = created.path("id").asLong();
+        assertThat(created.path("confirmRuns").asInt()).isEqualTo(2);
+        assertThat(created.path("condition").asString()).as("what is checked").isEqualTo("p95 <= baseline + 10 %");
+        assertThat(audit("rule.created")).containsExactly("{\"rule\":" + id + ",\"scenario\":" + scenarioId
+                + ",\"condition\":\"p95 <= baseline + 10 %, fails on 2 runs in a row\",\"default\":false}");
+
+        JsonNode wider = read(update(developer, id, P95_10_PERCENT.replace("10", "15")).andExpect(status().isOk()));
+        assertThat(wider.path("confirmRuns").asInt()).as("left out: unchanged").isEqualTo(2);
+
+        JsonNode three = read(update(developer, id, """
+                {"metric": "P95", "operator": "LTE", "toleranceType": "PERCENT", "tolerance": 15, "confirmRuns": 3}""")
+                .andExpect(status().isOk()));
+        assertThat(three.path("confirmRuns").asInt()).as("a change of the confirmation alone is a change").isEqualTo(3);
+        assertThat(audit("rule.updated")).last().isEqualTo("{\"rule\":" + id + ",\"scenario\":" + scenarioId
+                + ",\"condition\":\"p95 <= baseline + 15 %, fails on 3 runs in a row\""
+                + ",\"was\":\"p95 <= baseline + 15 %, fails on 2 runs in a row\"}");
+
+        // BVA: 0 and 6 just outside, 1 and 5 the edges
+        for (int outside : new int[] {0, 6}) {
+            update(developer, id, P95_10_PERCENT.replace("}", ", \"confirmRuns\": " + outside + "}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[0].field").value("confirmRuns"))
+                    .andExpect(jsonPath("$.errors[0].message")
+                            .value("Confirmation must be a whole number from 1 to 5 (1 = the first broken run fails)."));
+        }
+        for (int edge : new int[] {1, 5}) {
+            update(developer, id, P95_10_PERCENT.replace("}", ", \"confirmRuns\": " + edge + "}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.confirmRuns").value(edge));
+        }
+        assertThat(read(create(developer, P95_10_PERCENT.replace("P95", "P99")).andExpect(status().isCreated()))
+                        .path("confirmRuns").asInt())
+                .as("a new rule without it: 1")
+                .isEqualTo(1);
+    }
+
     @Test
     void aChangeIsCheckedLikeANewRule() throws Exception {
         long p95 = read(create(developer, P95_10_PERCENT)).path("id").asLong();

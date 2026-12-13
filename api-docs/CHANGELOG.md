@@ -16,13 +16,33 @@ Not built yet. Each item is a minor version (additions only) unless it says othe
 
 | Item | Story | API change |
 |---|---|---|
-| Confirmation before FAIL | US-14 | `WARN` produced for a rule broken on fewer consecutive runs than it asks (verdict, run and gate) |
 | Run history filters | US-18 | The runs of a scenario, filtered by status, verdict and time, newest first, paged |
 | Compare two runs | US-19 | `GET /api/v1/runs/compare?a=&b=` |
 | Problem type URIs | — | `type` names the kind of problem instead of `about:blank` |
 
 Not planned: an `Idempotency-Key` on `POST /api/v1/runs` (left out of US-15, Sprint 4 decision D-4; see
 [conventions](guides/conventions.md#retries-and-idempotency)).
+
+## [1.9.0] – 2026-12-13
+
+### Added
+
+- **Confirmation before FAIL** (US-14): a rule's `confirmRuns` (1–5, `Rule`, `RuleRequest`) says on how many
+  runs in a row it must be broken before a run FAILs. Until then a run that breaks it gets `WARN`: the verdict
+  is `FAIL` if a rule failed, else `WARN` if one warned, else `PASS`. Only runs compared with the same baseline
+  under the same rule (metric, direction, tolerance type and tolerance) count; runs that were not compared
+  (`ERROR`, `NO_BASELINE`) are skipped; a new baseline or a change of what the rule checks starts the count
+  again, a change of only `confirmRuns` does not. `confirmRuns` left out: 1 for a new rule, unchanged for a
+  changed one, so 1.8.0 clients keep working.
+- Every rule result (`RuleResult` of a run's verdict, `GateViolatedRule` of the gate) has `confirmRuns`, as the
+  rule was then, and `inARow`, on how many runs in a row it was broken (0 when kept). A `WARN` gate's `reason`
+  starts with "Not confirmed yet" and gives each count, e.g. "(1 of 2 runs in a row)".
+- Examples: a `WARN` run, a `WARN` gate and a `FAIL` gate after 2 runs in a row; a rule with `confirmRuns`; the
+  `400` for `confirmRuns` outside 1–5.
+
+### Changed
+
+- `scripts/ltp-gate.sh` shows the runs in a row of each broken rule (log and step summary table).
 
 ## [1.8.0] – 2026-12-12
 

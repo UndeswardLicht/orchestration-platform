@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  confirmRunsError,
+  confirmation,
   maxTolerance,
   naturalOperator,
   previewCondition,
@@ -10,6 +12,25 @@ import {
 } from './describe.ts'
 
 describe('rule descriptions (US-12)', () => {
+  // US-14
+  it.each([
+    [1, 'Fails the first run that breaks it'],
+    [2, 'Fails on 2 runs in a row; the first gives a warning'],
+    [5, 'Fails on 5 runs in a row; the first 4 give a warning'],
+  ])('describes confirmation on %i run(s)', (runs, shown) => {
+    expect(confirmation(runs)).toBe(shown)
+  })
+
+  it.each([0, 6, 1.5, ''])('refuses confirmation %j', (runs) => {
+    expect(confirmRunsError(runs)).toBe(
+      'Confirmation must be a whole number from 1 to 5 (1 = the first broken run fails).',
+    )
+  })
+
+  it.each([1, 5])('takes confirmation %i', (runs) => {
+    expect(confirmRunsError(runs)).toBeUndefined()
+  })
+
   it('shows the server condition with mathematical signs', () => {
     expect(showCondition({ condition: 'p95 <= baseline + 10 %' })).toBe('p95 ≤ baseline + 10 %')
     expect(showCondition({ condition: 'rps >= baseline - 5 %' })).toBe('rps ≥ baseline - 5 %')

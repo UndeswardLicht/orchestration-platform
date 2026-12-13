@@ -36,16 +36,18 @@ class GateController {
 
     static final String WARN_EXAMPLE = """
             {"runId": 481, "gate": "WARN", "runStatus": "COMPLETED",
-             "reason": "1 of 2 rules broken: p95 <= baseline + 10 %", "baselineRunId": 455, "rulesChecked": 2,
+             "reason": "Not confirmed yet: 1 of 2 rules broken: p95 <= baseline + 10 % (1 of 2 runs in a row)",
+             "baselineRunId": 455, "rulesChecked": 2,
              "violatedRules": [{"ruleId": 31, "metric": "P95", "condition": "p95 <= baseline + 10 %", "baseline": 77.4,
-               "actual": 88.9, "limit": 85.14, "diffPct": 14.86, "status": "WARN"}],
+               "actual": 88.9, "limit": 85.14, "diffPct": 14.86, "status": "WARN", "confirmRuns": 2, "inARow": 1}],
              """ + RUN_URL + ", \"decidedAt\": \"2026-12-11T10:02:05Z\"}";
 
     static final String FAIL_EXAMPLE = """
-            {"runId": 481, "gate": "FAIL", "runStatus": "COMPLETED",
-             "reason": "1 of 2 rules broken: p95 <= baseline + 10 %", "baselineRunId": 455, "rulesChecked": 2,
+            {"runId": 482, "gate": "FAIL", "runStatus": "COMPLETED",
+             "reason": "1 of 2 rules broken: p95 <= baseline + 10 % (2 of 2 runs in a row)", "baselineRunId": 455,
+             "rulesChecked": 2,
              "violatedRules": [{"ruleId": 31, "metric": "P95", "condition": "p95 <= baseline + 10 %", "baseline": 77.4,
-               "actual": 101.2, "limit": 85.14, "diffPct": 30.75, "status": "FAIL"}],
+               "actual": 101.2, "limit": 85.14, "diffPct": 30.75, "status": "FAIL", "confirmRuns": 2, "inARow": 2}],
              """ + RUN_URL + ", \"decidedAt\": \"2026-12-11T10:02:05Z\"}";
 
     static final String NO_BASELINE_EXAMPLE = """

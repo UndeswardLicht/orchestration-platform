@@ -199,6 +199,8 @@ export const VERDICT_FAIL: RunVerdict = {
       diff: 7.21,
       diffPct: 10.27,
       status: 'FAIL',
+      confirmRuns: 1,
+      inARow: 1,
     },
     {
       ruleId: 2,
@@ -213,6 +215,17 @@ export const VERDICT_FAIL: RunVerdict = {
       diff: 0.001,
       diffPct: 100,
       status: 'PASS',
+      confirmRuns: 1,
+      inARow: 0,
     },
   ],
+}
+
+/**
+ * The same run under a p95 rule that fails only on 2 runs in a row (US-14): the first broken run warns.
+ */
+export const VERDICT_WARN: RunVerdict = {
+  ...VERDICT_FAIL,
+  verdict: 'WARN',
+  rules: [{ ...VERDICT_FAIL.rules[0]!, status: 'WARN', confirmRuns: 2, inARow: 1 }, VERDICT_FAIL.rules[1]!],
 }

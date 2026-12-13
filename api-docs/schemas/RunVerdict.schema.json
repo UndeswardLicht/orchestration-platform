@@ -68,7 +68,7 @@
     },
     "verdict": {
       "type": "string",
-      "description": "`PASS`: every rule kept · `FAIL`: a rule broken · `WARN`: broken, not confirmed yet (from US-14, not produced yet) · `NO_BASELINE`: the scenario has no baseline · `ERROR`: the run did not COMPLETE, or could not be compared (no requests measured, a value missing)",
+      "description": "`PASS`: every rule kept · `WARN`: a rule broken, but not yet on as many runs in a row as it asks (US-14) · `FAIL`: a rule broken on enough runs in a row · `NO_BASELINE`: the scenario has no baseline · `ERROR`: the run did not COMPLETE, or could not be compared (no requests measured, a value missing)",
       "enum": [
         "PENDING",
         "PASS",

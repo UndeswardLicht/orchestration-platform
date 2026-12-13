@@ -393,7 +393,7 @@ export interface paths {
         put?: never;
         /**
          * Add a rule
-         * @description Adds a threshold rule to the scenario: the run's `metric` must be `LTE` baseline + tolerance or `GTE` baseline − tolerance. Rules may be added before the scenario has a baseline; its runs then get the verdict NO_BASELINE. One rule per metric and direction: change the existing one instead of adding a second. A scenario that gets its first baseline without rules gets two default rules (`p95 <= baseline + 10 %`, `error rate <= baseline + 1 pp`). DEVELOPER or ADMIN, also with an API token; audited as `rule.created`.
+         * @description Adds a threshold rule to the scenario: the run's `metric` must be `LTE` baseline + tolerance or `GTE` baseline − tolerance. Rules may be added before the scenario has a baseline; its runs then get the verdict NO_BASELINE. One rule per metric and direction: change the existing one instead of adding a second. A scenario that gets its first baseline without rules gets two default rules (`p95 <= baseline + 10 %`, `error rate <= baseline + 1 pp`). With `confirmRuns` N above 1, a run that breaks the rule gets WARN until N runs in a row have broken it, and only then FAIL (US-14). DEVELOPER or ADMIN, also with an API token; audited as `rule.created`.
          */
         post: operations["createRule"];
         delete?: never;
@@ -416,7 +416,7 @@ export interface paths {
         get: operations["getRule"];
         /**
          * Change a rule
-         * @description Replaces what the rule checks (all four fields). Verdicts of earlier runs keep the rule as it was when they were computed. Saving it unchanged changes nothing. DEVELOPER or ADMIN, also with an API token; audited as `rule.updated` with what the rule was.
+         * @description Replaces what the rule checks (the four fields; `confirmRuns` stays as it is when left out). Verdicts of earlier runs keep the rule as it was when they were computed. Changing what the rule checks starts its count of broken runs in a row again; changing only `confirmRuns` does not (US-14). Saving it unchanged changes nothing. DEVELOPER or ADMIN, also with an API token; audited as `rule.updated` with what the rule was.
          */
         put: operations["updateRule"];
         post?: never;
@@ -1309,11 +1309,23 @@ export interface components {
              */
             condition: string;
             /**
+             * Format: int32
+             * @description On how many runs in a row the rule had to be broken to fail; 1 = at once
+             * @example 1
+             */
+            confirmRuns: number;
+            /**
              * Format: double
              * @description `(actual − baseline) / baseline × 100`; null when the baseline value is 0
              * @example 30.75
              */
             diffPct?: number | null;
+            /**
+             * Format: int32
+             * @description On how many runs in a row it was broken, this run included (at most `confirmRuns`)
+             * @example 1
+             */
+            inARow: number;
             /**
              * Format: double
              * @description The value the run had to stay at or below (`LTE`) or at or above (`GTE`)
@@ -1333,7 +1345,7 @@ export interface components {
              */
             ruleId: number;
             /**
-             * @description `FAIL`, or `WARN` while not confirmed (US-14)
+             * @description `FAIL`: broken on `confirmRuns` runs in a row; `WARN`: not yet (US-14)
              * @example FAIL
              * @enum {string}
              */
@@ -1939,6 +1951,12 @@ export interface components {
              */
             condition: string;
             /**
+             * Format: int32
+             * @description On how many runs in a row the rule must be broken before a run FAILs; before that it gives WARN (US-14). 1 = the first broken run fails
+             * @example 1
+             */
+            confirmRuns: number;
+            /**
              * Format: date-time
              * @description When it was added
              * @example 2026-12-11T09:30:00Z
@@ -2000,6 +2018,12 @@ export interface components {
         /** @description What a threshold rule checks */
         RuleRequest: {
             /**
+             * Format: int32
+             * @description On how many runs in a row the rule must be broken before a run FAILs (US-14): 1 fails the first broken run; 2 to 5 give WARN until then. Runs that could not be compared (`ERROR`, `NO_BASELINE`) are skipped; a new baseline or a change of what the rule checks starts the count again. Left out: 1 for a new rule, unchanged when changing a rule
+             * @example 2
+             */
+            confirmRuns?: number | null;
+            /**
              * @description Which number of the run's summary to check
              * @example P95
              * @enum {string}
@@ -2044,6 +2068,12 @@ export interface components {
              */
             condition: string;
             /**
+             * Format: int32
+             * @description On how many runs in a row the rule had to be broken to fail (US-14), as the rule was then; 1 = the first broken run fails
+             * @example 1
+             */
+            confirmRuns: number;
+            /**
              * Format: double
              * @description `actual − baseline`, in the same unit
              * @example 23.8
@@ -2055,6 +2085,12 @@ export interface components {
              * @example 30.75
              */
             diffPct?: number | null;
+            /**
+             * Format: int32
+             * @description On how many runs in a row it was broken, this run included, counting the runs compared with the same baseline under the same rule (at most `confirmRuns`); 0 when this run kept it
+             * @example 1
+             */
+            inARow: number;
             /**
              * Format: double
              * @description The value the run had to stay at or below (`LTE`) or at or above (`GTE`)
@@ -2080,7 +2116,7 @@ export interface components {
              */
             ruleId: number;
             /**
-             * @description `PASS`: within the limit · `FAIL`: outside it · `WARN`: outside, not confirmed yet (US-14)
+             * @description `PASS`: within the limit · `WARN`: outside it, but not yet on `confirmRuns` runs in a row (US-14) · `FAIL`: outside it on `confirmRuns` runs in a row
              * @example FAIL
              * @enum {string}
              */
@@ -2122,7 +2158,7 @@ export interface components {
              */
             decidedAt?: string | null;
             /**
-             * @description `PENDING`: wait and ask again · `PASS`: every rule kept · `WARN`: a rule broken, not confirmed yet (US-14, not produced yet) · `FAIL`: a rule broken · `NO_BASELINE`: the scenario has no baseline · `ERROR`: the run did not COMPLETE or could not be compared. A pipeline fails on `FAIL` and `ERROR`; `NO_BASELINE` is its own policy
+             * @description `PENDING`: wait and ask again · `PASS`: every rule kept · `WARN`: a rule broken, not yet on as many runs in a row as it asks (US-14) · `FAIL`: a rule broken on enough runs in a row · `NO_BASELINE`: the scenario has no baseline · `ERROR`: the run did not COMPLETE or could not be compared. A pipeline fails on `FAIL` and `ERROR`; `NO_BASELINE` is its own policy
              * @example FAIL
              * @enum {string}
              */
@@ -2388,7 +2424,7 @@ export interface components {
              */
             targetUrl: string;
             /**
-             * @description The run compared with its scenario's baseline (US-13): `PENDING` while it goes and for about a second after its end · `PASS` every threshold rule kept · `FAIL` a rule broken · `WARN` broken, not confirmed yet (from US-14, not produced yet) · `NO_BASELINE` the scenario has no baseline · `ERROR` the run did not COMPLETE, or could not be compared. Null for runs that ended before automatic verdicts. Set once, never changed
+             * @description The run compared with its scenario's baseline (US-13): `PENDING` while it goes and for about a second after its end · `PASS` every threshold rule kept · `FAIL` a rule broken on enough runs in a row · `WARN` broken, not yet on as many runs in a row as the rule asks (US-14) · `NO_BASELINE` the scenario has no baseline · `ERROR` the run did not COMPLETE, or could not be compared. Null for runs that ended before automatic verdicts. Set once, never changed
              * @example PASS
              * @enum {string|null}
              */
@@ -2440,7 +2476,7 @@ export interface components {
             /** @description One result per threshold rule of the scenario, in the rules' order; empty when the run was not compared */
             rules: components["schemas"]["RuleResult"][];
             /**
-             * @description `PASS`: every rule kept · `FAIL`: a rule broken · `WARN`: broken, not confirmed yet (from US-14, not produced yet) · `NO_BASELINE`: the scenario has no baseline · `ERROR`: the run did not COMPLETE, or could not be compared (no requests measured, a value missing)
+             * @description `PASS`: every rule kept · `WARN`: a rule broken, but not yet on as many runs in a row as it asks (US-14) · `FAIL`: a rule broken on enough runs in a row · `NO_BASELINE`: the scenario has no baseline · `ERROR`: the run did not COMPLETE, or could not be compared (no requests measured, a value missing)
              * @example FAIL
              * @enum {string}
              */
@@ -5119,6 +5155,7 @@ export interface operations {
                      *       "operator": "LTE",
                      *       "toleranceType": "PERCENT",
                      *       "tolerance": 10,
+                     *       "confirmRuns": 2,
                      *       "condition": "p95 <= baseline + 10 %",
                      *       "createdBy": "dana",
                      *       "createdAt": "2026-12-11T09:30:00Z",
@@ -5351,6 +5388,7 @@ export interface operations {
                      *       "operator": "GTE",
                      *       "toleranceType": "PERCENT",
                      *       "tolerance": 5,
+                     *       "confirmRuns": 1,
                      *       "condition": "rps >= baseline - 5 %",
                      *       "createdBy": "dana",
                      *       "createdAt": "2026-12-11T10:00:00Z",

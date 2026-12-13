@@ -1,5 +1,6 @@
 package dev.ltp.control;
 
+import dev.ltp.control.metrics.ClusterService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -28,5 +29,25 @@ public class DatabaseOwner {
             return count;
         });
         return updated == null ? 0 : updated;
+    }
+
+    /**
+     * Deletes a run a test made over committed data, with its worker seconds, cluster seconds, summary, segments
+     * and (by cascade) its verdict. One transaction holding the aggregator's lock on the run: the background pass
+     * stores a summary for any ended run that has none, so deleting the rows one by one let a pass in between
+     * store the summary again, and the run could not be deleted.
+     */
+    public void deleteRun(long runId) {
+        tx.executeWithoutResult(status -> {
+            jdbc.execute("set local role ltp_owner");
+            jdbc.query("select pg_advisory_xact_lock(?, ?)", rs -> {}, ClusterService.LOCK_SPACE, (int) runId);
+            for (String table : new String[] {"metric_points", "run_metrics", "run_summary"}) {
+                jdbc.update("delete from " + table + " where run_id = ?", runId);
+            }
+            jdbc.update("delete from run_segment_attempts where run_segment_id in (select id from run_segments where run_id = ?)", runId);
+            jdbc.update("delete from run_segments where run_id = ?", runId);
+            jdbc.update("delete from runs where id = ?", runId);
+            jdbc.execute("reset role");
+        });
     }
 }

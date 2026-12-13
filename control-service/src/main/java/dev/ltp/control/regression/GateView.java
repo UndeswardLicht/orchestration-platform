@@ -17,7 +17,8 @@ import java.util.List;
 public record GateView(
         @Schema(description = "Id of the run", example = "481", requiredMode = RequiredMode.REQUIRED) long runId,
         @Schema(description = "`PENDING`: wait and ask again · `PASS`: every rule kept · `WARN`: a rule broken, not "
-                        + "confirmed yet (US-14, not produced yet) · `FAIL`: a rule broken · `NO_BASELINE`: the scenario "
+                        + "yet on as many runs in a row as it asks (US-14) · `FAIL`: a rule broken on enough runs in a row "
+                        + "· `NO_BASELINE`: the scenario "
                         + "has no baseline · `ERROR`: the run did not COMPLETE or could not be compared. A pipeline "
                         + "fails on `FAIL` and `ERROR`; `NO_BASELINE` is its own policy",
                         example = "FAIL", requiredMode = RequiredMode.REQUIRED)
@@ -66,13 +67,25 @@ public record GateView(
             @Schema(description = "`(actual − baseline) / baseline × 100`; null when the baseline value is 0",
                             example = "30.75", nullable = true)
                     Double diffPct,
-            @Schema(description = "`FAIL`, or `WARN` while not confirmed (US-14)", example = "FAIL",
+            @Schema(description = "`FAIL`: broken on `confirmRuns` runs in a row; `WARN`: not yet (US-14)", example = "FAIL",
                             requiredMode = RequiredMode.REQUIRED)
-                    RuleStatus status) {
+                    RuleStatus status,
+            @Schema(description = "On how many runs in a row the rule had to be broken to fail; 1 = at once", example = "1",
+                            minimum = "1", maximum = "5", requiredMode = RequiredMode.REQUIRED)
+                    int confirmRuns,
+            @Schema(description = "On how many runs in a row it was broken, this run included (at most `confirmRuns`)",
+                            example = "1", minimum = "1", maximum = "5", requiredMode = RequiredMode.REQUIRED)
+                    int inARow) {
 
         static ViolatedRule of(VerdictView.RuleResult result) {
             return new ViolatedRule(result.ruleId(), result.metric(), result.condition(), result.baseline(),
-                    result.actual(), result.limit(), result.diffPct(), result.status());
+                    result.actual(), result.limit(), result.diffPct(), result.status(), result.confirmRuns(),
+                    result.inARow());
+        }
+
+        /** The condition, with the count when the rule needs more than one run, e.g. "… (1 of 2 runs)". */
+        String described() {
+            return confirmRuns == 1 ? condition : condition + " (" + inARow + " of " + confirmRuns + " runs in a row)";
         }
     }
 }

@@ -4,7 +4,7 @@ import type { RunDetails, RunSummary } from '../runs/api.ts'
 import { openedStream } from '../test/eventSource.ts'
 import { DEVELOPER, VIEWER, json, signedInAs } from '../test/fakeApi.ts'
 import { renderRoute } from '../test/render.tsx'
-import { BASELINE, RUN, RUN_DETAILS, SECONDS, VERDICT_FAIL } from '../test/runs.ts'
+import { BASELINE, RUN, RUN_DETAILS, SECONDS, VERDICT_FAIL, VERDICT_WARN } from '../test/runs.ts'
 import type { RunVerdict } from '../verdicts/describe.ts'
 
 const narrowScreen = window.matchMedia
@@ -56,6 +56,30 @@ describe('RunPage verdict', () => {
     ])
     // KPI-4
     expect(panel).toHaveTextContent(/Computed .*, 0\.8 s after the last worker report\.$/)
+  })
+
+  // US-14 acceptance criterion: the first broken run of a rule that asks for 2 runs in a row warns, not fails
+  it('shows WARN for a rule broken on fewer runs in a row than it asks for, and how many are left', async () => {
+    wideScreen()
+    showRun(withVerdict(VERDICT_WARN))
+
+    const panel = await screen.findByRole('region', { name: 'Verdict' })
+    const badges = screen.getAllByTitle('A threshold rule was broken, but not on enough runs in a row yet to fail')
+    expect(badges.map((badge) => badge.textContent)).toEqual(['Verdict: Warn', 'Warn'])
+    const rows = within(within(panel).getByRole('table', { name: 'Threshold rules checked' })).getAllByRole('row')
+    expect(rows[1]).toHaveTextContent(
+      'p95 ≤ baseline + 10 %70.2 ms77.4 ms≤ 77.2 ms+7.21 ms (+10.3 %)WarnBroken on 1 of 2 runs in a row: fails if the next run breaks it too',
+    )
+    expect(rows[2]).toHaveTextContent(/Kept$/)
+  })
+
+  it('shows the count on the narrow cards too, and none for a rule that fails at once', async () => {
+    showRun(withVerdict(VERDICT_WARN))
+
+    const list = await screen.findByRole('list', { name: 'Threshold rules checked' })
+    const [p95, errors] = within(list).getAllByRole('listitem')
+    expect(p95).toHaveTextContent(/Broken on 1 of 2 runs in a row: fails if the next run breaks it too$/)
+    expect(errors).not.toHaveTextContent('in a row')
   })
 
   // US-25: cards below md

@@ -39,22 +39,22 @@ class RuleController {
 
     static final String P95_EXAMPLE = """
             {"id": 31, "scenarioId": 12, "metric": "P95", "operator": "LTE", "toleranceType": "PERCENT", "tolerance": 10,
-             "condition": "p95 <= baseline + 10 %", "createdBy": "dana", "createdAt": "2026-12-11T09:30:00Z",
+             "confirmRuns": 2, "condition": "p95 <= baseline + 10 %", "createdBy": "dana", "createdAt": "2026-12-11T09:30:00Z",
              "updatedBy": null, "updatedAt": null}""";
 
     static final String ERROR_RATE_EXAMPLE = """
             {"id": 32, "scenarioId": 12, "metric": "ERROR_RATE", "operator": "LTE", "toleranceType": "ABSOLUTE", "tolerance": 1,
-             "condition": "error rate <= baseline + 1 pp", "createdBy": "dana", "createdAt": "2026-12-11T09:30:00Z",
+             "confirmRuns": 1, "condition": "error rate <= baseline + 1 pp", "createdBy": "dana", "createdAt": "2026-12-11T09:30:00Z",
              "updatedBy": null, "updatedAt": null}""";
 
     static final String RPS_CHANGED_EXAMPLE = """
             {"id": 33, "scenarioId": 12, "metric": "RPS", "operator": "GTE", "toleranceType": "PERCENT", "tolerance": 5,
-             "condition": "rps >= baseline - 5 %", "createdBy": "dana", "createdAt": "2026-12-11T10:00:00Z",
+             "confirmRuns": 1, "condition": "rps >= baseline - 5 %", "createdBy": "dana", "createdAt": "2026-12-11T10:00:00Z",
              "updatedBy": "omar", "updatedAt": "2026-12-12T08:15:00Z"}""";
 
     static final String VIEWER_EXAMPLE = """
             {"id": 33, "scenarioId": 12, "metric": "RPS", "operator": "GTE", "toleranceType": "PERCENT", "tolerance": 5,
-             "condition": "rps >= baseline - 5 %", "createdBy": "d***", "createdAt": "2026-12-11T10:00:00Z",
+             "confirmRuns": 1, "condition": "rps >= baseline - 5 %", "createdBy": "d***", "createdAt": "2026-12-11T10:00:00Z",
              "updatedBy": "o***", "updatedAt": "2026-12-12T08:15:00Z"}""";
 
     private static final String VALIDATION_EXAMPLE = """
@@ -62,6 +62,11 @@ class RuleController {
              "instance": "/api/v1/scenarios/12/rules", "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
              "errors": [{"field": "metric", "message": "'P90' is not one of P95, P99, AVG, ERROR_RATE, RPS."},
                         {"field": "tolerance", "message": "The tolerance must be a number from 0 up (0 = no worse than the baseline at all)."}]}""";
+
+    private static final String CONFIRM_RUNS_EXAMPLE = """
+            {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
+             "instance": "/api/v1/scenarios/12/rules", "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+             "errors": [{"field": "confirmRuns", "message": "Confirmation must be a whole number from 1 to 5 (1 = the first broken run fails)."}]}""";
 
     private static final String RANGE_EXAMPLE = """
             {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
@@ -124,10 +129,21 @@ class RuleController {
                             minimum = "0",
                             maximum = "1000000",
                             requiredMode = RequiredMode.REQUIRED)
-                    Double tolerance) {
+                    Double tolerance,
+            @Schema(
+                            description = "On how many runs in a row the rule must be broken before a run FAILs (US-14): 1 "
+                                    + "fails the first broken run; 2 to 5 give WARN until then. Runs that could not be "
+                                    + "compared (`ERROR`, `NO_BASELINE`) are skipped; a new baseline or a change of what "
+                                    + "the rule checks starts the count again. Left out: 1 for a new rule, unchanged when "
+                                    + "changing a rule",
+                            example = "2",
+                            minimum = "1",
+                            maximum = "5",
+                            nullable = true)
+                    Integer confirmRuns) {
 
         RuleInput input() {
-            return new RuleInput(metric, operator, toleranceType, tolerance);
+            return new RuleInput(metric, operator, toleranceType, tolerance, confirmRuns);
         }
     }
 
@@ -207,8 +223,9 @@ class RuleController {
                     + "`GTE` baseline − tolerance. Rules may be added before the scenario has a baseline; its runs then get "
                     + "the verdict NO_BASELINE. One rule per metric and direction: change the existing one instead of adding "
                     + "a second. A scenario that gets its first baseline without rules gets two default rules "
-                    + "(`p95 <= baseline + 10 %`, `error rate <= baseline + 1 pp`). DEVELOPER or ADMIN, also with an API "
-                    + "token; audited as `rule.created`.",
+                    + "(`p95 <= baseline + 10 %`, `error rate <= baseline + 1 pp`). With `confirmRuns` N above 1, a run that "
+                    + "breaks the rule gets WARN until N runs in a row have broken it, and only then FAIL (US-14). "
+                    + "DEVELOPER or ADMIN, also with an API token; audited as `rule.created`.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     content = @Content(
                             schema = @Schema(implementation = RuleRequest.class),
@@ -217,6 +234,10 @@ class RuleController {
                                         name = "p95-percent",
                                         summary = "p95 at most 10 % above the baseline",
                                         value = "{\"metric\": \"P95\", \"operator\": \"LTE\", \"toleranceType\": \"PERCENT\", \"tolerance\": 10}"),
+                                @ExampleObject(
+                                        name = "confirmed",
+                                        summary = "p95 at most 10 % above, failing only on 2 runs in a row (US-14)",
+                                        value = "{\"metric\": \"P95\", \"operator\": \"LTE\", \"toleranceType\": \"PERCENT\", \"tolerance\": 10, \"confirmRuns\": 2}"),
                                 @ExampleObject(
                                         name = "error-rate-points",
                                         summary = "Error rate at most 1 percentage point above the baseline",
@@ -249,7 +270,8 @@ class RuleController {
                     examples = {
                         @ExampleObject(name = "fields", summary = "Unknown metric, negative tolerance", value = VALIDATION_EXAMPLE),
                         @ExampleObject(name = "range", summary = "Tolerance above the maximum (1000.001 %)", value = RANGE_EXAMPLE),
-                        @ExampleObject(name = "error-rate-percent", summary = "Error rate with a percentage", value = ERROR_RATE_PERCENT_EXAMPLE)
+                        @ExampleObject(name = "error-rate-percent", summary = "Error rate with a percentage", value = ERROR_RATE_PERCENT_EXAMPLE),
+                        @ExampleObject(name = "confirm-runs", summary = "Confirmation outside 1 to 5", value = CONFIRM_RUNS_EXAMPLE)
                     }))
     @ApiResponse(
             responseCode = "403",
@@ -286,16 +308,24 @@ class RuleController {
     @Operation(
             operationId = "updateRule",
             summary = "Change a rule",
-            description = "Replaces what the rule checks (all four fields). Verdicts of earlier runs keep the rule as it was "
-                    + "when they were computed. Saving it unchanged changes nothing. DEVELOPER or ADMIN, also with an API "
+            description = "Replaces what the rule checks (the four fields; `confirmRuns` stays as it is when left out). "
+                    + "Verdicts of earlier runs keep the rule as it was when they were computed. Changing what the rule "
+                    + "checks starts its count of broken runs in a row again; changing only `confirmRuns` does not "
+                    + "(US-14). Saving it unchanged changes nothing. DEVELOPER or ADMIN, also with an API "
                     + "token; audited as `rule.updated` with what the rule was.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     content = @Content(
                             schema = @Schema(implementation = RuleRequest.class),
-                            examples = @ExampleObject(
-                                    name = "wider",
-                                    summary = "Widen the p95 tolerance to 15 %",
-                                    value = "{\"metric\": \"P95\", \"operator\": \"LTE\", \"toleranceType\": \"PERCENT\", \"tolerance\": 15}"))))
+                            examples = {
+                                @ExampleObject(
+                                        name = "wider",
+                                        summary = "Widen the p95 tolerance to 15 %",
+                                        value = "{\"metric\": \"P95\", \"operator\": \"LTE\", \"toleranceType\": \"PERCENT\", \"tolerance\": 15}"),
+                                @ExampleObject(
+                                        name = "confirm",
+                                        summary = "Keep 10 %, but fail only on 3 runs in a row",
+                                        value = "{\"metric\": \"P95\", \"operator\": \"LTE\", \"toleranceType\": \"PERCENT\", \"tolerance\": 10, \"confirmRuns\": 3}")
+                            })))
     @ApiResponse(
             responseCode = "200",
             description = "The changed rule",

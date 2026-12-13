@@ -133,7 +133,7 @@ class RunController {
     private static final String ERROR_RATE_RESULT = """
             {"ruleId": 32, "metric": "ERROR_RATE", "operator": "LTE", "toleranceType": "ABSOLUTE", "tolerance": 1,
              "condition": "error rate <= baseline + 1 pp", "baseline": 0.002, "actual": 0.002, "limit": 0.012, "diff": 0.0,
-             "diffPct": 0.0, "status": "PASS"}""";
+             "diffPct": 0.0, "status": "PASS", "confirmRuns": 1, "inARow": 0}""";
 
     // +30 % p95, as the Demo Target's factor 1.3 gives it: "p95 <= baseline + 10 %" is broken
     private static final String FAIL_EXAMPLE = "{\"run\": " + ENDED_RUN + """
@@ -145,7 +145,7 @@ class RunController {
               "lastReportAt": "2026-12-11T10:02:04Z", "computedAt": "2026-12-11T10:02:05Z", "rules": [
                {"ruleId": 31, "metric": "P95", "operator": "LTE", "toleranceType": "PERCENT", "tolerance": 10,
                 "condition": "p95 <= baseline + 10 %", "baseline": 77.4, "actual": 101.2, "limit": 85.14, "diff": 23.8,
-                "diffPct": 30.75, "status": "FAIL"},
+                "diffPct": 30.75, "status": "FAIL", "confirmRuns": 1, "inARow": 1},
                """ + ERROR_RATE_RESULT + "]}}";
 
     private static final String PASS_EXAMPLE = "{\"run\": " + ENDED_RUN + """
@@ -157,7 +157,20 @@ class RunController {
               "lastReportAt": "2026-12-11T10:02:04Z", "computedAt": "2026-12-11T10:02:05Z", "rules": [
                {"ruleId": 31, "metric": "P95", "operator": "LTE", "toleranceType": "PERCENT", "tolerance": 10,
                 "condition": "p95 <= baseline + 10 %", "baseline": 77.4, "actual": 79.0, "limit": 85.14, "diff": 1.6,
-                "diffPct": 2.07, "status": "PASS"},
+                "diffPct": 2.07, "status": "PASS", "confirmRuns": 1, "inARow": 0},
+               """ + ERROR_RATE_RESULT + "]}}";
+
+    // +15 % p95 under a rule that needs 2 runs in a row (US-14): the first broken run only warns
+    private static final String WARN_EXAMPLE = "{\"run\": " + ENDED_RUN + """
+            "status": "COMPLETED", "failureReason": null, "verdict": "WARN"}""" + FINISHED_SEGMENT + """
+            , "summary": {"p50": 45.6, "p95": 88.9, "p99": 341.0, "mean": 55.2, "max": 1330.0, "rps": 400.3, "errorRate": 0.002,
+              "requests": 44033, "failed": 88, "seconds": 110, "from": "2026-12-11T10:00:13Z", "to": "2026-12-11T10:02:02Z",
+              "warmupSec": 10, "warmupLeftOut": true, "gapSeconds": 0, "partial": false, "done": true}""" + BASELINE_EXAMPLE + """
+            , "verdict": {"verdict": "WARN", "reason": null, "baselineId": 7, "baselineRunId": 455,
+              "lastReportAt": "2026-12-11T10:02:04Z", "computedAt": "2026-12-11T10:02:05Z", "rules": [
+               {"ruleId": 31, "metric": "P95", "operator": "LTE", "toleranceType": "PERCENT", "tolerance": 10,
+                "condition": "p95 <= baseline + 10 %", "baseline": 77.4, "actual": 88.9, "limit": 85.14, "diff": 11.5,
+                "diffPct": 14.86, "status": "WARN", "confirmRuns": 2, "inARow": 1},
                """ + ERROR_RATE_RESULT + "]}}";
 
     private static final String NO_BASELINE_EXAMPLE = "{\"run\": " + ENDED_RUN + """
@@ -444,6 +457,7 @@ class RunController {
                         @ExampleObject(name = "running (verdict PENDING)", value = DETAILS_EXAMPLE),
                         @ExampleObject(name = "verdict FAIL", value = FAIL_EXAMPLE),
                         @ExampleObject(name = "verdict PASS", value = PASS_EXAMPLE),
+                        @ExampleObject(name = "verdict WARN", value = WARN_EXAMPLE),
                         @ExampleObject(name = "verdict NO_BASELINE", value = NO_BASELINE_EXAMPLE),
                         @ExampleObject(name = "verdict ERROR", value = ERROR_EXAMPLE)
                     }))

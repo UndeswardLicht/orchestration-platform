@@ -16,9 +16,10 @@ import java.util.List;
         description = "The run compared with its scenario's baseline by the scenario's threshold rules. Computed once, "
                 + "less than a second after the run's summary is stored, and never changed")
 public record VerdictView(
-        @Schema(description = "`PASS`: every rule kept · `FAIL`: a rule broken · `WARN`: broken, not confirmed yet "
-                        + "(from US-14, not produced yet) · `NO_BASELINE`: the scenario has no baseline · `ERROR`: the "
-                        + "run did not COMPLETE, or could not be compared (no requests measured, a value missing)",
+        @Schema(description = "`PASS`: every rule kept · `WARN`: a rule broken, but not yet on as many runs in a row "
+                        + "as it asks (US-14) · `FAIL`: a rule broken on enough runs in a row · `NO_BASELINE`: the "
+                        + "scenario has no baseline · `ERROR`: the run did not COMPLETE, or could not be compared (no "
+                        + "requests measured, a value missing)",
                         example = "FAIL", requiredMode = RequiredMode.REQUIRED)
                 Verdict verdict,
         @Schema(description = "Why the run was not compared (`NO_BASELINE`, `ERROR`), in plain words; null for `PASS`, "
@@ -75,7 +76,17 @@ public record VerdictView(
             @Schema(description = "`(actual − baseline) / baseline × 100`; null when the baseline value is 0",
                             example = "30.75", nullable = true)
                     Double diffPct,
-            @Schema(description = "`PASS`: within the limit · `FAIL`: outside it · `WARN`: outside, not confirmed yet "
-                            + "(US-14)", example = "FAIL", requiredMode = RequiredMode.REQUIRED)
-                    RuleStatus status) {}
+            @Schema(description = "`PASS`: within the limit · `WARN`: outside it, but not yet on `confirmRuns` runs in a "
+                            + "row (US-14) · `FAIL`: outside it on `confirmRuns` runs in a row", example = "FAIL",
+                            requiredMode = RequiredMode.REQUIRED)
+                    RuleStatus status,
+            @Schema(description = "On how many runs in a row the rule had to be broken to fail (US-14), as the rule was "
+                            + "then; 1 = the first broken run fails", example = "1", minimum = "1", maximum = "5",
+                            requiredMode = RequiredMode.REQUIRED)
+                    int confirmRuns,
+            @Schema(description = "On how many runs in a row it was broken, this run included, counting the runs "
+                            + "compared with the same baseline under the same rule (at most `confirmRuns`); 0 when "
+                            + "this run kept it", example = "1", minimum = "0", maximum = "5",
+                            requiredMode = RequiredMode.REQUIRED)
+                    int inARow) {}
 }

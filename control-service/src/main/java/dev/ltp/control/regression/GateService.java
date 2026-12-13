@@ -88,8 +88,9 @@ public class GateService {
         if (violated.isEmpty()) {
             return checked == 1 ? "The rule was kept" : "All " + checked + " rules kept";
         }
-        return violated.size() + " of " + checked + " " + rules(checked) + " broken: "
-                + String.join("; ", violated.stream().map(GateView.ViolatedRule::condition).toList());
+        String broken = violated.size() + " of " + checked + " " + rules(checked) + " broken: "
+                + String.join("; ", violated.stream().map(GateView.ViolatedRule::described).toList());
+        return verdict.verdict() == Verdict.WARN ? "Not confirmed yet: " + broken : broken;
     }
 
     private static String rules(int count) {

@@ -59,6 +59,7 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 | [TC-40](#tc-40) | Runs that are not compared, a broken rule, and who sees the verdict | P1 | Regression | US-13, US-23, US-25 | Decision table (verdict rules V1, V2, V6) |
 | [TC-41](#tc-41) | A pipeline starts and cancels a run with an API token | P1 | Smoke | US-15, US-24 | Use case (happy path) + equivalence partitioning (sign-in: token / web app / revoked token) |
 | [TC-42](#tc-42) | The quality gate passes a good build and fails a 30 % slower one | P1 | Smoke | US-16, T-07, KPI-1 | Use case (A/A, then +30 % latency) + state transition (PENDING → PASS / FAIL / NO_BASELINE / ERROR) + decision table (gate → exit code) |
+| [TC-43](#tc-43) | A rule that asks for 2 runs in a row warns first and fails on the second slow run | P1 | Regression | US-14 | Decision table over consecutive runs (broken, cancelled, broken; edit; broken) + BVA (confirmation 0, 1, 5, 6) |
 
 ## Set-up
 
@@ -437,3 +438,22 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
   baseline …; the build fails (--on-no-baseline fail)", `exit 1`; with `pass` a warning and `exit 0`. 5
   "error: Gate ERROR for run <id>: The run was CANCELLED …", `exit 1`. 6 the same JSON as step 2 (no login in
   it); the answer does not change when asked again.
+
+### TC-43
+**A rule that asks for 2 runs in a row warns first and fails on the second slow run** · P1 · Regression · US-14
+- **Preconditions:** TC-42 done: the scenario `qa-rules` with its baseline and the two default rules (id in
+  `SCENARIO`), `LTP_URL`, `LTP_INSECURE` and `LTP_TOKEN` exported; signed in as `qa-developer` in the browser.
+- **Steps:** 1. on the scenario page, *Change* the p95 rule: type 0, then 6 in *Confirmation (runs in a row)* and
+  save each time; then 2 and save. Check the page at 360 px and in the dark theme. 2. slow the Demo Target down
+  by 30 % as in TC-42 step 2. 3. run the gate as in TC-42 step 1; open the run page. 4. start a run on the run
+  page and cancel it after 10 s. 5. repeat step 3. 6. change the p95 tolerance to 11 % (confirmation stays 2) and
+  repeat step 3. 7. reset the Demo Target as in TC-42 step 3, set the p95 rule back to 10 % and 1.
+- **Expected:** 1 0 and 6: "Confirmation must be a whole number from 1 to 5 (1 = the first broken run fails)."
+  and nothing is saved; with 2 the form says "Fails on 2 runs in a row; the first gives a warning." and so does
+  the list; nothing is cut off at 360 px, and both badges are readable in the dark theme. 3 "Gate WARN", the
+  warning "Not confirmed yet: 1 of 2 rules broken: p95 <= baseline + 10 % (1 of 2 runs in a row)", `exit 0`;
+  the run page shows the verdict *Warn* and under the p95 rule "Broken on 1 of 2 runs in a row: fails if the next
+  run breaks it too". 4 the cancelled run is ERROR and does not reset the count. 5 "Gate FAIL … (2 of 2 runs in a
+  row)", `exit 1`; the run page shows *Fail* and "Broken on 2 of 2 runs in a row". 6 *Warn* again, 1 of 2: a
+  change of what the rule checks starts the count again. 7 the audit log shows each rule change with its
+  confirmation, e.g. "p95 <= baseline + 11 %, fails on 2 runs in a row".

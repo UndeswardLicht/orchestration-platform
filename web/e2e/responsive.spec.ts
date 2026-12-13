@@ -103,12 +103,16 @@ const RUNS: FakeRunInput[] = [
 /** US-11: run 103 was the baseline of scenario 1, then run 104 (version 1) replaced it. */
 const BASELINES = [103, 104]
 
-/** US-12: every metric, both directions, the largest tolerances and a fraction, so the longest conditions wrap at 360 px. */
+/**
+ * US-12: every metric, both directions, the largest tolerances and a fraction, so the longest conditions wrap at
+ * 360 px; one rule asks for 3 runs in a row (US-14).
+ */
 const RULES: FakeRuleInput[] = [
   { scenarioId: 1, metric: 'P95', operator: 'LTE', toleranceType: 'PERCENT', tolerance: 1000 },
   { scenarioId: 1, metric: 'AVG', operator: 'LTE', toleranceType: 'ABSOLUTE', tolerance: 1_000_000 },
   { scenarioId: 1, metric: 'ERROR_RATE', operator: 'LTE', toleranceType: 'ABSOLUTE', tolerance: 0.125 },
-  { scenarioId: 1, metric: 'RPS', operator: 'GTE', toleranceType: 'PERCENT', tolerance: 5 },
+  // US-14: throughput fails only on 3 runs in a row, so run 105 shows a WARN row with its count (both themes)
+  { scenarioId: 1, metric: 'RPS', operator: 'GTE', toleranceType: 'PERCENT', tolerance: 5, confirmRuns: 3 },
   { scenarioId: 1, metric: 'P99', operator: 'GTE', toleranceType: 'ABSOLUTE', tolerance: 0 },
 ]
 

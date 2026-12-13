@@ -28,6 +28,16 @@
         "p95 <= baseline + 10 %"
       ]
     },
+    "confirmRuns": {
+      "type": "integer",
+      "format": "int32",
+      "description": "On how many runs in a row the rule had to be broken to fail (US-14), as the rule was then; 1 = the first broken run fails",
+      "examples": [
+        1
+      ],
+      "maximum": 5,
+      "minimum": 1
+    },
     "diff": {
       "type": "number",
       "format": "double",
@@ -46,6 +56,16 @@
       "examples": [
         30.75
       ]
+    },
+    "inARow": {
+      "type": "integer",
+      "format": "int32",
+      "description": "On how many runs in a row it was broken, this run included, counting the runs compared with the same baseline under the same rule (at most `confirmRuns`); 0 when this run kept it",
+      "examples": [
+        1
+      ],
+      "maximum": 5,
+      "minimum": 0
     },
     "limit": {
       "type": "number",
@@ -90,7 +110,7 @@
     },
     "status": {
       "type": "string",
-      "description": "`PASS`: within the limit · `FAIL`: outside it · `WARN`: outside, not confirmed yet (US-14)",
+      "description": "`PASS`: within the limit · `WARN`: outside it, but not yet on `confirmRuns` runs in a row (US-14) · `FAIL`: outside it on `confirmRuns` runs in a row",
       "enum": [
         "PASS",
         "WARN",
@@ -124,7 +144,9 @@
     "actual",
     "baseline",
     "condition",
+    "confirmRuns",
     "diff",
+    "inARow",
     "limit",
     "metric",
     "operator",

@@ -3,8 +3,11 @@ import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/problem.ts'
 import { useSaveRule, type Rule, type RuleMetric, type RuleOperator, type ToleranceType } from './api.ts'
 import {
+  MAX_CONFIRM_RUNS,
   METRICS,
   OPERATORS,
+  confirmRunsError,
+  confirmation,
   naturalOperator,
   previewCondition,
   toleranceError,
@@ -17,17 +20,19 @@ interface Draft {
   operator: RuleOperator
   toleranceType: ToleranceType
   tolerance: number | string
+  confirmRuns: number | string
 }
 
 type Field = keyof Draft
 
-const NEW_RULE: Draft = { metric: 'P95', operator: 'LTE', toleranceType: 'PERCENT', tolerance: 10 }
+const NEW_RULE: Draft = { metric: 'P95', operator: 'LTE', toleranceType: 'PERCENT', tolerance: 10, confirmRuns: 1 }
 
 /**
  * Adds a threshold rule or changes one (US-12), in a dialog. The form checks the tolerance like the Control
  * Service does; the server's field errors and its 409 (a rule for this metric and direction exists) are shown
  * in the form as well. Choosing a metric picks its usual direction (throughput at least, the rest at most) and,
- * for the error rate, the only tolerance type it takes: percentage points.
+ * for the error rate, the only tolerance type it takes: percentage points. Confirmation (US-14) says on how many
+ * runs in a row the rule must be broken before a run fails; until then a broken run gets a warning.
  */
 export function RuleForm({
   scenarioId,
@@ -71,9 +76,12 @@ export function RuleForm({
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    const problem = toleranceError(draft.metric, draft.toleranceType, draft.tolerance)
-    if (problem) {
-      setErrors({ tolerance: problem })
+    const problems = {
+      tolerance: toleranceError(draft.metric, draft.toleranceType, draft.tolerance),
+      confirmRuns: confirmRunsError(draft.confirmRuns),
+    }
+    if (problems.tolerance || problems.confirmRuns) {
+      setErrors(problems)
       return
     }
     setErrors({})
@@ -85,6 +93,7 @@ export function RuleForm({
           operator: draft.operator,
           toleranceType: draft.toleranceType,
           tolerance: Number(draft.tolerance),
+          confirmRuns: Number(draft.confirmRuns),
         },
       },
       {
@@ -161,10 +170,26 @@ export function RuleForm({
             decimalScale={3}
             withAsterisk
           />
+          <NumberInput
+            label="Confirmation (runs in a row)"
+            description="How many runs in a row must break the rule before a run fails; until then a broken run gets a warning. A run that keeps the rule, a new baseline or a change of what the rule checks starts the count again; runs that were not compared are skipped."
+            value={draft.confirmRuns}
+            onChange={(value) => change('confirmRuns', value)}
+            error={errors.confirmRuns}
+            min={1}
+            max={MAX_CONFIRM_RUNS}
+            clampBehavior="none"
+            allowDecimal={false}
+            allowNegative={false}
+            withAsterisk
+          />
           {tolerance !== undefined && !errors.tolerance && (
             <Text size="sm">
               Later runs must keep:{' '}
               <strong>{previewCondition(draft.metric, draft.operator, draft.toleranceType, tolerance)}</strong>
+              {typeof draft.confirmRuns === 'number' && !errors.confirmRuns && (
+                <>. {confirmation(draft.confirmRuns)}.</>
+              )}
             </Text>
           )}
           {conflict && (

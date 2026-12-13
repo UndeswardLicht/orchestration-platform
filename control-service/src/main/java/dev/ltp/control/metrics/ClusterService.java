@@ -57,8 +57,11 @@ public class ClusterService {
     /** A cluster second is written this long after its end even if a worker has not reported it. */
     static final Duration CLOSE_AFTER = Duration.ofSeconds(5);
 
-    /** First key of the advisory lock that serialises the aggregation of one run ("LT"). */
-    private static final int LOCK_SPACE = 0x4C54;
+    /**
+     * First key of the advisory lock that serialises the aggregation of one run ("LT"); the second is the run id.
+     * Public for the tests that delete a run they made while the passes go on.
+     */
+    public static final int LOCK_SPACE = 0x4C54;
 
     /** Runs that ended this long ago are still looked at, for the last seconds of stopped segments. */
     static final Duration AFTER_END = Duration.ofMinutes(5);

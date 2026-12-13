@@ -21,6 +21,9 @@ public record Rule(RuleMetric metric, RuleOperator operator, ToleranceType toler
     /** Largest error-rate tolerance, in percentage points. */
     public static final double MAX_POINTS = 100;
 
+    /** Most runs in a row a rule may ask for before FAIL (US-14; {@code rules_confirm_runs_ck}). */
+    public static final int MAX_CONFIRM_RUNS = 5;
+
     /** Largest other {@link ToleranceType#ABSOLUTE} tolerance (ms or requests per second). */
     public static final double MAX_ABSOLUTE = 1_000_000;
 
@@ -75,6 +78,14 @@ public record Rule(RuleMetric metric, RuleOperator operator, ToleranceType toler
         String unit = toleranceType == ToleranceType.PERCENT ? "%" : metric.absoluteUnit();
         String sign = operator == RuleOperator.LTE ? "+" : "-";
         return metric.label() + " " + operator.symbol() + " baseline " + sign + " " + number(tolerance) + " " + unit;
+    }
+
+    /**
+     * The condition and, when it asks for more than one run, the confirmation, e.g. {@code p95 <= baseline + 10 %,
+     * fails on 2 runs in a row}; the audit log and the logs show this.
+     */
+    public String described() {
+        return confirmRuns == 1 ? condition() : condition() + ", fails on " + confirmRuns + " runs in a row";
     }
 
     private static String number(double value) {
