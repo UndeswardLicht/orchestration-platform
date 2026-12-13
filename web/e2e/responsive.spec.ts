@@ -694,6 +694,19 @@ for (const pageCase of PAGES) {
       expect(small).toEqual([])
     })
 
+    // Found in the Sprint 4 exit demo: the baseline link in the verdict's sentence had the 44 px style of links
+    // that stand on their own, so below 768 px it broke the line ("run #1 , under the rules")
+    test('keeps every link inside a sentence on its line', async ({ page, baseURL }) => {
+      await open(page, baseURL, pageCase)
+      const notInline = await page.locator('p a[href]').evaluateAll((links) =>
+        links
+          .filter((link) => link.parentElement?.textContent?.trim() !== link.textContent?.trim())
+          .filter((link) => getComputedStyle(link).display !== 'inline')
+          .map((link) => `"${link.textContent?.trim()}" is ${getComputedStyle(link).display}`),
+      )
+      expect(notInline).toEqual([])
+    })
+
     test('keeps the main navigation reachable', async ({ page, baseURL }) => {
       test.skip(!pageCase.signedIn, 'the login page has no navigation')
       await open(page, baseURL, pageCase)

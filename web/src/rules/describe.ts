@@ -50,6 +50,15 @@ export function toleranceUnit(metric: RuleMetric, type: ToleranceType): string {
   return type === 'PERCENT' ? '% of the baseline' : absoluteUnit(metric)
 }
 
+/**
+ * The tolerance with its unit, as a sentence says it: "10 % of the baseline", "200 ms", "1 percentage point",
+ * "0.5 percentage points". Only the error rate's unit is a word that has a singular.
+ */
+export function describeTolerance(metric: RuleMetric, type: ToleranceType, tolerance: number): string {
+  const unit = toleranceUnit(metric, type)
+  return `${tolerance} ${tolerance === 1 && unit === 'percentage points' ? 'percentage point' : unit}`
+}
+
 /** The Control Service's condition (`p95 <= baseline + 10 %`) with the mathematical signs. */
 export function showCondition(rule: Pick<Rule, 'condition'>): string {
   return rule.condition.replace('<=', '≤').replace('>=', '≥')
