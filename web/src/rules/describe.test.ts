@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   confirmRunsError,
   confirmation,
+  describeTolerance,
   maxTolerance,
   naturalOperator,
   previewCondition,
@@ -54,6 +55,18 @@ describe('rule descriptions (US-12)', () => {
     expect(toleranceTypes('P95')).toEqual(['PERCENT', 'ABSOLUTE'])
     expect(toleranceUnit('ERROR_RATE', 'ABSOLUTE')).toBe('percentage points')
     expect(toleranceUnit('P95', 'PERCENT')).toBe('% of the baseline')
+  })
+
+  it.each([
+    ['ERROR_RATE', 'ABSOLUTE', 1, '1 percentage point'],
+    ['ERROR_RATE', 'ABSOLUTE', 0, '0 percentage points'],
+    ['ERROR_RATE', 'ABSOLUTE', 0.5, '0.5 percentage points'],
+    ['ERROR_RATE', 'ABSOLUTE', 2, '2 percentage points'],
+    ['P95', 'PERCENT', 1, '1 % of the baseline'],
+    ['P95', 'ABSOLUTE', 1, '1 ms'],
+    ['RPS', 'ABSOLUTE', 1, '1 req/s'],
+  ] as const)('writes %s %s %s as "%s"', (metric, type, tolerance, text) => {
+    expect(describeTolerance(metric, type, tolerance)).toBe(text)
   })
 
   // Boundary values, the same as the Control Service and the database (TS-6)

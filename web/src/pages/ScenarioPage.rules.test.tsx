@@ -53,6 +53,27 @@ describe('ScenarioPage: threshold rules (US-12)', () => {
     expect(section.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
   })
 
+  // Found in the Sprint 4 exit demo: the default rule said "plus 1 percentage points"
+  it('says "1 percentage point" but "0.5 percentage points" in the sentence of a rule', async () => {
+    rulesApi(DEVELOPER, [
+      ERROR_RATE_RULE,
+      { ...ERROR_RATE_RULE, id: 33, operator: 'GTE', tolerance: 0.5, condition: 'error rate >= baseline - 0.5 pp' },
+    ])
+    renderRoute('/scenarios/12')
+
+    const section = await rulesSection()
+    const one = await section.findByRole('listitem', { name: 'error rate ≤ baseline + 1 pp' })
+    expect(
+      within(one).getByText(
+        'Error rate at most the baseline plus 1 percentage point. Fails the first run that breaks it.',
+      ),
+    ).toBeInTheDocument()
+    const half = section.getByRole('listitem', { name: 'error rate ≥ baseline - 0.5 pp' })
+    expect(
+      within(half).getByText(/^Error rate at least the baseline minus 0\.5 percentage points\./),
+    ).toBeInTheDocument()
+  })
+
   // Acceptance criterion: a valid rule is saved and attached to the scenario
   it('adds a rule: choosing requests per second checks it at least, and the list shows the saved rule', async () => {
     const api = rulesApi(DEVELOPER, [P95_RULE, ERROR_RATE_RULE], {

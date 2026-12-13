@@ -5,7 +5,6 @@ import { showCondition } from '../rules/describe.ts'
 import type { RunSummary } from '../runs/api.ts'
 import layout from '../styles/layout.module.css'
 import text from '../styles/text.module.css'
-import touch from '../styles/touch.module.css'
 import {
   compared,
   describeDelay,
@@ -84,7 +83,7 @@ function Body({ run, verdict, wide }: { run: RunSummary; verdict: RunVerdict | n
       {verdict.baselineRunId != null && (
         <Text size="sm">
           Compared with the baseline,{' '}
-          <Anchor component={Link} to={`/runs/${verdict.baselineRunId}`} className={touch.link} underline="always">
+          <Anchor component={Link} to={`/runs/${verdict.baselineRunId}`} underline="always">
             run #{verdict.baselineRunId}
           </Anchor>
           , under the rules as they were then.
@@ -104,7 +103,7 @@ function HowToSetABaseline({ run }: { run: RunSummary }) {
       <strong>Set as baseline</strong>
       {run.status === 'COMPLETED' ? ' (this run can be the one)' : ''}. The scenario then gets two default rules if it
       has none; see its{' '}
-      <Anchor component={Link} to={`/scenarios/${run.scenarioId}`} className={touch.link} underline="always">
+      <Anchor component={Link} to={`/scenarios/${run.scenarioId}`} underline="always">
         threshold rules
       </Anchor>
       .
