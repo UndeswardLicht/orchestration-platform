@@ -119,7 +119,8 @@ table("verdict_rule_results", "verdict", 5, 960, [
     ("id", "bigint", "PK", 0), ("run_id", "bigint", "FK UK", 0), ("rule_id", "bigint", "", 0),
     ("metric", "varchar(16)", "UK", 0), ("operator", "varchar(8)", "UK", 0), ("tolerance_type", "varchar(16)", "", 0),
     ("tolerance", "float8", "", 0), ("baseline_value", "float8", "", 0), ("actual_value", "float8", "", 0),
-    ("limit_value", "float8", "", 0), ("diff_pct", "float8", "", N), ("status", "varchar(8)", "", 0)], "insert-only")
+    ("limit_value", "float8", "", 0), ("diff_pct", "float8", "", N), ("status", "varchar(8)", "", 0),
+    ("confirm_runs", "smallint", "", 0), ("in_a_row", "smallint", "", 0)], "insert-only")
 
 def h(t): return HEAD + 4 + len(T[t]["rows"]) * ROW + 4
 def top(t): return T[t]["y"]
@@ -214,7 +215,7 @@ WIDTH, HEIGHT = 1740, 1370
 out.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}" font-family="{SANS}">')
 out.append(f'<rect width="{WIDTH}" height="{HEIGHT}" fill="#ffffff"/>')
 out.append(f'<text x="25" y="36" font-size="22" font-weight="700" fill="#0f172a">LTP — logical database schema</text>')
-out.append(f'<text x="25" y="60" font-size="13" fill="#475569">PostgreSQL 18 · 18 tables · Flyway migrations V1–V15 · keys are listed first in each table; italic = nullable</text>')
+out.append(f'<text x="25" y="60" font-size="13" fill="#475569">PostgreSQL 18 · 18 tables · Flyway migrations V1–V16 · keys are listed first in each table; italic = nullable</text>')
 
 # Legend: notation (top right)
 lx = 1000

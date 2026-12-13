@@ -7,7 +7,7 @@ metrics concurrently, and the database keeps all of that consistent.
 | | |
 |---|---|
 | DBMS | PostgreSQL 18.7 (`postgres:18.7-alpine`, same image in Compose and in the tests) |
-| Schema source | [`control-service/src/main/resources/db/migration/`](../control-service/src/main/resources/db/migration) (`V1__init.sql` … `V15__verdicts.sql`) |
+| Schema source | [`control-service/src/main/resources/db/migration/`](../control-service/src/main/resources/db/migration) (`V1__init.sql` … `V16__verdict_confirmation.sql`) |
 | Applied by | Flyway, when the Control Service starts; Hibernate only validates (`ddl-auto: validate`) |
 | Tables | 18 tables + Flyway's own `flyway_schema_history` |
 | Owner of the data | `control-service` (the only service that connects to the database) |
@@ -113,6 +113,7 @@ no layers.
 | `V13__baselines.sql` | US-11 | `baselines` (a scenario's known good run; one active per scenario by a partial unique index, the replaced ones kept as history by trigger); grants without `set_by` for the read role |
 | `V14__rules.sql` | US-12 | `rules` (threshold rules relative to the baseline; enums and tolerance ranges as CHECKs, one per metric and direction, the last rule of a scenario with a baseline kept by trigger); default rules for scenarios that had a baseline; grants without `created_by`/`updated_by` for the read role |
 | `V15__verdicts.sql` | US-13 | `verdicts`, `verdict_rule_results` (insert-only by trigger, a copy of each rule as it was checked, status agrees with the limit by CHECK), `runs.verdict` (PENDING, then set once to the stored verdict; NULL for runs that ended before); grants: insert-only for the application, all of it for the read role (no personal data) |
+| `V16__verdict_confirmation.sql` | US-14 | `verdict_rule_results.confirm_runs`, `in_a_row` (the rule's confirmation as it was, and on how many runs in a row it was broken; CHECKs tie them to the status; old results filled once), deferred trigger: the verdict follows its rule results (FAIL, else WARN, else PASS); grants unchanged (the table grants of V15 cover the new columns) |
 
 ## Run it and look inside
 

@@ -793,7 +793,9 @@ Authentication: `session` or `apiToken` · Operation id: `getRun`
         "limit": 85.14,
         "diff": 23.8,
         "diffPct": 30.75,
-        "status": "FAIL"
+        "status": "FAIL",
+        "confirmRuns": 1,
+        "inARow": 1
       },
       {
         "ruleId": 32,
@@ -807,7 +809,9 @@ Authentication: `session` or `apiToken` · Operation id: `getRun`
         "limit": 0.012,
         "diff": 0,
         "diffPct": 0,
-        "status": "PASS"
+        "status": "PASS",
+        "confirmRuns": 1,
+        "inARow": 0
       }
     ]
   }
@@ -1020,7 +1024,9 @@ Authentication: `session` or `apiToken` · Operation id: `getRun`
         "limit": 85.14,
         "diff": 1.6,
         "diffPct": 2.07,
-        "status": "PASS"
+        "status": "PASS",
+        "confirmRuns": 1,
+        "inARow": 0
       },
       {
         "ruleId": 32,
@@ -1034,7 +1040,148 @@ Authentication: `session` or `apiToken` · Operation id: `getRun`
         "limit": 0.012,
         "diff": 0,
         "diffPct": 0,
-        "status": "PASS"
+        "status": "PASS",
+        "confirmRuns": 1,
+        "inARow": 0
+      }
+    ]
+  }
+}
+```
+
+*verdict WARN*
+
+```json
+{
+  "run": {
+    "id": 482,
+    "scenarioId": 12,
+    "scenarioName": "Checkout API",
+    "scenarioVersion": 3,
+    "scenarioVersionId": 31,
+    "targetUrl": "http://demo-target:8090",
+    "profile": {
+      "type": "constant-vus",
+      "vus": 200
+    },
+    "durationSec": 120,
+    "workers": 1,
+    "rpsLimit": 1000,
+    "k6Cpus": 1,
+    "k6MemoryMb": 512,
+    "warmupSec": 10,
+    "startedBy": "dana",
+    "source": "API",
+    "createdAt": "2026-12-11T10:00:00Z",
+    "startedAt": "2026-12-11T10:00:03Z",
+    "finishedAt": "2026-12-11T10:02:04Z",
+    "cancelledBy": null,
+    "cancelRequestedAt": null,
+    "reassigned": false,
+    "baseline": false,
+    "status": "COMPLETED",
+    "failureReason": null,
+    "verdict": "WARN"
+  },
+  "segments": [
+    {
+      "index": 0,
+      "segment": "0:1",
+      "workerId": 3,
+      "workerName": "worker-1",
+      "attempt": 1,
+      "status": "FINISHED",
+      "assignedAt": "2026-12-11T10:00:00Z",
+      "startedAt": "2026-12-11T10:00:03Z",
+      "finishedAt": "2026-12-11T10:02:04Z",
+      "exitCode": 0,
+      "load": {
+        "type": "constant-vus",
+        "vus": 200
+      },
+      "rpsLimit": 1000,
+      "metrics": {
+        "seconds": 121,
+        "requests": 48210,
+        "failed": 96,
+        "peakVus": 200,
+        "lastSecond": "2026-12-11T10:02:03Z"
+      },
+      "previousAttempts": []
+    }
+  ],
+  "summary": {
+    "p50": 45.6,
+    "p95": 88.9,
+    "p99": 341,
+    "mean": 55.2,
+    "max": 1330,
+    "rps": 400.3,
+    "errorRate": 0.002,
+    "requests": 44033,
+    "failed": 88,
+    "seconds": 110,
+    "from": "2026-12-11T10:00:13Z",
+    "to": "2026-12-11T10:02:02Z",
+    "warmupSec": 10,
+    "warmupLeftOut": true,
+    "gapSeconds": 0,
+    "partial": false,
+    "done": true
+  },
+  "baseline": {
+    "id": 7,
+    "scenarioId": 12,
+    "runId": 455,
+    "scenarioVersion": 3,
+    "active": true,
+    "setBy": "dana",
+    "setAt": "2026-12-02T16:00:00Z",
+    "replacedAt": null,
+    "p95": 77.4,
+    "p99": 301.9,
+    "rps": 398.6,
+    "errorRate": 0.002
+  },
+  "verdict": {
+    "verdict": "WARN",
+    "reason": null,
+    "baselineId": 7,
+    "baselineRunId": 455,
+    "lastReportAt": "2026-12-11T10:02:04Z",
+    "computedAt": "2026-12-11T10:02:05Z",
+    "rules": [
+      {
+        "ruleId": 31,
+        "metric": "P95",
+        "operator": "LTE",
+        "toleranceType": "PERCENT",
+        "tolerance": 10,
+        "condition": "p95 <= baseline + 10 %",
+        "baseline": 77.4,
+        "actual": 88.9,
+        "limit": 85.14,
+        "diff": 11.5,
+        "diffPct": 14.86,
+        "status": "WARN",
+        "confirmRuns": 2,
+        "inARow": 1
+      },
+      {
+        "ruleId": 32,
+        "metric": "ERROR_RATE",
+        "operator": "LTE",
+        "toleranceType": "ABSOLUTE",
+        "tolerance": 1,
+        "condition": "error rate <= baseline + 1 pp",
+        "baseline": 0.002,
+        "actual": 0.002,
+        "limit": 0.012,
+        "diff": 0,
+        "diffPct": 0,
+        "status": "PASS",
+        "confirmRuns": 1,
+        "inARow": 0
       }
     ]
   }

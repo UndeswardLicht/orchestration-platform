@@ -74,6 +74,21 @@ export function describeOutcome(rules: Pick<RuleResult, 'status'>[]): string {
 }
 
 /**
+ * For a broken rule that asks for more than one run (US-14): on how many runs in a row it was broken, e.g. "1 of 2
+ * runs in a row: fails if the next run breaks it too" or "2 of 2 runs in a row". `undefined` when the rule was kept
+ * or fails at once.
+ */
+export function describeStreak(rule: Pick<RuleResult, 'status' | 'confirmRuns' | 'inARow'>): string | undefined {
+  if (rule.status === 'PASS' || rule.confirmRuns <= 1) return undefined
+  const count = `${rule.inARow} of ${rule.confirmRuns} runs in a row`
+  if (rule.status === 'FAIL') return count
+  const left = rule.confirmRuns - rule.inARow
+  return left === 1
+    ? `${count}: fails if the next run breaks it too`
+    : `${count}: fails if the next ${left} runs break it too`
+}
+
+/**
  * How soon the verdict followed the run's last worker report (KPI-4: at most 5 s), e.g. "0.8 s after the last
  * worker report"; `undefined` when no worker reported.
  */

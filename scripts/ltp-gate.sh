@@ -187,7 +187,8 @@ echo
 reason=$(jq -r '.reason | rtrimstr(".")' "$work/body")
 run_url=$(jq -r .runUrl "$work/body")
 jq -r '.violatedRules[] | "  broken: \(.condition): baseline \(.baseline), actual \(.actual), limit \(.limit)"
-    + (if .diffPct == null then "" else " (\(.diffPct * 100 | round / 100) %)" end)' "$work/body" >&2
+    + (if .diffPct == null then "" else " (\(.diffPct * 100 | round / 100) %)" end)
+    + (if (.confirmRuns // 1) > 1 then ", \(.inARow) of \(.confirmRuns) runs in a row" else "" end)' "$work/body" >&2
 
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     {
@@ -195,15 +196,16 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
         echo
         echo "Run [$run_id]($run_url): $reason"
         jq -r 'if (.violatedRules | length) > 0 then
-                 "\n| Rule | Baseline | Actual | Limit | Diff |\n|---|---|---|---|---|",
-                 (.violatedRules[] | "| \(.condition) | \(.baseline) | \(.actual) | \(.limit) | \(.diffPct // "–") % |")
+                 "\n| Rule | Baseline | Actual | Limit | Diff | Runs in a row |\n|---|---|---|---|---|---|",
+                 (.violatedRules[] | "| \(.condition) | \(.baseline) | \(.actual) | \(.limit) | \(.diffPct // "–") % | \(.inARow // 1) of \(.confirmRuns // 1) |")
                else empty end' "$work/body"
     } >> "$GITHUB_STEP_SUMMARY"
 fi
 
 case $gate in
     PASS) say "Gate PASS: $reason. $run_url"; exit 0 ;;
-    WARN) annotate warning "Run $run_id: $reason (not confirmed yet). $run_url"; exit 0 ;;
+    # The reason starts "Not confirmed yet" and names the count of each rule (US-14)
+    WARN) annotate warning "Run $run_id: $reason. $run_url"; exit 0 ;;
     NO_BASELINE)
         if [ "$on_no_baseline" = pass ]; then
             annotate warning "Run $run_id has no baseline to compare with; passing (--on-no-baseline pass). $run_url"

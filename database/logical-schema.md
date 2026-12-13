@@ -3,7 +3,7 @@
 ![LTP logical database schema](logical-schema.svg)
 
 Also as [PNG](logical-schema.png). The diagram is drawn by
-[`tools/draw_logical_schema.py`](tools/draw_logical_schema.py) from the tables of migrations V1–V15; column
+[`tools/draw_logical_schema.py`](tools/draw_logical_schema.py) from the tables of migrations V1–V16; column
 details are in the [data dictionary](data-dictionary.md).
 
 **Reading the diagram**

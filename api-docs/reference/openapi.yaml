@@ -14,7 +14,7 @@ info:
     name: GPL-3.0
     url: https://www.gnu.org/licenses/gpl-3.0.html
   title: LTP Control Service API
-  version: 1.8.0
+  version: 1.9.0
 servers:
 - description: The host this document is served from
   url: /
@@ -1326,6 +1326,8 @@ paths:
                         diff: 23.8
                         diffPct: 30.75
                         status: FAIL
+                        confirmRuns: 1
+                        inARow: 1
                       - ruleId: 32
                         metric: ERROR_RATE
                         operator: LTE
@@ -1338,6 +1340,8 @@ paths:
                         diff: 0.0
                         diffPct: 0.0
                         status: PASS
+                        confirmRuns: 1
+                        inARow: 0
                 verdict NO_BASELINE:
                   description: verdict NO_BASELINE
                   value:
@@ -1523,6 +1527,8 @@ paths:
                         diff: 1.6
                         diffPct: 2.07
                         status: PASS
+                        confirmRuns: 1
+                        inARow: 0
                       - ruleId: 32
                         metric: ERROR_RATE
                         operator: LTE
@@ -1535,6 +1541,128 @@ paths:
                         diff: 0.0
                         diffPct: 0.0
                         status: PASS
+                        confirmRuns: 1
+                        inARow: 0
+                verdict WARN:
+                  description: verdict WARN
+                  value:
+                    run:
+                      id: 482
+                      scenarioId: 12
+                      scenarioName: Checkout API
+                      scenarioVersion: 3
+                      scenarioVersionId: 31
+                      targetUrl: http://demo-target:8090
+                      profile:
+                        type: constant-vus
+                        vus: 200
+                      durationSec: 120
+                      workers: 1
+                      rpsLimit: 1000
+                      k6Cpus: 1.0
+                      k6MemoryMb: 512
+                      warmupSec: 10
+                      startedBy: dana
+                      source: API
+                      createdAt: 2026-12-11T10:00:00Z
+                      startedAt: 2026-12-11T10:00:03Z
+                      finishedAt: 2026-12-11T10:02:04Z
+                      cancelledBy: null
+                      cancelRequestedAt: null
+                      reassigned: false
+                      baseline: false
+                      status: COMPLETED
+                      failureReason: null
+                      verdict: WARN
+                    segments:
+                    - index: 0
+                      segment: 0:1
+                      workerId: 3
+                      workerName: worker-1
+                      attempt: 1
+                      status: FINISHED
+                      assignedAt: 2026-12-11T10:00:00Z
+                      startedAt: 2026-12-11T10:00:03Z
+                      finishedAt: 2026-12-11T10:02:04Z
+                      exitCode: 0
+                      load:
+                        type: constant-vus
+                        vus: 200
+                      rpsLimit: 1000
+                      metrics:
+                        seconds: 121
+                        requests: 48210
+                        failed: 96
+                        peakVus: 200
+                        lastSecond: 2026-12-11T10:02:03Z
+                      previousAttempts: []
+                    summary:
+                      p50: 45.6
+                      p95: 88.9
+                      p99: 341.0
+                      mean: 55.2
+                      max: 1330.0
+                      rps: 400.3
+                      errorRate: 0.002
+                      requests: 44033
+                      failed: 88
+                      seconds: 110
+                      from: 2026-12-11T10:00:13Z
+                      to: 2026-12-11T10:02:02Z
+                      warmupSec: 10
+                      warmupLeftOut: true
+                      gapSeconds: 0
+                      partial: false
+                      done: true
+                    baseline:
+                      id: 7
+                      scenarioId: 12
+                      runId: 455
+                      scenarioVersion: 3
+                      active: true
+                      setBy: dana
+                      setAt: 2026-12-02T16:00:00Z
+                      replacedAt: null
+                      p95: 77.4
+                      p99: 301.9
+                      rps: 398.6
+                      errorRate: 0.002
+                    verdict:
+                      verdict: WARN
+                      reason: null
+                      baselineId: 7
+                      baselineRunId: 455
+                      lastReportAt: 2026-12-11T10:02:04Z
+                      computedAt: 2026-12-11T10:02:05Z
+                      rules:
+                      - ruleId: 31
+                        metric: P95
+                        operator: LTE
+                        toleranceType: PERCENT
+                        tolerance: 10
+                        condition: p95 <= baseline + 10 %
+                        baseline: 77.4
+                        actual: 88.9
+                        limit: 85.14
+                        diff: 11.5
+                        diffPct: 14.86
+                        status: WARN
+                        confirmRuns: 2
+                        inARow: 1
+                      - ruleId: 32
+                        metric: ERROR_RATE
+                        operator: LTE
+                        toleranceType: ABSOLUTE
+                        tolerance: 1
+                        condition: error rate <= baseline + 1 pp
+                        baseline: 0.002
+                        actual: 0.002
+                        limit: 0.012
+                        diff: 0.0
+                        diffPct: 0.0
+                        status: PASS
+                        confirmRuns: 1
+                        inARow: 0
               schema:
                 $ref: "#/components/schemas/RunDetails"
           description: The run
@@ -1904,10 +2032,11 @@ paths:
                   description: FAIL
                   summary: "p95 30 % above the baseline: the build fails"
                   value:
-                    runId: 481
+                    runId: 482
                     gate: FAIL
                     runStatus: COMPLETED
-                    reason: "1 of 2 rules broken: p95 <= baseline + 10 %"
+                    reason: "1 of 2 rules broken: p95 <= baseline + 10 % (2 of 2 runs\
+                      \ in a row)"
                     baselineRunId: 455
                     rulesChecked: 2
                     violatedRules:
@@ -1919,6 +2048,8 @@ paths:
                       limit: 85.14
                       diffPct: 30.75
                       status: FAIL
+                      confirmRuns: 2
+                      inARow: 2
                     runUrl: https://ltp.example.com/runs/481
                     decidedAt: 2026-12-11T10:02:05Z
                 NO_BASELINE:
@@ -1969,7 +2100,8 @@ paths:
                     runId: 481
                     gate: WARN
                     runStatus: COMPLETED
-                    reason: "1 of 2 rules broken: p95 <= baseline + 10 %"
+                    reason: "Not confirmed yet: 1 of 2 rules broken: p95 <= baseline\
+                      \ + 10 % (1 of 2 runs in a row)"
                     baselineRunId: 455
                     rulesChecked: 2
                     violatedRules:
@@ -1981,6 +2113,8 @@ paths:
                       limit: 85.14
                       diffPct: 14.86
                       status: WARN
+                      confirmRuns: 2
+                      inARow: 1
                     runUrl: https://ltp.example.com/runs/481
                     decidedAt: 2026-12-11T10:02:05Z
               schema:
@@ -2651,6 +2785,7 @@ paths:
                     operator: LTE
                     toleranceType: PERCENT
                     tolerance: 10
+                    confirmRuns: 2
                     condition: p95 <= baseline + 10 %
                     createdBy: dana
                     createdAt: 2026-12-11T09:30:00Z
@@ -2662,6 +2797,7 @@ paths:
                     operator: LTE
                     toleranceType: ABSOLUTE
                     tolerance: 1
+                    confirmRuns: 1
                     condition: error rate <= baseline + 1 pp
                     createdBy: dana
                     createdAt: 2026-12-11T09:30:00Z
@@ -2681,6 +2817,7 @@ paths:
                     operator: GTE
                     toleranceType: PERCENT
                     tolerance: 5
+                    confirmRuns: 1
                     condition: rps >= baseline - 5 %
                     createdBy: d***
                     createdAt: 2026-12-11T10:00:00Z
@@ -2742,7 +2879,9 @@ paths:
         \ NO_BASELINE. One rule per metric and direction: change the existing one\
         \ instead of adding a second. A scenario that gets its first baseline without\
         \ rules gets two default rules (`p95 <= baseline + 10 %`, `error rate <= baseline\
-        \ + 1 pp`). DEVELOPER or ADMIN, also with an API token; audited as `rule.created`."
+        \ + 1 pp`). With `confirmRuns` N above 1, a run that breaks the rule gets\
+        \ WARN until N runs in a row have broken it, and only then FAIL (US-14). DEVELOPER\
+        \ or ADMIN, also with an API token; audited as `rule.created`."
       operationId: createRule
       parameters:
       - description: Scenario id
@@ -2757,6 +2896,16 @@ paths:
         content:
           application/json:
             examples:
+              confirmed:
+                description: confirmed
+                summary: "p95 at most 10 % above, failing only on 2 runs in a row\
+                  \ (US-14)"
+                value:
+                  metric: P95
+                  operator: LTE
+                  toleranceType: PERCENT
+                  tolerance: 10
+                  confirmRuns: 2
               error-rate-points:
                 description: error-rate-points
                 summary: Error rate at most 1 percentage point above the baseline
@@ -2811,6 +2960,7 @@ paths:
                 operator: LTE
                 toleranceType: PERCENT
                 tolerance: 10
+                confirmRuns: 2
                 condition: p95 <= baseline + 10 %
                 createdBy: dana
                 createdAt: 2026-12-11T09:30:00Z
@@ -2823,6 +2973,20 @@ paths:
           content:
             application/problem+json:
               examples:
+                confirm-runs:
+                  description: confirm-runs
+                  summary: Confirmation outside 1 to 5
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Validation failed
+                    instance: /api/v1/scenarios/12/rules
+                    correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                    errors:
+                    - field: confirmRuns
+                      message: Confirmation must be a whole number from 1 to 5 (1
+                        = the first broken run fails).
                 error-rate-percent:
                   description: error-rate-percent
                   summary: Error rate with a percentage
@@ -3106,6 +3270,7 @@ paths:
                     operator: GTE
                     toleranceType: PERCENT
                     tolerance: 5
+                    confirmRuns: 1
                     condition: rps >= baseline - 5 %
                     createdBy: dana
                     createdAt: 2026-12-11T10:00:00Z
@@ -3121,6 +3286,7 @@ paths:
                     operator: LTE
                     toleranceType: PERCENT
                     tolerance: 10
+                    confirmRuns: 2
                     condition: p95 <= baseline + 10 %
                     createdBy: dana
                     createdAt: 2026-12-11T09:30:00Z
@@ -3174,10 +3340,12 @@ paths:
       tags:
       - Rules
     put:
-      description: "Replaces what the rule checks (all four fields). Verdicts of earlier\
-        \ runs keep the rule as it was when they were computed. Saving it unchanged\
-        \ changes nothing. DEVELOPER or ADMIN, also with an API token; audited as\
-        \ `rule.updated` with what the rule was."
+      description: "Replaces what the rule checks (the four fields; `confirmRuns`\
+        \ stays as it is when left out). Verdicts of earlier runs keep the rule as\
+        \ it was when they were computed. Changing what the rule checks starts its\
+        \ count of broken runs in a row again; changing only `confirmRuns` does not\
+        \ (US-14). Saving it unchanged changes nothing. DEVELOPER or ADMIN, also with\
+        \ an API token; audited as `rule.updated` with what the rule was."
       operationId: updateRule
       parameters:
       - description: Scenario id
@@ -3200,6 +3368,15 @@ paths:
         content:
           application/json:
             examples:
+              confirm:
+                description: confirm
+                summary: "Keep 10 %, but fail only on 3 runs in a row"
+                value:
+                  metric: P95
+                  operator: LTE
+                  toleranceType: PERCENT
+                  tolerance: 10
+                  confirmRuns: 3
               wider:
                 description: wider
                 summary: Widen the p95 tolerance to 15 %
@@ -3222,6 +3399,7 @@ paths:
                 operator: GTE
                 toleranceType: PERCENT
                 tolerance: 5
+                confirmRuns: 1
                 condition: rps >= baseline - 5 %
                 createdBy: dana
                 createdAt: 2026-12-11T10:00:00Z
@@ -6179,6 +6357,14 @@ components:
           type: string
           description: The rule in words
           example: p95 <= baseline + 10 %
+        confirmRuns:
+          type: integer
+          format: int32
+          description: On how many runs in a row the rule had to be broken to fail;
+            1 = at once
+          example: 1
+          maximum: 5
+          minimum: 1
         diffPct:
           type: number
           format: double
@@ -6186,6 +6372,14 @@ components:
             value is 0'
           example: 30.75
           nullable: true
+        inARow:
+          type: integer
+          format: int32
+          description: "On how many runs in a row it was broken, this run included\
+            \ (at most `confirmRuns`)"
+          example: 1
+          maximum: 5
+          minimum: 1
         limit:
           type: number
           format: double
@@ -6209,7 +6403,8 @@ components:
           example: 31
         status:
           type: string
-          description: "`FAIL`, or `WARN` while not confirmed (US-14)"
+          description: "`FAIL`: broken on `confirmRuns` runs in a row; `WARN`: not\
+            \ yet (US-14)"
           enum:
           - PASS
           - WARN
@@ -6219,6 +6414,8 @@ components:
       - actual
       - baseline
       - condition
+      - confirmRuns
+      - inARow
       - limit
       - metric
       - ruleId
@@ -6946,6 +7143,15 @@ components:
           type: string
           description: The rule in words
           example: p95 <= baseline + 10 %
+        confirmRuns:
+          type: integer
+          format: int32
+          description: On how many runs in a row the rule must be broken before a
+            run FAILs; before that it gives WARN (US-14). 1 = the first broken run
+            fails
+          example: 1
+          maximum: 5
+          minimum: 1
         createdAt:
           type: string
           format: date-time
@@ -7012,6 +7218,7 @@ components:
           nullable: true
       required:
       - condition
+      - confirmRuns
       - createdAt
       - createdBy
       - id
@@ -7024,6 +7231,18 @@ components:
       type: object
       description: What a threshold rule checks
       properties:
+        confirmRuns:
+          type: integer
+          format: int32
+          description: "On how many runs in a row the rule must be broken before a\
+            \ run FAILs (US-14): 1 fails the first broken run; 2 to 5 give WARN until\
+            \ then. Runs that could not be compared (`ERROR`, `NO_BASELINE`) are skipped;\
+            \ a new baseline or a change of what the rule checks starts the count\
+            \ again. Left out: 1 for a new rule, unchanged when changing a rule"
+          example: 2
+          maximum: 5
+          minimum: 1
+          nullable: true
         metric:
           type: string
           description: Which number of the run's summary to check
@@ -7084,6 +7303,14 @@ components:
           type: string
           description: The rule in words
           example: p95 <= baseline + 10 %
+        confirmRuns:
+          type: integer
+          format: int32
+          description: "On how many runs in a row the rule had to be broken to fail\
+            \ (US-14), as the rule was then; 1 = the first broken run fails"
+          example: 1
+          maximum: 5
+          minimum: 1
         diff:
           type: number
           format: double
@@ -7096,6 +7323,15 @@ components:
             value is 0'
           example: 30.75
           nullable: true
+        inARow:
+          type: integer
+          format: int32
+          description: "On how many runs in a row it was broken, this run included,\
+            \ counting the runs compared with the same baseline under the same rule\
+            \ (at most `confirmRuns`); 0 when this run kept it"
+          example: 1
+          maximum: 5
+          minimum: 0
         limit:
           type: number
           format: double
@@ -7126,8 +7362,9 @@ components:
           example: 31
         status:
           type: string
-          description: "`PASS`: within the limit · `FAIL`: outside it · `WARN`: outside,\
-            \ not confirmed yet (US-14)"
+          description: "`PASS`: within the limit · `WARN`: outside it, but not yet\
+            \ on `confirmRuns` runs in a row (US-14) · `FAIL`: outside it on `confirmRuns`\
+            \ runs in a row"
           enum:
           - PASS
           - WARN
@@ -7149,7 +7386,9 @@ components:
       - actual
       - baseline
       - condition
+      - confirmRuns
       - diff
+      - inARow
       - limit
       - metric
       - operator
@@ -7200,10 +7439,11 @@ components:
         gate:
           type: string
           description: "`PENDING`: wait and ask again · `PASS`: every rule kept ·\
-            \ `WARN`: a rule broken, not confirmed yet (US-14, not produced yet) ·\
-            \ `FAIL`: a rule broken · `NO_BASELINE`: the scenario has no baseline\
-            \ · `ERROR`: the run did not COMPLETE or could not be compared. A pipeline\
-            \ fails on `FAIL` and `ERROR`; `NO_BASELINE` is its own policy"
+            \ `WARN`: a rule broken, not yet on as many runs in a row as it asks (US-14)\
+            \ · `FAIL`: a rule broken on enough runs in a row · `NO_BASELINE`: the\
+            \ scenario has no baseline · `ERROR`: the run did not COMPLETE or could\
+            \ not be compared. A pipeline fails on `FAIL` and `ERROR`; `NO_BASELINE`\
+            \ is its own policy"
           enum:
           - PENDING
           - PASS
@@ -7528,10 +7768,11 @@ components:
           type: string
           description: "The run compared with its scenario's baseline (US-13): `PENDING`\
             \ while it goes and for about a second after its end · `PASS` every threshold\
-            \ rule kept · `FAIL` a rule broken · `WARN` broken, not confirmed yet\
-            \ (from US-14, not produced yet) · `NO_BASELINE` the scenario has no baseline\
-            \ · `ERROR` the run did not COMPLETE, or could not be compared. Null for\
-            \ runs that ended before automatic verdicts. Set once, never changed"
+            \ rule kept · `FAIL` a rule broken on enough runs in a row · `WARN` broken,\
+            \ not yet on as many runs in a row as the rule asks (US-14) · `NO_BASELINE`\
+            \ the scenario has no baseline · `ERROR` the run did not COMPLETE, or\
+            \ could not be compared. Null for runs that ended before automatic verdicts.\
+            \ Set once, never changed"
           enum:
           - PENDING
           - PASS
@@ -7620,10 +7861,11 @@ components:
             $ref: "#/components/schemas/RuleResult"
         verdict:
           type: string
-          description: "`PASS`: every rule kept · `FAIL`: a rule broken · `WARN`:\
-            \ broken, not confirmed yet (from US-14, not produced yet) · `NO_BASELINE`:\
-            \ the scenario has no baseline · `ERROR`: the run did not COMPLETE, or\
-            \ could not be compared (no requests measured, a value missing)"
+          description: "`PASS`: every rule kept · `WARN`: a rule broken, but not yet\
+            \ on as many runs in a row as it asks (US-14) · `FAIL`: a rule broken\
+            \ on enough runs in a row · `NO_BASELINE`: the scenario has no baseline\
+            \ · `ERROR`: the run did not COMPLETE, or could not be compared (no requests\
+            \ measured, a value missing)"
           enum:
           - PENDING
           - PASS

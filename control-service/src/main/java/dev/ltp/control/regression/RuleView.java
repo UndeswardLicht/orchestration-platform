@@ -27,6 +27,10 @@ public record RuleView(
                 ToleranceType toleranceType,
         @Schema(description = "How far from the baseline a run may be", example = "10", requiredMode = RequiredMode.REQUIRED)
                 double tolerance,
+        @Schema(description = "On how many runs in a row the rule must be broken before a run FAILs; before that it "
+                        + "gives WARN (US-14). 1 = the first broken run fails", example = "1", minimum = "1", maximum = "5",
+                        requiredMode = RequiredMode.REQUIRED)
+                int confirmRuns,
         @Schema(description = "The rule in words", example = "p95 <= baseline + 10 %", requiredMode = RequiredMode.REQUIRED)
                 String condition,
         @Schema(description = "Login of the user who added the rule (`d***` for a VIEWER); for the default rules, the user "
@@ -44,7 +48,7 @@ public record RuleView(
         if (!LoginMasking.masks(role)) {
             return this;
         }
-        return new RuleView(id, scenarioId, metric, operator, toleranceType, tolerance, condition, LoginMasking.mask(createdBy),
+        return new RuleView(id, scenarioId, metric, operator, toleranceType, tolerance, confirmRuns, condition, LoginMasking.mask(createdBy),
                 createdAt, updatedBy == null ? null : LoginMasking.mask(updatedBy), updatedAt);
     }
 }

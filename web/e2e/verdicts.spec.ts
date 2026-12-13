@@ -47,6 +47,50 @@ test('shows the verdict of a run with each rule: baseline value, actual value an
   await expect(page.getByText(/^(Verdict: )?No baseline$/)).toBeVisible()
 })
 
+// US-14 acceptance criterion: a rule with confirmation on 2 runs; the first violating run is WARN, and only the
+// second consecutive violation gives FAIL. A cancelled run in between is skipped.
+test('warns on the first run that breaks a rule asking for 2 runs in a row, and fails on the second', async ({
+  page,
+  baseURL,
+}) => {
+  const slower = {
+    scenarioId: 1,
+    status: 'COMPLETED',
+    profile: vus,
+    workers: 2,
+    durationSec: 60,
+    results: { p95: 90 },
+  } as const
+  await fakeApi(page, baseURL!, {
+    signedIn: true,
+    scenarios: [{ name: 'Checkout API', scripts: [SAMPLE_SCENARIO_SCRIPT] }],
+    runs: [
+      { scenarioId: 1, status: 'COMPLETED', profile: vus, workers: 2, durationSec: 60 },
+      slower,
+      { scenarioId: 1, status: 'CANCELLED', profile: vus, workers: 2, durationSec: 60, cancelledBy: 'admin' },
+      slower,
+    ],
+    baselines: [100],
+    rules: [{ scenarioId: 1, metric: 'P95', operator: 'LTE', toleranceType: 'PERCENT', tolerance: 10, confirmRuns: 2 }],
+  })
+
+  await page.goto('/runs/101')
+  await expect(page.getByText('Verdict: Warn')).toBeVisible()
+  const first = page.getByRole('region', { name: 'Verdict' })
+  await expect(first).toContainText(
+    'A threshold rule was broken, but not on enough runs in a row yet to fail: The rule was broken.',
+  )
+  await expect(first).toContainText('Broken on 1 of 2 runs in a row: fails if the next run breaks it too')
+
+  await page.goto('/runs/103')
+  await expect(page.getByText('Verdict: Fail')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Verdict' })).toContainText('Broken on 2 of 2 runs in a row')
+
+  await page.goto('/runs')
+  await expect(page.getByText(/^(Verdict: )?Warn$/)).toBeVisible()
+  await expect(page.getByText(/^(Verdict: )?Fail$/)).toBeVisible()
+})
+
 // A run without a baseline says how to get one; a run that did not complete is ERROR
 test('says why a run was not compared', async ({ page, baseURL }) => {
   await fakeApi(page, baseURL!, {

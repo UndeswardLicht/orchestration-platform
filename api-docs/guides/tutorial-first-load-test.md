@@ -243,6 +243,15 @@ error rate <= baseline + 1 pp
 rps >= baseline - 5 %
 ```
 
+A rule fails the first run that breaks it. Shared machines are noisy: with `"confirmRuns": 2` a rule fails a
+run only when 2 runs in a row broke it, and the first broken run gets `WARN` (US-14). Runs that could not be
+compared are skipped; a new baseline or a change of what the rule checks starts the count again:
+
+```sh
+api -X PUT "$BASE/api/v1/scenarios/12/rules/31" \
+  -d '{"metric": "P95", "operator": "LTE", "toleranceType": "PERCENT", "tolerance": 10, "confirmRuns": 2}' | jq .confirmRuns
+```
+
 ## Step 8. Gate the next run
 
 This is what a pipeline does on every build (US-16): start the same load again and ask for the run's
@@ -258,7 +267,9 @@ api "$BASE/api/v1/runs/482/gate" | jq '{gate, reason, violatedRules, runUrl}'
 ```
 
 A slower build answers `FAIL`, for example `"1 of 2 rules broken: p95 <= baseline + 10 %"` with the rule's
-`baseline`, `actual`, `limit` and `diffPct`. The answer is `200` for every run that exists: `PENDING` while
+`baseline`, `actual`, `limit` and `diffPct`. Under a rule with `confirmRuns` 2 the first slower build answers
+`WARN`, `"Not confirmed yet: 1 of 2 rules broken: p95 <= baseline + 10 % (1 of 2 runs in a row)"`, and only the
+second one in a row `FAIL`. The answer is `200` for every run that exists: `PENDING` while
 it goes, then one of `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR`, which never changes
 ([reference](../reference/quality-gate.md)).
 

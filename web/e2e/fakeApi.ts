@@ -139,6 +139,8 @@ export interface FakeRuleInput {
   operator: 'LTE' | 'GTE'
   toleranceType: 'PERCENT' | 'ABSOLUTE'
   tolerance: number
+  /** US-14: on how many runs in a row it must be broken before a run fails; 1 when left out. */
+  confirmRuns?: number
 }
 
 /** How often the fake stream reads what it pushes: as often as the page read before it had a stream. */
@@ -574,6 +576,7 @@ export async function fakeApi(
     operator: rule.operator,
     toleranceType: rule.toleranceType,
     tolerance: rule.tolerance,
+    confirmRuns: rule.confirmRuns ?? 1,
     condition: condition(rule),
     createdBy: ADMIN.login,
     createdAt: rule.createdAt,
@@ -609,6 +612,23 @@ export async function fakeApi(
     }
     const was = runResults(storedRuns.find((candidate) => candidate.id === baseline.runId)!)!
     const now = runResults(run)!
+    // US-14: the compared runs before this one against the same baseline, newest first; runs that were not
+    // compared are skipped. A result counts while it broke the same rule, unchanged (condition), in a row.
+    const earlier = storedRuns
+      .filter((other) => other.scenarioId === run.scenarioId && other.id < run.id && ended(other))
+      .sort((a, b) => b.id - a.id)
+      .map((other) => verdictOf(other)!)
+      .filter((other) => other.baselineId === baseline.id)
+    const brokenBefore = (rule: StoredRule) => {
+      let count = 0
+      for (const other of earlier) {
+        if (count >= (rule.confirmRuns ?? 1) - 1) break
+        const same = other.rules.find((result) => result.ruleId === rule.id && result.condition === condition(rule))
+        if (!same || same.status === 'PASS') break
+        count++
+      }
+      return count
+    }
     const results = storedRules
       .filter((rule) => rule.scenarioId === run.scenarioId)
       .map((rule) => {
@@ -622,6 +642,8 @@ export async function fakeApi(
               : rule.tolerance
         const limit = rule.operator === 'LTE' ? base + room : base - room
         const kept = rule.operator === 'LTE' ? actual <= limit : actual >= limit
+        const confirmRuns = rule.confirmRuns ?? 1
+        const inARow = kept ? 0 : Math.min(brokenBefore(rule) + 1, confirmRuns)
         return {
           ruleId: rule.id,
           metric: rule.metric,
@@ -634,10 +656,16 @@ export async function fakeApi(
           limit,
           diff: actual - base,
           diffPct: base === 0 ? null : ((actual - base) / base) * 100,
-          status: kept ? ('PASS' as const) : ('FAIL' as const),
+          status: kept ? ('PASS' as const) : inARow >= confirmRuns ? ('FAIL' as const) : ('WARN' as const),
+          confirmRuns,
+          inARow,
         }
       })
-    const verdict = results.some((result) => result.status === 'FAIL') ? ('FAIL' as const) : ('PASS' as const)
+    const verdict = results.some((result) => result.status === 'FAIL')
+      ? ('FAIL' as const)
+      : results.some((result) => result.status === 'WARN')
+        ? ('WARN' as const)
+        : ('PASS' as const)
     return { ...common, verdict, baselineId: baseline.id, baselineRunId: baseline.runId, rules: results }
   }
   const verdictOf = (run: FakeRun) => {
@@ -877,6 +905,17 @@ export async function fakeApi(
         const max = body.toleranceType === 'PERCENT' ? 1000 : body.metric === 'ERROR_RATE' ? 100 : 1_000_000
         if (!(body.tolerance >= 0 && body.tolerance <= max)) {
           return route.fulfill(fieldProblem('tolerance', `The tolerance must be a number from 0 up to ${max}.`))
+        }
+        if (
+          body.confirmRuns !== undefined &&
+          !(Number.isInteger(body.confirmRuns) && body.confirmRuns >= 1 && body.confirmRuns <= 5)
+        ) {
+          return route.fulfill(
+            fieldProblem(
+              'confirmRuns',
+              'Confirmation must be a whole number from 1 to 5 (1 = the first broken run fails).',
+            ),
+          )
         }
         const twin = ofScenario.find(
           (r) => r.metric === body.metric && r.operator === body.operator && r.id !== rule?.id,

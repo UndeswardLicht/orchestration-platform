@@ -461,6 +461,12 @@ Insert-only, like `verdicts`.
 | `limit_value` | `double precision` | NO | | | not NaN | The limit the rule allows, from the baseline and the tolerance |
 | `diff_pct` | `double precision` | yes | | | | (actual − baseline) / baseline × 100; NULL when the baseline is 0 |
 | `status` | `varchar(8)` | NO | | | `PASS`, `WARN`, `FAIL`; `PASS` exactly when the value is within the limit (`verdict_rule_results_status_limit_ck`) | How the rule came out |
+| `confirm_runs` | `smallint` | NO | | | 1 … 5 (`verdict_rule_results_confirm_runs_ck`) | On how many runs in a row the rule had to be broken to fail, as it was then (US-14, V16) |
+| `in_a_row` | `smallint` | NO | | | `PASS` 0, `WARN` 1 … `confirm_runs` − 1, `FAIL` = `confirm_runs` (`verdict_rule_results_confirmation_ck`) | On how many runs in a row it was broken, this one included: the runs compared with the same baseline under the same rule (metric, direction, tolerance type and tolerance); runs that were not compared are skipped (US-14, V16) |
+
+The verdict follows its results: `FAIL` if a rule failed, else `WARN` if one warned, else `PASS` (deferred
+constraint trigger `verdict_rule_results_statuses_check`, V16, checked at commit). Results stored before V16
+got `confirm_runs` 1 and `in_a_row` 1 when broken, 0 when kept.
 
 ## audit_log
 

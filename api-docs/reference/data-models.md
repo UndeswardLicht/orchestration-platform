@@ -220,11 +220,13 @@ A threshold rule the run broke, as the rule was when it was checked
 | `actual` | number (double) | yes | This run's value, in the same unit. Example: `101.2` |
 | `baseline` | number (double) | yes | The baseline run's value: ms, requests per second, or the error rate as a share from 0 to 1. Example: `77.4` |
 | `condition` | string | yes | The rule in words. Example: `p95 <= baseline + 10 %` |
+| `confirmRuns` | integer (int32) | yes | On how many runs in a row the rule had to be broken to fail; 1 = at once. ≥ 1, ≤ 5. Example: `1` |
 | `diffPct` | number (double), nullable | no | `(actual − baseline) / baseline × 100`; null when the baseline value is 0. Example: `30.75` |
+| `inARow` | integer (int32) | yes | On how many runs in a row it was broken, this run included (at most `confirmRuns`). ≥ 1, ≤ 5. Example: `1` |
 | `limit` | number (double) | yes | The value the run had to stay at or below (`LTE`) or at or above (`GTE`). Example: `85.14` |
 | `metric` | string: `P95`, `P99`, `AVG`, `ERROR_RATE`, `RPS` | yes | The metric checked. Example: `P95` |
 | `ruleId` | integer (int64) | yes | Id of the rule; it may have been changed or deleted since. Example: `31` |
-| `status` | string: `PASS`, `WARN`, `FAIL` | yes | `FAIL`, or `WARN` while not confirmed (US-14). Example: `FAIL` |
+| `status` | string: `PASS`, `WARN`, `FAIL` | yes | `FAIL`: broken on `confirmRuns` runs in a row; `WARN`: not yet (US-14). Example: `FAIL` |
 
 ## HeartbeatRequest
 
@@ -462,6 +464,7 @@ A threshold rule of a scenario: how far a run may be from the scenario's baselin
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `condition` | string | yes | The rule in words. Example: `p95 <= baseline + 10 %` |
+| `confirmRuns` | integer (int32) | yes | On how many runs in a row the rule must be broken before a run FAILs; before that it gives WARN (US-14). 1 = the first broken run fails. ≥ 1, ≤ 5. Example: `1` |
 | `createdAt` | string (date-time) | yes | When it was added. Example: `2026-12-11T09:30:00Z` |
 | `createdBy` | string | yes | Login of the user who added the rule (`d***` for a VIEWER); for the default rules, the user who set the scenario's first baseline. Example: `dana` |
 | `id` | integer (int64) | yes | Id of the rule. Example: `31` |
@@ -479,6 +482,7 @@ What a threshold rule checks
 
 | Field | Type | Required | Description |
 |---|---|---|---|
+| `confirmRuns` | integer (int32), nullable | no | On how many runs in a row the rule must be broken before a run FAILs (US-14): 1 fails the first broken run; 2 to 5 give WARN until then. Runs that could not be compared (`ERROR`, `NO_BASELINE`) are skipped; a new baseline or a change of what the rule checks starts the count again. Left out: 1 for a new rule, unchanged when changing a rule. ≥ 1, ≤ 5. Example: `2` |
 | `metric` | string: `P95`, `P99`, `AVG`, `ERROR_RATE`, `RPS` | yes | Which number of the run's summary to check. Example: `P95` |
 | `operator` | string: `LTE`, `GTE` | yes | `LTE`: the run's value must be at most baseline + tolerance (latency, errors); `GTE`: at least baseline − tolerance (throughput). Example: `LTE` |
 | `tolerance` | number (double) | yes | From 0 (no worse than the baseline) to 1000 for `PERCENT`, 100 percentage points for the error rate, 1000000 ms or requests per second otherwise. ≥ 0, ≤ 1000000. Example: `10` |
@@ -493,13 +497,15 @@ How the run did against one threshold rule, as the rule was then
 | `actual` | number (double) | yes | This run's value, in the same unit. Example: `101.2` |
 | `baseline` | number (double) | yes | The baseline run's value: ms, requests per second, or the error rate as a share from 0 to 1. Example: `77.4` |
 | `condition` | string | yes | The rule in words. Example: `p95 <= baseline + 10 %` |
+| `confirmRuns` | integer (int32) | yes | On how many runs in a row the rule had to be broken to fail (US-14), as the rule was then; 1 = the first broken run fails. ≥ 1, ≤ 5. Example: `1` |
 | `diff` | number (double) | yes | `actual − baseline`, in the same unit. Example: `23.8` |
 | `diffPct` | number (double), nullable | no | `(actual − baseline) / baseline × 100`; null when the baseline value is 0. Example: `30.75` |
+| `inARow` | integer (int32) | yes | On how many runs in a row it was broken, this run included, counting the runs compared with the same baseline under the same rule (at most `confirmRuns`); 0 when this run kept it. ≥ 0, ≤ 5. Example: `1` |
 | `limit` | number (double) | yes | The value the run had to stay at or below (`LTE`) or at or above (`GTE`). Example: `85.14` |
 | `metric` | string: `P95`, `P99`, `AVG`, `ERROR_RATE`, `RPS` | yes | The metric checked. Example: `P95` |
 | `operator` | string: `LTE`, `GTE` | yes | `LTE`: at most the limit; `GTE`: at least the limit. Example: `LTE` |
 | `ruleId` | integer (int64) | yes | Id of the rule; it may have been changed or deleted since. Example: `31` |
-| `status` | string: `PASS`, `WARN`, `FAIL` | yes | `PASS`: within the limit · `FAIL`: outside it · `WARN`: outside, not confirmed yet (US-14). Example: `FAIL` |
+| `status` | string: `PASS`, `WARN`, `FAIL` | yes | `PASS`: within the limit · `WARN`: outside it, but not yet on `confirmRuns` runs in a row (US-14) · `FAIL`: outside it on `confirmRuns` runs in a row. Example: `FAIL` |
 | `tolerance` | number (double) | yes | The rule's tolerance. Example: `10` |
 | `toleranceType` | string: `PERCENT`, `ABSOLUTE` | yes | `PERCENT` of the baseline, or `ABSOLUTE` in the metric's unit. Example: `PERCENT` |
 
@@ -523,7 +529,7 @@ The quality gate of a run for a CI pipeline: `PENDING` while the run goes and fo
 |---|---|---|---|
 | `baselineRunId` | integer (int64), nullable | no | Id of the baseline run the run was compared with; null unless the gate is `PASS`, `WARN` or `FAIL`. Example: `455` |
 | `decidedAt` | string (date-time), nullable | no | When the verdict was computed; null while `PENDING`, and for runs that ended before automatic verdicts. Example: `2026-12-11T10:02:05Z` |
-| `gate` | string: `PENDING`, `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR` | yes | `PENDING`: wait and ask again · `PASS`: every rule kept · `WARN`: a rule broken, not confirmed yet (US-14, not produced yet) · `FAIL`: a rule broken · `NO_BASELINE`: the scenario has no baseline · `ERROR`: the run did not COMPLETE or could not be compared. A pipeline fails on `FAIL` and `ERROR`; `NO_BASELINE` is its own policy. Example: `FAIL` |
+| `gate` | string: `PENDING`, `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR` | yes | `PENDING`: wait and ask again · `PASS`: every rule kept · `WARN`: a rule broken, not yet on as many runs in a row as it asks (US-14) · `FAIL`: a rule broken on enough runs in a row · `NO_BASELINE`: the scenario has no baseline · `ERROR`: the run did not COMPLETE or could not be compared. A pipeline fails on `FAIL` and `ERROR`; `NO_BASELINE` is its own policy. Example: `FAIL` |
 | `reason` | string | yes | The gate in plain words, for the pipeline's log. Example: `1 of 2 rules broken: p95 <= baseline + 10 %` |
 | `rulesChecked` | integer (int32) | yes | How many threshold rules were checked; 0 unless the gate is `PASS`, `WARN` or `FAIL`. Example: `2` |
 | `runId` | integer (int64) | yes | Id of the run. Example: `481` |
@@ -600,7 +606,7 @@ A run with all its parameters
 | `startedBy` | string | yes | Login of the user who started the run. Example: `dana` |
 | `status` | string: `QUEUED`, `RUNNING`, `CANCELLING`, `COMPLETED`, `FAILED`, `CANCELLED` | yes | QUEUED (waiting for workers), RUNNING, CANCELLING (stop requested); then COMPLETED, FAILED or CANCELLED. Example: `RUNNING` |
 | `targetUrl` | string | yes | Base URL of the system under test. Example: `http://demo-target:8090` |
-| `verdict` | string: `PENDING`, `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR`, null | no | The run compared with its scenario's baseline (US-13): `PENDING` while it goes and for about a second after its end · `PASS` every threshold rule kept · `FAIL` a rule broken · `WARN` broken, not confirmed yet (from US-14, not produced yet) · `NO_BASELINE` the scenario has no baseline · `ERROR` the run did not COMPLETE, or could not be compared. Null for runs that ended before automatic verdicts. Set once, never changed. Example: `PASS` |
+| `verdict` | string: `PENDING`, `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR`, null | no | The run compared with its scenario's baseline (US-13): `PENDING` while it goes and for about a second after its end · `PASS` every threshold rule kept · `FAIL` a rule broken on enough runs in a row · `WARN` broken, not yet on as many runs in a row as the rule asks (US-14) · `NO_BASELINE` the scenario has no baseline · `ERROR` the run did not COMPLETE, or could not be compared. Null for runs that ended before automatic verdicts. Set once, never changed. Example: `PASS` |
 | `warmupSec` | integer (int32), nullable | no | Seconds after every worker started that the summary leaves out, the administrator's setting when the run started (US-10). Null for runs from before this setting. Example: `10` |
 | `workers` | integer (int32) | yes | Number of workers (segments). Example: `4` |
 
@@ -616,7 +622,7 @@ The run compared with its scenario's baseline by the scenario's threshold rules.
 | `lastReportAt` | string (date-time), nullable | no | The latest report of the run's workers (a second or the end of k6); null if none reported. KPI-4: the verdict is computed within 5 s of it. Example: `2026-12-11T10:02:04Z` |
 | `reason` | string, nullable | no | Why the run was not compared (`NO_BASELINE`, `ERROR`), in plain words; null for `PASS`, `WARN` and `FAIL`. Example: `The scenario has no baseline yet, so there is nothing to compare with. Set a COMPLETED run as its baseline; the runs after it are compared with it.` |
 | `rules` | array of [RuleResult](#ruleresult) | yes | One result per threshold rule of the scenario, in the rules' order; empty when the run was not compared |
-| `verdict` | string: `PENDING`, `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR` | yes | `PASS`: every rule kept · `FAIL`: a rule broken · `WARN`: broken, not confirmed yet (from US-14, not produced yet) · `NO_BASELINE`: the scenario has no baseline · `ERROR`: the run did not COMPLETE, or could not be compared (no requests measured, a value missing). Example: `FAIL` |
+| `verdict` | string: `PENDING`, `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR` | yes | `PASS`: every rule kept · `WARN`: a rule broken, but not yet on as many runs in a row as it asks (US-14) · `FAIL`: a rule broken on enough runs in a row · `NO_BASELINE`: the scenario has no baseline · `ERROR`: the run did not COMPLETE, or could not be compared (no requests measured, a value missing). Example: `FAIL` |
 
 ## SaveVersionRequest
 

@@ -5,6 +5,19 @@
   "type": "object",
   "description": "What a threshold rule checks",
   "properties": {
+    "confirmRuns": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int32",
+      "description": "On how many runs in a row the rule must be broken before a run FAILs (US-14): 1 fails the first broken run; 2 to 5 give WARN until then. Runs that could not be compared (`ERROR`, `NO_BASELINE`) are skipped; a new baseline or a change of what the rule checks starts the count again. Left out: 1 for a new rule, unchanged when changing a rule",
+      "examples": [
+        2
+      ],
+      "maximum": 5,
+      "minimum": 1
+    },
     "metric": {
       "type": "string",
       "description": "Which number of the run's summary to check",

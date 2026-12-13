@@ -29,7 +29,7 @@
     },
     "gate": {
       "type": "string",
-      "description": "`PENDING`: wait and ask again · `PASS`: every rule kept · `WARN`: a rule broken, not confirmed yet (US-14, not produced yet) · `FAIL`: a rule broken · `NO_BASELINE`: the scenario has no baseline · `ERROR`: the run did not COMPLETE or could not be compared. A pipeline fails on `FAIL` and `ERROR`; `NO_BASELINE` is its own policy",
+      "description": "`PENDING`: wait and ask again · `PASS`: every rule kept · `WARN`: a rule broken, not yet on as many runs in a row as it asks (US-14) · `FAIL`: a rule broken on enough runs in a row · `NO_BASELINE`: the scenario has no baseline · `ERROR`: the run did not COMPLETE or could not be compared. A pipeline fails on `FAIL` and `ERROR`; `NO_BASELINE` is its own policy",
       "enum": [
         "PENDING",
         "PASS",

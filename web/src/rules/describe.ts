@@ -18,6 +18,8 @@ export const OPERATORS: { value: RuleOperator; label: string }[] = [
 export const MAX_PERCENT = 1000
 export const MAX_POINTS = 100
 export const MAX_ABSOLUTE = 1_000_000
+/** Most runs in a row a rule may ask for before FAIL (US-14). */
+export const MAX_CONFIRM_RUNS = 5
 
 export function metricLabel(metric: RuleMetric): string {
   return METRICS.find((m) => m.value === metric)?.label ?? metric
@@ -58,6 +60,28 @@ export function previewCondition(metric: RuleMetric, operator: RuleOperator, typ
   const name = { P95: 'p95', P99: 'p99', AVG: 'avg', ERROR_RATE: 'error rate', RPS: 'rps' }[metric]
   const unit = type === 'PERCENT' ? '%' : metric === 'ERROR_RATE' ? 'pp' : absoluteUnit(metric)
   return `${name} ${operator === 'LTE' ? '≤' : '≥'} baseline ${operator === 'LTE' ? '+' : '-'} ${tolerance} ${unit}`
+}
+
+/**
+ * When a broken rule fails a run (US-14), in words: "Fails the first run that breaks it" or "Fails on 2 runs in a
+ * row; the first gives a warning".
+ */
+export function confirmation(confirmRuns: number): string {
+  if (confirmRuns <= 1) return 'Fails the first run that breaks it'
+  const warned = confirmRuns === 2 ? 'the first gives a warning' : `the first ${confirmRuns - 1} give a warning`
+  return `Fails on ${confirmRuns} runs in a row; ${warned}`
+}
+
+/** Checks the confirmation like the Control Service does; `undefined` when it is fine. */
+export function confirmRunsError(confirmRuns: number | string): string | undefined {
+  if (
+    typeof confirmRuns !== 'number' ||
+    !Number.isInteger(confirmRuns) ||
+    confirmRuns < 1 ||
+    confirmRuns > MAX_CONFIRM_RUNS
+  )
+    return `Confirmation must be a whole number from 1 to ${MAX_CONFIRM_RUNS} (1 = the first broken run fails).`
+  return undefined
 }
 
 /**

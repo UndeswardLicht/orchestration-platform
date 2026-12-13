@@ -32,7 +32,8 @@ import tools.jackson.databind.json.JsonMapper;
  * verdict (PENDING → PASS | FAIL | NO_BASELINE | ERROR, TS-6), the wait for the summary, "computed once" (D-2),
  * the rule copy, the run list (RT-1), masking for viewers (RT-2) and runs from before verdicts. The timing
  * (within 5 s of the last worker report) is measured end to end in {@code VerdictTimingTests}; the decision
- * table is in {@link RegressionDetectorTest}, the database rules in {@code SchemaV15Tests}.
+ * table is in {@link RegressionDetectorTest}, the database rules in {@code SchemaV15Tests}. US-14 (confirmation before
+ * FAIL) at the end; its decision table over consecutive runs is in {@link ConfirmationTest}.
  *
  * <p>The runs and their summaries are written with plain SQL ({@link BaselineFixture}); the verdict is computed
  * by calling the pass with a chosen time, as the aggregator tests do. Transactional: every test is rolled back.
@@ -284,6 +285,93 @@ class VerdictApiTests {
         assertThat(asViewer.path("run").path("startedBy").asString()).isEqualTo(TEST_LOGIN_PREFIX.charAt(0) + "***");
         assertThat(asViewer.path("baseline").path("setBy").asString()).endsWith("***");
         assertThat(listed(runId, viewer).path("verdict").asString()).isEqualTo("FAIL");
+    }
+
+    // --- US-14: confirmation before FAIL ------------------------------------------------------------------
+
+    @Test
+    void givenARuleWithConfirmationOnTwoRunsTheFirstViolationIsWarnAndOnlyTheSecondIsFail() throws Exception {
+        confirm("P95", 2);
+
+        long first = slowRun();
+        assertThat(verdicts.decide(first, Instant.now())).contains(Verdict.WARN);
+        JsonNode warned = run(first, developer);
+        assertThat(warned.path("run").path("verdict").asString()).isEqualTo("WARN");
+        assertThat(warned.path("verdict").path("verdict").asString()).isEqualTo("WARN");
+        JsonNode p95 = warned.path("verdict").path("rules").get(0);
+        assertThat(p95.path("status").asString()).isEqualTo("WARN");
+        assertThat(p95.path("confirmRuns").asInt()).isEqualTo(2);
+        assertThat(p95.path("inARow").asInt()).isEqualTo(1);
+        assertThat(warned.path("verdict").path("rules").get(1).path("inARow").asInt()).as("kept").isZero();
+        assertThat(gate(first).path("reason").asString())
+                .isEqualTo("Not confirmed yet: 1 of 3 rules broken: p95 <= baseline + 10 % (1 of 2 runs in a row)");
+
+        // A run that was not compared in between is skipped
+        long cancelled = fixture.run(scenarioId, 1, developerId, "CANCELLED", Results.NONE, 0);
+        verdicts.decide(cancelled, Instant.now().plus(VerdictService.SUMMARY_WAIT));
+        assertThat(verdictOf(cancelled)).isEqualTo("ERROR");
+
+        long second = slowRun();
+        assertThat(verdicts.decide(second, Instant.now())).contains(Verdict.FAIL);
+        JsonNode failed = run(second, developer).path("verdict").path("rules").get(0);
+        assertThat(failed.path("status").asString()).isEqualTo("FAIL");
+        assertThat(failed.path("inARow").asInt()).isEqualTo(2);
+        assertThat(gate(second).path("reason").asString())
+                .isEqualTo("1 of 3 rules broken: p95 <= baseline + 10 % (2 of 2 runs in a row)");
+
+        long third = slowRun();
+        assertThat(verdicts.decide(third, Instant.now())).as("the streak goes on").contains(Verdict.FAIL);
+    }
+
+    @Test
+    void aKeptRunANewBaselineAndAChangeOfWhatTheRuleChecksStartTheCountAgain() {
+        confirm("P95", 2);
+        assertThat(decide(slowRun())).isEqualTo("WARN");
+        assertThat(decide(fixture.run(scenarioId, developerId, "COMPLETED", 100.0, 300.0, 40.0, 50, 0.004, 1250)))
+                .as("kept").isEqualTo("PASS");
+        assertThat(decide(slowRun())).as("after a kept run").isEqualTo("WARN");
+
+        jdbc.update("update rules set tolerance = 12 where scenario_id = ? and metric = 'P95'", scenarioId);
+        assertThat(decide(slowRun())).as("after the tolerance changed").isEqualTo("WARN");
+
+        // Without the new baseline this run would be the second in a row (FAIL). The baseline run itself is not
+        // compared here, so it cannot be what breaks the streak.
+        long newBaseline = fixture.run(scenarioId, developerId, "COMPLETED", 101.0, 300.0, 40.0, 50, 0.004, 1250);
+        fixture.baseline(scenarioId, newBaseline, developerId);
+        assertThat(decide(slowRun())).as("against a new baseline").isEqualTo("WARN");
+        assertThat(decide(slowRun())).isEqualTo("FAIL");
+    }
+
+    @Test
+    void changingOnlyTheConfirmationKeepsTheCount() {
+        assertThat(decide(slowRun())).as("1 run: fails at once").isEqualTo("FAIL");
+        confirm("P95", 3);
+        assertThat(decide(slowRun())).as("2 of 3").isEqualTo("WARN");
+        assertThat(decide(slowRun())).as("3 of 3").isEqualTo("FAIL");
+        assertThat(jdbc.queryForList("""
+                        select in_a_row from verdict_rule_results vr join runs r on r.id = vr.run_id
+                        join scenario_versions v on v.id = r.scenario_version_id
+                        where v.scenario_id = ? and vr.metric = 'P95' order by vr.run_id""", Integer.class, scenarioId))
+                .containsExactly(1, 2, 3);
+    }
+
+    /** p95 +30 % against the baseline: breaks the p95 rule only. */
+    long slowRun() {
+        return fixture.run(scenarioId, developerId, "COMPLETED", 130.0, 300.0, 40.0, 50, 0.004, 1250);
+    }
+
+    String decide(long runId) {
+        return verdicts.decide(runId, Instant.now()).orElseThrow().name();
+    }
+
+    void confirm(String metric, int runs) {
+        jdbc.update("update rules set confirm_runs = ? where scenario_id = ? and metric = ?", runs, scenarioId, metric);
+    }
+
+    JsonNode gate(long runId) throws Exception {
+        return json.readTree(mvc.perform(get("/api/v1/runs/" + runId + "/gate").session(developer))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
     }
 
     String verdictOf(long runId) {

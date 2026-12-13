@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { stillChanging } from '../runs/api.ts'
 import { RUN, RUN_DETAILS } from '../test/runs.ts'
-import { describeDelay, describeOutcome, formatDiff, formatValue } from './describe.ts'
+import { describeDelay, describeOutcome, describeStreak, formatDiff, formatValue } from './describe.ts'
 
 describe('verdict values', () => {
   it.each([
@@ -34,6 +34,17 @@ describe('verdict values', () => {
     [['FAIL', 'PASS', 'WARN'], '2 of 3 rules were broken.'],
   ] as const)('sums up %o as %s', (statuses, shown) => {
     expect(describeOutcome(statuses.map((status) => ({ status })))).toBe(shown)
+  })
+
+  // US-14: confirmation before FAIL
+  it.each([
+    ['PASS', 2, 0, undefined],
+    ['FAIL', 1, 1, undefined],
+    ['WARN', 2, 1, '1 of 2 runs in a row: fails if the next run breaks it too'],
+    ['WARN', 5, 2, '2 of 5 runs in a row: fails if the next 3 runs break it too'],
+    ['FAIL', 2, 2, '2 of 2 runs in a row'],
+  ] as const)('a %s rule asking for %i runs, broken on %i: %s', (status, confirmRuns, inARow, shown) => {
+    expect(describeStreak({ status, confirmRuns, inARow })).toBe(shown)
   })
 
   // KPI-4: the verdict within 5 s of the last worker report

@@ -186,18 +186,18 @@ class SchemaV15Tests {
         insert(runId, "FAIL", baselineId, null);
         v2.assertRejected(() -> jdbc.update("""
                         insert into verdict_rule_results (run_id, rule_id, metric, operator, tolerance_type, tolerance, baseline_value,
-                                                          actual_value, limit_value, status)
-                        values (?, 1, 'P90', 'LTE', 'PERCENT', 10, 80, 90, 88, 'FAIL')""", runId))
+                                                          actual_value, limit_value, status, confirm_runs, in_a_row)
+                        values (?, 1, 'P90', 'LTE', 'PERCENT', 10, 80, 90, 88, 'FAIL', 1, 1)""", runId))
                 .hasMessageContaining("verdict_rule_results_metric_ck");
         v2.assertRejected(() -> jdbc.update("""
                         insert into verdict_rule_results (run_id, rule_id, metric, operator, tolerance_type, tolerance, baseline_value,
-                                                          actual_value, limit_value, status)
-                        values (?, 1, 'P95', 'LTE', 'PERCENT', -1, 80, 90, 88, 'FAIL')""", runId))
+                                                          actual_value, limit_value, status, confirm_runs, in_a_row)
+                        values (?, 1, 'P95', 'LTE', 'PERCENT', -1, 80, 90, 88, 'FAIL', 1, 1)""", runId))
                 .hasMessageContaining("verdict_rule_results_tolerance_ck");
         v2.assertRejected(() -> jdbc.update("""
                         insert into verdict_rule_results (run_id, rule_id, metric, operator, tolerance_type, tolerance, baseline_value,
-                                                          actual_value, limit_value, status)
-                        values (?, 1, 'P95', 'LTE', 'PERCENT', 10, 80, 'NaN', 88, 'FAIL')""", runId))
+                                                          actual_value, limit_value, status, confirm_runs, in_a_row)
+                        values (?, 1, 'P95', 'LTE', 'PERCENT', 10, 80, 'NaN', 88, 'FAIL', 1, 1)""", runId))
                 .hasMessageContaining("verdict_rule_results_values_ck");
     }
 
@@ -205,6 +205,8 @@ class SchemaV15Tests {
     void verdictsAndRuleResultsAreInsertOnly() {
         insert(runId, "FAIL", baselineId, null);
         result(runId, "P95", "LTE", 80, 100, 88, "FAIL");
+        // V16's check of the verdict against its results waits for the commit; a TRUNCATE refuses to wait
+        jdbc.execute("set constraints all immediate");
 
         v2.assertRejected(() -> jdbc.update("update verdicts set verdict = 'PASS' where run_id = ?", runId)).hasMessageContaining("insert-only");
         v2.assertRejected(() -> jdbc.update("delete from verdicts where run_id = ?", runId)).hasMessageContaining("insert-only");
@@ -260,11 +262,13 @@ class SchemaV15Tests {
                 run, verdict, baseline, ago);
     }
 
+    /** A rule result; its confirmation (V16, US-14) as the status needs it: WARN 1 of 2 runs, FAIL 1 of 1. */
     void result(long run, String metric, String operator, double baseline, double actual, double limit, String status) {
         jdbc.update("""
                         insert into verdict_rule_results (run_id, rule_id, metric, operator, tolerance_type, tolerance, baseline_value,
-                                                          actual_value, limit_value, diff_pct, status)
-                        values (?, 1, ?, ?, 'PERCENT', 10, ?, ?, ?, ?, ?)""",
-                run, metric, operator, baseline, actual, limit, (actual - baseline) / baseline * 100, status);
+                                                          actual_value, limit_value, diff_pct, status, confirm_runs, in_a_row)
+                        values (?, 1, ?, ?, 'PERCENT', 10, ?, ?, ?, ?, ?, ?, ?)""",
+                run, metric, operator, baseline, actual, limit, (actual - baseline) / baseline * 100, status,
+                status.equals("WARN") ? 2 : 1, status.equals("PASS") ? 0 : 1);
     }
 }

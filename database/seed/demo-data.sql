@@ -232,7 +232,10 @@ FROM (VALUES
      'COMPLETED', NULL, 'demo-developer', 'UI', '2026-11-25 16:00:03+00', '2026-11-25 16:01:05+00', NULL, NULL, false),
     -- R9 Completed: the pipeline's run of the product catalogue against its baseline R2 (same version and profile)
     ('2026-12-03 16:00:00+00', 'Demo: Product catalogue', 3, 'constant-arrival-rate', NULL, '50', '10', '40', 20, 2, '1000', '1.00', '512', '5',
-     'COMPLETED', NULL, 'demo-developer', 'API', '2026-12-03 16:00:03+00', '2026-12-03 16:00:25+00', NULL, NULL, false)
+     'COMPLETED', NULL, 'demo-developer', 'API', '2026-12-03 16:00:03+00', '2026-12-03 16:00:25+00', NULL, NULL, false),
+    -- R10 Completed: the pipeline's next run, its p95 about 19 % above its baseline R2's (verdict WARN, below)
+    ('2026-12-03 17:30:00+00', 'Demo: Product catalogue', 3, 'constant-arrival-rate', NULL, '50', '10', '40', 20, 2, '1000', '1.00', '512', '5',
+     'COMPLETED', NULL, 'demo-developer', 'API', '2026-12-03 17:30:03+00', '2026-12-03 17:30:25+00', NULL, NULL, false)
 ) AS v(created_at, scenario, version, profile_type, vus, rate, pre_allocated_vus, max_vus, duration_sec, worker_count, rps_limit,
        k6_cpus, k6_mem_mb, warmup_sec, status, failure_reason, started_by, source, started_at, finished_at,
        cancelled_by, cancel_requested_at, reassigned)
@@ -270,7 +273,9 @@ FROM (VALUES
     ('2026-12-03 15:00:00+00', 0, '0:1',   '0,1',     'demo-worker-3', 1, 'LOST',     '2026-12-03 15:00:00+00', '2026-12-03 15:00:03+00', '2026-12-03 15:00:55+00', NULL),
     ('2026-11-25 16:00:00+00', 0, '0:1',   '0,1',     'demo-worker-1', 1, 'FINISHED', '2026-11-25 16:00:00+00', '2026-11-25 16:00:03+00', '2026-11-25 16:01:04+00', '0'),
     ('2026-12-03 16:00:00+00', 0, '0:1/2', '0,1/2,1', 'demo-worker-1', 1, 'FINISHED', '2026-12-03 16:00:00+00', '2026-12-03 16:00:03+00', '2026-12-03 16:00:24+00', '0'),
-    ('2026-12-03 16:00:00+00', 1, '1/2:1', '0,1/2,1', 'demo-worker-2', 1, 'FINISHED', '2026-12-03 16:00:00+00', '2026-12-03 16:00:03+00', '2026-12-03 16:00:25+00', '0')
+    ('2026-12-03 16:00:00+00', 1, '1/2:1', '0,1/2,1', 'demo-worker-2', 1, 'FINISHED', '2026-12-03 16:00:00+00', '2026-12-03 16:00:03+00', '2026-12-03 16:00:25+00', '0'),
+    ('2026-12-03 17:30:00+00', 0, '0:1/2', '0,1/2,1', 'demo-worker-1', 1, 'FINISHED', '2026-12-03 17:30:00+00', '2026-12-03 17:30:03+00', '2026-12-03 17:30:24+00', '0'),
+    ('2026-12-03 17:30:00+00', 1, '1/2:1', '0,1/2,1', 'demo-worker-2', 1, 'FINISHED', '2026-12-03 17:30:00+00', '2026-12-03 17:30:03+00', '2026-12-03 17:30:25+00', '0')
 ) AS v(run_created_at, idx, segment, sequence, worker, attempt, status, assigned_at, started_at, finished_at, exit_code)
 JOIN runs r ON r.created_at = v.run_created_at::timestamptz
 JOIN users starter ON starter.id = r.started_by AND starter.login LIKE 'demo-%'
@@ -322,7 +327,10 @@ WITH plan (run_created_at, idx, attempt, first_second, last_second, requests, me
         ('2026-12-03 15:00:00+00', 0, 1, 0, 36, 10, 120, 0.030,  4, NULL),
         -- R9: as R2, its baseline, with a median 1 ms slower: within every rule
         ('2026-12-03 16:00:00+00', 0, 1, 0, 19, 25,  46, 0.010,  6, NULL),
-        ('2026-12-03 16:00:00+00', 1, 1, 0, 19, 25,  46, 0.010,  6, NULL)
+        ('2026-12-03 16:00:00+00', 1, 1, 0, 19, 25,  46, 0.010,  6, NULL),
+        -- R10: as R2 with a median of 57 ms instead of 45: p95 about 19 % above R2's, beyond the 15 % of its rule
+        ('2026-12-03 17:30:00+00', 0, 1, 0, 19, 25,  57, 0.010,  6, NULL),
+        ('2026-12-03 17:30:00+00', 1, 1, 0, 19, 25,  57, 0.010,  6, NULL)
 ),
 worker_seconds AS (
     SELECT r.id AS run_id, s.id AS run_segment_id, p.attempt, p.run_created_at, p.idx, o AS offset_s,
@@ -624,18 +632,20 @@ JOIN scenario_versions sv ON sv.id = r.scenario_version_id;
 -- Threshold rules (US-12) ------------------------------------------------------------------------------------
 -- The product catalogue got the two default rules when its first baseline was set (p95 <= baseline + 10 %,
 -- error rate <= baseline + 1 pp); an admin later widened the p95 tolerance to 15 %, and a developer added a
--- throughput rule. Checkout and the smoke test have no baseline: their rules were prepared in advance, one with
--- the smallest tolerance (0, by a user deleted since) and one with the largest absolute tolerance.
-INSERT INTO rules (scenario_id, metric, operator, tolerance_type, tolerance, created_by, created_at, updated_by, updated_at)
-SELECT s.id, v.metric, v.operator, v.tolerance_type, v.tolerance, creator.id, v.created_at::timestamptz,
+-- throughput rule, then made the p95 rule fail only on 2 runs in a row (US-14). Checkout and the smoke test have
+-- no baseline: their rules were prepared in advance, one with the smallest tolerance (0, by a user deleted since)
+-- and one with the largest absolute tolerance and the most runs a rule may ask for (5).
+INSERT INTO rules (scenario_id, metric, operator, tolerance_type, tolerance, confirm_runs, created_by, created_at, updated_by,
+                   updated_at)
+SELECT s.id, v.metric, v.operator, v.tolerance_type, v.tolerance, v.confirm_runs, creator.id, v.created_at::timestamptz,
        changer.id, v.updated_at::timestamptz
 FROM (VALUES
-    ('Demo: Product catalogue', 'P95',        'LTE', 'PERCENT',  15,      'demo-developer',        '2026-12-01 09:05:00+00', 'demo-admin', '2026-12-02 08:30:00+00'),
-    ('Demo: Product catalogue', 'ERROR_RATE', 'LTE', 'ABSOLUTE', 1,       'demo-developer',        '2026-12-01 09:05:00+00', NULL,         NULL),
-    ('Demo: Product catalogue', 'RPS',        'GTE', 'PERCENT',  5,       'demo-developer',        '2026-12-02 09:00:00+00', NULL,         NULL),
-    ('Demo: Checkout',          'P99',        'LTE', 'ABSOLUTE', 0,       'demo-former-developer', '2026-11-25 14:00:00+00', NULL,         NULL),
-    ('Demo: Smoke test',        'AVG',        'LTE', 'ABSOLUTE', 1000000, 'demo-developer',        '2026-11-27 10:00:00+00', NULL,         NULL)
-) AS v(scenario, metric, operator, tolerance_type, tolerance, created_by, created_at, updated_by, updated_at)
+    ('Demo: Product catalogue', 'P95',        'LTE', 'PERCENT',  15,      2, 'demo-developer',        '2026-12-01 09:05:00+00', 'demo-developer', '2026-12-03 17:00:00+00'),
+    ('Demo: Product catalogue', 'ERROR_RATE', 'LTE', 'ABSOLUTE', 1,       1, 'demo-developer',        '2026-12-01 09:05:00+00', NULL,             NULL),
+    ('Demo: Product catalogue', 'RPS',        'GTE', 'PERCENT',  5,       1, 'demo-developer',        '2026-12-02 09:00:00+00', NULL,             NULL),
+    ('Demo: Checkout',          'P99',        'LTE', 'ABSOLUTE', 0,       1, 'demo-former-developer', '2026-11-25 14:00:00+00', NULL,             NULL),
+    ('Demo: Smoke test',        'AVG',        'LTE', 'ABSOLUTE', 1000000, 5, 'demo-developer',        '2026-11-27 10:00:00+00', NULL,             NULL)
+) AS v(scenario, metric, operator, tolerance_type, tolerance, confirm_runs, created_by, created_at, updated_by, updated_at)
 JOIN scenarios s ON s.name = v.scenario
 JOIN users creator ON creator.login = v.created_by
 LEFT JOIN users changer ON changer.login = v.updated_by;
@@ -652,9 +662,10 @@ FROM (VALUES
     ('2026-12-01 09:05:00+00', 'rule.created', 'demo-developer',        'Demo: Product catalogue', 'P95',        'p95 <= baseline + 10 %',         'default'),
     ('2026-12-01 09:05:00+00', 'rule.created', 'demo-developer',        'Demo: Product catalogue', 'ERROR_RATE', 'error rate <= baseline + 1 pp',  'default'),
     ('2026-12-02 08:30:00+00', 'rule.updated', 'demo-admin',            'Demo: Product catalogue', 'P95',        'p95 <= baseline + 15 %',         'p95 <= baseline + 10 %'),
+    ('2026-12-03 17:00:00+00', 'rule.updated', 'demo-developer',        'Demo: Product catalogue', 'P95',        'p95 <= baseline + 15 %, fails on 2 runs in a row', 'p95 <= baseline + 15 %'),
     ('2026-12-02 09:00:00+00', 'rule.created', 'demo-developer',        'Demo: Product catalogue', 'RPS',        'rps >= baseline - 5 %',          NULL),
     ('2026-11-25 14:00:00+00', 'rule.created', 'demo-former-developer', 'Demo: Checkout',          'P99',        'p99 <= baseline + 0 ms',         NULL),
-    ('2026-11-27 10:00:00+00', 'rule.created', 'demo-developer',        'Demo: Smoke test',        'AVG',        'avg <= baseline + 1000000 ms',   NULL)
+    ('2026-11-27 10:00:00+00', 'rule.created', 'demo-developer',        'Demo: Smoke test',        'AVG',        'avg <= baseline + 1000000 ms, fails on 5 runs in a row', NULL)
 ) AS v(at, action, actor, scenario, metric, condition, was)
 JOIN scenarios s ON s.name = v.scenario
 JOIN rules r ON r.scenario_id = s.id AND r.metric = v.metric;
@@ -665,7 +676,9 @@ JOIN rules r ON r.scenario_id = s.id AND r.metric = v.metric;
 -- without one (NO_BASELINE); R3, R4 and R5 did not COMPLETE (ERROR). R2 was compared with R1 under the two
 -- default rules as they were then: its p95 is about 12 % above R1's, beyond the 10 % that day (FAIL), which is
 -- why the admin widened the tolerance to 15 % the next morning; its copy of the rule keeps the 10 %. R9 was
--- compared with R2 under the three rules of 3 December and kept all of them (PASS). R8 has none (above).
+-- compared with R2 under the three rules of 3 December and kept all of them (PASS). R10 broke the p95 rule an hour
+-- after it was set to fail only on 2 runs in a row: the run before against the same baseline, R9, kept it, so R10
+-- is the first of a streak (WARN, US-14). R8 has none (above).
 INSERT INTO verdicts (run_id, verdict, baseline_id, reason, last_report_at, computed_at)
 SELECT r.id, v.verdict, b.id, v.reason, r.finished_at, r.finished_at + interval '1 second'
 FROM (VALUES
@@ -682,7 +695,8 @@ FROM (VALUES
      'The scenario has no baseline yet, so there is nothing to compare with. Set a COMPLETED run as its baseline; the runs after it are compared with it.'),
     ('2026-12-03 15:00:00+00', 'NO_BASELINE', NULL,
      'The scenario has no baseline yet, so there is nothing to compare with. Set a COMPLETED run as its baseline; the runs after it are compared with it.'),
-    ('2026-12-03 16:00:00+00', 'PASS', '2026-12-01 10:15:00+00', NULL)
+    ('2026-12-03 16:00:00+00', 'PASS', '2026-12-01 10:15:00+00', NULL),
+    ('2026-12-03 17:30:00+00', 'WARN', '2026-12-01 10:15:00+00', NULL)
 ) AS v(run_created_at, verdict, baseline_run_created_at, reason)
 JOIN runs r ON r.created_at = v.run_created_at::timestamptz
 JOIN users starter ON starter.id = r.started_by AND starter.login LIKE 'demo-%'
@@ -692,14 +706,20 @@ LEFT JOIN baselines b ON b.run_id = br.id;
 
 -- One result per rule the run was checked against, with the rule as it was and the values of both summaries.
 -- The limit is the baseline's value moved by the tolerance (percent of it, or points of the error rate), computed
--- in decimal like the application; the database checks that the status agrees with it.
+-- in decimal like the application; the database checks that the status agrees with it. No demo rule was broken on
+-- the run before against the same baseline, so a broken rule is broken on 1 run in a row: FAIL when the rule asked
+-- for 1 run, WARN when it asked for more (US-14).
 INSERT INTO verdict_rule_results (run_id, rule_id, metric, operator, tolerance_type, tolerance, baseline_value, actual_value,
-                                  limit_value, diff_pct, status)
+                                  limit_value, diff_pct, status, confirm_runs, in_a_row)
 SELECT c.run_id, c.rule_id, c.metric, c.operator, c.tolerance_type, c.tolerance, c.baseline_value, c.actual_value, c.limit_value,
        CASE WHEN c.baseline_value = 0 THEN NULL ELSE (c.actual_value - c.baseline_value) / c.baseline_value * 100 END,
-       CASE WHEN (c.operator = 'LTE' AND c.actual_value <= c.limit_value) OR (c.operator = 'GTE' AND c.actual_value >= c.limit_value)
-            THEN 'PASS' ELSE 'FAIL' END
+       CASE WHEN c.kept THEN 'PASS' WHEN c.confirm_runs = 1 THEN 'FAIL' ELSE 'WARN' END,
+       c.confirm_runs,
+       CASE WHEN c.kept THEN 0 ELSE 1 END
 FROM (
+    SELECT l.*,
+           (l.operator = 'LTE' AND l.actual_value <= l.limit_value) OR (l.operator = 'GTE' AND l.actual_value >= l.limit_value) AS kept
+    FROM (
     SELECT x.*,
            (x.baseline_value::numeric
                + CASE x.operator WHEN 'LTE' THEN 1 ELSE -1 END
@@ -712,16 +732,20 @@ FROM (
                              WHEN 'ERROR_RATE' THEN bs.error_rate ELSE bs.rps END AS baseline_value,
                CASE v.metric WHEN 'P95' THEN rs.p95 WHEN 'P99' THEN rs.p99 WHEN 'AVG' THEN rs.mean
                              WHEN 'ERROR_RATE' THEN rs.error_rate ELSE rs.rps END AS actual_value,
-               v.position
+               v.position, v.confirm_runs
         FROM (VALUES
             -- R2 under the rules of 1 December: the two defaults
-            ('2026-12-01 10:15:00+00', 1, 'P95',        'LTE', 'PERCENT',  10),
-            ('2026-12-01 10:15:00+00', 2, 'ERROR_RATE', 'LTE', 'ABSOLUTE', 1),
-            -- R9 under the rules of 3 December: p95 widened to 15 %, throughput rule added
-            ('2026-12-03 16:00:00+00', 1, 'P95',        'LTE', 'PERCENT',  15),
-            ('2026-12-03 16:00:00+00', 2, 'ERROR_RATE', 'LTE', 'ABSOLUTE', 1),
-            ('2026-12-03 16:00:00+00', 3, 'RPS',        'GTE', 'PERCENT',  5)
-        ) AS v(run_created_at, position, metric, operator, tolerance_type, tolerance)
+            ('2026-12-01 10:15:00+00', 1, 'P95',        'LTE', 'PERCENT',  10, 1),
+            ('2026-12-01 10:15:00+00', 2, 'ERROR_RATE', 'LTE', 'ABSOLUTE', 1,  1),
+            -- R9 under the rules of 3 December, 16:00: p95 widened to 15 %, throughput rule added
+            ('2026-12-03 16:00:00+00', 1, 'P95',        'LTE', 'PERCENT',  15, 1),
+            ('2026-12-03 16:00:00+00', 2, 'ERROR_RATE', 'LTE', 'ABSOLUTE', 1,  1),
+            ('2026-12-03 16:00:00+00', 3, 'RPS',        'GTE', 'PERCENT',  5,  1),
+            -- R10 under today's rules: p95 fails only on 2 runs in a row
+            ('2026-12-03 17:30:00+00', 1, 'P95',        'LTE', 'PERCENT',  15, 2),
+            ('2026-12-03 17:30:00+00', 2, 'ERROR_RATE', 'LTE', 'ABSOLUTE', 1,  1),
+            ('2026-12-03 17:30:00+00', 3, 'RPS',        'GTE', 'PERCENT',  5,  1)
+        ) AS v(run_created_at, position, metric, operator, tolerance_type, tolerance, confirm_runs)
         JOIN runs r ON r.created_at = v.run_created_at::timestamptz
         JOIN users starter ON starter.id = r.started_by AND starter.login LIKE 'demo-%'
         JOIN verdicts vd ON vd.run_id = r.id
@@ -731,6 +755,7 @@ FROM (
         JOIN scenario_versions sv ON sv.id = r.scenario_version_id
         JOIN rules rule ON rule.scenario_id = sv.scenario_id AND rule.metric = v.metric AND rule.operator = v.operator
     ) AS x
+    ) AS l
 ) AS c
 ORDER BY c.run_id, c.position;
 

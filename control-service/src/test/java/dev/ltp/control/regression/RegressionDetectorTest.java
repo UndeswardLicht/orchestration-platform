@@ -15,7 +15,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 /**
  * The verdict of a run (US-13), as a pure function. Decision table over metric × operator × tolerance type ×
  * a value at, beyond and inside the limit (TS-6), and the states a run can end in
- * ({@code PENDING → PASS | FAIL | NO_BASELINE | ERROR}; WARN comes with US-14).
+ * ({@code PENDING → PASS | FAIL | NO_BASELINE | ERROR}; WARN, from confirmation, in {@link ConfirmationTest}).
  */
 class RegressionDetectorTest {
 
@@ -205,12 +205,11 @@ class RegressionDetectorTest {
     }
 
     @Test
-    void warnIsNotProducedBeforeConfirmationExists() {
-        for (double p95 : new double[] {50, 110, 111, 500}) {
-            Rule twoRuns = new Rule(RuleMetric.P95, RuleOperator.LTE, ToleranceType.PERCENT, 10, 2);
-            assertThat(RegressionDetector.decide(Ended.COMPLETED, run(p95, 0, 400), BASELINE, List.of(twoRuns)).verdict())
-                    .as("US-14 adds WARN; until then confirm_runs is not used")
-                    .isIn(Verdict.PASS, Verdict.FAIL);
-        }
+    void withoutRunsBeforeARuleThatNeedsTwoRunsOnlyWarns() {
+        Rule twoRuns = new Rule(RuleMetric.P95, RuleOperator.LTE, ToleranceType.PERCENT, 10, 2);
+        assertThat(RegressionDetector.decide(Ended.COMPLETED, run(110, 0, 400), BASELINE, List.of(twoRuns)).verdict())
+                .as("at the limit").isEqualTo(Verdict.PASS);
+        assertThat(RegressionDetector.decide(Ended.COMPLETED, run(500, 0, 400), BASELINE, List.of(twoRuns)).verdict())
+                .as("broken on the first run of the streak").isEqualTo(Verdict.WARN);
     }
 }

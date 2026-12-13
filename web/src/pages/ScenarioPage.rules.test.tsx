@@ -41,7 +41,9 @@ describe('ScenarioPage: threshold rules (US-12)', () => {
     const section = await rulesSection()
     const p95 = await section.findByRole('listitem', { name: 'p95 ≤ baseline + 10 %' })
     expect(
-      within(p95).getByText('p95 response time at most the baseline plus 10 % of the baseline'),
+      within(p95).getByText(
+        'p95 response time at most the baseline plus 10 % of the baseline. Fails the first run that breaks it.',
+      ),
     ).toBeInTheDocument()
     expect(within(p95).getByText(/^Added by d\*\*\* on/)).toBeInTheDocument()
     const rps = section.getByRole('listitem', { name: 'rps ≥ baseline - 5 %' })
@@ -77,7 +79,13 @@ describe('ScenarioPage: threshold rules (US-12)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     const [post] = api.callsTo('POST /api/v1/scenarios/12/rules')
     expect(post!.headers.get('X-XSRF-TOKEN')).toBe(CSRF_TOKEN)
-    expect(await post!.json()).toEqual({ metric: 'RPS', operator: 'GTE', toleranceType: 'PERCENT', tolerance: 5 })
+    expect(await post!.json()).toEqual({
+      metric: 'RPS',
+      operator: 'GTE',
+      toleranceType: 'PERCENT',
+      tolerance: 5,
+      confirmRuns: 1,
+    })
   })
 
   // Acceptance criterion: invalid values are rejected with a message (here before sending, BVA 1000.001 %)
@@ -173,6 +181,57 @@ describe('ScenarioPage: threshold rules (US-12)', () => {
       operator: 'LTE',
       toleranceType: 'PERCENT',
       tolerance: 15,
+      confirmRuns: 1,
+    })
+  })
+
+  // US-14: a rule that fails only on 2 runs in a row; the form says what that means and the list shows it
+  it('sets on how many runs in a row a rule must be broken before a run fails', async () => {
+    const confirmed = {
+      ...P95_RULE,
+      confirmRuns: 2,
+      updatedBy: 'dana',
+      updatedAt: '2026-12-11T10:00:00Z',
+    }
+    const api = rulesApi(DEVELOPER, [P95_RULE, ERROR_RATE_RULE], {
+      'PUT /api/v1/scenarios/12/rules/31': () => {
+        api.set([confirmed, ERROR_RATE_RULE])
+        return json(200, confirmed)
+      },
+    })
+    renderRoute('/scenarios/12')
+    const user = userEvent.setup()
+
+    const p95 = await (await rulesSection()).findByRole('listitem', { name: 'p95 ≤ baseline + 10 %' })
+    expect(within(p95).getByText(/Fails the first run that breaks it\./)).toBeInTheDocument()
+    await user.click(within(p95).getByRole('button', { name: 'Change' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Change the rule' }))
+    const runs = dialog.getByRole('textbox', { name: /^Confirmation/ })
+    expect(runs).toHaveValue('1')
+
+    // BVA: 6 is one above the most a rule may ask for
+    await user.clear(runs)
+    await user.type(runs, '6')
+    await user.click(dialog.getByRole('button', { name: 'Save the rule' }))
+    expect(
+      await dialog.findByText('Confirmation must be a whole number from 1 to 5 (1 = the first broken run fails).'),
+    ).toBeInTheDocument()
+    expect(api.callsTo('PUT /api/v1/scenarios/12/rules/31')).toHaveLength(0)
+
+    await user.clear(runs)
+    await user.type(runs, '2')
+    expect(dialog.getByText(/Fails on 2 runs in a row; the first gives a warning\./)).toBeInTheDocument()
+    await user.click(dialog.getByRole('button', { name: 'Save the rule' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const saved = await (await rulesSection()).findByRole('listitem', { name: 'p95 ≤ baseline + 10 %' })
+    expect(await within(saved).findByText(/Fails on 2 runs in a row; the first gives a warning\./)).toBeInTheDocument()
+    expect(await api.callsTo('PUT /api/v1/scenarios/12/rules/31')[0]!.json()).toEqual({
+      metric: 'P95',
+      operator: 'LTE',
+      toleranceType: 'PERCENT',
+      tolerance: 10,
+      confirmRuns: 2,
     })
   })
 

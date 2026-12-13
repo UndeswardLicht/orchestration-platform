@@ -68,7 +68,8 @@ public class RuleService {
      * What a client asks a rule to be. The fields are text so that a wrong value gets a message naming the
      * field instead of a parse error.
      */
-    public record RuleInput(String metric, String operator, String toleranceType, Double tolerance) {}
+    /** @param confirmRuns {@code null}: 1 for a new rule, unchanged for a changed one */
+    public record RuleInput(String metric, String operator, String toleranceType, Double tolerance, Integer confirmRuns) {}
 
     /** The scenario's rules, oldest first. */
     @Transactional(readOnly = true)
@@ -93,11 +94,11 @@ public class RuleService {
     @Transactional
     public RuleView create(long scenarioId, RuleInput input, AuthenticatedUser user) {
         lockScenario(scenarioId);
-        Rule rule = validate(input);
+        Rule rule = validate(input, 1);
         refuseDuplicate(scenarioId, rule, null);
         long id = insert(scenarioId, rule, user, clock.instant());
         audit.record(RULE_CREATED, user.login(), details(id, scenarioId, rule, "default", false));
-        log.info("Rule {} of scenario {}: {}", id, scenarioId, rule.condition());
+        log.info("Rule {} of scenario {}: {}", id, scenarioId, rule.described());
         return find(scenarioId, id).orElseThrow();
     }
 
@@ -111,18 +112,20 @@ public class RuleService {
     public RuleView update(long scenarioId, long ruleId, RuleInput input, AuthenticatedUser user) {
         lockScenario(scenarioId);
         RuleView current = find(scenarioId, ruleId).orElseThrow(() -> noRule(scenarioId, ruleId));
-        Rule rule = validate(input);
-        if (rule.condition().equals(current.condition())) {
+        Rule was = toRule(current);
+        Rule rule = validate(input, current.confirmRuns());
+        if (rule.equals(was)) {
             return current;
         }
         refuseDuplicate(scenarioId, rule, ruleId);
         jdbc.update("""
-                        update rules set metric = ?, operator = ?, tolerance_type = ?, tolerance = ?, updated_by = ?, updated_at = ?
+                        update rules set metric = ?, operator = ?, tolerance_type = ?, tolerance = ?, confirm_runs = ?,
+                                         updated_by = ?, updated_at = ?
                         where id = ?""",
-                rule.metric().name(), rule.operator().name(), rule.toleranceType().name(), rule.tolerance(), user.id(),
-                Timestamp.from(clock.instant()), ruleId);
-        audit.record(RULE_UPDATED, user.login(), details(ruleId, scenarioId, rule, "was", current.condition()));
-        log.info("Rule {} of scenario {}: {} (was {})", ruleId, scenarioId, rule.condition(), current.condition());
+                rule.metric().name(), rule.operator().name(), rule.toleranceType().name(), rule.tolerance(),
+                rule.confirmRuns(), user.id(), Timestamp.from(clock.instant()), ruleId);
+        audit.record(RULE_UPDATED, user.login(), details(ruleId, scenarioId, rule, "was", was.described()));
+        log.info("Rule {} of scenario {}: {} (was {})", ruleId, scenarioId, rule.described(), was.described());
         return find(scenarioId, ruleId).orElseThrow();
     }
 
@@ -173,8 +176,12 @@ public class RuleService {
         return added;
     }
 
-    /** Checks every field of the input and turns it into a rule; all wrong fields are named at once. */
-    static Rule validate(RuleInput input) {
+    /**
+     * Checks every field of the input and turns it into a rule; all wrong fields are named at once.
+     *
+     * @param confirmRunsIfNone what {@code confirmRuns} is when the input leaves it out
+     */
+    static Rule validate(RuleInput input, int confirmRunsIfNone) {
         Map<String, String> errors = new LinkedHashMap<>();
         RuleMetric metric = parse(RuleMetric.class, input.metric(), "metric", errors);
         RuleOperator operator = parse(RuleOperator.class, input.operator(), "operator", errors);
@@ -192,10 +199,15 @@ public class RuleService {
         } else if (metric != null && type != null && tolerance > Rule.maxTolerance(metric, type)) {
             errors.put("tolerance", "The tolerance must be at most " + range(metric, type) + ".");
         }
+        int confirmRuns = input.confirmRuns() == null ? confirmRunsIfNone : input.confirmRuns();
+        if (confirmRuns < 1 || confirmRuns > Rule.MAX_CONFIRM_RUNS) {
+            errors.put("confirmRuns", "Confirmation must be a whole number from 1 to " + Rule.MAX_CONFIRM_RUNS
+                    + " (1 = the first broken run fails).");
+        }
         if (!errors.isEmpty()) {
             throw ApiException.badRequest(errors);
         }
-        return new Rule(metric, operator, type, tolerance, 1);
+        return new Rule(metric, operator, type, tolerance, confirmRuns);
     }
 
     private static String range(RuleMetric metric, ToleranceType type) {
@@ -279,7 +291,7 @@ public class RuleService {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("rule", ruleId);
         details.put("scenario", scenarioId);
-        details.put("condition", rule.condition());
+        details.put("condition", rule.described());
         if (key != null) {
             details.put(key, value);
         }
@@ -287,7 +299,7 @@ public class RuleService {
     }
 
     private static Rule toRule(RuleView view) {
-        return new Rule(view.metric(), view.operator(), view.toleranceType(), view.tolerance(), 1);
+        return new Rule(view.metric(), view.operator(), view.toleranceType(), view.tolerance(), view.confirmRuns());
     }
 
     private static RuleView view(ResultSet rs, int n) throws SQLException {
@@ -296,6 +308,7 @@ public class RuleService {
         RuleOperator operator = RuleOperator.valueOf(rs.getString("operator"));
         ToleranceType type = ToleranceType.valueOf(rs.getString("tolerance_type"));
         double tolerance = rs.getDouble("tolerance");
+        int confirmRuns = rs.getInt("confirm_runs");
         return new RuleView(
                 rs.getLong("id"),
                 rs.getLong("scenario_id"),
@@ -303,7 +316,8 @@ public class RuleService {
                 operator,
                 type,
                 tolerance,
-                new Rule(metric, operator, type, tolerance, rs.getInt("confirm_runs")).condition(),
+                confirmRuns,
+                new Rule(metric, operator, type, tolerance, confirmRuns).condition(),
                 rs.getString("created_by"),
                 rs.getTimestamp("created_at").toInstant(),
                 rs.getString("updated_by"),

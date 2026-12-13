@@ -70,14 +70,7 @@ class VerdictTimingTests {
 
     @AfterEach
     void deleteWhatTheTestMade() {
-        for (long runId : runs) {
-            for (String table : List.of("run_summary", "run_metrics", "metric_points")) {
-                owner.update("delete from " + table + " where run_id = ?", runId);
-            }
-            owner.update("delete from run_segment_attempts where run_segment_id in (select id from run_segments where run_id = ?)", runId);
-            owner.update("delete from run_segments where run_id = ?", runId);
-            owner.update("delete from runs where id = ?", runId);
-        }
+        runs.forEach(owner::deleteRun);
         workers.forEach(name -> owner.update("delete from workers where name = ?", name));
     }
 
