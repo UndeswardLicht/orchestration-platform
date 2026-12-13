@@ -1,6 +1,7 @@
 #!/bin/sh
 # The integration tutorial (guides/tutorial-first-load-test.md) as one script: check the API token,
-# create a scenario, start a run on the verified Demo Target, follow it to its end and print the results.
+# create a scenario, start a run on the verified Demo Target, follow it to its end, print the results and
+# the run's quality gate (NO_BASELINE for the new scenario: set a baseline, run again, and it is PASS or FAIL).
 # Needs curl and jq. Settings come from the environment; nothing secret has a default:
 #   LTP_URL         base URL of the stack            (default https://localhost)
 #   LTP_TOKEN       an API token (ltp_...) of a DEVELOPER or ADMIN, from the API tokens page (required)
@@ -100,6 +101,16 @@ printf '%s' "$details" | jq -r '
 metrics=$(call GET "/api/v1/runs/$run_id/metrics")
 seconds=$(printf '%s' "$metrics" | jq length)
 echo "   $seconds cluster seconds in GET /api/v1/runs/$run_id/metrics"
+
+echo "8. Quality gate (what a CI pipeline asks; scripts/ltp-gate.sh turns it into an exit code)"
+tries=0
+while :; do
+    gate=$(call GET "/api/v1/runs/$run_id/gate")
+    [ "$(printf '%s' "$gate" | jq -r .gate)" != PENDING ] || [ "$tries" -ge 15 ] && break
+    tries=$((tries + 1))
+    sleep 2
+done
+printf '%s' "$gate" | jq -r '"   \(.gate): \(.reason)", (.violatedRules[] | "   broken: \(.condition), actual \(.actual)"), "   \(.runUrl)"'
 
 echo "Done. Correlation ID of every call: $CORRELATION"
 [ "$run_status" = COMPLETED ]

@@ -57,6 +57,7 @@ api-docs/
 | [Runs](reference/runs.md) | Start, list, get, metrics per second, cancel | DEVELOPER |
 | [Baselines](reference/baselines.md) | Make a run its scenario's baseline, list a scenario's baselines | DEVELOPER |
 | [Rules](reference/rules.md) | List, add, get, change, delete a scenario's threshold rules | DEVELOPER |
+| [Quality gate](reference/quality-gate.md) | A run's gate for a CI pipeline: PASS, FAIL … and the broken rules | — |
 | [Live](reference/live.md) | Stream a run, overview snapshot, stream the overview | — |
 | [Workers](reference/workers.md) | List | — |
 | [Users](reference/users.md) | List, create, change role | ADMIN |

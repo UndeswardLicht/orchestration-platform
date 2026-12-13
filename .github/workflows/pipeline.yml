@@ -508,10 +508,10 @@ jobs:
 
   # ====================================================================================== 5 · Deploy
   deploy-test:
-    name: 5 · Deploy · test environment (Compose on the runner) + API tests
+    name: 5 · Deploy · test environment (Compose on the runner) + API tests + quality gate
     needs: images
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: read
@@ -570,6 +570,14 @@ jobs:
           ADMIN_PASSWORD="$(sed -n 's/^LTP_ADMIN_PASSWORD=//p' ../../deploy/.env)"
           echo "::add-mask::$ADMIN_PASSWORD"
           npm test --silent -- --env-var "baseUrl=https://localhost:${LTP_TEST_HTTPS_PORT:-18443}" --env-var "adminPassword=$ADMIN_PASSWORD"
+      # T-17 (decision D-3): the quality gate of US-16 on every push to main, as a team's pipeline would use it:
+      # scripts/ltp-gate.sh with an API token. A/A: a baseline run, then the same load again must PASS (≈ 3 min).
+      - name: Quality gate (A/A, scripts/ltp-gate.sh)
+        run: |
+          LTP_ADMIN_PASSWORD="$(sed -n 's/^LTP_ADMIN_PASSWORD=//p' deploy/.env)"
+          echo "::add-mask::$LTP_ADMIN_PASSWORD"
+          export LTP_ADMIN_PASSWORD LTP_URL="https://localhost:${LTP_TEST_HTTPS_PORT:-18443}"
+          sh .github/scripts/gate-aa.sh 2>&1 | tee reports/quality-gate.txt
       - name: Container status and logs (only on failure)
         if: failure()
         run: |
@@ -592,6 +600,8 @@ jobs:
             echo '```'
             grep -E '^(==|PASS|FAIL|All|[0-9]+ of)' reports/smoke.txt 2>/dev/null || echo "not run"
             echo '```'
+            echo ""
+            echo "**Quality gate (A/A, T-17):** $(grep -E '^(A/A gate PASS|::error)' reports/quality-gate.txt 2>/dev/null | tail -1 | sed 's/^::error title=[^:]*:://' || true)"
           } >> "$GITHUB_STEP_SUMMARY"
           $SUMMARY junit "API tests · Postman/Newman" testing/api/reports/newman-junit.xml
       - uses: actions/upload-artifact@v7
@@ -600,6 +610,7 @@ jobs:
           name: report-api-tests
           path: |
             reports/smoke.txt
+            reports/quality-gate.txt
             testing/api/reports/
           retention-days: 14
           if-no-files-found: ignore

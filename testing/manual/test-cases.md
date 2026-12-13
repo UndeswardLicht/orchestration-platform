@@ -58,6 +58,7 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 | [TC-39](#tc-39) | A run gets its verdict after it ends, and keeps it | P1 | Smoke | US-13, KPI-4 | Use case (happy path) + state transition (PENDING → PASS/FAIL, never changed) |
 | [TC-40](#tc-40) | Runs that are not compared, a broken rule, and who sees the verdict | P1 | Regression | US-13, US-23, US-25 | Decision table (verdict rules V1, V2, V6) |
 | [TC-41](#tc-41) | A pipeline starts and cancels a run with an API token | P1 | Smoke | US-15, US-24 | Use case (happy path) + equivalence partitioning (sign-in: token / web app / revoked token) |
+| [TC-42](#tc-42) | The quality gate passes a good build and fails a 30 % slower one | P1 | Smoke | US-16, T-07, KPI-1 | Use case (A/A, then +30 % latency) + state transition (PENDING → PASS / FAIL / NO_BASELINE / ERROR) + decision table (gate → exit code) |
 
 ## Set-up
 
@@ -414,3 +415,25 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
   token) on …"; the run is in the list. 4 `202`, CANCELLING, then CANCELLED. 5 *Started by* "qa-dev (web app)
   on …". 6 the run of step 1: actor kind TOKEN with the token's prefix, source API; the run of step 5: USER,
   source UI. 7 `401` "This API token was revoked. …"; no new run in *Runs*.
+
+### TC-42
+**The quality gate passes a good build and fails a 30 % slower one** · P1 · Smoke · US-16, T-07, KPI-1
+- **Preconditions:** `LTP_TOKEN` of TC-41 (a new one if it was revoked); the scenario `qa-rules` with its
+  baseline and the two default rules (id in `SCENARIO`); a new scenario `qa-gate` without a baseline (id in
+  `NEW`); the Demo Target at normal speed; in a shell at the repository root:
+  `export LTP_URL=https://localhost:18543 LTP_INSECURE=1 LTP_TOKEN`.
+- **Steps:** 1. `sh scripts/ltp-gate.sh --scenario $SCENARIO --target http://demo-target:8090 --rate 50
+  --duration 60 --workers 2; echo "exit $?"`; open the printed run URL while it runs. 2. slow the Demo Target
+  down by 30 %: `sh testing/qa-env.sh compose exec demo-target sh -c 'wget -qO- --post-data= --header
+  "X-Admin-Token: $(cat /run/secrets/DEMO_ADMIN_TOKEN)" "http://127.0.0.1:8090/admin/latency?factor=1.3"'`, then
+  repeat step 1. 3. the same call with `/admin/reset`. 4. step 1 with `--scenario $NEW`, then again with
+  `--on-no-baseline pass`. 5. step 1 with `--duration 120` and cancel the run on its page after 20 s. 6. signed in
+  as `qa-viewer` in the browser, open `https://localhost:18543/api/v1/runs/<run of step 2>/gate` twice.
+- **Expected:** 1 "PENDING (QUEUED)" and "PENDING (RUNNING)" lines every 5 s, then "Gate PASS: All 2 rules
+  kept" and the gate JSON with `"gate": "PASS"`, `"violatedRules": []` and `runUrl`
+  `https://localhost:18543/runs/<id>`; `exit 0`; the run page shows source API and the verdict PASS. 2 the
+  line "broken: p95 <= baseline + 10 %: baseline …, actual …, limit … (≈ 30 %)", "error: Gate FAIL for run
+  <id>: 1 of 2 rules broken: p95 <= baseline + 10 %"; `exit 1`. 3 allowed. 4 "error: Run <id> has no
+  baseline …; the build fails (--on-no-baseline fail)", `exit 1`; with `pass` a warning and `exit 0`. 5
+  "error: Gate ERROR for run <id>: The run was CANCELLED …", `exit 1`. 6 the same JSON as step 2 (no login in
+  it); the answer does not change when asked again.

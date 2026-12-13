@@ -4,7 +4,7 @@
 
 Every request and response body of the API, in alphabetical order.
 
-[Assign](#assign) · [AuditEntry](#auditentry) · [AuditPage](#auditpage) · [Baseline](#baseline) · [Cancel](#cancel) · [ChangeRoleRequest](#changerolerequest) · [ClusterSecond](#clustersecond) · [Command](#command) · [ConstantArrivalRateProfile](#constantarrivalrateprofile) · [ConstantArrivalRateSegmentLoad](#constantarrivalratesegmentload) · [ConstantVusProfile](#constantvusprofile) · [ConstantVusSegmentLoad](#constantvussegmentload) · [CreateScenarioRequest](#createscenariorequest) · [CreateTargetRequest](#createtargetrequest) · [CreateTokenRequest](#createtokenrequest) · [CreateUserRequest](#createuserrequest) · [CreatedToken](#createdtoken) · [CurrentUserResponse](#currentuserresponse) · [HeartbeatRequest](#heartbeatrequest) · [HeartbeatResponse](#heartbeatresponse) · [LimitsResponse](#limitsresponse) · [LiveActiveRun](#liveactiverun) · [LiveOverview](#liveoverview) · [LivePoint](#livepoint) · [LiveSecond](#livesecond) · [LiveSegmentShare](#livesegmentshare) · [LiveWindow](#livewindow) · [LiveWorkerCounts](#liveworkercounts) · [LoadProfile](#loadprofile) · [LoginRequest](#loginrequest) · [MetricsBatch](#metricsbatch) · [MetricsSummary](#metricssummary) · [ProblemDetail](#problemdetail) · [Proof](#proof) · [RegisterResponse](#registerresponse) · [RegisterWorkerRequest](#registerworkerrequest) · [ReportedMetrics](#reportedmetrics) · [Rule](#rule) · [RuleRequest](#rulerequest) · [RuleResult](#ruleresult) · [RunDetails](#rundetails) · [RunPage](#runpage) · [RunSegment](#runsegment) · [RunStarted](#runstarted) · [RunSummary](#runsummary) · [RunVerdict](#runverdict) · [SaveVersionRequest](#saveversionrequest) · [SavedVersion](#savedversion) · [ScenarioDetails](#scenariodetails) · [ScenarioSummary](#scenariosummary) · [ScenarioVersionDetails](#scenarioversiondetails) · [ScenarioVersionSummary](#scenarioversionsummary) · [SecondMetrics](#secondmetrics) · [SegmentAttempt](#segmentattempt) · [SegmentFinishRequest](#segmentfinishrequest) · [SegmentLoad](#segmentload) · [StartRunRequest](#startrunrequest) · [TargetView](#targetview) · [TokenView](#tokenview) · [UpdateLimitsRequest](#updatelimitsrequest) · [UserResponse](#userresponse) · [WorkerSummary](#workersummary)
+[Assign](#assign) · [AuditEntry](#auditentry) · [AuditPage](#auditpage) · [Baseline](#baseline) · [Cancel](#cancel) · [ChangeRoleRequest](#changerolerequest) · [ClusterSecond](#clustersecond) · [Command](#command) · [ConstantArrivalRateProfile](#constantarrivalrateprofile) · [ConstantArrivalRateSegmentLoad](#constantarrivalratesegmentload) · [ConstantVusProfile](#constantvusprofile) · [ConstantVusSegmentLoad](#constantvussegmentload) · [CreateScenarioRequest](#createscenariorequest) · [CreateTargetRequest](#createtargetrequest) · [CreateTokenRequest](#createtokenrequest) · [CreateUserRequest](#createuserrequest) · [CreatedToken](#createdtoken) · [CurrentUserResponse](#currentuserresponse) · [GateViolatedRule](#gateviolatedrule) · [HeartbeatRequest](#heartbeatrequest) · [HeartbeatResponse](#heartbeatresponse) · [LimitsResponse](#limitsresponse) · [LiveActiveRun](#liveactiverun) · [LiveOverview](#liveoverview) · [LivePoint](#livepoint) · [LiveSecond](#livesecond) · [LiveSegmentShare](#livesegmentshare) · [LiveWindow](#livewindow) · [LiveWorkerCounts](#liveworkercounts) · [LoadProfile](#loadprofile) · [LoginRequest](#loginrequest) · [MetricsBatch](#metricsbatch) · [MetricsSummary](#metricssummary) · [ProblemDetail](#problemdetail) · [Proof](#proof) · [RegisterResponse](#registerresponse) · [RegisterWorkerRequest](#registerworkerrequest) · [ReportedMetrics](#reportedmetrics) · [Rule](#rule) · [RuleRequest](#rulerequest) · [RuleResult](#ruleresult) · [RunDetails](#rundetails) · [RunGate](#rungate) · [RunPage](#runpage) · [RunSegment](#runsegment) · [RunStarted](#runstarted) · [RunSummary](#runsummary) · [RunVerdict](#runverdict) · [SaveVersionRequest](#saveversionrequest) · [SavedVersion](#savedversion) · [ScenarioDetails](#scenariodetails) · [ScenarioSummary](#scenariosummary) · [ScenarioVersionDetails](#scenarioversiondetails) · [ScenarioVersionSummary](#scenarioversionsummary) · [SecondMetrics](#secondmetrics) · [SegmentAttempt](#segmentattempt) · [SegmentFinishRequest](#segmentfinishrequest) · [SegmentLoad](#segmentload) · [StartRunRequest](#startrunrequest) · [TargetView](#targetview) · [TokenView](#tokenview) · [UpdateLimitsRequest](#updatelimitsrequest) · [UserResponse](#userresponse) · [WorkerSummary](#workersummary)
 
 ## Assign
 
@@ -210,6 +210,21 @@ The signed-in user
 | `id` | integer (int64) | no | Id of the user. Example: `1` |
 | `login` | string | no | Login of the user. Example: `admin` |
 | `role` | string: `ADMIN`, `DEVELOPER`, `VIEWER` | no | What the user may do: VIEWER, DEVELOPER or ADMIN |
+
+## GateViolatedRule
+
+A threshold rule the run broke, as the rule was when it was checked
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `actual` | number (double) | yes | This run's value, in the same unit. Example: `101.2` |
+| `baseline` | number (double) | yes | The baseline run's value: ms, requests per second, or the error rate as a share from 0 to 1. Example: `77.4` |
+| `condition` | string | yes | The rule in words. Example: `p95 <= baseline + 10 %` |
+| `diffPct` | number (double), nullable | no | `(actual − baseline) / baseline × 100`; null when the baseline value is 0. Example: `30.75` |
+| `limit` | number (double) | yes | The value the run had to stay at or below (`LTE`) or at or above (`GTE`). Example: `85.14` |
+| `metric` | string: `P95`, `P99`, `AVG`, `ERROR_RATE`, `RPS` | yes | The metric checked. Example: `P95` |
+| `ruleId` | integer (int64) | yes | Id of the rule; it may have been changed or deleted since. Example: `31` |
+| `status` | string: `PASS`, `WARN`, `FAIL` | yes | `FAIL`, or `WARN` while not confirmed (US-14). Example: `FAIL` |
 
 ## HeartbeatRequest
 
@@ -499,6 +514,22 @@ A run with its parameters, segments and summary
 | `segments` | array of [RunSegment](#runsegment) | yes | Execution segments, one per worker, in segment order |
 | `summary` | [MetricsSummary](#metricssummary) | no | The run's numbers over its steady seconds: from every worker started + warm-up to every worker started + duration. Percentiles come from the merged t-digests of all workers, never from averaging |
 | `verdict` | [RunVerdict](#runverdict) | no | The run compared with its scenario's baseline by the scenario's threshold rules. Computed once, less than a second after the run's summary is stored, and never changed |
+
+## RunGate
+
+The quality gate of a run for a CI pipeline: `PENDING` while the run goes and for about a second after its end, then the run's verdict, which never changes
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `baselineRunId` | integer (int64), nullable | no | Id of the baseline run the run was compared with; null unless the gate is `PASS`, `WARN` or `FAIL`. Example: `455` |
+| `decidedAt` | string (date-time), nullable | no | When the verdict was computed; null while `PENDING`, and for runs that ended before automatic verdicts. Example: `2026-12-11T10:02:05Z` |
+| `gate` | string: `PENDING`, `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR` | yes | `PENDING`: wait and ask again · `PASS`: every rule kept · `WARN`: a rule broken, not confirmed yet (US-14, not produced yet) · `FAIL`: a rule broken · `NO_BASELINE`: the scenario has no baseline · `ERROR`: the run did not COMPLETE or could not be compared. A pipeline fails on `FAIL` and `ERROR`; `NO_BASELINE` is its own policy. Example: `FAIL` |
+| `reason` | string | yes | The gate in plain words, for the pipeline's log. Example: `1 of 2 rules broken: p95 <= baseline + 10 %` |
+| `rulesChecked` | integer (int32) | yes | How many threshold rules were checked; 0 unless the gate is `PASS`, `WARN` or `FAIL`. Example: `2` |
+| `runId` | integer (int64) | yes | Id of the run. Example: `481` |
+| `runStatus` | string | yes | The run's status: QUEUED, RUNNING, CANCELLING, COMPLETED, FAILED or CANCELLED. Example: `COMPLETED` |
+| `runUrl` | string | yes | The run's page in the web app, built from the address the call was made to. Example: `https://ltp.example.com/runs/481` |
+| `violatedRules` | array of [GateViolatedRule](#gateviolatedrule) | yes | The rules the run broke (status `FAIL` or `WARN`), in the rules' order; empty for every other gate |
 
 ## RunPage
 

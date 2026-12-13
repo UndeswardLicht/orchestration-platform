@@ -2,7 +2,8 @@
 
 You will do what a CI job or a script does with LTP: use an API token, store a k6 script as a scenario, make sure
 the system under test is a verified target, start a distributed run, follow it live and read its
-results. Each step shows the call, its answer and what can go wrong.
+results, then ask for its quality gate as a CI pipeline does. Each step shows the call, its answer and what can
+go wrong.
 
 **Before you start:** a running stack and an account with the **DEVELOPER** or **ADMIN** role
 ([Getting started](getting-started.md)). The examples use the QA stack (`https://localhost:18543`, 4
@@ -242,7 +243,37 @@ error rate <= baseline + 1 pp
 rps >= baseline - 5 %
 ```
 
-## Step 8. Revoke the token
+## Step 8. Gate the next run
+
+This is what a pipeline does on every build (US-16): start the same load again and ask for the run's
+**quality gate** until it is no longer `PENDING`. The gate is the run's verdict against the baseline, with
+only the rules it broke:
+
+```sh
+api "$BASE/api/v1/runs/482/gate" | jq '{gate, reason, violatedRules, runUrl}'
+```
+
+```json
+{"gate": "PASS", "reason": "All 2 rules kept", "violatedRules": [], "runUrl": "https://localhost:18543/runs/482"}
+```
+
+A slower build answers `FAIL`, for example `"1 of 2 rules broken: p95 <= baseline + 10 %"` with the rule's
+`baseline`, `actual`, `limit` and `diffPct`. The answer is `200` for every run that exists: `PENDING` while
+it goes, then one of `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR`, which never changes
+([reference](../reference/quality-gate.md)).
+
+**In CI** one command does Step 5 to here and sets the exit code (`PASS` 0, `WARN` 0 with a warning, `FAIL`
+and `ERROR` 1, `NO_BASELINE` as you choose):
+
+```sh
+LTP_URL=https://localhost:18543 LTP_INSECURE=1 sh scripts/ltp-gate.sh \
+  --scenario 12 --target http://demo-target:8090 --rate 20 --duration 30
+```
+
+[`.github/workflows/perf-gate-example.yml`](../../.github/workflows/perf-gate-example.yml) is a GitHub
+Actions job around it; our own pipeline runs it on every push to `main`.
+
+## Step 9. Revoke the token
 
 A real pipeline keeps its token. For the tutorial, revoke it on the **API tokens** page (**Revoke**). The
 next call with it answers `401 This API token was revoked.`:
