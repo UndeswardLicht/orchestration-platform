@@ -11,7 +11,7 @@ visible on the repository's **Actions** tab.
 | Workflow | One file, 12 jobs in 6 stages + notification |
 | Runs on | Pull requests, pushes to `main`, release tags `v*`, manual start |
 | Artifacts | Service jars, web build, test/lint/scan reports, 5 Docker images in GHCR, GitHub Release for tags |
-| Deploys to | Test environment: the whole Docker Compose stack on the runner, checked by a smoke test. Production (Azure VM over SSH): prepared, switched off |
+| Deploys to | Test environment: the whole Docker Compose stack on the runner, checked by a smoke test. Production (a Google Cloud VM over SSH): runs once switched on |
 | Notifications | E-mail through Gmail with the result of every stage |
 
 **Why GitHub Actions:** the code is already on GitHub. Actions needs no server of its own, is free for
@@ -42,7 +42,7 @@ flowchart LR
     end
     subgraph s5["5 · Deploy"]
         dt["test: Compose stack on the runner,<br/>up --wait, smoke test,<br/>API tests (Newman),<br/>quality gate A/A, remove"]
-        dp["production: Azure VM over SSH<br/>(prepared, off)"]
+        dp["production: Google Cloud VM<br/>over SSH, public check"]
     end
     subgraph s6["6 · Release"]
         rel["GitHub Release:<br/>jars, web zip, checksums"]
@@ -90,7 +90,7 @@ never cut off halfway.
 | **3 · Security · dependencies** | `npm audit` on the web dependencies; Trivy on the Java libraries inside the built jars | Known vulnerabilities in third-party code are found before release | A high or critical vulnerability (Trivy: one with a fix available) |
 | **4 · Package · Docker images** | Builds and pushes `java-base`, then `control`, `worker`, `demo-target` (on that base) and `web` to GHCR; Trivy scans the pushed images | Images are the deployable artifact; every commit on `main` gets its own immutable tag | A build fails, a push fails, or an image has a critical vulnerability with a fix |
 | **5 · Deploy · test environment** | Starts the whole stack from the pushed images on the runner (`docker-compose.yml` + `docker-compose.test.yml` + `docker-compose.registry.yml`, which removes the build sections so nothing is built; 4 workers), waits until all containers are healthy, runs the smoke test, then the Postman collection with Newman ([testing/api](../testing/api/README.md)), then the quality gate as a team's pipeline uses it (T-17: [`gate-aa.sh`](../.github/scripts/gate-aa.sh) runs [`scripts/ltp-gate.sh`](../scripts/ltp-gate.sh) twice with an API token: a baseline run, then the same load, which must PASS; ≈ 3 min), prints logs on failure, removes everything | Proves the images work together: database migrations, sign-in, worker registration and a real 10-second load test; the API tests check every endpoint group, the validation rules, roles and the run life cycle on the deployed stack; the A/A gate shows US-16 working end to end on every push to `main` | A container does not become healthy within 5 min, a smoke check fails, an API test fails, or the A/A gate is not PASS |
-| **5 · Deploy · production** | Over SSH on the Azure VM: checks out the commit, pulls the images, `up --wait`, prunes old LTP images; then checks the public address from the runner (`public-check.sh`) | The real server, same images as the test environment; the check shows it is reachable from outside | Runs only when switched on (see [Environments](#environments)); fails when a container is not healthy or a public check fails |
+| **5 · Deploy · production** | Over SSH on the production VM (Google Cloud): checks out the commit, pulls the images, `up --wait`, prunes old LTP images; then checks the public address from the runner (`public-check.sh`) | The real server, same images as the test environment; the check shows it is reachable from outside | Runs only when switched on (see [Environments](#environments)); fails when a container is not healthy or a public check fails |
 | **6 · Release** | For tags `v*`: GitHub Release with the three jars, the web build as a zip and SHA-256 checksums | A versioned, downloadable release next to the `v*` images | Release creation fails |
 | **Report · test metrics** | Downloads the test reports of this run and builds the test dashboard: `testing/metrics/collect.py` reads them together with the manual cycles, defects and KPI results in `testing/` ([testing/metrics](../testing/metrics/README.md)) | Test results of every run in one place, measured the same way each time | The collector fails (it runs also when tests failed, to show them) |
 | **Notify · e-mail** | Sends the result of every stage by e-mail | The team learns about a broken `main` without watching the Actions tab | Never fails the pipeline; a sending problem shows as a warning |
@@ -136,20 +136,21 @@ Nothing is uploaded by hand: every artifact above is produced by the pipeline fr
 |---|---|---|---|---|
 | **Development** | Developer's machine | `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml --profile demo up -d --build` | Images built locally; debugger ports, database port on localhost, readable logs | Docker volume, kept |
 | **Test** | GitHub runner, one per pipeline run | Job "5 · Deploy · test environment" | Images from GHCR (`sha-<commit>`); `docker-compose.test.yml`: own project, database in memory, smoke test; `docker-compose.registry.yml`: registry images only; new random passwords each run | In memory, removed after the run |
-| **Production** | Azure VM (planned) | Job "5 · Deploy · production", after the test deploy succeeded | Same images; `docker-compose.prod.yml`: pulled images only, secrets from files on the VM, log rotation | Docker volume on the VM |
+| **Production** | Google Cloud VM (free trial; Azure works the same) | Job "5 · Deploy · production", after the test deploy succeeded | Same images; `docker-compose.prod.yml`: pulled images only, secrets from files on the VM, log rotation | Docker volume on the VM |
 
 The test and production jobs use GitHub **Environments** (`test`, `production`), so every deployment is
 listed under the repository's **Deployments**. The Compose override files are described in
 [Containerization → Environments](../containerization/environments.md).
 
-**Production is prepared but switched off** until the VM exists. The runbook
-[deploy/azure/README.md](../deploy/azure/README.md) creates the VM (`create-vm.sh`, cloud-init installs
-Docker and clones the repository), prepares it (`setup-server.sh`: random secrets in
+**Production runs only when switched on.** The runbook [deploy/server/README.md](../deploy/server/README.md)
+creates the VM ([`deploy/gcp/create-vm.sh`](../deploy/gcp/README.md) on Google Cloud, the host in use, or
+[`deploy/azure/create-vm.sh`](../deploy/azure/README.md); cloud-init installs Docker and clones the
+repository), prepares it (`setup-server.sh`: random secrets in
 `~/ltp/deploy/secrets/`, settings in `deploy/.env`) and lists the GitHub settings that switch the job on:
 the secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` and the repository variables
 `LTP_DEPLOY_ENABLED=true` and `LTP_PUBLIC_URL`. After each deploy the job runs
 [`public-check.sh`](../deploy/smoke/public-check.sh) against `LTP_PUBLIC_URL` from the GitHub runner, so
-the run proves the site works from the internet. Until then the job is shown as skipped.
+the run proves the site works from the internet. While it is switched off, the job is shown as skipped.
 
 ## Caching
 

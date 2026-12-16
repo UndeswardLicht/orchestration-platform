@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# Prepares the LTP production server once (deploy/azure/README.md, step 2). Run it on the VM, in the
-# repository clone cloud-init made (~/ltp):
+# Prepares the LTP production server once (deploy/server/README.md, step 2). Run it on the VM, in the
+# repository clone cloud-init made (~/ltp), on any cloud:
 #
-#   cd ~/ltp && LTP_DOMAIN=<label>.<region>.cloudapp.azure.com LTP_IMAGE_PREFIX=ghcr.io/<owner>/ltp \
-#     bash deploy/azure/setup-server.sh
+#   cd ~/ltp && LTP_DOMAIN=<host name> LTP_IMAGE_PREFIX=ghcr.io/<owner>/ltp bash deploy/server/setup-server.sh
 #
 # It never overwrites: existing secret files and an existing deploy/.env are kept, so running it again is
 # safe. What it creates:
@@ -16,7 +15,8 @@
 # (README step 4) starts the stack.
 #
 # Settings (environment variables):
-#   LTP_DOMAIN         required; public host name (the VM's Azure DNS name or your own domain)
+#   LTP_DOMAIN         required; public host name: <ip-with-dashes>.sslip.io on Google Cloud, the VM's DNS
+#                      name on Azure, or your own domain
 #   LTP_IMAGE_PREFIX   required; ghcr.io/<GitHub owner in lower case>/ltp
 #   LTP_VERSION        optional; image tag to start now
 #   COMPOSE_PROFILES   default demo: workers and the Demo Target run next to the platform. "worker" for
@@ -24,7 +24,7 @@
 #   LTP_WORKER_REPLICAS default 2
 set -euo pipefail
 
-: "${LTP_DOMAIN:?Set LTP_DOMAIN to the public host name, e.g. ltp-demo-42.westeurope.cloudapp.azure.com}"
+: "${LTP_DOMAIN:?Set LTP_DOMAIN to the public host name, e.g. 203-0-113-10.sslip.io}"
 : "${LTP_IMAGE_PREFIX:?Set LTP_IMAGE_PREFIX, e.g. ghcr.io/undeswardlicht/ltp}"
 COMPOSE_PROFILES="${COMPOSE_PROFILES-demo}"
 LTP_WORKER_REPLICAS="${LTP_WORKER_REPLICAS:-2}"
@@ -61,7 +61,7 @@ else
     (
         umask 077
         cat > deploy/.env <<EOF
-# Production settings (deploy/azure/setup-server.sh). No secrets here: docker-compose.prod.yml reads them
+# Production settings (deploy/server/setup-server.sh). No secrets here: docker-compose.prod.yml reads them
 # from deploy/secrets/. Every setting is described in deploy/.env.example.
 LTP_DOMAIN=$LTP_DOMAIN
 LTP_IMAGE_PREFIX=$LTP_IMAGE_PREFIX
@@ -83,7 +83,7 @@ if [ -z "${LTP_VERSION:-}" ]; then
     cat <<EOF
 
 Prepared. The stack starts with the first deployment by CD (README step 4), or by hand:
-  LTP_VERSION=sha-<commit> bash deploy/azure/setup-server.sh
+  LTP_VERSION=sha-<commit> bash deploy/server/setup-server.sh
 Admin sign-in: login "admin", password: cat ~/ltp/deploy/secrets/admin_password
 EOF
     exit 0
