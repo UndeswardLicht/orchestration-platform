@@ -93,8 +93,9 @@ Last result (2026-12-04): 13 of 13 checks passed.
 
 ## Production
 
-The server itself (Azure VM, created by script, first boot by cloud-init, secrets generated on the VM) and
-switching CD on: [deploy/azure/README.md](../deploy/azure/README.md). On the server, with images from the
+The server itself (a Google Cloud VM, created by script, first boot by cloud-init, secrets generated on the
+VM) and switching CD on: [deploy/server/README.md](../deploy/server/README.md) (step 1 per cloud:
+[Google Cloud](../deploy/gcp/README.md), [Azure](../deploy/azure/README.md)). On the server, with images from the
 registry:
 
 ```sh

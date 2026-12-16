@@ -9,7 +9,7 @@ check it.
 | [Architecture](architecture.md) | Services and how they talk, layers, SOLID with examples, data access, REST conventions, configuration, tests and coverage |
 | [Error handling](error-handling.md) | The error body (RFC 9457), the global handler, status codes, input validation |
 | [Logging and request tracing](logging.md) | JSON logs (ECS), what is logged, correlation IDs across Control Service and workers, searching logs |
-| [Production on Azure](../deploy/azure/README.md) | Runbook: create the VM, prepare it, switch CD on, operate |
+| [Production server](../deploy/server/README.md) | Runbook: create the VM ([Google Cloud](../deploy/gcp/README.md), [Azure](../deploy/azure/README.md)), prepare it, switch CD on, operate |
 
 ## Stack
 
@@ -46,7 +46,7 @@ Legend: ✅ met · ◐ partly · ✗ not done
 | API description | ✅ | OpenAPI 3.0 with an example for every operation and every error; Swagger UI | https://localhost/swagger-ui.html; [`api-docs/`](../api-docs/README.md); `OpenApiDocumentTests`, `AllEndpointsRequireSignInTests` read the document |
 | Global error handling | ✅ | `ApiExceptionHandler` (catch-all included), `ProblemResponseWriter` ([error handling](error-handling.md)) | `ApiExceptionHandlerTest`, `CorrelationIdTests` |
 | Structured logging | ✅ | JSON lines (ECS) with correlation, run, segment and worker IDs ([logging](logging.md)) | `docker compose … logs control` |
-| Production deployment, reachable by external users | ◐ | Ready, not live: images in GHCR, production override, SSH deploy job with a public check, Azure runbook and scripts ([deploy/azure](../deploy/azure/README.md)). The VM is not created yet | After the VM exists: the production job's run page, `sh deploy/smoke/public-check.sh <url>` |
+| Production deployment, reachable by external users | ◐ | Ready, not live yet: images in GHCR, production override, SSH deploy job with a public check, runbook and scripts for the Google Cloud host ([deploy/server](../deploy/server/README.md), [deploy/gcp](../deploy/gcp/README.md)). Live once the VM is created and CD switched on | After the VM exists: the production job's run page, `sh deploy/smoke/public-check.sh <url>` |
 | Unit tests, ≥ 70 % coverage | ✅ | Line coverage 94 % control, 88 % worker, 96 % demo-target, 100 % common; JaCoCo gate at 70 % per module ([tests](architecture.md#tests)) | `./mvnw verify` → `*/target/site/jacoco/index.html`; the run summary in Actions |
 | No paid libraries | ✅ | Apache-2.0 / MIT / EPL libraries; k6 AGPL as a separate container | `pom.xml`, [LICENSE](../README.md#license) |
 | No vulnerable packages | ✅ | `npm audit`; Trivy on the Java libraries in the jars and on every image; the pipeline fails on high/critical findings with a fix | Stage 3 and 4 reports in Actions |

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Creates the production VM of LTP on Azure with the Azure CLI (deploy/azure/README.md, step 1).
+# Creates the production VM of LTP on Azure with the Azure CLI (deploy/azure/README.md). The production host
+# in use is on Google Cloud (deploy/gcp/); this script is the alternative and creates the same server.
 #
 #   az login
 #   AZ_DNS_LABEL=ltp-<something-unique> bash deploy/azure/create-vm.sh
@@ -9,7 +10,7 @@
 #   - a static public IP with the DNS name <label>.<location>.cloudapp.azure.com: Caddy gets a Let's Encrypt
 #     certificate for it, so no domain has to be bought
 #   - a network security group that lets in SSH (22), HTTP (80, redirects and certificate checks) and HTTPS (443)
-#   - cloud-init (cloud-init.yml) installs Docker and clones the repository on the first boot
+#   - cloud-init (../server/cloud-init.yml) installs Docker and clones the repository on the first boot
 #
 # Settings (environment variables):
 #   AZ_DNS_LABEL       required; DNS label of the public IP, unique in the region (lower case, digits, -)
@@ -48,10 +49,12 @@ if [ ! -f "$SSH_PUBLIC_KEY" ]; then
     ssh-keygen -t ed25519 -N "" -C "ltp-deploy" -f "${SSH_PUBLIC_KEY%.pub}"
 fi
 
-# cloud-init with this repository and user filled in; kept only for the az call
+# cloud-init with this repository, user and key filled in; kept only for the az call
 CLOUD_INIT="$(mktemp)"
 trap 'rm -f "$CLOUD_INIT"' EXIT
-sed -e "s|__DEPLOY_USER__|$DEPLOY_USER|g" -e "s|__REPO_URL__|$REPO_URL|g" "$HERE/cloud-init.yml" > "$CLOUD_INIT"
+PUBLIC_KEY="$(tr -d '\r\n' < "$SSH_PUBLIC_KEY")"
+sed -e "s|__DEPLOY_USER__|$DEPLOY_USER|g" -e "s|__REPO_URL__|$REPO_URL|g" -e "s|__SSH_PUBLIC_KEY__|$PUBLIC_KEY|g" \
+    "$HERE/../server/cloud-init.yml" > "$CLOUD_INIT"
 
 echo "== Resource group $AZ_RESOURCE_GROUP in $AZ_LOCATION"
 az group create --name "$AZ_RESOURCE_GROUP" --location "$AZ_LOCATION" --output none
@@ -86,5 +89,5 @@ Address:        https://$FQDN
 GitHub secrets: DEPLOY_HOST=$FQDN  DEPLOY_USER=$DEPLOY_USER  DEPLOY_SSH_KEY=<contents of ${SSH_PUBLIC_KEY%.pub}>
 GitHub variable: LTP_PUBLIC_URL=https://$FQDN
 
-Next: deploy/azure/README.md, step 2 (prepare the server).
+Next: deploy/server/README.md, step 2 (let the VM pull the images).
 EOF

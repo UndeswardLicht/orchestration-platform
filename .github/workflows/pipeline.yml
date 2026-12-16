@@ -618,13 +618,14 @@ jobs:
         if: always()
         run: $COMPOSE down -v --remove-orphans
 
-  # Production server (Azure VM over SSH). Prepared, not active yet: runs only when the repository
+  # Production server (a VM over SSH; the host in use is on Google Cloud). Runs only when the repository
   # variable LTP_DEPLOY_ENABLED is 'true' and the secrets DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY exist.
   # The VM keeps its own deploy/.env and deploy/secrets/ (never committed). Setting up the VM:
-  # deploy/azure/README.md. After the deploy, a check from this runner proves the site works from outside
-  # (repository variable LTP_PUBLIC_URL, e.g. https://ltp-demo.westeurope.cloudapp.azure.com).
+  # deploy/server/README.md (step 1 per cloud: deploy/gcp/, deploy/azure/). After the deploy, a check from
+  # this runner proves the site works from outside (repository variable LTP_PUBLIC_URL, e.g.
+  # https://203-0-113-10.sslip.io).
   deploy-production:
-    name: 5 · Deploy · production (Azure VM)
+    name: 5 · Deploy · production (VM over SSH)
     needs: [images, deploy-test]
     if: vars.LTP_DEPLOY_ENABLED == 'true' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest

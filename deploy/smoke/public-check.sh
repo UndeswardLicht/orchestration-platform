@@ -4,7 +4,7 @@
 # nothing and needs no password, so it can run from anywhere: the production job of the pipeline runs it
 # from a GitHub runner after every deploy (pipeline.yml), and anyone can run it against the public address.
 #
-#   sh deploy/smoke/public-check.sh https://ltp-demo-42.westeurope.cloudapp.azure.com
+#   sh deploy/smoke/public-check.sh https://203-0-113-10.sslip.io
 #
 # PUBLIC_CHECK_INSECURE=1 accepts a self-signed certificate (a local stack on https://localhost).
 # Exit code 0 = every check passed; the first failing check stops with 1.
