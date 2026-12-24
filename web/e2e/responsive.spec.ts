@@ -444,6 +444,41 @@ const PAGES: PageCase[] = [
     ready: (page) => page.getByText('3 of 5 rules were broken.', { exact: false }),
   },
   {
+    // US-19: two warnings, long target and login, every direction (table from md, cards below)
+    title: '/runs/compare',
+    path: '/runs/compare?a=102&b=105',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    ready: (page) => page.getByRole('heading', { name: 'Differences' }),
+    prepare: async (page) => {
+      await expect(page.locator('.recharts-line').first()).toBeVisible()
+    },
+  },
+  {
+    // US-19: runs of two scenarios, refused with a long scenario name
+    title: '/runs/compare (two scenarios)',
+    path: '/runs/compare?a=101&b=105',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    ready: (page) => page.getByText('These runs cannot be compared'),
+  },
+  {
+    // US-19: two runs ticked in the history, the others locked
+    title: '/scenarios/1 (runs chosen)',
+    path: '/scenarios/1',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    ready: (page) => page.getByRole('checkbox', { name: 'Compare run #103' }),
+    prepare: async (page) => {
+      await page.getByRole('checkbox', { name: 'Compare run #103' }).check()
+      await page.getByRole('checkbox', { name: 'Compare run #105' }).check()
+      await expect(page.getByRole('link', { name: 'Compare', exact: true })).toBeVisible()
+    },
+  },
+  {
     title: '/runs/102 (cancelled)',
     path: '/runs/102',
     signedIn: true,

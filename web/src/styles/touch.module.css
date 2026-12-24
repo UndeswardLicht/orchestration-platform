@@ -79,4 +79,18 @@
     min-width: 2.75rem;
     min-height: 2.75rem;
   }
+
+  /* The label around a checkbox: pressing anywhere in it ticks the box, which keeps its size */
+  .check {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    justify-content: center;
+  }
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
 }

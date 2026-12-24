@@ -14,7 +14,7 @@ info:
     name: GPL-3.0
     url: https://www.gnu.org/licenses/gpl-3.0.html
   title: LTP Control Service API
-  version: 1.10.0
+  version: 1.11.0
 servers:
 - description: The host this document is served from
   url: /
@@ -1036,6 +1036,391 @@ paths:
           description: Unexpected server error (a bug); quote the correlationId when
             reporting it
       summary: Start a run
+      tags:
+      - Runs
+  /api/v1/runs/compare:
+    get:
+      description: |-
+        Two ended runs of one scenario side by side (US-19): `b` measured against `a`, so give the older or the known good run as `a`. Each metric has both values, the difference and the difference in percent, and whether `b` is better, worse or about the same (below 5 %, for the error rate below 0.1 percentage points). The values are the runs' own summaries (merged t-digests, never averaged).
+
+        `warnings` says why a difference may not come from the system under test: another script version, load, duration, number of workers, target, warm-up or limits; a run that did not complete; many failed requests. `p95PerSecond` has the p95 of both runs by second since every worker had started.
+
+        This is not a verdict: threshold rules do not matter here. For a VIEWER, logins are masked (`d***`) and target URLs lose user-info, query and fragment.
+      operationId: compareRuns
+      parameters:
+      - description: Id of the run to compare with (before)
+        example: 481
+        in: query
+        name: a
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Id of the run that is compared (after)
+        example: 482
+        in: query
+        name: b
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                comparable (p95 worse, errors where there were none):
+                  description: "comparable (p95 worse, errors where there were none)"
+                  value:
+                    a:
+                      run:
+                        id: 481
+                        scenarioId: 12
+                        scenarioName: Checkout API
+                        scenarioVersion: 3
+                        scenarioVersionId: 31
+                        targetUrl: http://demo-target:8090
+                        profile:
+                          type: constant-vus
+                          vus: 400
+                        durationSec: 60
+                        workers: 4
+                        rpsLimit: 1000
+                        k6Cpus: 1.0
+                        k6MemoryMb: 512
+                        warmupSec: 10
+                        status: COMPLETED
+                        failureReason: null
+                        startedBy: dana
+                        source: UI
+                        createdAt: 2026-12-01T10:00:00Z
+                        startedAt: 2026-12-01T10:00:03Z
+                        finishedAt: 2026-12-01T10:01:04Z
+                        cancelledBy: null
+                        cancelRequestedAt: null
+                        reassigned: false
+                        baseline: true
+                        verdict: NO_BASELINE
+                      summary:
+                        p50: 38.2
+                        p95: 77.4
+                        p99: 301.9
+                        mean: 47.1
+                        max: 1210.5
+                        rps: 398.6
+                        errorRate: 0.0
+                        requests: 19930
+                        failed: 0
+                        seconds: 50
+                        from: 2026-12-01T10:00:13Z
+                        to: 2026-12-01T10:01:02Z
+                        warmupSec: 10
+                        warmupLeftOut: true
+                        gapSeconds: 0
+                        partial: false
+                        done: true
+                    b:
+                      run:
+                        id: 482
+                        scenarioId: 12
+                        scenarioName: Checkout API
+                        scenarioVersion: 3
+                        scenarioVersionId: 31
+                        targetUrl: http://demo-target:8090
+                        profile:
+                          type: constant-vus
+                          vus: 400
+                        durationSec: 60
+                        rpsLimit: 1000
+                        k6Cpus: 1.0
+                        k6MemoryMb: 512
+                        warmupSec: 10
+                        failureReason: null
+                        startedBy: dana
+                        source: API
+                        createdAt: 2026-12-02T10:00:00Z
+                        startedAt: 2026-12-02T10:00:03Z
+                        finishedAt: 2026-12-02T10:01:04Z
+                        reassigned: false
+                        baseline: false
+                        workers: 4
+                        status: COMPLETED
+                        cancelledBy: null
+                        cancelRequestedAt: null
+                        verdict: FAIL
+                      summary:
+                        p50: 43.9
+                        p95: 88.9
+                        p99: 310.2
+                        mean: 53.8
+                        max: 1180.0
+                        rps: 396.2
+                        errorRate: 0.002
+                        requests: 19810
+                        failed: 40
+                        seconds: 50
+                        from: 2026-12-02T10:00:13Z
+                        to: 2026-12-02T10:01:02Z
+                        warmupSec: 10
+                        warmupLeftOut: true
+                        gapSeconds: 0
+                        done: true
+                        partial: false
+                    metrics:
+                    - metric: P95
+                      a: 77.4
+                      b: 88.9
+                      diff: 11.5
+                      diffPct: 14.86
+                      change: WORSE
+                    - metric: P99
+                      a: 301.9
+                      b: 310.2
+                      diff: 8.3
+                      diffPct: 2.75
+                      change: SAME
+                    - metric: ERROR_RATE
+                      a: 0.0
+                      b: 0.002
+                      diff: 0.002
+                      diffPct: null
+                      change: WORSE
+                    - metric: RPS
+                      a: 398.6
+                      b: 396.2
+                      diff: -2.4
+                      diffPct: -0.6
+                      change: SAME
+                    - metric: AVG
+                      a: 47.1
+                      b: 53.8
+                      diff: 6.7
+                      diffPct: 14.23
+                      change: WORSE
+                    p95PerSecond:
+                    - second: 10
+                      a: 76.9
+                      b: 87.2
+                    - second: 11
+                      a: 78.1
+                      b: 90.4
+                    warnings: []
+                with warnings:
+                  description: with warnings
+                  value:
+                    a:
+                      run:
+                        id: 481
+                        scenarioId: 12
+                        scenarioName: Checkout API
+                        scenarioVersion: 3
+                        scenarioVersionId: 31
+                        targetUrl: http://demo-target:8090
+                        profile:
+                          type: constant-vus
+                          vus: 400
+                        durationSec: 60
+                        workers: 4
+                        rpsLimit: 1000
+                        k6Cpus: 1.0
+                        k6MemoryMb: 512
+                        warmupSec: 10
+                        status: COMPLETED
+                        failureReason: null
+                        startedBy: dana
+                        source: UI
+                        createdAt: 2026-12-01T10:00:00Z
+                        startedAt: 2026-12-01T10:00:03Z
+                        finishedAt: 2026-12-01T10:01:04Z
+                        cancelledBy: null
+                        cancelRequestedAt: null
+                        reassigned: false
+                        baseline: true
+                        verdict: NO_BASELINE
+                      summary:
+                        p50: 38.2
+                        p95: 77.4
+                        p99: 301.9
+                        mean: 47.1
+                        max: 1210.5
+                        rps: 398.6
+                        errorRate: 0.0
+                        requests: 19930
+                        failed: 0
+                        seconds: 50
+                        from: 2026-12-01T10:00:13Z
+                        to: 2026-12-01T10:01:02Z
+                        warmupSec: 10
+                        warmupLeftOut: true
+                        gapSeconds: 0
+                        partial: false
+                        done: true
+                    b:
+                      run:
+                        id: 482
+                        scenarioId: 12
+                        scenarioName: Checkout API
+                        scenarioVersion: 3
+                        scenarioVersionId: 31
+                        targetUrl: http://demo-target:8090
+                        profile:
+                          type: constant-vus
+                          vus: 400
+                        durationSec: 60
+                        rpsLimit: 1000
+                        k6Cpus: 1.0
+                        k6MemoryMb: 512
+                        warmupSec: 10
+                        failureReason: null
+                        startedBy: dana
+                        source: API
+                        createdAt: 2026-12-02T10:00:00Z
+                        startedAt: 2026-12-02T10:00:03Z
+                        finishedAt: 2026-12-02T10:01:04Z
+                        reassigned: false
+                        baseline: false
+                        workers: 2
+                        status: CANCELLED
+                        cancelledBy: dana
+                        cancelRequestedAt: 2026-12-02T10:01:03Z
+                        verdict: ERROR
+                      summary:
+                        p50: 43.9
+                        p95: 88.9
+                        p99: 310.2
+                        mean: 53.8
+                        max: 1180.0
+                        rps: 396.2
+                        errorRate: 0.002
+                        requests: 19810
+                        failed: 40
+                        seconds: 50
+                        from: 2026-12-02T10:00:13Z
+                        to: 2026-12-02T10:01:02Z
+                        warmupSec: 10
+                        warmupLeftOut: true
+                        gapSeconds: 0
+                        done: true
+                        partial: true
+                    metrics:
+                    - metric: P95
+                      a: 77.4
+                      b: 88.9
+                      diff: 11.5
+                      diffPct: 14.86
+                      change: WORSE
+                    - metric: P99
+                      a: 301.9
+                      b: 310.2
+                      diff: 8.3
+                      diffPct: 2.75
+                      change: SAME
+                    - metric: ERROR_RATE
+                      a: 0.0
+                      b: 0.002
+                      diff: 0.002
+                      diffPct: null
+                      change: WORSE
+                    - metric: RPS
+                      a: 398.6
+                      b: 396.2
+                      diff: -2.4
+                      diffPct: -0.6
+                      change: SAME
+                    - metric: AVG
+                      a: 47.1
+                      b: 53.8
+                      diff: 6.7
+                      diffPct: 14.23
+                      change: WORSE
+                    p95PerSecond:
+                    - second: 10
+                      a: 76.9
+                      b: 87.2
+                    - second: 11
+                      a: 78.1
+                      b: 90.4
+                    warnings:
+                    - code: NOT_COMPLETED
+                      message: "Run 482 is CANCELLED: its results are partial."
+                    - code: WORKERS
+                      message: "Run 481 ran on 4 workers, run 482 ran on 2 workers."
+              schema:
+                $ref: "#/components/schemas/RunComparison"
+          description: "Both runs, the differences and the warnings"
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                detail: Validation failed
+                instance: /api/v1/runs/compare
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                errors:
+                - field: b
+                  message: "must be a run of the same scenario as 'a': run 481 is\
+                    \ of 'Checkout API', run 490 of 'Search'"
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "The same run twice, runs of two scenarios, or `a` or `b` missing\
+            \ or not a number"
+        "401":
+          content:
+            application/problem+json:
+              example:
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                detail: Sign in first.
+                instance: /api/v1/runs/compare
+                status: 401
+                title: Unauthorized
+                type: about:blank
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Not signed in, or the session has ended"
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: No run with id 482
+                instance: /api/v1/runs/compare
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: No such run
+        "409":
+          content:
+            application/problem+json:
+              example:
+                type: about:blank
+                title: Conflict
+                status: 409
+                detail: Run 482 is still RUNNING; it can be compared once it has ended.
+                instance: /api/v1/runs/compare
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "A run has not ended yet, or has no results"
+        "500":
+          content:
+            application/problem+json:
+              example:
+                correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
+                detail: "Something went wrong on the server. If it happens again,\
+                  \ report the correlationId of this answer."
+                instance: /api/v1/runs/compare
+                status: 500
+                title: Internal Server Error
+                type: about:blank
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Unexpected server error (a bug); quote the correlationId when
+            reporting it
+      summary: Compare two runs
       tags:
       - Runs
   /api/v1/runs/{id}:
@@ -6180,6 +6565,69 @@ components:
           - CANCEL
       required:
       - type
+    ComparedRun:
+      type: object
+      description: One of the two runs with what it measured
+      properties:
+        run:
+          $ref: "#/components/schemas/RunSummary"
+        summary:
+          $ref: "#/components/schemas/MetricsSummary"
+      required:
+      - run
+      - summary
+    ComparedSecond:
+      type: object
+      description: The p95 of both runs in the same second of their load
+      properties:
+        a:
+          type: number
+          format: double
+          description: "p95 of run `a`, ms; null if it has none for this second"
+          example: 76.9
+          nullable: true
+        b:
+          type: number
+          format: double
+          description: "p95 of run `b`, ms; null if it has none for this second"
+          example: 87.2
+          nullable: true
+        second:
+          type: integer
+          format: int32
+          description: Seconds since every worker had started
+          example: 12
+      required:
+      - second
+    ComparisonWarning:
+      type: object
+      description: One reason why the two runs may not be comparable
+      properties:
+        code:
+          type: string
+          description: "`NOT_COMPLETED` a run was cancelled or failed · `MANY_FAILED`\
+            \ a run had 10 % or more failed requests · `SCENARIO_VERSION`, `LOAD`,\
+            \ `DURATION`, `WORKERS`, `TARGET` the runs differ in it · `WARM_UP` other\
+            \ warm-up, or a run without steady seconds · `LIMITS` other request rate\
+            \ cap or k6 container"
+          enum:
+          - NOT_COMPLETED
+          - MANY_FAILED
+          - SCENARIO_VERSION
+          - LOAD
+          - DURATION
+          - WORKERS
+          - TARGET
+          - WARM_UP
+          - LIMITS
+          example: WORKERS
+        message:
+          type: string
+          description: The reason in plain words
+          example: "Run 481 ran on 4 workers, run 482 on 2."
+      required:
+      - code
+      - message
     ConstantArrivalRateProfile:
       type: object
       description: "Starts a fixed number of script iterations per second, whatever\
@@ -6900,6 +7348,60 @@ components:
       required:
       - login
       - password
+    MetricDifference:
+      type: object
+      description: One metric of both runs and how far `b` is from `a`
+      properties:
+        a:
+          type: number
+          format: double
+          description: Value of run `a`; null if it measured none
+          example: 77.4
+          nullable: true
+        b:
+          type: number
+          format: double
+          description: Value of run `b`; null if it measured none
+          example: 88.9
+          nullable: true
+        change:
+          type: string
+          description: "Whether `b` is better: `SAME` below 5 % (for the error rate\
+            \ below 0.1 percentage points), as two equal runs differ by that much.\
+            \ Lower is better, except for RPS. `UNKNOWN` if a value is missing"
+          enum:
+          - BETTER
+          - WORSE
+          - SAME
+          - UNKNOWN
+          example: WORSE
+        diff:
+          type: number
+          format: double
+          description: "`b` - `a`, in the metric's unit; null if a value is missing"
+          example: 11.5
+          nullable: true
+        diffPct:
+          type: number
+          format: double
+          description: (`b` - `a`) / `a` * 100; null if a value is missing or `a`
+            is 0
+          example: 14.86
+          nullable: true
+        metric:
+          type: string
+          description: "P95, P99 and AVG in ms, RPS in requests per second, ERROR_RATE\
+            \ as a share from 0 to 1"
+          enum:
+          - P95
+          - P99
+          - AVG
+          - ERROR_RATE
+          - RPS
+          example: P95
+      required:
+      - change
+      - metric
     MetricsBatch:
       type: object
       description: "Seconds of one segment attempt, oldest first"
@@ -7487,6 +7989,39 @@ components:
       - status
       - tolerance
       - toleranceType
+    RunComparison:
+      type: object
+      description: "Two runs of one scenario side by side: `b` measured against `a`"
+      properties:
+        a:
+          $ref: "#/components/schemas/ComparedRun"
+        b:
+          $ref: "#/components/schemas/ComparedRun"
+        metrics:
+          type: array
+          description: "One entry per metric, always in this order: P95, P99, ERROR_RATE,\
+            \ RPS, AVG"
+          items:
+            $ref: "#/components/schemas/MetricDifference"
+        p95PerSecond:
+          type: array
+          description: "The p95 of both runs by elapsed second, for one chart. Every\
+            \ second at least one run has; seconds before every worker had started\
+            \ are left out"
+          items:
+            $ref: "#/components/schemas/ComparedSecond"
+        warnings:
+          type: array
+          description: Why the differences may not come from the system under test;
+            empty when the runs were set up the same way and both completed
+          items:
+            $ref: "#/components/schemas/ComparisonWarning"
+      required:
+      - a
+      - b
+      - metrics
+      - p95PerSecond
+      - warnings
     RunDetails:
       type: object
       description: "A run with its parameters, segments and summary"

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ComparedRun.schema.json",
+  "title": "ComparedRun",
+  "type": "object",
+  "description": "One of the two runs with what it measured",
+  "properties": {
+    "run": {
+      "$ref": "RunSummary.schema.json"
+    },
+    "summary": {
+      "$ref": "MetricsSummary.schema.json"
+    }
+  },
+  "required": [
+    "run",
+    "summary"
+  ]
+}

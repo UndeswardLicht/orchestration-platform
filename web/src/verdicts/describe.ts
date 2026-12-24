@@ -51,18 +51,24 @@ export function formatValue(metric: RuleResult['metric'], value: number): string
   return formatMs(value)
 }
 
+const sign = (value: number) => (value > 0 ? '+' : value < 0 ? '−' : '±')
+
 /**
  * How far the run was from the baseline: "+7.2 ms (+10.3 %)", "−3.5 req/s (−0.9 %)", "+0.1 pp" for the error
  * rate (percentage points, like its rules), "±0 ms" when equal. No percentage when the baseline was 0.
  */
 export function formatDiff(result: Pick<RuleResult, 'metric' | 'diff' | 'diffPct'>): string {
-  const sign = (value: number) => (value > 0 ? '+' : value < 0 ? '−' : '±')
   if (result.metric === 'ERROR_RATE') {
     return `${sign(result.diff)}${formatNumber(Math.round(Math.abs(result.diff) * 10_000) / 100)} pp`
   }
   const value = `${sign(result.diff)}${formatValue(result.metric, Math.abs(result.diff))}`
   if (result.diffPct == null) return value
-  return `${value} (${sign(result.diffPct)}${formatNumber(Math.round(Math.abs(result.diffPct) * 10) / 10)} %)`
+  return `${value} (${formatPercentDiff(result.diffPct)})`
+}
+
+/** A difference in percent with its sign: "+10.3 %", "−0.9 %", "±0 %". */
+export function formatPercentDiff(diffPct: number): string {
+  return `${sign(diffPct)}${formatNumber(Math.round(Math.abs(diffPct) * 10) / 10)} %`
 }
 
 /** "All 3 rules were kept.", "The rule was kept.", "1 of 2 rules was broken.", "2 of 3 rules were broken." */

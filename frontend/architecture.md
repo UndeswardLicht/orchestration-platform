@@ -68,7 +68,7 @@ flowchart TB
 | `src/pages/` | Containers / pages | One component per route; reads data through feature hooks; decides the layout for 360, 768 and 1280 px |
 | `src/components/` | Shared components | `RouteErrorPage`, `AppErrorBoundary` |
 | `src/layout/` | Layout components | `AppLayout` (header, navigation, burger menu) |
-| `src/scenarios/`, `src/runs/`, `src/baselines/`, `src/rules/`, `src/verdicts/`, `src/live/`, `src/targets/`, `src/workers/`, `src/settings/`, `src/tokens/`, `src/audit/`, `src/auth/` | Feature modules | `api.ts` = the feature's **service** (query and mutation hooks) and **data models** (types taken from the generated schema); the feature's reusable components (`ScriptEditor`, `VersionPicker`, `Results`, `PerSecond`, `StatusBadge`, `SetBaseline`, `BaselineHistory`, `RulesPanel`, `RuleForm`, `VerdictBadge`, `VerdictPanel`, `LiveStatus`, ...) and pure helpers (`describe.ts`, `live.ts`) |
+| `src/scenarios/`, `src/runs/`, `src/baselines/`, `src/rules/`, `src/verdicts/`, `src/compare/`, `src/live/`, `src/targets/`, `src/workers/`, `src/settings/`, `src/tokens/`, `src/audit/`, `src/auth/` | Feature modules | `api.ts` = the feature's **service** (query and mutation hooks) and **data models** (types taken from the generated schema); the feature's reusable components (`ScriptEditor`, `VersionPicker`, `Results`, `PerSecond`, `StatusBadge`, `SetBaseline`, `BaselineHistory`, `RulesPanel`, `RuleForm`, `VerdictBadge`, `VerdictPanel`, `Differences`, `P95Overlay`, `LiveStatus`, ...) and pure helpers (`describe.ts`, `live.ts`) |
 | `src/api/` | Services: API layer | `client.ts` (the one fetch wrapper), `schema.d.ts` (types generated from OpenAPI), `problem.ts` (error body, `ApiError`), `globalErrors.ts` (global error handler) |
 | `src/styles/` | Styles | Shared CSS modules (`text`, `layout`, `theme`); a component's own rules sit next to it as `<Component>.module.css` |
 | `src/logging/` | Services | `logger.ts` |
@@ -83,7 +83,7 @@ where the UI no longer fits.
 
 ## Routes
 
-React Router (`src/router.tsx`), 14 routes plus "not found":
+React Router (`src/router.tsx`), 15 routes plus "not found":
 
 | Path | Page | Who |
 |---|---|---|
@@ -91,6 +91,7 @@ React Router (`src/router.tsx`), 14 routes plus "not found":
 | `/` | → `/scenarios` | signed in |
 | `/scenarios`, `/scenarios/new`, `/scenarios/:id` | List, create, details with versions, script editor, baseline history and threshold rules | signed in; changes: Developer, Admin |
 | `/runs`, `/runs/new`, `/runs/:id` | List with filters (status, verdict, dates) and pages, start a run, run with live results and its baseline | signed in; start, cancel, set as baseline: Developer, Admin |
+| `/runs/compare?a=&b=` | Two runs of one scenario side by side: differences in %, warnings, p95 of both over time | signed in |
 | `/live` | All active runs, live | signed in |
 | `/targets` | Targets and their verification | signed in; changes: Developer, Admin |
 | `/workers` | Workers and capacity | signed in |
@@ -188,7 +189,7 @@ every browser would need its own protection.
 | Kind | Tool | Count | Examples |
 |---|---|---|---|
 | Unit and component | Vitest + Testing Library + jsdom, fake `fetch` (`src/test/fakeApi.ts`) | 29 files, 253 tests | `client.test.ts` (CSRF, 401 middleware), `globalErrors.test.ts`, `RouteErrorPage.test.tsx`, `logger.test.ts`, `useEventStream.test.ts`, one test file per page with forms, validation, filters and states |
-| End-to-end | Playwright, fake API in the browser (`e2e/fakeApi.ts`) | 2 010 runs on 8 projects (phone to desktop, landscape, zoom 200 %, dark, large text) | sign-in, scenarios, start and cancel a run, live view, baselines, threshold rules, targets, workers, limits, API tokens, audit, error toasts |
+| End-to-end | Playwright, fake API in the browser (`e2e/fakeApi.ts`) | 2 163 runs on 8 projects (phone to desktop, landscape, zoom 200 %, dark, large text) | sign-in, scenarios, start and cancel a run, compare two runs, live view, baselines, threshold rules, targets, workers, limits, API tokens, audit, error toasts |
 | Accessibility | axe-core in Playwright | every page at 360, 768, 1280 px | `responsive.spec.ts`, `errors.spec.ts` |
 
 Run them: `cd web && npm run test` and `npx playwright test`.

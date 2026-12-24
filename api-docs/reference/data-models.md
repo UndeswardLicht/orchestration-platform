@@ -4,7 +4,7 @@
 
 Every request and response body of the API, in alphabetical order.
 
-[Assign](#assign) · [AuditEntry](#auditentry) · [AuditPage](#auditpage) · [Baseline](#baseline) · [Cancel](#cancel) · [ChangeRoleRequest](#changerolerequest) · [ClusterSecond](#clustersecond) · [Command](#command) · [ConstantArrivalRateProfile](#constantarrivalrateprofile) · [ConstantArrivalRateSegmentLoad](#constantarrivalratesegmentload) · [ConstantVusProfile](#constantvusprofile) · [ConstantVusSegmentLoad](#constantvussegmentload) · [CreateScenarioRequest](#createscenariorequest) · [CreateTargetRequest](#createtargetrequest) · [CreateTokenRequest](#createtokenrequest) · [CreateUserRequest](#createuserrequest) · [CreatedToken](#createdtoken) · [CurrentUserResponse](#currentuserresponse) · [GateViolatedRule](#gateviolatedrule) · [HeartbeatRequest](#heartbeatrequest) · [HeartbeatResponse](#heartbeatresponse) · [LimitsResponse](#limitsresponse) · [LiveActiveRun](#liveactiverun) · [LiveOverview](#liveoverview) · [LivePoint](#livepoint) · [LiveSecond](#livesecond) · [LiveSegmentShare](#livesegmentshare) · [LiveWindow](#livewindow) · [LiveWorkerCounts](#liveworkercounts) · [LoadProfile](#loadprofile) · [LoginRequest](#loginrequest) · [MetricsBatch](#metricsbatch) · [MetricsSummary](#metricssummary) · [ProblemDetail](#problemdetail) · [Proof](#proof) · [RegisterResponse](#registerresponse) · [RegisterWorkerRequest](#registerworkerrequest) · [ReportedMetrics](#reportedmetrics) · [Rule](#rule) · [RuleRequest](#rulerequest) · [RuleResult](#ruleresult) · [RunDetails](#rundetails) · [RunGate](#rungate) · [RunPage](#runpage) · [RunSegment](#runsegment) · [RunStarted](#runstarted) · [RunSummary](#runsummary) · [RunVerdict](#runverdict) · [SaveVersionRequest](#saveversionrequest) · [SavedVersion](#savedversion) · [ScenarioDetails](#scenariodetails) · [ScenarioSummary](#scenariosummary) · [ScenarioVersionDetails](#scenarioversiondetails) · [ScenarioVersionSummary](#scenarioversionsummary) · [SecondMetrics](#secondmetrics) · [SegmentAttempt](#segmentattempt) · [SegmentFinishRequest](#segmentfinishrequest) · [SegmentLoad](#segmentload) · [StartRunRequest](#startrunrequest) · [TargetView](#targetview) · [TokenView](#tokenview) · [UpdateLimitsRequest](#updatelimitsrequest) · [UserResponse](#userresponse) · [WorkerSummary](#workersummary)
+[Assign](#assign) · [AuditEntry](#auditentry) · [AuditPage](#auditpage) · [Baseline](#baseline) · [Cancel](#cancel) · [ChangeRoleRequest](#changerolerequest) · [ClusterSecond](#clustersecond) · [Command](#command) · [ComparedRun](#comparedrun) · [ComparedSecond](#comparedsecond) · [ComparisonWarning](#comparisonwarning) · [ConstantArrivalRateProfile](#constantarrivalrateprofile) · [ConstantArrivalRateSegmentLoad](#constantarrivalratesegmentload) · [ConstantVusProfile](#constantvusprofile) · [ConstantVusSegmentLoad](#constantvussegmentload) · [CreateScenarioRequest](#createscenariorequest) · [CreateTargetRequest](#createtargetrequest) · [CreateTokenRequest](#createtokenrequest) · [CreateUserRequest](#createuserrequest) · [CreatedToken](#createdtoken) · [CurrentUserResponse](#currentuserresponse) · [GateViolatedRule](#gateviolatedrule) · [HeartbeatRequest](#heartbeatrequest) · [HeartbeatResponse](#heartbeatresponse) · [LimitsResponse](#limitsresponse) · [LiveActiveRun](#liveactiverun) · [LiveOverview](#liveoverview) · [LivePoint](#livepoint) · [LiveSecond](#livesecond) · [LiveSegmentShare](#livesegmentshare) · [LiveWindow](#livewindow) · [LiveWorkerCounts](#liveworkercounts) · [LoadProfile](#loadprofile) · [LoginRequest](#loginrequest) · [MetricDifference](#metricdifference) · [MetricsBatch](#metricsbatch) · [MetricsSummary](#metricssummary) · [ProblemDetail](#problemdetail) · [Proof](#proof) · [RegisterResponse](#registerresponse) · [RegisterWorkerRequest](#registerworkerrequest) · [ReportedMetrics](#reportedmetrics) · [Rule](#rule) · [RuleRequest](#rulerequest) · [RuleResult](#ruleresult) · [RunComparison](#runcomparison) · [RunDetails](#rundetails) · [RunGate](#rungate) · [RunPage](#runpage) · [RunSegment](#runsegment) · [RunStarted](#runstarted) · [RunSummary](#runsummary) · [RunVerdict](#runverdict) · [SaveVersionRequest](#saveversionrequest) · [SavedVersion](#savedversion) · [ScenarioDetails](#scenariodetails) · [ScenarioSummary](#scenariosummary) · [ScenarioVersionDetails](#scenarioversiondetails) · [ScenarioVersionSummary](#scenarioversionsummary) · [SecondMetrics](#secondmetrics) · [SegmentAttempt](#segmentattempt) · [SegmentFinishRequest](#segmentfinishrequest) · [SegmentLoad](#segmentload) · [StartRunRequest](#startrunrequest) · [TargetView](#targetview) · [TokenView](#tokenview) · [UpdateLimitsRequest](#updatelimitsrequest) · [UserResponse](#userresponse) · [WorkerSummary](#workersummary)
 
 ## Assign
 
@@ -113,6 +113,34 @@ A command for the worker; `type` tells which one
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `type` | string: `ASSIGN`, `CANCEL` | yes | Kind: ASSIGN or CANCEL |
+
+## ComparedRun
+
+One of the two runs with what it measured
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `run` | [RunSummary](#runsummary) | yes | A run with all its parameters |
+| `summary` | [MetricsSummary](#metricssummary) | yes | The run's numbers over its steady seconds: from every worker started + warm-up to every worker started + duration. Percentiles come from the merged t-digests of all workers, never from averaging |
+
+## ComparedSecond
+
+The p95 of both runs in the same second of their load
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `a` | number (double), nullable | no | p95 of run `a`, ms; null if it has none for this second. Example: `76.9` |
+| `b` | number (double), nullable | no | p95 of run `b`, ms; null if it has none for this second. Example: `87.2` |
+| `second` | integer (int32) | yes | Seconds since every worker had started. Example: `12` |
+
+## ComparisonWarning
+
+One reason why the two runs may not be comparable
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `code` | string: `NOT_COMPLETED`, `MANY_FAILED`, `SCENARIO_VERSION`, `LOAD`, `DURATION`, `WORKERS`, `TARGET`, `WARM_UP`, `LIMITS` | yes | `NOT_COMPLETED` a run was cancelled or failed · `MANY_FAILED` a run had 10 % or more failed requests · `SCENARIO_VERSION`, `LOAD`, `DURATION`, `WORKERS`, `TARGET` the runs differ in it · `WARM_UP` other warm-up, or a run without steady seconds · `LIMITS` other request rate cap or k6 container. Example: `WORKERS` |
+| `message` | string | yes | The reason in plain words. Example: `Run 481 ran on 4 workers, run 482 on 2.` |
 
 ## ConstantArrivalRateProfile
 
@@ -366,6 +394,19 @@ Login and password
 | `login` | string | yes | Login of the user; surrounding spaces are ignored. 1+ characters. Example: `admin` |
 | `password` | string | yes | The user's password. 1+ characters. Example: `correct-horse-battery-staple` |
 
+## MetricDifference
+
+One metric of both runs and how far `b` is from `a`
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `a` | number (double), nullable | no | Value of run `a`; null if it measured none. Example: `77.4` |
+| `b` | number (double), nullable | no | Value of run `b`; null if it measured none. Example: `88.9` |
+| `change` | string: `BETTER`, `WORSE`, `SAME`, `UNKNOWN` | yes | Whether `b` is better: `SAME` below 5 % (for the error rate below 0.1 percentage points), as two equal runs differ by that much. Lower is better, except for RPS. `UNKNOWN` if a value is missing. Example: `WORSE` |
+| `diff` | number (double), nullable | no | `b` - `a`, in the metric's unit; null if a value is missing. Example: `11.5` |
+| `diffPct` | number (double), nullable | no | (`b` - `a`) / `a` * 100; null if a value is missing or `a` is 0. Example: `14.86` |
+| `metric` | string: `P95`, `P99`, `AVG`, `ERROR_RATE`, `RPS` | yes | P95, P99 and AVG in ms, RPS in requests per second, ERROR_RATE as a share from 0 to 1. Example: `P95` |
+
 ## MetricsBatch
 
 Seconds of one segment attempt, oldest first
@@ -508,6 +549,18 @@ How the run did against one threshold rule, as the rule was then
 | `status` | string: `PASS`, `WARN`, `FAIL` | yes | `PASS`: within the limit · `WARN`: outside it, but not yet on `confirmRuns` runs in a row (US-14) · `FAIL`: outside it on `confirmRuns` runs in a row. Example: `FAIL` |
 | `tolerance` | number (double) | yes | The rule's tolerance. Example: `10` |
 | `toleranceType` | string: `PERCENT`, `ABSOLUTE` | yes | `PERCENT` of the baseline, or `ABSOLUTE` in the metric's unit. Example: `PERCENT` |
+
+## RunComparison
+
+Two runs of one scenario side by side: `b` measured against `a`
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `a` | [ComparedRun](#comparedrun) | yes | One of the two runs with what it measured |
+| `b` | [ComparedRun](#comparedrun) | yes | One of the two runs with what it measured |
+| `metrics` | array of [MetricDifference](#metricdifference) | yes | One entry per metric, always in this order: P95, P99, ERROR_RATE, RPS, AVG |
+| `p95PerSecond` | array of [ComparedSecond](#comparedsecond) | yes | The p95 of both runs by elapsed second, for one chart. Every second at least one run has; seconds before every worker had started are left out |
+| `warnings` | array of [ComparisonWarning](#comparisonwarning) | yes | Why the differences may not come from the system under test; empty when the runs were set up the same way and both completed |
 
 ## RunDetails
 

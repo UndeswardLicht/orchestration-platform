@@ -13,6 +13,7 @@ Distributed load test runs
 | [getRun](#getrun) | `GET /api/v1/runs/{id}` | Get a run |
 | [cancelRun](#cancelrun) | `POST /api/v1/runs/{id}/cancel` | Cancel a run |
 | [getRunMetrics](#getrunmetrics) | `GET /api/v1/runs/{id}/metrics` | Get a run's cluster seconds |
+| [compareRuns](#compareruns) | `GET /api/v1/runs/compare` | Compare two runs |
 
 ### listRuns
 
@@ -1533,6 +1534,456 @@ Authentication: `session` or `apiToken` · Operation id: `getRunMetrics`
   "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
   "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
   "instance": "/api/v1/runs/1/metrics",
+  "status": 500,
+  "title": "Internal Server Error",
+  "type": "about:blank"
+}
+```
+
+</details>
+
+### compareRuns
+
+**`GET /api/v1/runs/compare`** — Compare two runs
+
+Two ended runs of one scenario side by side (US-19): `b` measured against `a`, so give the older or the known good run as `a`. Each metric has both values, the difference and the difference in percent, and whether `b` is better, worse or about the same (below 5 %, for the error rate below 0.1 percentage points). The values are the runs' own summaries (merged t-digests, never averaged).
+
+`warnings` says why a difference may not come from the system under test: another script version, load, duration, number of workers, target, warm-up or limits; a run that did not complete; many failed requests. `p95PerSecond` has the p95 of both runs by second since every worker had started.
+
+This is not a verdict: threshold rules do not matter here. For a VIEWER, logins are masked (`d***`) and target URLs lose user-info, query and fragment.
+
+Authentication: `session` or `apiToken` · Operation id: `compareRuns`
+
+| Parameter | In | Type | Required | Description |
+|---|---|---|---|---|
+| `a` | query | integer (int64) | yes | Id of the run to compare with (before). Example: `481` |
+| `b` | query | integer (int64) | yes | Id of the run that is compared (after). Example: `482` |
+
+**Responses**
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Both runs, the differences and the warnings | [RunComparison](data-models.md#runcomparison) (`application/json`) |
+| 400 | The same run twice, runs of two scenarios, or `a` or `b` missing or not a number | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |
+| 401 | Not signed in, or the session has ended | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |
+| 404 | No such run | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |
+| 409 | A run has not ended yet, or has no results | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |
+| 500 | Unexpected server error (a bug); quote the correlationId when reporting it | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |
+
+<details><summary>200 example (application/json)</summary>
+
+*comparable (p95 worse, errors where there were none)*
+
+```json
+{
+  "a": {
+    "run": {
+      "id": 481,
+      "scenarioId": 12,
+      "scenarioName": "Checkout API",
+      "scenarioVersion": 3,
+      "scenarioVersionId": 31,
+      "targetUrl": "http://demo-target:8090",
+      "profile": {
+        "type": "constant-vus",
+        "vus": 400
+      },
+      "durationSec": 60,
+      "workers": 4,
+      "rpsLimit": 1000,
+      "k6Cpus": 1,
+      "k6MemoryMb": 512,
+      "warmupSec": 10,
+      "status": "COMPLETED",
+      "failureReason": null,
+      "startedBy": "dana",
+      "source": "UI",
+      "createdAt": "2026-12-01T10:00:00Z",
+      "startedAt": "2026-12-01T10:00:03Z",
+      "finishedAt": "2026-12-01T10:01:04Z",
+      "cancelledBy": null,
+      "cancelRequestedAt": null,
+      "reassigned": false,
+      "baseline": true,
+      "verdict": "NO_BASELINE"
+    },
+    "summary": {
+      "p50": 38.2,
+      "p95": 77.4,
+      "p99": 301.9,
+      "mean": 47.1,
+      "max": 1210.5,
+      "rps": 398.6,
+      "errorRate": 0,
+      "requests": 19930,
+      "failed": 0,
+      "seconds": 50,
+      "from": "2026-12-01T10:00:13Z",
+      "to": "2026-12-01T10:01:02Z",
+      "warmupSec": 10,
+      "warmupLeftOut": true,
+      "gapSeconds": 0,
+      "partial": false,
+      "done": true
+    }
+  },
+  "b": {
+    "run": {
+      "id": 482,
+      "scenarioId": 12,
+      "scenarioName": "Checkout API",
+      "scenarioVersion": 3,
+      "scenarioVersionId": 31,
+      "targetUrl": "http://demo-target:8090",
+      "profile": {
+        "type": "constant-vus",
+        "vus": 400
+      },
+      "durationSec": 60,
+      "rpsLimit": 1000,
+      "k6Cpus": 1,
+      "k6MemoryMb": 512,
+      "warmupSec": 10,
+      "failureReason": null,
+      "startedBy": "dana",
+      "source": "API",
+      "createdAt": "2026-12-02T10:00:00Z",
+      "startedAt": "2026-12-02T10:00:03Z",
+      "finishedAt": "2026-12-02T10:01:04Z",
+      "reassigned": false,
+      "baseline": false,
+      "workers": 4,
+      "status": "COMPLETED",
+      "cancelledBy": null,
+      "cancelRequestedAt": null,
+      "verdict": "FAIL"
+    },
+    "summary": {
+      "p50": 43.9,
+      "p95": 88.9,
+      "p99": 310.2,
+      "mean": 53.8,
+      "max": 1180,
+      "rps": 396.2,
+      "errorRate": 0.002,
+      "requests": 19810,
+      "failed": 40,
+      "seconds": 50,
+      "from": "2026-12-02T10:00:13Z",
+      "to": "2026-12-02T10:01:02Z",
+      "warmupSec": 10,
+      "warmupLeftOut": true,
+      "gapSeconds": 0,
+      "done": true,
+      "partial": false
+    }
+  },
+  "metrics": [
+    {
+      "metric": "P95",
+      "a": 77.4,
+      "b": 88.9,
+      "diff": 11.5,
+      "diffPct": 14.86,
+      "change": "WORSE"
+    },
+    {
+      "metric": "P99",
+      "a": 301.9,
+      "b": 310.2,
+      "diff": 8.3,
+      "diffPct": 2.75,
+      "change": "SAME"
+    },
+    {
+      "metric": "ERROR_RATE",
+      "a": 0,
+      "b": 0.002,
+      "diff": 0.002,
+      "diffPct": null,
+      "change": "WORSE"
+    },
+    {
+      "metric": "RPS",
+      "a": 398.6,
+      "b": 396.2,
+      "diff": -2.4,
+      "diffPct": -0.6,
+      "change": "SAME"
+    },
+    {
+      "metric": "AVG",
+      "a": 47.1,
+      "b": 53.8,
+      "diff": 6.7,
+      "diffPct": 14.23,
+      "change": "WORSE"
+    }
+  ],
+  "p95PerSecond": [
+    {
+      "second": 10,
+      "a": 76.9,
+      "b": 87.2
+    },
+    {
+      "second": 11,
+      "a": 78.1,
+      "b": 90.4
+    }
+  ],
+  "warnings": []
+}
+```
+
+*with warnings*
+
+```json
+{
+  "a": {
+    "run": {
+      "id": 481,
+      "scenarioId": 12,
+      "scenarioName": "Checkout API",
+      "scenarioVersion": 3,
+      "scenarioVersionId": 31,
+      "targetUrl": "http://demo-target:8090",
+      "profile": {
+        "type": "constant-vus",
+        "vus": 400
+      },
+      "durationSec": 60,
+      "workers": 4,
+      "rpsLimit": 1000,
+      "k6Cpus": 1,
+      "k6MemoryMb": 512,
+      "warmupSec": 10,
+      "status": "COMPLETED",
+      "failureReason": null,
+      "startedBy": "dana",
+      "source": "UI",
+      "createdAt": "2026-12-01T10:00:00Z",
+      "startedAt": "2026-12-01T10:00:03Z",
+      "finishedAt": "2026-12-01T10:01:04Z",
+      "cancelledBy": null,
+      "cancelRequestedAt": null,
+      "reassigned": false,
+      "baseline": true,
+      "verdict": "NO_BASELINE"
+    },
+    "summary": {
+      "p50": 38.2,
+      "p95": 77.4,
+      "p99": 301.9,
+      "mean": 47.1,
+      "max": 1210.5,
+      "rps": 398.6,
+      "errorRate": 0,
+      "requests": 19930,
+      "failed": 0,
+      "seconds": 50,
+      "from": "2026-12-01T10:00:13Z",
+      "to": "2026-12-01T10:01:02Z",
+      "warmupSec": 10,
+      "warmupLeftOut": true,
+      "gapSeconds": 0,
+      "partial": false,
+      "done": true
+    }
+  },
+  "b": {
+    "run": {
+      "id": 482,
+      "scenarioId": 12,
+      "scenarioName": "Checkout API",
+      "scenarioVersion": 3,
+      "scenarioVersionId": 31,
+      "targetUrl": "http://demo-target:8090",
+      "profile": {
+        "type": "constant-vus",
+        "vus": 400
+      },
+      "durationSec": 60,
+      "rpsLimit": 1000,
+      "k6Cpus": 1,
+      "k6MemoryMb": 512,
+      "warmupSec": 10,
+      "failureReason": null,
+      "startedBy": "dana",
+      "source": "API",
+      "createdAt": "2026-12-02T10:00:00Z",
+      "startedAt": "2026-12-02T10:00:03Z",
+      "finishedAt": "2026-12-02T10:01:04Z",
+      "reassigned": false,
+      "baseline": false,
+      "workers": 2,
+      "status": "CANCELLED",
+      "cancelledBy": "dana",
+      "cancelRequestedAt": "2026-12-02T10:01:03Z",
+      "verdict": "ERROR"
+    },
+    "summary": {
+      "p50": 43.9,
+      "p95": 88.9,
+      "p99": 310.2,
+      "mean": 53.8,
+      "max": 1180,
+      "rps": 396.2,
+      "errorRate": 0.002,
+      "requests": 19810,
+      "failed": 40,
+      "seconds": 50,
+      "from": "2026-12-02T10:00:13Z",
+      "to": "2026-12-02T10:01:02Z",
+      "warmupSec": 10,
+      "warmupLeftOut": true,
+      "gapSeconds": 0,
+      "done": true,
+      "partial": true
+    }
+  },
+  "metrics": [
+    {
+      "metric": "P95",
+      "a": 77.4,
+      "b": 88.9,
+      "diff": 11.5,
+      "diffPct": 14.86,
+      "change": "WORSE"
+    },
+    {
+      "metric": "P99",
+      "a": 301.9,
+      "b": 310.2,
+      "diff": 8.3,
+      "diffPct": 2.75,
+      "change": "SAME"
+    },
+    {
+      "metric": "ERROR_RATE",
+      "a": 0,
+      "b": 0.002,
+      "diff": 0.002,
+      "diffPct": null,
+      "change": "WORSE"
+    },
+    {
+      "metric": "RPS",
+      "a": 398.6,
+      "b": 396.2,
+      "diff": -2.4,
+      "diffPct": -0.6,
+      "change": "SAME"
+    },
+    {
+      "metric": "AVG",
+      "a": 47.1,
+      "b": 53.8,
+      "diff": 6.7,
+      "diffPct": 14.23,
+      "change": "WORSE"
+    }
+  ],
+  "p95PerSecond": [
+    {
+      "second": 10,
+      "a": 76.9,
+      "b": 87.2
+    },
+    {
+      "second": 11,
+      "a": 78.1,
+      "b": 90.4
+    }
+  ],
+  "warnings": [
+    {
+      "code": "NOT_COMPLETED",
+      "message": "Run 482 is CANCELLED: its results are partial."
+    },
+    {
+      "code": "WORKERS",
+      "message": "Run 481 ran on 4 workers, run 482 ran on 2 workers."
+    }
+  ]
+}
+```
+
+</details>
+
+<details><summary>400 example (application/problem+json)</summary>
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Validation failed",
+  "instance": "/api/v1/runs/compare",
+  "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+  "errors": [
+    {
+      "field": "b",
+      "message": "must be a run of the same scenario as 'a': run 481 is of 'Checkout API', run 490 of 'Search'"
+    }
+  ]
+}
+```
+
+</details>
+
+<details><summary>401 example (application/problem+json)</summary>
+
+```json
+{
+  "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+  "detail": "Sign in first.",
+  "instance": "/api/v1/runs/compare",
+  "status": 401,
+  "title": "Unauthorized",
+  "type": "about:blank"
+}
+```
+
+</details>
+
+<details><summary>404 example (application/problem+json)</summary>
+
+```json
+{
+  "type": "about:blank",
+  "title": "Not Found",
+  "status": 404,
+  "detail": "No run with id 482",
+  "instance": "/api/v1/runs/compare",
+  "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+}
+```
+
+</details>
+
+<details><summary>409 example (application/problem+json)</summary>
+
+```json
+{
+  "type": "about:blank",
+  "title": "Conflict",
+  "status": 409,
+  "detail": "Run 482 is still RUNNING; it can be compared once it has ended.",
+  "instance": "/api/v1/runs/compare",
+  "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+}
+```
+
+</details>
+
+<details><summary>500 example (application/problem+json)</summary>
+
+```json
+{
+  "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+  "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+  "instance": "/api/v1/runs/compare",
   "status": 500,
   "title": "Internal Server Error",
   "type": "about:blank"

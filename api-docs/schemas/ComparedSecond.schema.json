@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ComparedSecond.schema.json",
+  "title": "ComparedSecond",
+  "type": "object",
+  "description": "The p95 of both runs in the same second of their load",
+  "properties": {
+    "a": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double",
+      "description": "p95 of run `a`, ms; null if it has none for this second",
+      "examples": [
+        76.9
+      ]
+    },
+    "b": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double",
+      "description": "p95 of run `b`, ms; null if it has none for this second",
+      "examples": [
+        87.2
+      ]
+    },
+    "second": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Seconds since every worker had started",
+      "examples": [
+        12
+      ]
+    }
+  },
+  "required": [
+    "second"
+  ]
+}

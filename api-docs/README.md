@@ -4,7 +4,7 @@ The REST API of LTP, the distributed load testing platform: store k6 scripts as 
 ownership of the hosts you load, start runs split over many workers, follow them live and read the
 results. Everything the web app does goes through this API, and so can your scripts and CI jobs.
 
-**Version 1.5.0** · base path `/api/v1` · OpenAPI 3.0.1 · JSON · session cookie + CSRF, or an API token ·
+**Version 1.11.0** · base path `/api/v1` · OpenAPI 3.0.1 · JSON · session cookie + CSRF, or an API token ·
 [changelog](CHANGELOG.md)
 
 ## Start here
@@ -54,7 +54,7 @@ api-docs/
 | [API tokens](reference/api-tokens.md) | List, create, revoke your own tokens for scripts and CI | DEVELOPER |
 | [Scenarios](reference/scenarios.md) | List, create, get, save a version, list and get versions | DEVELOPER |
 | [Targets](reference/targets.md) | List, add, get, verify, delete | DEVELOPER (own), ADMIN |
-| [Runs](reference/runs.md) | Start, list, get, metrics per second, cancel | DEVELOPER |
+| [Runs](reference/runs.md) | Start, list, get, metrics per second, compare two, cancel | DEVELOPER |
 | [Baselines](reference/baselines.md) | Make a run its scenario's baseline, list a scenario's baselines | DEVELOPER |
 | [Rules](reference/rules.md) | List, add, get, change, delete a scenario's threshold rules | DEVELOPER |
 | [Quality gate](reference/quality-gate.md) | A run's gate for a CI pipeline: PASS, FAIL … and the broken rules | — |

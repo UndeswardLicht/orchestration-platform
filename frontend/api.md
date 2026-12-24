@@ -32,6 +32,7 @@ how.
 | `GET /api/v1/scenarios/{id}/versions/{version}` | Scenario page | One version's script |
 | `POST /api/v1/scenarios/{id}/versions` | Scenario page | Save a new version (409 if a newer one exists) |
 | `GET /api/v1/runs?scenarioId=&status=&verdict=&from=&to=&page=&size=` | Runs, scenario page (run history) | Runs, newest first, filtered by scenario, status, verdict and time, each with its verdict |
+| `GET /api/v1/runs/compare?a=&b=` | Compare runs | Both runs, each metric with the difference in % and its direction, warnings, the p95 of both per second |
 | `POST /api/v1/runs` | Launch form | Start a run (202) |
 | `GET /api/v1/runs/{id}` | Run page | The run, its segments, summary and verdict (with each rule's result) |
 | `GET /api/v1/runs/{id}/metrics` | Run page | The run second by second |

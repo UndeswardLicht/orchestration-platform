@@ -20,6 +20,7 @@ import { ApiError } from '../api/problem.ts'
 import { canChange } from '../auth/roles.ts'
 import { useCurrentUser } from '../auth/session.ts'
 import { formatDateTime, formatNumber } from '../format.ts'
+import { comparePath } from '../compare/api.ts'
 import { LiveStatus } from '../live/LiveStatus.tsx'
 import {
   canBeCancelled,
@@ -131,6 +132,12 @@ function RunView({ id }: { id: number }) {
           {run.baseline && <BaselineBadge />}
         </Group>
         <Group gap="sm">
+          {/* US-19: once the results are final; the baseline is the reference */}
+          {baseline && !run.baseline && summary?.done && (
+            <Button component={Link} to={comparePath(baseline.runId, run.id)} variant="default">
+              Compare with the baseline
+            </Button>
+          )}
           <SetBaseline run={run} summary={summary} current={baseline} />
           <CancelRun run={run} />
         </Group>

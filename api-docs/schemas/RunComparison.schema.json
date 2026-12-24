@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RunComparison.schema.json",
+  "title": "RunComparison",
+  "type": "object",
+  "description": "Two runs of one scenario side by side: `b` measured against `a`",
+  "properties": {
+    "a": {
+      "$ref": "ComparedRun.schema.json"
+    },
+    "b": {
+      "$ref": "ComparedRun.schema.json"
+    },
+    "metrics": {
+      "type": "array",
+      "description": "One entry per metric, always in this order: P95, P99, ERROR_RATE, RPS, AVG",
+      "items": {
+        "$ref": "MetricDifference.schema.json"
+      }
+    },
+    "p95PerSecond": {
+      "type": "array",
+      "description": "The p95 of both runs by elapsed second, for one chart. Every second at least one run has; seconds before every worker had started are left out",
+      "items": {
+        "$ref": "ComparedSecond.schema.json"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "description": "Why the differences may not come from the system under test; empty when the runs were set up the same way and both completed",
+      "items": {
+        "$ref": "ComparisonWarning.schema.json"
+      }
+    }
+  },
+  "required": [
+    "a",
+    "b",
+    "metrics",
+    "p95PerSecond",
+    "warnings"
+  ]
+}

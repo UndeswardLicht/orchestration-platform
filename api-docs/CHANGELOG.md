@@ -16,11 +16,24 @@ Not built yet. Each item is a minor version (additions only) unless it says othe
 
 | Item | Story | API change |
 |---|---|---|
-| Compare two runs | US-19 | `GET /api/v1/runs/compare?a=&b=` |
 | Problem type URIs | — | `type` names the kind of problem instead of `about:blank` |
 
 Not planned: an `Idempotency-Key` on `POST /api/v1/runs` (left out of US-15, Sprint 4 decision D-4; see
 [conventions](guides/conventions.md#retries-and-idempotency)).
+
+## [1.11.0] – 2026-12-24
+
+### Added
+
+- **Compare two runs** (US-19): `GET /api/v1/runs/compare?a=&b=` measures run `b` against run `a`. For p95, p99,
+  error rate, requests per second and average it gives both values, the difference (`diff`), the difference in percent
+  (`diffPct`, null when `a` is 0) and `change`: `WORSE` or `BETTER` from 5 % on (error rate: from 0.1 percentage
+  points on), else `SAME`; `UNKNOWN` when a run measured no value. `warnings` names what makes the runs hard to
+  compare: another script version, load, duration, number of workers, target, warm-up or limits, a run that did not
+  complete, many failed requests. `p95PerSecond` has the p95 of both runs by elapsed second. New models
+  `RunComparison`, `ComparedRun`, `MetricDifference`, `ComparisonWarning`, `ComparedSecond`.
+- It answers 400 for the same run twice and for runs of two scenarios, 404 for an unknown run, 409 for a run that has
+  not ended or has no results. Every role may read it; a VIEWER gets logins and target URLs masked.
 
 ## [1.10.0] – 2026-12-24
 

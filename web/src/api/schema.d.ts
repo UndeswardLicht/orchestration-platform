@@ -190,6 +190,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare two runs
+         * @description Two ended runs of one scenario side by side (US-19): `b` measured against `a`, so give the older or the known good run as `a`. Each metric has both values, the difference and the difference in percent, and whether `b` is better, worse or about the same (below 5 %, for the error rate below 0.1 percentage points). The values are the runs' own summaries (merged t-digests, never averaged).
+         *
+         *     `warnings` says why a difference may not come from the system under test: another script version, load, duration, number of workers, target, warm-up or limits; a run that did not complete; many failed requests. `p95PerSecond` has the p95 of both runs by second since every worker had started.
+         *
+         *     This is not a verdict: threshold rules do not matter here. For a VIEWER, logins are masked (`d***`) and target URLs lose user-info, query and fragment.
+         */
+        get: operations["compareRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{id}": {
         parameters: {
             query?: never;
@@ -1112,6 +1136,46 @@ export interface components {
              */
             type: "ASSIGN" | "CANCEL";
         };
+        /** @description One of the two runs with what it measured */
+        ComparedRun: {
+            run: components["schemas"]["RunSummary"];
+            summary: components["schemas"]["MetricsSummary"];
+        };
+        /** @description The p95 of both runs in the same second of their load */
+        ComparedSecond: {
+            /**
+             * Format: double
+             * @description p95 of run `a`, ms; null if it has none for this second
+             * @example 76.9
+             */
+            a?: number | null;
+            /**
+             * Format: double
+             * @description p95 of run `b`, ms; null if it has none for this second
+             * @example 87.2
+             */
+            b?: number | null;
+            /**
+             * Format: int32
+             * @description Seconds since every worker had started
+             * @example 12
+             */
+            second: number;
+        };
+        /** @description One reason why the two runs may not be comparable */
+        ComparisonWarning: {
+            /**
+             * @description `NOT_COMPLETED` a run was cancelled or failed · `MANY_FAILED` a run had 10 % or more failed requests · `SCENARIO_VERSION`, `LOAD`, `DURATION`, `WORKERS`, `TARGET` the runs differ in it · `WARM_UP` other warm-up, or a run without steady seconds · `LIMITS` other request rate cap or k6 container
+             * @example WORKERS
+             * @enum {string}
+             */
+            code: "NOT_COMPLETED" | "MANY_FAILED" | "SCENARIO_VERSION" | "LOAD" | "DURATION" | "WORKERS" | "TARGET" | "WARM_UP" | "LIMITS";
+            /**
+             * @description The reason in plain words
+             * @example Run 481 ran on 4 workers, run 482 on 2.
+             */
+            message: string;
+        };
         /** @description Starts a fixed number of script iterations per second, whatever the response times */
         ConstantArrivalRateProfile: {
             /**
@@ -1668,6 +1732,45 @@ export interface components {
              */
             password: string;
         };
+        /** @description One metric of both runs and how far `b` is from `a` */
+        MetricDifference: {
+            /**
+             * Format: double
+             * @description Value of run `a`; null if it measured none
+             * @example 77.4
+             */
+            a?: number | null;
+            /**
+             * Format: double
+             * @description Value of run `b`; null if it measured none
+             * @example 88.9
+             */
+            b?: number | null;
+            /**
+             * @description Whether `b` is better: `SAME` below 5 % (for the error rate below 0.1 percentage points), as two equal runs differ by that much. Lower is better, except for RPS. `UNKNOWN` if a value is missing
+             * @example WORSE
+             * @enum {string}
+             */
+            change: "BETTER" | "WORSE" | "SAME" | "UNKNOWN";
+            /**
+             * Format: double
+             * @description `b` - `a`, in the metric's unit; null if a value is missing
+             * @example 11.5
+             */
+            diff?: number | null;
+            /**
+             * Format: double
+             * @description (`b` - `a`) / `a` * 100; null if a value is missing or `a` is 0
+             * @example 14.86
+             */
+            diffPct?: number | null;
+            /**
+             * @description P95, P99 and AVG in ms, RPS in requests per second, ERROR_RATE as a share from 0 to 1
+             * @example P95
+             * @enum {string}
+             */
+            metric: "P95" | "P99" | "AVG" | "ERROR_RATE" | "RPS";
+        };
         /** @description Seconds of one segment attempt, oldest first */
         MetricsBatch: {
             /**
@@ -2133,6 +2236,17 @@ export interface components {
              * @enum {string}
              */
             toleranceType: "PERCENT" | "ABSOLUTE";
+        };
+        /** @description Two runs of one scenario side by side: `b` measured against `a` */
+        RunComparison: {
+            a: components["schemas"]["ComparedRun"];
+            b: components["schemas"]["ComparedRun"];
+            /** @description One entry per metric, always in this order: P95, P99, ERROR_RATE, RPS, AVG */
+            metrics: components["schemas"]["MetricDifference"][];
+            /** @description The p95 of both runs by elapsed second, for one chart. Every second at least one run has; seconds before every worker had started are left out */
+            p95PerSecond: components["schemas"]["ComparedSecond"][];
+            /** @description Why the differences may not come from the system under test; empty when the runs were set up the same way and both completed */
+            warnings: components["schemas"]["ComparisonWarning"][];
         };
         /** @description A run with its parameters, segments and summary */
         RunDetails: {
@@ -3938,6 +4052,138 @@ export interface operations {
                      *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
                      *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
                      *       "instance": "/api/v1/runs",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    compareRuns: {
+        parameters: {
+            query: {
+                /**
+                 * @description Id of the run to compare with (before)
+                 * @example 481
+                 */
+                a: number;
+                /**
+                 * @description Id of the run that is compared (after)
+                 * @example 482
+                 */
+                b: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Both runs, the differences and the warnings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunComparison"];
+                };
+            };
+            /** @description The same run twice, runs of two scenarios, or `a` or `b` missing or not a number */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Bad Request",
+                     *       "status": 400,
+                     *       "detail": "Validation failed",
+                     *       "instance": "/api/v1/runs/compare",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "errors": [
+                     *         {
+                     *           "field": "b",
+                     *           "message": "must be a run of the same scenario as 'a': run 481 is of 'Checkout API', run 490 of 'Search'"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/runs/compare",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such run */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No run with id 482",
+                     *       "instance": "/api/v1/runs/compare",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A run has not ended yet, or has no results */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Run 482 is still RUNNING; it can be compared once it has ended.",
+                     *       "instance": "/api/v1/runs/compare",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/runs/compare",
                      *       "status": 500,
                      *       "title": "Internal Server Error",
                      *       "type": "about:blank"
