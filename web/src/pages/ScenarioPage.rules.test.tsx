@@ -21,6 +21,7 @@ function rulesApi(user: typeof DEVELOPER, rules: Rule[], extra: FakeRoutes = {},
       ]),
     'GET /api/v1/scenarios/12/baselines': () => json(200, baseline ? [BASELINE] : []),
     [RULES]: () => json(200, current),
+    'GET /api/v1/runs': () => json(200, { items: [], page: 0, size: 20, total: 0 }),
     ...extra,
   })
   return { ...api, set: (next: Rule[]) => (current = next) }

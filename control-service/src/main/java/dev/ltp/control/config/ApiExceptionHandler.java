@@ -3,10 +3,14 @@ package dev.ltp.control.config;
 import dev.ltp.common.logging.Correlation;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
+import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -18,10 +22,12 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.util.DisconnectedClientHelper;
 
@@ -98,6 +104,40 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                         .map(error -> new FieldProblem(error.getField(), message(error)))
                         .toList());
         return handleExceptionInternal(e, problem, headers, status, request);
+    }
+
+    /**
+     * A query parameter that cannot be read as its type (an unknown status or verdict, a time that is not ISO-8601,
+     * a word for a number) is named like any other wrong field, with the values it takes. A wrong path id keeps
+     * the base class's answer ({@code Failed to convert 'id' …}).
+     */
+    @Override
+    protected ResponseEntity<Object> handleTypeMismatch(
+            TypeMismatchException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (e instanceof MethodArgumentTypeMismatchException mismatch
+                && mismatch.getParameter().hasParameterAnnotation(RequestParam.class)) {
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, "Validation failed");
+            problem.setProperty("errors", List.of(new FieldProblem(mismatch.getName(), expected(mismatch.getRequiredType()))));
+            return handleExceptionInternal(e, problem, headers, status, request);
+        }
+        return super.handleTypeMismatch(e, headers, status, request);
+    }
+
+    /** What a query parameter of this type takes, in plain words. */
+    static String expected(Class<?> type) {
+        if (type != null && type.isEnum()) {
+            return "must be one of " + Arrays.stream(type.getEnumConstants()).map(Object::toString).collect(Collectors.joining(", "));
+        }
+        if (type == Instant.class) {
+            return "must be a time in ISO-8601 with a zone, such as 2026-12-01T00:00:00Z";
+        }
+        if (type == Long.class || type == long.class || type == Integer.class || type == int.class) {
+            return "must be a whole number";
+        }
+        if (type == Boolean.class || type == boolean.class) {
+            return "must be true or false";
+        }
+        return "has the wrong format";
     }
 
     /** Every answer of the base class's handlers passes here: complete its body. */

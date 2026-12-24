@@ -18,6 +18,7 @@ import {
 } from '../scenarios/api.ts'
 import { BaselineHistory } from '../baselines/BaselineHistory.tsx'
 import { RulesPanel } from '../rules/RulesPanel.tsx'
+import { RunHistory } from '../runs/RunHistory.tsx'
 import { ScriptEditor } from '../scenarios/ScriptEditor.tsx'
 import { UnsavedChangesGuard } from '../scenarios/UnsavedChangesGuard.tsx'
 import { VersionPicker } from '../scenarios/VersionPicker.tsx'
@@ -30,8 +31,8 @@ const WIDE = '(min-width: 48em)'
 
 /**
  * One scenario (US-01) and its immutable versions (US-02): pick any version to read its script, or edit
- * a script and save it as the next version. Saved versions never change. Below: its baselines (US-11) and
- * threshold rules (US-12).
+ * a script and save it as the next version. Saved versions never change. Below: its baselines (US-11),
+ * threshold rules (US-12) and run history (US-18), whose filters share the address with the version.
  */
 export function ScenarioPage() {
   const id = Number(useParams().id)
@@ -107,7 +108,17 @@ function ScenarioView({ id }: { id: number }) {
   const mayEdit = canChange(user)
 
   function select(version: number) {
-    setSearchParams(version === latestVersion.version ? {} : { version: String(version) })
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current)
+      if (version === latestVersion.version) next.delete('version')
+      else next.set('version', String(version))
+      return next
+    })
+  }
+
+  /** Without `version` in the address the latest is shown; the history's filters stay. */
+  function showLatest() {
+    select(latestVersion.version)
   }
 
   function startEdit(from: ScenarioVersion) {
@@ -124,7 +135,7 @@ function ScenarioView({ id }: { id: number }) {
   function loadLatest() {
     stopEdit()
     setConflict(undefined)
-    setSearchParams({})
+    showLatest()
     void scenario.refetch()
     void versions.refetch()
   }
@@ -143,7 +154,7 @@ function ScenarioView({ id }: { id: number }) {
       {
         onSuccess: ({ created, version }) => {
           stopEdit()
-          setSearchParams({})
+          showLatest()
           notifications.show(
             created
               ? { color: 'green', title: 'Version saved', message: `Saved as version ${version.version}.` }
@@ -315,6 +326,7 @@ function ScenarioView({ id }: { id: number }) {
 
       <BaselineHistory scenarioId={id} />
       <RulesPanel scenarioId={id} />
+      <RunHistory scenarioId={id} />
     </Stack>
   )
 }

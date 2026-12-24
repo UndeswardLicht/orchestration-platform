@@ -1,7 +1,8 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
-import { endOfDay, startOfDay, type AuditEntry } from '../audit/api.ts'
+import type { AuditEntry } from '../audit/api.ts'
+import { endOfDay, startOfDay } from '../format.ts'
 import { ADMIN, DEVELOPER, json, signedInAs } from '../test/fakeApi.ts'
 import { renderRoute } from '../test/render.tsx'
 

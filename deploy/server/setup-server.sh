@@ -6,7 +6,9 @@
 #
 # It never overwrites: existing secret files and an existing deploy/.env are kept, so running it again is
 # safe. What it creates:
-#   - deploy/secrets/<name>: one random value per secret (openssl), readable only by this user
+#   - deploy/secrets/<name>: one random value per secret (openssl). The folder is open only to this user; the
+#     files in it are read-only for everyone, because Compose mounts each file into its containers with the
+#     host's permissions and the containers run as other users (ltp = uid 10001, postgres = uid 70).
 #     (deploy/secrets/README.md). They never leave the server; the admin password is read from its file.
 #   - deploy/.env: only settings, no secrets (docker-compose.prod.yml reads the secrets from the files)
 #
@@ -41,6 +43,8 @@ fi
 echo "== Secret files in deploy/secrets/"
 SECRETS="postgres_password db_migrator_password db_app_password db_readonly_password
          worker_registration_token admin_password demo_admin_token"
+# Only this user may open the folder, so nobody else on the server reaches the files in it
+chmod 700 deploy/secrets
 (
     umask 077
     for name in $SECRETS; do
@@ -48,9 +52,14 @@ SECRETS="postgres_password db_migrator_password db_app_password db_readonly_pass
         if [ -s "$file" ]; then
             echo "   kept     $name"
         else
+            rm -f "$file" # an empty file from an earlier run is read-only (below)
             openssl rand -base64 32 | tr -d '\n/+=' > "$file"
             echo "   created  $name"
         fi
+        # Readable inside the containers: Compose bind-mounts the file with these permissions, and the
+        # services run as their own users (a 0600 file of this user gives them "Permission denied").
+        # Applied to kept files too, so running the script again repairs an older server.
+        chmod 444 "$file"
     done
 )
 

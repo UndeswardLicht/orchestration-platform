@@ -32,7 +32,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -71,6 +70,7 @@ public class RunService {
     private final ClusterService cluster;
     private final BaselineService baselines;
     private final VerdictService verdicts;
+    private final RunListQuery listQuery;
 
     RunService(
             RunRepository runs,
@@ -87,7 +87,8 @@ public class RunService {
             MetricsService metrics,
             ClusterService cluster,
             BaselineService baselines,
-            VerdictService verdicts) {
+            VerdictService verdicts,
+            RunListQuery listQuery) {
         this.runs = runs;
         this.segments = segments;
         this.attempts = attempts;
@@ -103,6 +104,7 @@ public class RunService {
         this.cluster = cluster;
         this.baselines = baselines;
         this.verdicts = verdicts;
+        this.listQuery = listQuery;
     }
 
     @Transactional
@@ -193,15 +195,25 @@ public class RunService {
         return RunSummary.of(run, false);
     }
 
+    /**
+     * One page of the run list, newest first, with the filters that are set (US-03 status, US-18 history of a
+     * scenario by status, verdict and time). An unknown scenario simply has no runs.
+     */
     @Transactional(readOnly = true)
-    public RunPage list(RunStatus status, int page, int size) {
+    public RunPage list(RunFilter filter, int page, int size) {
         if (page < 0) {
             throw ApiException.badRequest("page", "must be at least 0");
         }
         if (size < 1 || size > MAX_PAGE_SIZE) {
             throw ApiException.badRequest("size", "must be between 1 and " + MAX_PAGE_SIZE);
         }
-        Page<Run> found = runs.findPage(status, PageRequest.of(page, size));
+        if ((long) page * size > Integer.MAX_VALUE) {
+            throw ApiException.badRequest("page", "is beyond the last run");
+        }
+        if (filter.from() != null && filter.to() != null && !filter.from().isBefore(filter.to())) {
+            throw ApiException.badRequest("to", "must be after 'from'");
+        }
+        Page<Run> found = listQuery.page(filter, page, size);
         Set<Long> baselineRuns = baselines.activeRunIds(found.map(Run::getId).getContent());
         return new RunPage(found.map(run -> RunSummary.of(run, baselineRuns.contains(run.getId()))).getContent(), page, size,
                 found.getTotalElements());

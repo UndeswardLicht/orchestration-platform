@@ -373,6 +373,16 @@ const GROUPS: Group[] = [
         api: FULL,
         ready: (page) => visible(page.getByText('1 of 2 rules was broken.', { exact: false })),
       },
+      {
+        id: 'S19',
+        title: 'Scenario: run history',
+        description:
+          'The runs of a scenario, whichever version they ran, filtered by status, verdict and dates (US-18); the filters are kept in the address. The runs page has the same list for all scenarios. A table from 992 px, a card per run below; new runs and verdicts appear by themselves.',
+        path: '/scenarios/1?status=COMPLETED',
+        api: FULL,
+        ready: (page) =>
+          visible(page.getByRole('region', { name: 'Run history' }).getByRole('link', { name: 'Run #106' })),
+      },
     ],
   },
   {

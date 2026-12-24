@@ -1,7 +1,7 @@
 # Production override (containerization/environments.md). Adds to docker-compose.yml:
 #   - images only from the registry (no build on the server): LTP_IMAGE_PREFIX=ghcr.io/<owner>/ltp and
 #     LTP_VERSION=sha-<commit> or v1.2.3 in deploy/.env (CD sets LTP_VERSION itself)
-#   - secrets from files in deploy/secrets/ (one file per secret, readable only by the deploy user), not
+#   - secrets from files in deploy/secrets/ (one file per secret, mode 444 in a folder only the deploy user can open), not
 #     from deploy/.env: see deploy/secrets/README.md
 #   - log rotation: at most 5 × 10 MB of logs per container
 #   - cookies only over HTTPS, whatever .env says

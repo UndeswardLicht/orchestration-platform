@@ -102,7 +102,8 @@ describe('RunsPage', () => {
     await user.click(screen.getByRole('combobox', { name: 'Status' }))
     await user.click(await screen.findByRole('option', { name: 'FAILED', hidden: true }))
 
-    expect(await screen.findByText('No FAILED runs')).toBeInTheDocument()
+    expect(await screen.findByText('No runs match these filters')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Start your first run' })).not.toBeInTheDocument()
     expect(router.state.location.search).toBe('?status=FAILED')
     const last = api.callsTo('GET /api/v1/runs').at(-1)!
     expect(new URL(last.url).searchParams.get('status')).toBe('FAILED')

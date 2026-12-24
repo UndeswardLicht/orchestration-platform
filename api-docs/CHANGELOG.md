@@ -16,12 +16,26 @@ Not built yet. Each item is a minor version (additions only) unless it says othe
 
 | Item | Story | API change |
 |---|---|---|
-| Run history filters | US-18 | The runs of a scenario, filtered by status, verdict and time, newest first, paged |
 | Compare two runs | US-19 | `GET /api/v1/runs/compare?a=&b=` |
 | Problem type URIs | — | `type` names the kind of problem instead of `about:blank` |
 
 Not planned: an `Idempotency-Key` on `POST /api/v1/runs` (left out of US-15, Sprint 4 decision D-4; see
 [conventions](guides/conventions.md#retries-and-idempotency)).
+
+## [1.10.0] – 2026-12-24
+
+### Added
+
+- **Run history with filters** (US-18): `GET /api/v1/runs` takes `scenarioId` (the runs of one scenario, of all its
+  versions), `verdict`, `from` (included) and `to` (not included), next to `status`. All are optional and combine; the
+  order (newest first) and the paging are as before, so 1.9.0 clients keep working. An unknown scenario has an
+  empty page, not a 404.
+
+### Changed
+
+- A query parameter of the wrong type (`verdict=BROKEN`, `from=yesterday`, `page=two`) answers `Validation failed`
+  with `errors[]` naming the parameter and the values it takes, as other wrong parameters do. It was a 400 before
+  too, with `Failed to convert …` in `detail`. Path ids keep that answer.
 
 ## [1.9.0] – 2026-12-13
 

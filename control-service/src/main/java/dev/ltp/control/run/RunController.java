@@ -2,6 +2,7 @@ package dev.ltp.control.run;
 
 import dev.ltp.control.auth.AuthenticatedUser;
 import dev.ltp.control.auth.Role;
+import dev.ltp.control.regression.Verdict;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -16,7 +17,9 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.net.URI;
+import java.time.Instant;
 import java.util.List;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -202,6 +205,13 @@ class RunController {
 
     private static final String LIST_EXAMPLE = "{\"items\": [" + SUMMARY_EXAMPLE + ", " + ENDED_RUN + """
             "status": "COMPLETED", "failureReason": null, "verdict": "FAIL"}], "page": 0, "size": 20, "total": 2}""";
+
+    // US-18: GET /api/v1/runs?scenarioId=12&verdict=FAIL — the failed runs of one scenario, newest first
+    private static final String HISTORY_EXAMPLE = "{\"items\": [" + ENDED_RUN + """
+            "status": "COMPLETED", "failureReason": null, "verdict": "FAIL"}], "page": 0, "size": 20, "total": 1}""";
+
+    private static final String EMPTY_LIST_EXAMPLE = """
+            {"items": [], "page": 0, "size": 20, "total": 0}""";
 
 
     private static final String SECONDS_EXAMPLE = """
@@ -408,17 +418,29 @@ class RunController {
     @Operation(
             operationId = "listRuns",
             summary = "List runs",
-            description = "Runs of every scenario, newest first, optionally of one status. For a VIEWER, logins are "
-                    + "masked (`d***`) and target URLs lose user-info, query and fragment.")
+            description = """
+                    Runs of every scenario, newest first. Every filter is optional and they combine: `scenarioId` gives \
+                    the run history of one scenario (all its versions, US-18), `status` and `verdict` keep runs in that \
+                    state, `from` and `to` keep runs requested in that time range (`from` included, `to` not). An \
+                    unknown scenario has no runs (an empty page, not 404). For a VIEWER, logins are masked (`d***`) \
+                    and target URLs lose user-info, query and fragment.""")
     @ApiResponse(
             responseCode = "200",
             description = "One page of runs",
             content = @Content(
                     schema = @Schema(implementation = RunPage.class),
-                    examples = @ExampleObject(value = LIST_EXAMPLE)))
+                    examples = {
+                        @ExampleObject(name = "all", summary = "Every run, newest first", value = LIST_EXAMPLE),
+                        @ExampleObject(
+                                name = "history",
+                                summary = "A scenario's failed runs (scenarioId=12&verdict=FAIL)",
+                                value = HISTORY_EXAMPLE),
+                        @ExampleObject(name = "empty", summary = "No run matches the filters", value = EMPTY_LIST_EXAMPLE)
+                    }))
     @ApiResponse(
             responseCode = "400",
-            description = "Unknown status, or page/size out of range",
+            description = "Unknown status or verdict, a time that is not ISO-8601, `to` not after `from`, or page/size "
+                    + "out of range",
             content = @Content(
                     mediaType = "application/problem+json",
                     schema = @Schema(implementation = ProblemDetail.class),
@@ -427,13 +449,31 @@ class RunController {
                              "instance": "/api/v1/runs",
                              "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61", "errors": [{"field": "size", "message": "must be between 1 and 100"}]}""")))
     RunPage list(
+            @Parameter(description = "Only the runs of this scenario, of any of its versions (its run history)",
+                            example = "12")
+                    @RequestParam(required = false)
+                    Long scenarioId,
             @Parameter(description = "Only runs in this status", example = "RUNNING") @RequestParam(required = false)
                     RunStatus status,
+            @Parameter(description = "Only runs with this verdict (`PENDING` while a run goes and shortly after)",
+                            example = "FAIL")
+                    @RequestParam(required = false)
+                    Verdict verdict,
+            @Parameter(description = "Only runs requested at or after this time (ISO-8601)", example = "2026-12-01T00:00:00Z")
+                    @RequestParam(required = false)
+                    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+                    Instant from,
+            @Parameter(description = "Only runs requested before this time (ISO-8601); after `from`",
+                            example = "2026-12-24T00:00:00Z")
+                    @RequestParam(required = false)
+                    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+                    Instant to,
             @Parameter(description = "0-based page", example = "0") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Runs per page, 1 to 100", example = "20") @RequestParam(defaultValue = "20")
                     int size,
             @AuthenticationPrincipal AuthenticatedUser user) {
-        return RunMasking.mask(runService.list(status, page, size), user.role());
+        RunFilter filter = new RunFilter(scenarioId, status, verdict, from, to);
+        return RunMasking.mask(runService.list(filter, page, size), user.role());
     }
 
     @GetMapping("/{id}")

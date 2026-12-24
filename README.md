@@ -4,6 +4,8 @@ Self-hosted platform for small teams: versioned k6 scenarios, distributed runs o
 resource-limited Docker containers), cluster-wide aggregation with merged t-digests, live view over
 SSE, run history, baseline comparison and a quality-gate REST API for CI.
 
+**All commands in one place** (build, local stack, tests, Google Cloud VM, production, CI): [COMMANDS.md](COMMANDS.md).
+
 ## Repository layout
 
 | Path | What |

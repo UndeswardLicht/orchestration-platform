@@ -63,6 +63,8 @@ export interface FakeRunInput {
   version?: number
   /** US-13: what it measured instead of the usual numbers, e.g. to break a rule against the baseline. */
   results?: Partial<Record<'p95' | 'p99' | 'mean' | 'rps' | 'errorRate', number>>
+  /** US-18: when it was requested; by default every run at the same time. */
+  createdAt?: string
 }
 
 interface FakeRun extends FakeRunInput {
@@ -299,8 +301,8 @@ export async function fakeApi(
     ...run,
     id: 100 + index,
     scenarioVersion: run.version ?? saved.find((scenario) => scenario.id === run.scenarioId)?.versions.length ?? 1,
-    createdAt: CREATED_AT,
-    startedAt: run.status === 'QUEUED' ? null : CREATED_AT,
+    createdAt: run.createdAt ?? CREATED_AT,
+    startedAt: run.status === 'QUEUED' ? null : (run.createdAt ?? CREATED_AT),
     reads: 0,
     cancelRequestedAt: run.cancelledBy ? CREATED_AT : undefined,
   }))
@@ -1061,12 +1063,27 @@ export async function fakeApi(
           return route.fulfill({ status: 201, json: targetView(created) })
         }
         case 'GET /api/v1/runs': {
-          const status = new URL(request.url()).searchParams.get('status')
+          // US-18: the filters combine; `from` is included, `to` is not
+          const query = new URL(request.url()).searchParams
+          const [scenarioId, status, verdict, from, to] = ['scenarioId', 'status', 'verdict', 'from', 'to'].map(
+            (name) => query.get(name),
+          )
+          const number = Number(query.get('page') ?? 0)
+          const size = Number(query.get('size') ?? 20)
           const items = [...storedRuns]
             .reverse()
-            .filter((run) => !status || run.status === status)
             .map(runSummary)
-          return route.fulfill({ json: { items, page: 0, size: 20, total: items.length } })
+            .filter(
+              (run) =>
+                (!scenarioId || run.scenarioId === Number(scenarioId)) &&
+                (!status || run.status === status) &&
+                (!verdict || run.verdict === verdict) &&
+                (!from || Date.parse(run.createdAt) >= Date.parse(from)) &&
+                (!to || Date.parse(run.createdAt) < Date.parse(to)),
+            )
+          return route.fulfill({
+            json: { items: items.slice(number * size, (number + 1) * size), page: number, size, total: items.length },
+          })
         }
         case 'POST /api/v1/runs': {
           const body = request.postDataJSON() as {

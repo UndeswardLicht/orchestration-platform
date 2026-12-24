@@ -87,7 +87,7 @@ flowchart LR
    condition as it will be checked. Out-of-range values are named at the field before sending; a second rule
    for the same metric and direction is refused with the rule to change instead. **Change** and **Delete**
    (with confirmation) are on each rule; the last rule of a scenario with a baseline cannot be deleted.
-8. **Runs** lists all runs, newest first, with their verdict, a status filter and pages; **Live** shows every
+8. **Runs** lists all runs, newest first, with their verdict, filters (status, verdict, dates) and pages; a scenario's page has the same list for its own runs (**Run history**), so its failed runs are one filter away; **Live** shows every
    active run.
 
 ### 4. Verify a target (Developer, Admin)

@@ -40,7 +40,8 @@ the host.
   | First admin's password | | ✓ | | |
   | Demo Target admin token | | | | ✓ |
 - **Where the values live.** Locally in `deploy/.env` (Compose turns them into secrets). On a server in
-  files in `deploy/secrets/`, readable only by the deploy user (`docker-compose.prod.yml`,
+  files in `deploy/secrets/`, a folder only the deploy user can open; the files themselves are read-only for
+  everyone, so the containers' own users can read their mounted copy (`docker-compose.prod.yml`,
   [`deploy/secrets/README.md`](../deploy/secrets/README.md)). Both are ignored by Git and by Docker builds.
 - **Passwords at rest:** PostgreSQL stores role passwords as SCRAM-SHA-256 verifiers; user passwords are
   stored as bcrypt hashes by the application.

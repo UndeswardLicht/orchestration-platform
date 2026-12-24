@@ -76,13 +76,30 @@ LTP_DOMAIN=<host> LTP_IMAGE_PREFIX=ghcr.io/undeswardlicht/ltp \
   LTP_VERSION=sha-<7 characters of the latest main commit> bash deploy/server/setup-server.sh
 ```
 
-The script creates a random value for every secret in `deploy/secrets/` (readable only by `deploy`; they
-never leave the VM), writes `deploy/.env` with settings only, starts the given version and runs the public
+The script creates a random value for every secret in `deploy/secrets/` (a folder only `deploy` can open;
+the values never leave the VM), writes `deploy/.env` with settings only, starts the given version and runs the public
 check. Caddy gets the Let's Encrypt certificate for `<host>` on this first start (the check waits up to two
 minutes for it). Leave out `LTP_VERSION` to let the first CD run start the stack. The image tags are listed in
 the **Docker images** section of a pipeline run's summary.
 
 Sign in at `https://<host>` as `admin`; the password is on the VM: `cat ~/ltp/deploy/secrets/admin_password`.
+
+### If a container does not start
+
+`up --wait` reports only *"container ltp-control-1 is unhealthy"*; the reason is in the container's own log
+on the VM (Google Cloud's console shows only the VM's serial output, not Docker's logs):
+
+```sh
+cd ~/ltp && F="-f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml"
+docker compose $F ps -a                                       # which container is not healthy
+docker compose $F logs --no-log-prefix control | grep -o '"message":"[^"]*"' | tail -5
+docker compose $F logs postgres | tail -30                    # the first start: roles created or not
+```
+
+| Log line | Cause | Fix |
+|---|---|---|
+| `cat: can't open '/run/secrets/…': Permission denied` (postgres), *Failed to bind properties under 'spring.flyway.password'* (control), *'ltp.worker.registration-token'* (worker) | Secret files are `0600`: the containers' users cannot read them (servers prepared before 23 Dec 2026) | `git pull`, run `setup-server.sh` again (it sets the modes), then the line below, because the database was created without its roles |
+| `password authentication failed for user "ltp_migrator"` (control) | The database's first start ran without readable secrets, so `ltp_app`, `ltp_migrator`, `ltp_readonly` do not exist; that step never runs again on an existing database | On a new server with no data: `docker compose $F down -v` and run `setup-server.sh` with `LTP_VERSION` again. With data to keep: `docker compose $F exec postgres sh /docker-entrypoint-initdb.d/10-ltp-roles.sh` |
 
 ## 4 · Switch CD on
 
@@ -93,7 +110,7 @@ In GitHub → *Settings*:
 | *Environments → production → Environment secrets* | `DEPLOY_HOST` | `<ip>` (or `<host>`) |
 | | `DEPLOY_USER` | `deploy` |
 | | `DEPLOY_SSH_KEY` | contents of `~/.ssh/ltp_deploy` (the private key) |
-| *Secrets and variables → Actions → Variables* | `LTP_DEPLOY_ENABLED` | `true` |
+| *Secrets and variables → Actions → Variables → **Repository variables*** (not environment variables: the job's `if` is checked before it enters the `production` environment) | `LTP_DEPLOY_ENABLED` | `true` |
 | | `LTP_PUBLIC_URL` | `https://<host>` |
 
 From the next push to `main` (or a manual run), the job **5 · Deploy · production** checks out that
@@ -108,10 +125,21 @@ From any machine, without signing in:
 sh deploy/smoke/public-check.sh https://<host>
 ```
 
-Then in the browser: sign in as `admin`; on **Targets** add `demo-target`, publish its token on the VM
-(`docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml exec demo-target curl -s -X POST
--H "X-Admin-Token: $(cat deploy/secrets/demo_admin_token)" "localhost:8090/admin/verification-tokens?token=<token>"`)
-and press **Verify now**; then create a scenario and start a run against `http://demo-target:8090`.
+Then in the browser: sign in as `admin`; on **Targets** add the host `demo-target` (the name only, no scheme or
+port). The page then shows its proof; copy **File content (the token)**, 43 characters such as
+`Xk3v…_9Qa`. On the VM, publish that token on the Demo Target, so it serves it at
+`/.well-known/ltp-verification/<token>`:
+
+```sh
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml exec demo-target curl -s -X POST \
+  -H "X-Admin-Token: $(cat deploy/secrets/demo_admin_token)" "localhost:8090/admin/verification-tokens?token=<token>"
+```
+
+Press **Verify now** on the Targets page; then create a scenario (**Use sample script**) and start a run against
+`http://demo-target:8090`. The script must call the run's target through `__ENV.BASE_URL`, as the sample does: a
+request to any other host (e.g. `https://test.k6.io` from k6's examples) stops the run on purpose (egress
+control: only the verified target may be loaded).
+A new token is issued each time the target is added again, so publish the new one then.
 
 **Accounts for reviewers:** there is no users page; as `admin`, create one DEVELOPER and one VIEWER account
 per reviewer with `POST /api/v1/users` (*Try it out* in Swagger UI at `https://<host>/swagger-ui.html`, or

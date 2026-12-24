@@ -36,3 +36,17 @@ export function formatMemory(mb: number): string {
 export function formatNumber(value: number): string {
   return new Intl.NumberFormat('en-US').format(value).replace(/,/g, '\u00a0')
 }
+
+/** The start of a local day as an instant: `2026-12-01` → midnight of 1 Dec where the user is. */
+export function startOfDay(day: string): string | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day)
+  if (!match) return undefined
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])).toISOString()
+}
+
+/** The end of a local day as an exclusive instant: `2026-12-03` → midnight starting 4 Dec. */
+export function endOfDay(day: string): string | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day)
+  if (!match) return undefined
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + 1).toISOString()
+}

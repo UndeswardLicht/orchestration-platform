@@ -106,7 +106,7 @@ docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml up
 | Changed | Why |
 |---|---|
 | `build: !reset null` on every LTP service | The server never builds; it runs exactly the image CD pushed (`LTP_IMAGE_PREFIX=ghcr.io/<owner>/ltp`, `LTP_VERSION=sha-<commit>` or `v1.2.3`) |
-| Secrets from files in `deploy/secrets/` | No password in `.env` on the server; files readable only by the deploy user ([`deploy/secrets/README.md`](../deploy/secrets/README.md)) |
+| Secrets from files in `deploy/secrets/` | No password in `.env` on the server; files in a folder only the deploy user can open ([`deploy/secrets/README.md`](../deploy/secrets/README.md)) |
 | Log rotation (`json-file`, 5 × 10 MB per container) | Logs cannot fill the disk |
 | `LTP_SECURE_COOKIES=true` | Session cookies only over HTTPS, whatever `.env` says |
 | `LTP_ENVIRONMENT=production` | Every JSON log line says which stack wrote it (`service.environment`) |
