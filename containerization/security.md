@@ -91,6 +91,11 @@ Trivy finds no known vulnerability of any severity in the Java images, neither i
 nor in the Java libraries. The MEDIUM findings of the Ubuntu-based versions were in Ubuntu packages with
 no fixed version published; moving to Alpine removed those packages.
 
+**Update, 24 December 2026.** The pipeline's scan of the jars found CVE-2026-118028 (critical) in Tomcat 11.0.27, which
+Spring Boot 4.2.0 brings into all three services: `RewriteValve` rules marked `[F]`, `[G]` or `[R]` do not stop
+processing. LTP configures no `RewriteValve`. Fixed by Spring Boot 4.2.1, which brings Tomcat 11.0.30; no version of
+our own is pinned.
+
 Two HIGH findings remain in `ltp/web`, both inside the Caddy binary itself:
 
 | Finding | Library | Status |
