@@ -43,8 +43,10 @@ test('shows the verdict of a run with each rule: baseline value, actual value an
   await expect(panel).toContainText('0.8 s after the last worker report')
 
   await page.goto('/runs')
-  await expect(page.getByText(/^(Verdict: )?Fail$/)).toBeVisible()
-  await expect(page.getByText(/^(Verdict: )?No baseline$/)).toBeVisible()
+  // Only the rows: the verdict filter offers the same words
+  const runs = page.getByRole('table', { name: 'Runs' }).or(page.getByRole('list', { name: 'Runs' }))
+  await expect(runs.getByText(/^(Verdict: )?Fail$/)).toBeVisible()
+  await expect(runs.getByText(/^(Verdict: )?No baseline$/)).toBeVisible()
 })
 
 // US-14 acceptance criterion: a rule with confirmation on 2 runs; the first violating run is WARN, and only the
@@ -87,8 +89,9 @@ test('warns on the first run that breaks a rule asking for 2 runs in a row, and 
   await expect(page.getByRole('region', { name: 'Verdict' })).toContainText('Broken on 2 of 2 runs in a row')
 
   await page.goto('/runs')
-  await expect(page.getByText(/^(Verdict: )?Warn$/)).toBeVisible()
-  await expect(page.getByText(/^(Verdict: )?Fail$/)).toBeVisible()
+  const runs = page.getByRole('table', { name: 'Runs' }).or(page.getByRole('list', { name: 'Runs' }))
+  await expect(runs.getByText(/^(Verdict: )?Warn$/)).toBeVisible()
+  await expect(runs.getByText(/^(Verdict: )?Fail$/)).toBeVisible()
 })
 
 // A run without a baseline says how to get one; a run that did not complete is ERROR

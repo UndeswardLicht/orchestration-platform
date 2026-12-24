@@ -60,6 +60,7 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 | [TC-41](#tc-41) | A pipeline starts and cancels a run with an API token | P1 | Smoke | US-15, US-24 | Use case (happy path) + equivalence partitioning (sign-in: token / web app / revoked token) |
 | [TC-42](#tc-42) | The quality gate passes a good build and fails a 30 % slower one | P1 | Smoke | US-16, T-07, KPI-1 | Use case (A/A, then +30 % latency) + state transition (PENDING → PASS / FAIL / NO_BASELINE / ERROR) + decision table (gate → exit code) |
 | [TC-43](#tc-43) | A rule that asks for 2 runs in a row warns first and fails on the second slow run | P1 | Regression | US-14 | Decision table over consecutive runs (broken, cancelled, broken; edit; broken) + BVA (confirmation 0, 1, 5, 6) |
+| [TC-44](#tc-44) | Find the failed runs of a scenario in its history | P1 | Regression | US-18, US-23, US-25 | Use case (happy path) + decision table (filters) + BVA (days) |
 
 ## Set-up
 
@@ -457,3 +458,19 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
   row)", `exit 1`; the run page shows *Fail* and "Broken on 2 of 2 runs in a row". 6 *Warn* again, 1 of 2: a
   change of what the rule checks starts the count again. 7 the audit log shows each rule change with its
   confirmation, e.g. "p95 <= baseline + 11 %, fails on 2 runs in a row".
+
+### TC-44
+**Find the failed runs of a scenario in its history** · P1 · Regression · US-18, US-23, US-25
+- **Preconditions:** the demo data loaded ([test-data.md](../../database/test-data.md)): the scenario "Demo: Search"
+  has 20 runs, 6 of them FAIL; signed in as `qa-developer`.
+- **Steps:** 1. Open "Demo: Search" and scroll to *Run history*. 2. Choose the verdict *Fail*. 3. Add *From*
+  29 November 2026. 4. Set *To* to 28 November, then to 29 November. 5. Reload the page; open the first run and go
+  back. 6. *Clear filters*, then choose the status *Cancelled*. 7. Open **Runs**, choose the verdict *Fail*, then
+  *Clear filters*; in a second window start a run of 10 s and watch the list in the first one. 8. Sign in as
+  `qa-viewer` and repeat step 2. Do steps 1–6 at 360 px too.
+- **Expected:** 1 "20 runs", newest first, each with version, status, verdict and target. 2 6 runs, all *Fail*,
+  within 1 s; the address ends with `?verdict=FAIL`. 3 three runs: two of 30 November and one of 29 November. 4 "Must not be
+  before "From"." and no list; then the one failed run of 29 November. 5 the same filters and the same
+  runs, both times. 6 "No runs match these filters". 7 runs of every scenario, with its name; the new run appears,
+  changes its status and gets its verdict without a reload. 8 the same 6 runs, who started them as `d***`; nothing
+  scrolls sideways at 360 px.

@@ -55,22 +55,22 @@ class DemoDataTests {
     /** Rows the script adds, table by table. {@code settings} is reference data that migrations fill. */
     static final Map<String, Integer> ROWS = Map.ofEntries(
             entry("users", 6),
-            entry("scenarios", 3),
-            entry("scenario_versions", 6),
+            entry("scenarios", 4),
+            entry("scenario_versions", 7),
             entry("workers", 4),
-            entry("runs", 10),
-            entry("run_segments", 17),
+            entry("runs", 30),
+            entry("run_segments", 37),
             entry("run_segment_attempts", 1),
-            entry("metric_points", 322),
-            entry("run_metrics", 185),
-            entry("run_summary", 8),
-            entry("audit_log", 41),
+            entry("metric_points", 722),
+            entry("run_metrics", 585),
+            entry("run_summary", 28),
+            entry("audit_log", 64),
             entry("targets", 8),
             entry("api_tokens", 5),
-            entry("baselines", 2),
-            entry("rules", 5),
-            entry("verdicts", 9),
-            entry("verdict_rule_results", 8));
+            entry("baselines", 3),
+            entry("rules", 7),
+            entry("verdicts", 29),
+            entry("verdict_rule_results", 46));
 
     /** After every demo run ended, so the application closes all their seconds. */
     static final Instant LATER = Instant.parse("2026-12-04T00:00:00Z");
@@ -199,14 +199,14 @@ class DemoDataTests {
                     and bool_or(revoked_at is not null) and bool_or(revoked_at is null and expires_at < now())
                     and bool_or(exists (select from users u where u.id = user_id and u.deleted_at is not null))
                 from api_tokens where prefix like 'ltp_Demo%'""");
-        cases.put("one active and one replaced baseline of different versions, and scenarios without one", """
-                select count(*) filter (where b.active) = 1 and count(*) filter (where not b.active) = 1
-                    and count(distinct r.scenario_version_id) = 2
+        cases.put("two scenarios with an active baseline, one of them after a replaced one of another version, and scenarios without", """
+                select count(*) filter (where b.active) = 2 and count(*) filter (where not b.active) = 1
+                    and count(distinct r.scenario_version_id) = 3
                     and (select count(*) from scenarios where name like 'Demo:%') - count(distinct b.scenario_id) = 2
                 from baselines b join runs r on r.id = b.run_id join users u on u.id = b.set_by
                 where u.login like 'demo-%'""");
         cases.put("rules: the defaults of a baseline, a changed one, prepared ones without a baseline, both edge tolerances", """
-                select count(*) filter (where b.id is not null) = 3 and count(*) filter (where b.id is null) = 2
+                select count(*) filter (where b.id is not null) = 5 and count(*) filter (where b.id is null) = 2
                     and bool_or(ru.updated_at is not null) and bool_or(ru.tolerance = 0)
                     and bool_or(ru.tolerance = 1000000) and bool_or(ru.operator = 'GTE')
                     and bool_or(exists (select from users u where u.id = ru.created_by and u.deleted_at is not null))
@@ -231,6 +231,11 @@ class DemoDataTests {
                     and bool_and(vr.status <> 'FAIL' or vr.in_a_row = vr.confirm_runs)
                 from verdict_rule_results vr join runs r on r.id = vr.run_id join users u on u.id = r.started_by
                 where u.login like 'demo-%'""");
+        cases.put("a run history of 20 runs with 6 FAIL among PASS, two of them in a row (US-18)", """
+                select count(*) = 20 and count(*) filter (where r.verdict = 'FAIL') = 6
+                    and count(*) filter (where r.verdict = 'PASS') = 13
+                from runs r join scenario_versions v on v.id = r.scenario_version_id join scenarios s on s.id = v.scenario_id
+                where s.name = 'Demo: Search'""");
         cases.put("runs of a deleted target keep it, older runs have none", """
                 select bool_or(t.deleted_at is not null) and bool_or(r.target_id is null)
                 from runs r join users u on u.id = r.started_by left join targets t on t.id = r.target_id

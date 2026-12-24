@@ -266,7 +266,17 @@ const PAGES: PageCase[] = [
     signedIn: true,
     withScenarios: true,
     withRuns: true,
-    ready: (page) => page.getByRole('link', { name: 'Run #104' }),
+    ready: (page) => page.getByRole('region', { name: 'Baselines' }).getByRole('link', { name: 'Run #104' }),
+  },
+  {
+    // US-18: the history below the script, with every status and verdict, long targets and all filters set
+    title: '/scenarios/1 (run history)',
+    path: '/scenarios/1?from=2026-11-01&to=2026-12-31',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    withRules: true,
+    ready: (page) => page.getByRole('region', { name: 'Run history' }).getByRole('link', { name: 'Run #100' }),
   },
   {
     // US-12: rules with the longest conditions; a developer may change and delete them
@@ -328,6 +338,15 @@ const PAGES: PageCase[] = [
     withScenarios: true,
     withRuns: true,
     ready: (page) => page.getByRole('link', { name: 'Run #101' }),
+  },
+  {
+    // US-18: days in the wrong order, named at the field
+    title: '/runs (wrong dates)',
+    path: '/runs?verdict=NO_BASELINE&from=2026-12-03&to=2026-12-01',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    ready: (page) => page.getByText('Must not be before "From".'),
   },
   {
     title: '/runs/new',

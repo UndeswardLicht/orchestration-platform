@@ -21,7 +21,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 
 /**
- * The last-resort handler: a bug answers 500 with the correlation ID and no internal details, and is
+ * The handler's own answers. The last resort: a bug answers 500 with the correlation ID and no internal details, and is
  * logged with its stack trace; refusals by Spring Security and clients that went away are not bugs.
  */
 @ExtendWith(OutputCaptureExtension.class)
@@ -48,6 +48,18 @@ class ApiExceptionHandlerTest {
                 .contains("Unexpected error in POST /api/v1/runs")
                 .contains("IllegalStateException: connection pool exhausted")
                 .contains("at dev.ltp.control.config.ApiExceptionHandlerTest");
+    }
+
+    /** US-18: a query value of the wrong type is named with the values its parameter takes. */
+    @Test
+    void aWrongQueryValueSaysWhatItShouldBe() {
+        assertThat(ApiExceptionHandler.expected(dev.ltp.control.regression.Verdict.class))
+                .isEqualTo("must be one of PENDING, PASS, WARN, FAIL, NO_BASELINE, ERROR");
+        assertThat(ApiExceptionHandler.expected(java.time.Instant.class)).contains("ISO-8601").contains("2026-12-01T00:00:00Z");
+        assertThat(ApiExceptionHandler.expected(Long.class)).isEqualTo("must be a whole number");
+        assertThat(ApiExceptionHandler.expected(int.class)).isEqualTo("must be a whole number");
+        assertThat(ApiExceptionHandler.expected(boolean.class)).isEqualTo("must be true or false");
+        assertThat(ApiExceptionHandler.expected(java.util.UUID.class)).isEqualTo("has the wrong format");
     }
 
     @Test

@@ -160,6 +160,22 @@
     {
       "key": "confirmRun3Id",
       "value": ""
+    },
+    {
+      "key": "historyTotal",
+      "value": ""
+    },
+    {
+      "key": "historyFails",
+      "value": ""
+    },
+    {
+      "key": "historyAt",
+      "value": ""
+    },
+    {
+      "key": "historyAfter",
+      "value": ""
     }
   ],
   "item": [
@@ -8919,6 +8935,810 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Signed out\", () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "17 · Run history (US-18): a scenario's runs with filters",
+      "description": "The runs of the suite's scenario through `GET /api/v1/runs?scenarioId=`: newest first, filtered by verdict FAIL within 1 s (acceptance criterion; folder 16 made a FAIL), by status and verdict together, and by time (`from` included, `to` not: BVA at the run's own time, 1 ms apart). Wrong values are refused naming the parameter. A viewer reads the same runs with logins masked. It starts no run.",
+      "item": [
+        {
+          "name": "Get the CSRF cookie",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "csrf"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as the admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{adminLogin}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role ADMIN\", () => pm.expect(pm.response.json().role).to.eql(\"ADMIN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The scenario's history: only its runs, newest first",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs?scenarioId={{scenarioId}}&size=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "scenarioId",
+                  "value": "{{scenarioId}}"
+                },
+                {
+                  "key": "size",
+                  "value": "100"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test('Only runs of the scenario', () => { pm.expect(p.items).to.not.be.empty; p.items.forEach(r => pm.expect(r.scenarioId).to.eql(Number(pm.collectionVariables.get('scenarioId')))); });",
+                  "pm.test('Newest first', () => { const t = p.items.map(r => Date.parse(r.createdAt)); pm.expect(t).to.eql([...t].sort((a, b) => b - a)); });",
+                  "pm.test('The total counts them', () => pm.expect(p.total).to.eql(p.items.length));",
+                  "// Folder 16 made the newest runs: its second is the FAIL",
+                  "const at = p.items.findIndex(r => r.id === Number(pm.collectionVariables.get('confirmRun2Id')));",
+                  "pm.test('The confirmed regression of folder 16 is in it', () => pm.expect(at).to.be.at.least(0));",
+                  "pm.collectionVariables.set('historyTotal', p.total);",
+                  "pm.collectionVariables.set('historyFails', p.items.filter(r => r.verdict === 'FAIL').length);",
+                  "pm.collectionVariables.set('historyAt', p.items[at].createdAt);",
+                  "pm.collectionVariables.set('historyAfter', new Date(Date.parse(p.items[at].createdAt) + 1).toISOString());"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filtered by verdict FAIL: only failed runs, within 1 s (US-18 acceptance criterion)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs?scenarioId={{scenarioId}}&verdict=FAIL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "scenarioId",
+                  "value": "{{scenarioId}}"
+                },
+                {
+                  "key": "verdict",
+                  "value": "FAIL"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test('Only FAIL runs, all of them', () => { pm.expect(p.items).to.not.be.empty; p.items.forEach(r => pm.expect(r.verdict).to.eql('FAIL')); pm.expect(p.total).to.eql(Number(pm.collectionVariables.get('historyFails'))); });",
+                  "pm.test('The run of folder 16 is one of them', () => pm.expect(p.items.map(r => r.id)).to.include(Number(pm.collectionVariables.get('confirmRun2Id'))));",
+                  "pm.test('Newest first', () => { const t = p.items.map(r => Date.parse(r.createdAt)); pm.expect(t).to.eql([...t].sort((a, b) => b - a)); });",
+                  "pm.test('Within 1 s', () => pm.expect(pm.response.responseTime).to.be.below(1000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Status and verdict combine: cancelled runs with ERROR",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs?scenarioId={{scenarioId}}&status=CANCELLED&verdict=ERROR",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "scenarioId",
+                  "value": "{{scenarioId}}"
+                },
+                {
+                  "key": "status",
+                  "value": "CANCELLED"
+                },
+                {
+                  "key": "verdict",
+                  "value": "ERROR"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test('Both filters hold', () => { pm.expect(p.items).to.not.be.empty; p.items.forEach(r => { pm.expect(r.status).to.eql('CANCELLED'); pm.expect(r.verdict).to.eql('ERROR'); }); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A cancelled run never passes: an empty page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs?scenarioId={{scenarioId}}&status=CANCELLED&verdict=PASS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "scenarioId",
+                  "value": "{{scenarioId}}"
+                },
+                {
+                  "key": "status",
+                  "value": "CANCELLED"
+                },
+                {
+                  "key": "verdict",
+                  "value": "PASS"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test('No run', () => pm.expect(p).to.include({total: 0, page: 0}));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "From the run's own time: it is included (BVA)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs?scenarioId={{scenarioId}}&from={{historyAt}}&size=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "scenarioId",
+                  "value": "{{scenarioId}}"
+                },
+                {
+                  "key": "from",
+                  "value": "{{historyAt}}"
+                },
+                {
+                  "key": "size",
+                  "value": "100"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test('The run is in', () => pm.expect(p.items.map(r => r.id)).to.include(Number(pm.collectionVariables.get('confirmRun2Id'))));",
+                  "pm.test('Nothing older', () => p.items.forEach(r => pm.expect(Date.parse(r.createdAt)).to.be.at.least(Date.parse(pm.collectionVariables.get('historyAt')))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "To the run's own time: it is left out (BVA)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs?scenarioId={{scenarioId}}&to={{historyAt}}&size=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "scenarioId",
+                  "value": "{{scenarioId}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{historyAt}}"
+                },
+                {
+                  "key": "size",
+                  "value": "100"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test('The run is out', () => pm.expect(p.items.map(r => r.id)).to.not.include(Number(pm.collectionVariables.get('confirmRun2Id'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "From that time to 1 ms later: exactly this run (BVA)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs?scenarioId={{scenarioId}}&from={{historyAt}}&to={{historyAfter}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "scenarioId",
+                  "value": "{{scenarioId}}"
+                },
+                {
+                  "key": "from",
+                  "value": "{{historyAt}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{historyAfter}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test('One run', () => pm.expect(p.items.map(r => r.id)).to.eql([Number(pm.collectionVariables.get('confirmRun2Id'))]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "One run per page: the total stays",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs?scenarioId={{scenarioId}}&size=1&page=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "scenarioId",
+                  "value": "{{scenarioId}}"
+                },
+                {
+                  "key": "size",
+                  "value": "1"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test('The second run, of all', () => { pm.expect(p.items).to.have.lengthOf(1); pm.expect(p.page).to.eql(1); pm.expect(p.total).to.eql(Number(pm.collectionVariables.get('historyTotal'))); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "An unknown scenario has no runs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs?scenarioId=999999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "scenarioId",
+                  "value": "999999999"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test('Empty page', () => { pm.expect(p.items).to.eql([]); pm.expect(p.total).to.eql(0); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "An unknown verdict is refused",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs?scenarioId={{scenarioId}}&verdict=BROKEN",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "scenarioId",
+                  "value": "{{scenarioId}}"
+                },
+                {
+                  "key": "verdict",
+                  "value": "BROKEN"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Names verdict in plain words', () => pm.expect(pm.response.json().errors).to.eql([{field: 'verdict', message: \"must be one of PENDING, PASS, WARN, FAIL, NO_BASELINE, ERROR\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A time that is not ISO-8601 is refused",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs?scenarioId={{scenarioId}}&from=yesterday",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "scenarioId",
+                  "value": "{{scenarioId}}"
+                },
+                {
+                  "key": "from",
+                  "value": "yesterday"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Names from in plain words', () => pm.expect(pm.response.json().errors).to.eql([{field: 'from', message: \"must be a time in ISO-8601 with a zone, such as 2026-12-01T00:00:00Z\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "'to' equal to 'from' is refused (BVA)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs?scenarioId={{scenarioId}}&from={{historyAt}}&to={{historyAt}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "scenarioId",
+                  "value": "{{scenarioId}}"
+                },
+                {
+                  "key": "from",
+                  "value": "{{historyAt}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{historyAt}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Names to in plain words', () => pm.expect(pm.response.json().errors).to.eql([{field: 'to', message: \"must be after 'from'\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Page size 0 is refused (BVA: min - 1)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs?scenarioId={{scenarioId}}&size=0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "scenarioId",
+                  "value": "{{scenarioId}}"
+                },
+                {
+                  "key": "size",
+                  "value": "0"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Names size in plain words', () => pm.expect(pm.response.json().errors).to.eql([{field: 'size', message: \"must be between 1 and 100\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Page size 101 is refused (BVA: max + 1)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs?scenarioId={{scenarioId}}&size=101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "scenarioId",
+                  "value": "{{scenarioId}}"
+                },
+                {
+                  "key": "size",
+                  "value": "101"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Names size in plain words', () => pm.expect(pm.response.json().errors).to.eql([{field: 'size', message: \"must be between 1 and 100\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Page -1 is refused (BVA: min - 1)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs?scenarioId={{scenarioId}}&page=-1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "scenarioId",
+                  "value": "{{scenarioId}}"
+                },
+                {
+                  "key": "page",
+                  "value": "-1"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Names page in plain words', () => pm.expect(pm.response.json().errors).to.eql([{field: 'page', message: \"must be at least 0\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as the viewer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"viewer-{{suffix}}\",\n  \"password\": \"{{userPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role VIEWER\", () => pm.expect(pm.response.json().role).to.eql(\"VIEWER\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A viewer reads the same history, logins masked (RT-2)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs?scenarioId={{scenarioId}}&verdict=FAIL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "scenarioId",
+                  "value": "{{scenarioId}}"
+                },
+                {
+                  "key": "verdict",
+                  "value": "FAIL"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test('The same runs', () => pm.expect(p.total).to.eql(Number(pm.collectionVariables.get('historyFails'))));",
+                  "pm.test('Who started them is masked', () => p.items.forEach(r => pm.expect(r.startedBy).to.match(/^.\\*\\*\\*$/)));"
                 ]
               }
             }

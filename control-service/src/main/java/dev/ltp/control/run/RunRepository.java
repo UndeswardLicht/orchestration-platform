@@ -4,8 +4,6 @@ import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -19,17 +17,6 @@ public interface RunRepository extends JpaRepository<Run, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Run r where r.id = :id")
     Optional<Run> lockById(long id);
-
-    /** The run list (US-03), newest first, optionally of one status. */
-    @Query(
-            value = """
-                    select r from Run r
-                    join fetch r.scenarioVersion v join fetch v.scenario join fetch r.startedBy
-                    left join fetch r.cancelledBy
-                    where :status is null or r.status = :status
-                    order by r.createdAt desc, r.id desc""",
-            countQuery = "select count(r) from Run r where :status is null or r.status = :status")
-    Page<Run> findPage(RunStatus status, Pageable pageable);
 
     @Query("""
             select r from Run r

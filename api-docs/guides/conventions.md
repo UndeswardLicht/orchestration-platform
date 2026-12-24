@@ -75,7 +75,7 @@ Filters are optional query parameters; several together must all match.
 
 | Endpoint | Filters |
 |---|---|
-| `GET /api/v1/runs` | `status` (`QUEUED`, `RUNNING`, `CANCELLING`, `COMPLETED`, `FAILED`, `CANCELLED`) |
+| `GET /api/v1/runs` | `scenarioId` (the runs of all its versions; an unknown id gives an empty page), `status` (`QUEUED`, `RUNNING`, `CANCELLING`, `COMPLETED`, `FAILED`, `CANCELLED`), `verdict` (`PENDING`, `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR`), `from` (inclusive), `to` (exclusive): when the run was requested |
 | `GET /api/v1/admin/audit` | `action` (`GET /api/v1/admin/audit/actions` lists them), `actor` (login, ignoring case), `from` (inclusive), `to` (exclusive) |
 
 A wrong value answers 400 with `errors[].field` naming the parameter.

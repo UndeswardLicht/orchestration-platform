@@ -18,13 +18,17 @@ Distributed load test runs
 
 **`GET /api/v1/runs`** — List runs
 
-Runs of every scenario, newest first, optionally of one status. For a VIEWER, logins are masked (`d***`) and target URLs lose user-info, query and fragment.
+Runs of every scenario, newest first. Every filter is optional and they combine: `scenarioId` gives the run history of one scenario (all its versions, US-18), `status` and `verdict` keep runs in that state, `from` and `to` keep runs requested in that time range (`from` included, `to` not). An unknown scenario has no runs (an empty page, not 404). For a VIEWER, logins are masked (`d***`) and target URLs lose user-info, query and fragment.
 
 Authentication: `session` or `apiToken` · Operation id: `listRuns`
 
 | Parameter | In | Type | Required | Description |
 |---|---|---|---|---|
+| `scenarioId` | query | integer (int64) | no | Only the runs of this scenario, of any of its versions (its run history). Example: `12` |
 | `status` | query | string: `QUEUED`, `RUNNING`, `CANCELLING`, `COMPLETED`, `FAILED`, `CANCELLED` | no | Only runs in this status. Example: `RUNNING` |
+| `verdict` | query | string: `PENDING`, `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR` | no | Only runs with this verdict (`PENDING` while a run goes and shortly after). Example: `FAIL` |
+| `from` | query | string (date-time) | no | Only runs requested at or after this time (ISO-8601). Example: `2026-12-01T00:00:00Z` |
+| `to` | query | string (date-time) | no | Only runs requested before this time (ISO-8601); after `from`. Example: `2026-12-24T00:00:00Z` |
 | `page` | query | integer (int32) | no | 0-based page. Default: `0`. Example: `0` |
 | `size` | query | integer (int32) | no | Runs per page, 1 to 100. Default: `20`. Example: `20` |
 
@@ -33,11 +37,13 @@ Authentication: `session` or `apiToken` · Operation id: `listRuns`
 | Status | Meaning | Body |
 |---|---|---|
 | 200 | One page of runs | [RunPage](data-models.md#runpage) (`application/json`) |
-| 400 | Unknown status, or page/size out of range | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |
+| 400 | Unknown status or verdict, a time that is not ISO-8601, `to` not after `from`, or page/size out of range | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |
 | 401 | Not signed in, or the session has ended | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |
 | 500 | Unexpected server error (a bug); quote the correlationId when reporting it | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |
 
 <details><summary>200 example (application/json)</summary>
+
+*Every run, newest first*
 
 ```json
 {
@@ -106,6 +112,59 @@ Authentication: `session` or `apiToken` · Operation id: `listRuns`
   "page": 0,
   "size": 20,
   "total": 2
+}
+```
+
+*No run matches the filters*
+
+```json
+{
+  "items": [],
+  "page": 0,
+  "size": 20,
+  "total": 0
+}
+```
+
+*A scenario's failed runs (scenarioId=12&verdict=FAIL)*
+
+```json
+{
+  "items": [
+    {
+      "id": 482,
+      "scenarioId": 12,
+      "scenarioName": "Checkout API",
+      "scenarioVersion": 3,
+      "scenarioVersionId": 31,
+      "targetUrl": "http://demo-target:8090",
+      "profile": {
+        "type": "constant-vus",
+        "vus": 200
+      },
+      "durationSec": 120,
+      "workers": 1,
+      "rpsLimit": 1000,
+      "k6Cpus": 1,
+      "k6MemoryMb": 512,
+      "warmupSec": 10,
+      "startedBy": "dana",
+      "source": "API",
+      "createdAt": "2026-12-11T10:00:00Z",
+      "startedAt": "2026-12-11T10:00:03Z",
+      "finishedAt": "2026-12-11T10:02:04Z",
+      "cancelledBy": null,
+      "cancelRequestedAt": null,
+      "reassigned": false,
+      "baseline": false,
+      "status": "COMPLETED",
+      "failureReason": null,
+      "verdict": "FAIL"
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "total": 1
 }
 ```
 

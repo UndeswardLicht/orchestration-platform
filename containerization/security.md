@@ -40,7 +40,8 @@ the host.
   | First admin's password | | ✓ | | |
   | Demo Target admin token | | | | ✓ |
 - **Where the values live.** Locally in `deploy/.env` (Compose turns them into secrets). On a server in
-  files in `deploy/secrets/`, readable only by the deploy user (`docker-compose.prod.yml`,
+  files in `deploy/secrets/`, a folder only the deploy user can open; the files themselves are read-only for
+  everyone, so the containers' own users can read their mounted copy (`docker-compose.prod.yml`,
   [`deploy/secrets/README.md`](../deploy/secrets/README.md)). Both are ignored by Git and by Docker builds.
 - **Passwords at rest:** PostgreSQL stores role passwords as SCRAM-SHA-256 verifiers; user passwords are
   stored as bcrypt hashes by the application.
@@ -89,6 +90,11 @@ docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v ltp-trivy-cache:
 Trivy finds no known vulnerability of any severity in the Java images, neither in the Alpine packages
 nor in the Java libraries. The MEDIUM findings of the Ubuntu-based versions were in Ubuntu packages with
 no fixed version published; moving to Alpine removed those packages.
+
+**Update, 24 December 2026.** The pipeline's scan of the jars found CVE-2026-118028 (critical) in Tomcat 11.0.27, which
+Spring Boot 4.2.0 brings into all three services: `RewriteValve` rules marked `[F]`, `[G]` or `[R]` do not stop
+processing. LTP configures no `RewriteValve`. Fixed by Spring Boot 4.2.1, which brings Tomcat 11.0.30; no version of
+our own is pinned.
 
 Two HIGH findings remain in `ltp/web`, both inside the Caddy binary itself:
 

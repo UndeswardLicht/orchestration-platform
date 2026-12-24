@@ -3,7 +3,7 @@
 ![LTP logical database schema](logical-schema.svg)
 
 Also as [PNG](logical-schema.png). The diagram is drawn by
-[`tools/draw_logical_schema.py`](tools/draw_logical_schema.py) from the tables of migrations V1–V16; column
+[`tools/draw_logical_schema.py`](tools/draw_logical_schema.py) from the tables of migrations V1–V17; column
 details are in the [data dictionary](data-dictionary.md).
 
 **Reading the diagram**
@@ -77,7 +77,7 @@ application writes and can rebuild:
 | `metric_points.run_id` | Derivable from `run_segment_id` | Per-run reads of every second need no join; rows are never updated |
 | `run_metrics` | Derivable from `metric_points` | Merging t-digests on every read of the live view would be repeated work |
 | `run_summary` | Derivable from `run_metrics` | Read by run history and comparisons; computed once when the run ends |
-| `runs.verdict` | Copy of `verdicts.verdict` (or PENDING) | The run list and later filters (US-18) show it without a join; set once, by trigger only to the stored verdict |
+| `runs.verdict` | Copy of `verdicts.verdict` (or PENDING) | The run list shows it, and filters by it (US-18), without a join; set once, by trigger only to the stored verdict |
 | `verdict_rule_results.metric`, `operator`, `tolerance_type`, `tolerance` | Copies of the `rules` row | Not redundant in time: the rule may change or be deleted, the result must keep what was checked |
 | `runs.rps_limit`, `k6_cpus`, `k6_mem_mb`, `warmup_sec` | Copies of `settings` values | Not redundant in time: the settings may change later, and the run must keep the values it ran with |
 

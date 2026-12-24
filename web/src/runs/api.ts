@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { api } from '../api/client.ts'
 import { ApiError, isProblem } from '../api/problem.ts'
 import type { components } from '../api/schema'
+import { endOfDay, startOfDay } from '../format.ts'
 
 export type RunSummary = components['schemas']['RunSummary']
 export type RunDetails = components['schemas']['RunDetails']
@@ -21,6 +22,19 @@ export type RunStarted = components['schemas']['RunStarted']
 export const RUN_STATUSES: RunStatus[] = ['QUEUED', 'RUNNING', 'CANCELLING', 'COMPLETED', 'FAILED', 'CANCELLED']
 
 export const RUNS_KEY = ['runs'] as const
+
+/** Every page of every run list, whatever its filters. */
+export const RUN_LISTS_KEY = [...RUNS_KEY, 'list'] as const
+
+/** Which runs a list shows (US-18); every part is optional. Dates are local calendar days, `YYYY-MM-DD`. */
+export interface RunListFilter {
+  /** Only this scenario's runs, of any version: its history. */
+  scenarioId?: number
+  status?: RunStatus
+  verdict?: NonNullable<RunSummary['verdict']>
+  fromDay?: string
+  toDay?: string
+}
 
 /**
  * Workers report every 2 s, so an active run is asked for as often (QUEUED → RUNNING shows within 2 s). The
@@ -49,21 +63,35 @@ function retryOnce(failureCount: number, error: Error): boolean {
   return failureCount < 1 && !(error instanceof ApiError && error.status < 500)
 }
 
-/** One page of the run list, newest first; refreshes while a listed run is active. */
-export function useRuns(status: RunStatus | undefined, page: number) {
+/**
+ * One page of the run list, newest first. {@link useLiveRunLists} reads it again when a run starts, changes or
+ * ends; `live` says whether it can. Otherwise the list reads itself while a listed run is active. In both cases it does
+ * while an ended run waits for its verdict (US-13), so that the list shows it without a reload.
+ */
+export function useRuns(filter: RunListFilter, page: number, { live, enabled }: { live: boolean; enabled: boolean }) {
   return useQuery({
-    queryKey: [...RUNS_KEY, 'list', status ?? 'ALL', page],
+    queryKey: [...RUN_LISTS_KEY, filter, page],
     queryFn: async () => {
       const { data, error, response } = await api.GET('/api/v1/runs', {
-        params: { query: { status, page, size: RUNS_PAGE_SIZE } },
+        params: {
+          query: {
+            scenarioId: filter.scenarioId,
+            status: filter.status,
+            verdict: filter.verdict,
+            from: filter.fromDay ? startOfDay(filter.fromDay) : undefined,
+            to: filter.toDay ? endOfDay(filter.toDay) : undefined,
+            page,
+            size: RUNS_PAGE_SIZE,
+          },
+        },
       })
       if (!data) fail(response, error, `Could not load the runs (HTTP ${response.status}).`)
       return data
     },
+    enabled,
     placeholderData: keepPreviousData,
-    // Also while an ended run waits for its verdict (US-13), so the list shows it without a reload
     refetchInterval: (query) =>
-      query.state.data?.items.some((run) => isActive(run.status) || run.verdict === 'PENDING')
+      query.state.data?.items.some((run) => (isActive(run.status) ? !live : run.verdict === 'PENDING'))
         ? RUNS_REFRESH_MS
         : false,
     retry: retryOnce,

@@ -44,7 +44,7 @@ NFR-08 (360/768/1280 px). The breakdown is in [requirements.md](requirements.md)
 
 | Not tested | Why | When |
 |---|---|---|
-| US-09 live updates (SSE), US-11–20, US-24, US-26 | not implemented yet ([requirements.md](requirements.md#not-implemented-yet)); there is nothing to test. The UI polls instead of SSE; that is tested | with their sprint (S3–S5) |
+| US-09 live updates (SSE), US-19–20, US-26 | not implemented yet ([requirements.md](requirements.md#not-implemented-yet)); there is nothing to test. The UI polls instead of SSE; that is tested | with their sprint (S3–S5) |
 | Scripts that hide where they send load (T-06.3, DEF-13) | egress control checks the URL of each request; a request `name` tag, the `hosts` option and a gRPC connect without a call are not seen (ES-02 E1, E2, E11) | with an IP check or an egress proxy (future work) |
 | KPI-1 (regression detection), KPI-3 (scaling), KPI-4 (verdict latency) | need US-13/14 or many hours of runs on separate machines (evaluation plan: about 6 h). The short subset KPI-2/5/6 was chosen for this criterion | Sprint 6 (thesis experiments) |
 | NFR-07 SUS study with 5+ users | needs real people; replaced here by an expert heuristic evaluation, with its limits stated | Sprint 6 |

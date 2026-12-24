@@ -173,7 +173,7 @@ export interface paths {
         };
         /**
          * List runs
-         * @description Runs of every scenario, newest first, optionally of one status. For a VIEWER, logins are masked (`d***`) and target URLs lose user-info, query and fragment.
+         * @description Runs of every scenario, newest first. Every filter is optional and they combine: `scenarioId` gives the run history of one scenario (all its versions, US-18), `status` and `verdict` keep runs in that state, `from` and `to` keep runs requested in that time range (`from` included, `to` not). An unknown scenario has no runs (an empty page, not 404). For a VIEWER, logins are masked (`d***`) and target URLs lose user-info, query and fragment.
          */
         get: operations["listRuns"];
         put?: never;
@@ -3707,10 +3707,30 @@ export interface operations {
         parameters: {
             query?: {
                 /**
+                 * @description Only the runs of this scenario, of any of its versions (its run history)
+                 * @example 12
+                 */
+                scenarioId?: number;
+                /**
                  * @description Only runs in this status
                  * @example RUNNING
                  */
                 status?: "QUEUED" | "RUNNING" | "CANCELLING" | "COMPLETED" | "FAILED" | "CANCELLED";
+                /**
+                 * @description Only runs with this verdict (`PENDING` while a run goes and shortly after)
+                 * @example FAIL
+                 */
+                verdict?: "PENDING" | "PASS" | "WARN" | "FAIL" | "NO_BASELINE" | "ERROR";
+                /**
+                 * @description Only runs requested at or after this time (ISO-8601)
+                 * @example 2026-12-01T00:00:00Z
+                 */
+                from?: string;
+                /**
+                 * @description Only runs requested before this time (ISO-8601); after `from`
+                 * @example 2026-12-24T00:00:00Z
+                 */
+                to?: string;
                 /**
                  * @description 0-based page
                  * @example 0
@@ -3734,79 +3754,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "items": [
-                     *         {
-                     *           "id": 481,
-                     *           "scenarioId": 12,
-                     *           "scenarioName": "Checkout API",
-                     *           "scenarioVersion": 3,
-                     *           "scenarioVersionId": 31,
-                     *           "targetUrl": "http://demo-target:8090",
-                     *           "profile": {
-                     *             "type": "constant-vus",
-                     *             "vus": 200
-                     *           },
-                     *           "durationSec": 120,
-                     *           "workers": 4,
-                     *           "rpsLimit": 1000,
-                     *           "k6Cpus": 1,
-                     *           "k6MemoryMb": 512,
-                     *           "warmupSec": 10,
-                     *           "status": "RUNNING",
-                     *           "failureReason": null,
-                     *           "startedBy": "dana",
-                     *           "source": "UI",
-                     *           "createdAt": "2026-11-30T10:00:00Z",
-                     *           "startedAt": "2026-11-30T10:00:03Z",
-                     *           "finishedAt": null,
-                     *           "cancelledBy": null,
-                     *           "cancelRequestedAt": null,
-                     *           "reassigned": false,
-                     *           "baseline": false,
-                     *           "verdict": "PENDING"
-                     *         },
-                     *         {
-                     *           "id": 482,
-                     *           "scenarioId": 12,
-                     *           "scenarioName": "Checkout API",
-                     *           "scenarioVersion": 3,
-                     *           "scenarioVersionId": 31,
-                     *           "targetUrl": "http://demo-target:8090",
-                     *           "profile": {
-                     *             "type": "constant-vus",
-                     *             "vus": 200
-                     *           },
-                     *           "durationSec": 120,
-                     *           "workers": 1,
-                     *           "rpsLimit": 1000,
-                     *           "k6Cpus": 1,
-                     *           "k6MemoryMb": 512,
-                     *           "warmupSec": 10,
-                     *           "startedBy": "dana",
-                     *           "source": "API",
-                     *           "createdAt": "2026-12-11T10:00:00Z",
-                     *           "startedAt": "2026-12-11T10:00:03Z",
-                     *           "finishedAt": "2026-12-11T10:02:04Z",
-                     *           "cancelledBy": null,
-                     *           "cancelRequestedAt": null,
-                     *           "reassigned": false,
-                     *           "baseline": false,
-                     *           "status": "COMPLETED",
-                     *           "failureReason": null,
-                     *           "verdict": "FAIL"
-                     *         }
-                     *       ],
-                     *       "page": 0,
-                     *       "size": 20,
-                     *       "total": 2
-                     *     }
-                     */
                     "application/json": components["schemas"]["RunPage"];
                 };
             };
-            /** @description Unknown status, or page/size out of range */
+            /** @description Unknown status or verdict, a time that is not ISO-8601, `to` not after `from`, or page/size out of range */
             400: {
                 headers: {
                     [name: string]: unknown;

@@ -52,22 +52,22 @@ there is no "unload" script. For a database without demo data, start from a new 
 | Table | Rows | |
 |---|--:|---|
 | `users` | 6 | `demo-admin`, `demo-developer`, `Demo-Viewer`, `demo-former-developer` (deleted), `demo-reused` twice (one deleted) |
-| `scenarios` | 3 | Demo: Product catalogue, Demo: Checkout, Demo: Smoke test |
-| `scenario_versions` | 6 | Catalogue v1–v3, Checkout v1, Smoke test v1–v2 |
+| `scenarios` | 4 | Demo: Product catalogue, Demo: Checkout, Demo: Smoke test, Demo: Search |
+| `scenario_versions` | 7 | Catalogue v1–v3, Checkout v1, Smoke test v1–v2, Search v1 |
 | `workers` | 4 | `demo-worker-1` … `demo-worker-4` |
 | `targets` | 8 | Hosts whose ownership was proven, or not yet (see the edge cases below) |
 | `api_tokens` | 5 | Three of `demo-developer`, one of `demo-admin`, one of the deleted `demo-former-developer` (see the edge cases below) |
-| `baselines` | 2 | Product catalogue: the run of 1 Dec 09:00 (v2), replaced by the run of 1 Dec 10:15 (v3), which is active |
-| `rules` | 5 | Product catalogue: the two default rules of its first baseline (p95 widened to 15 % later, then set to fail only on 2 runs in a row), rps ≥ baseline − 5 %; Checkout and Smoke test: one prepared rule each (the smoke test's asks for 5 runs in a row) |
-| `runs` | 10 | One per row of the table below; the four of 3 December refer to their verified target |
-| `run_segments` | 17 | One per worker of each run |
+| `baselines` | 3 | Product catalogue: the run of 1 Dec 09:00 (v2), replaced by the run of 1 Dec 10:15 (v3), which is active. Search: its first run (26 Nov 03:00), active |
+| `rules` | 7 | Product catalogue: the two default rules of its first baseline (p95 widened to 15 % later, then set to fail only on 2 runs in a row), rps ≥ baseline − 5 %; Checkout and Smoke test: one prepared rule each (the smoke test's asks for 5 runs in a row); Search: the two default rules |
+| `runs` | 30 | Ten in the table below and the 20 runs of Search under it; the four of 3 December refer to their verified target |
+| `run_segments` | 37 | One per worker of each run |
 | `run_segment_attempts` | 1 | The attempt that a lost worker left behind |
-| `metric_points` | 322 | Raw layer: one per segment attempt and second |
-| `run_metrics` | 185 | Aggregated layer: one per run and second |
-| `run_summary` | 8 | Mart layer: one per run with metrics |
-| `audit_log` | 41 | Sign-ins that failed, users created, limits changed, runs started, refused, cancelled and reassigned, a purge, tokens created and revoked, a call with a token, two baselines set, rules created and changed |
-| `verdicts` | 9 | One per run that ended since verdicts exist (all but the run of 25 Nov): three compared (FAIL, PASS, WARN), three NO_BASELINE, three ERROR |
-| `verdict_rule_results` | 8 | The run of 1 Dec 10:15 under the two default rules (p95 broken); the run of 3 Dec 16:00 under the three rules of that afternoon (all kept); the run of 3 Dec 17:30 under today's rules (p95 broken on 1 of 2 runs: WARN) |
+| `metric_points` | 722 | Raw layer: one per segment attempt and second |
+| `run_metrics` | 585 | Aggregated layer: one per run and second |
+| `run_summary` | 28 | Mart layer: one per run with metrics |
+| `audit_log` | 64 | Sign-ins that failed, users created, limits changed, runs started, refused, cancelled and reassigned, a purge, tokens created and revoked, a call with a token, three baselines set, rules created and changed |
+| `verdicts` | 29 | One per run that ended since verdicts exist (all but the run of 25 Nov): 22 compared (7 FAIL, 14 PASS, 1 WARN), four NO_BASELINE, three ERROR |
+| `verdict_rule_results` | 46 | Two for each of the 19 compared runs of Search; the run of 1 Dec 10:15 under the two default rules (p95 broken); the run of 3 Dec 16:00 under the three rules of that afternoon (all kept); the run of 3 Dec 17:30 under today's rules (p95 broken on 1 of 2 runs: WARN) |
 
 ### The runs
 
@@ -84,6 +84,13 @@ there is no "unload" script. For a database without demo data, start from a new 
 | 3 Dec 16:00 | Catalogue v3 | 50 requests/s (arrival rate, 10–40 VUs), 20 s, warm-up 5 s | 2 | COMPLETED | A pipeline's run (API) against the baseline of 1 Dec 10:15, with the same version and profile and a median 1 ms slower: PASS |
 | 3 Dec 17:30 | Catalogue v3 | as 3 Dec 16:00 | 2 | COMPLETED | The pipeline's next run, with a median of 57 ms instead of 45: p95 about 19 % above the baseline's: WARN |
 
+**The run history (US-18).** "Demo: Search" has 20 runs, one every 6 hours from 26 Nov 03:00 to 30 Nov 21:00,
+started by a pipeline (API): 20 iterations/s for 20 s with a warm-up of 5 s on one worker, all COMPLETED. The
+first one has the verdict NO_BASELINE and became the baseline at 08:00. Of the 19 others, 13 PASS and 6 FAIL: five
+were too slow (p95 more than 10 % above the baseline: 27 Nov 09:00 and 15:00, 29 Nov 09:00, 30 Nov 09:00 and 15:00) and one, 28 Nov
+15:00, had about 4 % errors. Times are UTC. To see the acceptance criterion on demo data, open the scenario and
+filter its history by the verdict *Fail*: 6 runs, newest first.
+
 **Verdicts (US-13).** As the application decides them a moment after each end:
 
 | Run | Verdict | Why |
@@ -94,6 +101,8 @@ there is no "unload" script. For a database without demo data, start from a new 
 | 1 Dec 11:00, 2 Dec 09:30 | ERROR | FAILED: not compared |
 | 2 Dec 14:00 | ERROR | CANCELLED: not compared |
 | 3 Dec 10:00, 3 Dec 15:00 | NO_BASELINE | Smoke test and Checkout have no baseline |
+| Search, 26 Nov 03:00 | NO_BASELINE | The first run of its scenario; it became the baseline later that morning |
+| Search, the 19 later runs | 13 PASS, 6 FAIL | Compared with 26 Nov 03:00 under the two default rules (p95 ≤ +10 %, error rate ≤ +1 pp) |
 | 3 Dec 16:00 | PASS | Compared with 1 Dec 10:15 (the active baseline) under p95 ≤ +15 %, error rate ≤ +1 pp and rps ≥ −5 % |
 | 3 Dec 17:30 | WARN | A developer set the p95 rule to fail only on 2 runs in a row at 17:00 (US-14). The run broke it; the run before against the same baseline (16:00) kept it, so this is 1 of 2 runs in a row: WARN, not FAIL |
 
@@ -116,6 +125,7 @@ there is no "unload" script. For a database without demo data, start from a new 
 | Baselines: one active and one replaced, of different versions of the same scenario; scenarios without one (Checkout, Smoke test). The run of 25 Nov could not be one: it has no summary | `baselines` |
 | Rules: the defaults that came with a first baseline, one changed later (by another user), a `GTE` rule, rules prepared on scenarios without a baseline, the smallest tolerance (0) and the largest absolute one (1 000 000 ms), one of a deleted user | `rules` |
 | Verdicts of every kind; a run without one (from before V15); a verdict against a baseline that was replaced later; a rule result that keeps a rule as it was, not as it is today | `verdicts`, `verdict_rule_results` |
+| A scenario with 20 runs (one page of the run list) and FAIL among PASS, twice two in a row | Demo: Search |
 | Audit entries by users, by the system, by anonymous callers and through an API token; an IPv6 address; refused runs, which leave no row in `runs` | `audit_log` |
 
 ## How the metrics are made

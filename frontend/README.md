@@ -66,7 +66,7 @@ Legend: ✅ met · ◐ partly · ✗ not done
 | Component-based UI, reusable and layout components, UI library | ✅ | `AppLayout`, `ScriptEditor`, `VersionPicker`, `Results`, `PerSecond`, `StatusBadge`, `LiveStatus`, error pages; Mantine | |
 | Forms, validation | ✅ | Controlled forms: sign in, new scenario, launch run, limits, add target; checked before sending, server field errors at the field | `LaunchRunPage.test.tsx`, `NewScenarioPage.test.tsx`, `SettingsPage.test.tsx` |
 | Tables / lists | ✅ | Runs, workers, live runs, segments, audit (table from 768 px, cards below) | |
-| Filtering / search / sorting | ✅ | Runs by status; audit by action, user and dates; both paged, filters in the URL | `RunsPage.test.tsx`, `AuditPage.test.tsx` |
+| Filtering / search / sorting | ✅ | Runs (all, or one scenario's history) by status, verdict and dates; audit by action, user and dates; both paged, filters in the URL | `RunList.test.tsx`, `RunsPage.test.tsx`, `AuditPage.test.tsx` |
 | Responsive (desktop + mobile) | ✅ | Every e2e test at 360, 768 and 1280 px; no sideways scrolling | `e2e/responsive.spec.ts` |
 | Clean code, linter + formatter | ✅ | oxlint (warnings fail), Prettier, TypeScript strict | `npm run lint`, `npm run format:check` |
 | Basic logging | ✅ | `src/logging/logger.ts`: failed API calls with correlation ID, render errors, uncaught errors ([logging](architecture.md#logging)) | `logger.test.ts`; browser console |
