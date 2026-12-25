@@ -102,6 +102,17 @@ const RUNS: FakeRunInput[] = [
   },
 ]
 
+/** S21: a run a day of scenario 1, a little slower each time; one with more load, one cancelled. */
+const TREND_RUNS: FakeRunInput[] = [78, 79, 77, 80, 81, 118, 82, 84, 52, 85, 86, 88, 89, 93].map((p95, day) => ({
+  scenarioId: 1,
+  status: day === 8 ? 'CANCELLED' : 'COMPLETED',
+  profile: { type: 'constant-vus', vus: day === 5 ? 800 : 400 },
+  workers: day === 5 ? 4 : 2,
+  durationSec: 600,
+  createdAt: new Date(Date.UTC(2026, 10, 20 + day, 9)).toISOString(),
+  results: { p95 },
+}))
+
 const TARGETS: FakeTarget[] = [
   { host: 'demo-target', status: 'VERIFIED' },
   { host: 'shop.example.com', status: 'VERIFIED' },
@@ -181,6 +192,8 @@ interface Screen {
   ready: (page: Page) => Promise<unknown>
   /** Changes the page after it is ready (opens a dialog, fills a form...). */
   prepare?: (page: Page) => Promise<unknown>
+  /** The section a long page is shown from; without it, from the top. */
+  from?: (page: Page) => ReturnType<Page['locator']>
 }
 
 interface Group {
@@ -382,6 +395,7 @@ const GROUPS: Group[] = [
         api: FULL,
         ready: (page) =>
           visible(page.getByRole('region', { name: 'Run history' }).getByRole('link', { name: 'Run #106' })),
+        from: (page) => page.getByRole('region', { name: 'Run history' }),
       },
       {
         id: 'S20',
@@ -394,6 +408,19 @@ const GROUPS: Group[] = [
           await visible(page.getByRole('heading', { name: 'Differences' }))
           await visible(page.locator('.recharts-line').first())
         },
+      },
+      {
+        id: 'S21',
+        title: 'Scenario: p95 trend',
+        description:
+          'The p95 of a scenario’s last runs with the baseline as a dashed line (US-20), so that slow degradation shows before a run fails. Each verdict has its own shape; a hollow point ran with another load, duration, number of workers or target, a square one did not complete. The same values as a list below. New runs appear by themselves.',
+        path: '/scenarios/1',
+        api: { ...FULL, runs: TREND_RUNS, baselines: [100] },
+        ready: async (page) => {
+          await visible(page.getByText('Newest run #113', { exact: false }))
+          await visible(page.locator('g[data-kind]').first())
+        },
+        from: (page) => page.getByRole('region', { name: 'p95 trend' }),
       },
     ],
   },
@@ -544,6 +571,8 @@ interface Shot {
   device: Device
   data: string
   width: number
+  /** Where on the page the picture starts, in px. */
+  top: number
   height: number
   pageHeight: number
 }
@@ -581,16 +610,18 @@ async function capture(browser: Browser, baseURL: string, screen: Screen, device
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.waitForTimeout(800)
   const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight)
-  const height = Math.min(pageHeight, Math.round(device.height * device.maxScreens))
+  const section = await screen.from?.(page).boundingBox()
+  const top = section ? Math.max(0, Math.floor(section.y) - 16) : 0
+  const height = Math.min(pageHeight - top, Math.round(device.height * device.maxScreens))
   const buffer = await page.screenshot({
     type: 'jpeg',
     quality: 85,
     fullPage: true,
-    clip: { x: 0, y: 0, width: device.width, height },
+    clip: { x: 0, y: top, width: device.width, height },
   })
   await page.context().close()
   const shown = screen.dark ? { ...device, label: `${device.label}, dark theme` } : device
-  return { device: shown, data: buffer.toString('base64'), width: device.width, height, pageHeight }
+  return { device: shown, data: buffer.toString('base64'), width: device.width, top, height, pageHeight }
 }
 
 /** Forces hover, focus and pressed looks on the library's specimens marked `data-force`. */
@@ -622,6 +653,7 @@ async function captureLibrary(browser: Browser, baseURL: string, device: Device,
       device: dark ? { ...device, label: `${device.label}, dark theme` } : device,
       data: buffer.toString('base64'),
       width: Math.round(box.width),
+      top: 0,
       height: Math.round(box.height),
       pageHeight: Math.round(box.height),
     })
@@ -642,7 +674,8 @@ const escape = (text: string) =>
 
 function caption(shot: Shot) {
   const size = `${shot.device.width} × ${shot.device.height} px${shot.device.touch ? ', touch' : ', mouse'}`
-  const cut = shot.height < shot.pageHeight ? ` · top ${shot.height} of ${shot.pageHeight} px shown` : ''
+  const shown = shot.top ? `${shot.top} to ${shot.top + shot.height}` : `top ${shot.height}`
+  const cut = shot.height < shot.pageHeight ? ` · ${shown} of ${shot.pageHeight} px shown` : ''
   return `<b>${escape(shot.device.label)}</b> · ${size}${cut}`
 }
 
@@ -736,7 +769,7 @@ function buildDocument(groups: { group: Group; shots: Shot[][] }[], library: Map
       <tr><td>Phone, landscape</td><td>844 × 390</td><td>touch</td><td>as a tablet, controls ≥ 44 px</td></tr>
       <tr><td>Tablet, landscape</td><td>1024 × 768</td><td>touch</td><td>as a desktop, controls ≥ 44 px</td></tr>
     </table>
-    <p>Long pages are shown from the top; the caption gives the shown and the full height.
+    <p>Long pages are shown from the top, or from the section the page is about; the caption gives the shown part and the full height.
     Data is sample data from the test fake API. Design decisions: adaptive-ui/README.md.</p>
     <h2>Contents</h2><ul>${contents}<li><b>Component library</b>: ${LIBRARY_SECTIONS.map((section, index) => `L${String(index + 1).padStart(2, '0')} ${section}`).join(' · ')}</li></ul>
   </section>

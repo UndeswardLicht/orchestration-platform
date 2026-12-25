@@ -2,6 +2,7 @@ import { Anchor, Button, Group, Stack, Title } from '@mantine/core'
 import { Link } from 'react-router'
 import { canChange } from '../auth/roles.ts'
 import { useCurrentUser } from '../auth/session.ts'
+import { useLiveRunLists } from '../runs/liveList.ts'
 import { RunList } from '../runs/RunList.tsx'
 import touch from '../styles/touch.module.css'
 
@@ -9,6 +10,7 @@ import touch from '../styles/touch.module.css'
 export function RunsPage() {
   const { data: user } = useCurrentUser()
   const mayStart = canChange(user)
+  const live = useLiveRunLists()
   return (
     <Stack>
       <Group justify="space-between" align="flex-end" wrap="wrap" gap="sm">
@@ -21,6 +23,7 @@ export function RunsPage() {
       </Group>
       <RunList
         label="Runs"
+        live={live}
         whenEmpty={
           mayStart && (
             <Anchor component={Link} to="/runs/new" className={touch.link}>

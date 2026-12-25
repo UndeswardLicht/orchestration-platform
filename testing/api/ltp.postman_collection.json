@@ -188,6 +188,30 @@
     {
       "key": "compareRunId",
       "value": ""
+    },
+    {
+      "key": "trendP95",
+      "value": ""
+    },
+    {
+      "key": "trendBaselineId",
+      "value": ""
+    },
+    {
+      "key": "trendBaselineP95",
+      "value": ""
+    },
+    {
+      "key": "trendNewest",
+      "value": ""
+    },
+    {
+      "key": "trendBody",
+      "value": ""
+    },
+    {
+      "key": "trendScenarioId",
+      "value": ""
     }
   ],
   "item": [
@@ -10510,6 +10534,602 @@
                   "const c = pm.response.json();",
                   "pm.test('The same difference', () => pm.expect(c.metrics.find(x => x.metric === 'RPS').diff).to.eql(Number(pm.collectionVariables.get('compareRpsDiff'))));",
                   "pm.test('Who started them is masked', () => [c.a, c.b].forEach(s => pm.expect(s.run.startedBy).to.match(/^.\\*\\*\\*$/)));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "19 · p95 trend (US-20): points, baseline, limits",
+      "description": "`GET /api/v1/scenarios/{id}/trend?last=N` on the runs that earlier folders made: one point per ended run, oldest first, each with the p95 of that run's own summary, and the active baseline (acceptance criterion). Runs with another load or number of workers than the baseline are named, partial runs are marked. `last` is checked at its limits; the baseline stays when its run is older than the points. An unknown scenario is 404, one without runs has an empty trend. A viewer reads the same answer, which holds no logins and no URLs. It starts no run.",
+      "item": [
+        {
+          "name": "Get the CSRF cookie",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "csrf"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as the admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{adminLogin}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role ADMIN\", () => pm.expect(pm.response.json().role).to.eql(\"ADMIN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A run's own p95",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{runId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{runId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('trendP95', pm.response.json().summary.p95);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The active baseline",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/baselines",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "baselines"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json().find(x => x.active);",
+                  "pm.test('The scenario has one', () => pm.expect(b).to.be.an('object'));",
+                  "pm.collectionVariables.set('trendBaselineId', b.runId);",
+                  "pm.collectionVariables.set('trendBaselineP95', b.p95);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "p95 per run with the baseline marked (US-20 acceptance criterion)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/trend?last=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "trend"
+              ],
+              "query": [
+                {
+                  "key": "last",
+                  "value": "100"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json();",
+                  "pm.test('At least 5 runs', () => pm.expect(t.points.length).to.be.at.least(5));",
+                  "pm.test('Oldest first', () => { const at = t.points.map(p => Date.parse(p.createdAt)); pm.expect(at).to.eql([...at].sort((x, y) => x - y)); });",
+                  "pm.test('Each p95 is the summary of its run', () => pm.expect(t.points.find(p => p.runId === Number(pm.collectionVariables.get('runId'))).p95).to.eql(Number(pm.collectionVariables.get('trendP95'))));",
+                  "pm.test('The baseline and its p95', () => pm.expect(t.baseline).to.eql({runId: Number(pm.collectionVariables.get('trendBaselineId')), p95: Number(pm.collectionVariables.get('trendBaselineP95'))}));",
+                  "pm.test('Only ended runs; those that did not complete are partial', () => t.points.forEach(p => { pm.expect(p.status).to.be.oneOf(['COMPLETED', 'FAILED', 'CANCELLED']); pm.expect(p.partial).to.eql(p.status !== 'COMPLETED'); }));",
+                  "pm.collectionVariables.set('trendNewest', t.points.at(-1).runId);",
+                  "pm.collectionVariables.set('trendBody', pm.response.text());"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Another load is named",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/trend?last=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "trend"
+              ],
+              "query": [
+                {
+                  "key": "last",
+                  "value": "100"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json(), of = id => t.points.find(p => p.runId === id);",
+                  "pm.test('Measured against the baseline', () => { pm.expect(t.referenceRunId).to.eql(t.baseline.runId); const b = of(t.baseline.runId); if (b) pm.expect(b.differsIn).to.eql([]); });",
+                  "// Folder 7 ran 40 VUs on 4 workers, folder 16 4 VUs on 1 worker: at least one of them is not like the baseline",
+                  "pm.test('LOAD and WORKERS', () => pm.expect([...of(Number(pm.collectionVariables.get('runId'))).differsIn, ...of(Number(pm.collectionVariables.get('confirmRun1Id'))).differsIn]).to.include.members(['LOAD', 'WORKERS']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Only the newest run; the baseline stays",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/trend?last=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "trend"
+              ],
+              "query": [
+                {
+                  "key": "last",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json();",
+                  "pm.test('One point, the newest', () => pm.expect(t.points.map(p => p.runId)).to.eql([Number(pm.collectionVariables.get('trendNewest'))]));",
+                  "pm.test('The baseline is still there', () => pm.expect(t.baseline.runId).to.eql(Number(pm.collectionVariables.get('trendBaselineId'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Without last: at most 20",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/trend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "trend"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('At most 20 points', () => pm.expect(pm.response.json().points.length).to.be.within(1, 20));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "last=0 is refused",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/trend?last=0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "trend"
+              ],
+              "query": [
+                {
+                  "key": "last",
+                  "value": "0"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Names last in plain words', () => pm.expect(pm.response.json().errors).to.eql([{field: 'last', message: 'must be between 1 and 100'}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "last=101 is refused",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/trend?last=101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "trend"
+              ],
+              "query": [
+                {
+                  "key": "last",
+                  "value": "101"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Names last in plain words', () => pm.expect(pm.response.json().errors).to.eql([{field: 'last', message: 'must be between 1 and 100'}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "last that is no number is refused",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/trend?last=many",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "trend"
+              ],
+              "query": [
+                {
+                  "key": "last",
+                  "value": "many"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Names last in plain words', () => pm.expect(pm.response.json().errors).to.eql([{field: 'last', message: 'must be a whole number'}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "An unknown scenario is 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/999999999/trend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "999999999",
+                "trend"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Says which', () => pm.expect(pm.response.json().detail).to.eql('No scenario with id 999999999'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A scenario without runs",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Trend {{suffix}}\",\n  \"script\": \"import http from 'k6/http';\\nexport default function () {\\n  http.get(__ENV.BASE_URL + '/products');\\n}\\n\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('trendScenarioId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Its trend is empty",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{trendScenarioId}}/trend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{trendScenarioId}}",
+                "trend"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('No points, no baseline', () => { const t = pm.response.json(); pm.expect(t.points).to.eql([]); pm.expect(t.baseline).to.eql(null); pm.expect(t.referenceRunId).to.eql(null); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as the viewer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"viewer-{{suffix}}\",\n  \"password\": \"{{userPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role VIEWER\", () => pm.expect(pm.response.json().role).to.eql(\"VIEWER\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A viewer reads the same trend, without logins or URLs (RT-2)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios/{{scenarioId}}/trend?last=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{scenarioId}}",
+                "trend"
+              ],
+              "query": [
+                {
+                  "key": "last",
+                  "value": "100"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('The same answer', () => pm.expect(pm.response.json()).to.eql(JSON.parse(pm.collectionVariables.get('trendBody'))));",
+                  "pm.test('No login, no URL', () => { pm.expect(pm.response.text()).to.not.include('startedBy'); pm.expect(pm.response.text()).to.not.include('http'); });"
                 ]
               }
             }

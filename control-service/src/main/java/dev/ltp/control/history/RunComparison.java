@@ -222,7 +222,7 @@ public record RunComparison(
         }
     }
 
-    private static String load(LoadProfile profile) {
+    static String load(LoadProfile profile) {
         return switch (profile) {
             case LoadProfile.ConstantVus p -> p.vus() + (p.vus() == 1 ? " VU" : " VUs");
             case LoadProfile.ConstantArrivalRate p ->

@@ -29,7 +29,6 @@ import { VerdictBadge } from '../verdicts/VerdictBadge.tsx'
 import { isActive, RUN_STATUSES, RUNS_PAGE_SIZE, useRuns, type RunStatus, type RunSummary } from './api.ts'
 import { describeProfile, formatDuration } from './describe.ts'
 import { useRunFilter, VERDICTS } from './filter.ts'
-import { useLiveRunLists } from './liveList.ts'
 import { ReassignedBadge, RunStatusBadge } from './StatusBadge.tsx'
 
 /** Mantine's `md` breakpoint: the table from here up, cards below (US-25), as on the workers page. */
@@ -40,6 +39,8 @@ const ALL = 'ALL'
 interface RunListProps {
   /** Names the table or list, e.g. for screen readers. */
   label: string
+  /** What {@link useLiveRunLists} says on the page: new and changed runs are pushed, so the list need not ask. */
+  live: boolean
   /** Only this scenario's runs (its history, US-18); without it the runs of every scenario. */
   scenarioId?: number
   /** Shown when there is no run at all, below "No runs yet". */
@@ -52,9 +53,8 @@ interface RunListProps {
  * without a reload (RT-1). In a scenario's history two runs can be ticked and compared (US-19): only runs of one
  * scenario are comparable. The choice survives filters and pages, so an old run can be compared with a new one.
  */
-export function RunList({ label, scenarioId, whenEmpty }: RunListProps) {
+export function RunList({ label, live, scenarioId, whenEmpty }: RunListProps) {
   const { filter, page, filtered, badRange, setFilter, setPage, clear } = useRunFilter()
-  const live = useLiveRunLists()
   const runs = useRuns({ ...filter, scenarioId }, page - 1, { live, enabled: !badRange })
   const wide = useMediaQuery(WIDE, false, { getInitialValueInEffect: false })
 

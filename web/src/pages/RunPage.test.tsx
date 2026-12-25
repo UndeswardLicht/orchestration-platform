@@ -214,8 +214,9 @@ describe('RunPage', () => {
     await user.click(toggle)
     expect(within(section).getByRole('button', { name: 'Hide every second' })).toHaveAttribute('aria-expanded', 'true')
 
-    // Phone layout in jsdom: one card per second, 60 a page; time since every worker had started
-    const list = within(section).getByRole('list', { name: 'Every second' })
+    // Phone layout in jsdom: one card per second, 60 a page; time since every worker had started. The list unfolds
+    // in an animation frame after the click, so it is waited for
+    const list = await within(section).findByRole('list', { name: 'Every second' })
     const items = within(list).getAllByRole('listitem')
     expect(items).toHaveLength(60)
     expect(items[0]).toHaveTextContent('−0:01: p95 140 ms, p99 420 ms')

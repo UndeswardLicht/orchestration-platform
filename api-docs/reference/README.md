@@ -2,7 +2,7 @@
 
 # API reference
 
-LTP Control Service API 1.11.0 — 49 operations, 69 data models. Source: [openapi.yaml](openapi.yaml) (OpenAPI 3.0.1). Interactive: Swagger UI at `/swagger-ui.html` of a running stack.
+LTP Control Service API 1.12.0 — 50 operations, 72 data models. Source: [openapi.yaml](openapi.yaml) (OpenAPI 3.0.1). Interactive: Swagger UI at `/swagger-ui.html` of a running stack.
 
 | Resource | Method and path | Summary |
 |---|---|---|
@@ -27,6 +27,7 @@ LTP Control Service API 1.11.0 — 49 operations, 69 data models. Source: [opena
 | [Runs](runs.md) | [`POST /api/v1/runs/{id}/cancel`](runs.md#cancelrun) | Cancel a run |
 | [Runs](runs.md) | [`GET /api/v1/runs/{id}/metrics`](runs.md#getrunmetrics) | Get a run's cluster seconds |
 | [Runs](runs.md) | [`GET /api/v1/runs/compare`](runs.md#compareruns) | Compare two runs |
+| [Runs](runs.md) | [`GET /api/v1/scenarios/{id}/trend`](runs.md#gettrend) | Get a scenario's p95 trend |
 | [Live](live.md) | [`GET /api/v1/live/overview`](live.md#getliveoverview) | Get the live overview |
 | [Live](live.md) | [`GET /api/v1/live/overview/stream`](live.md#streamliveoverview) | Stream the live overview |
 | [Live](live.md) | [`GET /api/v1/runs/{id}/stream`](live.md#streamrun) | Stream a run live |

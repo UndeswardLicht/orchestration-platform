@@ -72,6 +72,7 @@ Every refusal the API gives on purpose, with its `detail` (values in angle brack
 | `POST /api/v1/runs` | `The run is longer than the limit of <30 min> …` + `limit` | Shorten the run, or ask an admin to raise `maxDurationSec` |
 | `POST /api/v1/runs` | `The run asks for <2000> requests/s, more than the limit …` + `limit` | Lower the rate or the workers, or ask an admin to raise `maxRps` |
 | `GET /api/v1/runs`, `GET /api/v1/admin/audit` | `errors[].field = page / size / scenarioId / status / verdict / action / actor / from / to`; a wrong type is named in words: `must be one of PENDING, PASS, …`, `must be a time in ISO-8601 with a zone, such as 2026-12-01T00:00:00Z`, `must be a whole number` | Use a value the message names; `to` must be after `from` |
+| `GET /api/v1/scenarios/{id}/trend` | `errors[].field = last`: `must be between 1 and 100` / `must be a whole number` | Ask for 1 to 100 runs |
 | `GET /api/v1/runs/compare` | `errors[].field = b`: `must be another run than 'a'` / `must be a run of the same scenario as 'a': run <a> is of '<name>', run <b> of '<name>'` | Pick two runs of one scenario (`GET /api/v1/runs?scenarioId=`) |
 
 ### 401: sign in

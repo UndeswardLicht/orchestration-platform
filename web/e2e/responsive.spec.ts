@@ -479,6 +479,27 @@ const PAGES: PageCase[] = [
     },
   },
   {
+    // US-20: the chart with partial, broken and differently set up runs, its legend and every value
+    title: '/scenarios/1 (trend values)',
+    path: '/scenarios/1?last=100',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    ready: (page) => page.getByRole('button', { name: /^Show the values/ }),
+    prepare: async (page) => {
+      await expect(page.locator('g[data-kind]').first()).toBeVisible()
+      await page.getByRole('button', { name: /^Show the values/ }).click()
+      await expect(
+        page
+          .getByRole('list', { name: /^p95 of every run/ })
+          .getByRole('link')
+          .first(),
+      ).toBeVisible()
+      // The list unfolds
+      await page.waitForTimeout(400)
+    },
+  },
+  {
     title: '/runs/102 (cancelled)',
     path: '/runs/102',
     signedIn: true,

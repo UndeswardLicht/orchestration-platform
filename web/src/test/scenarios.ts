@@ -1,5 +1,6 @@
 import { EditorView } from '@uiw/react-codemirror'
 import type { ScenarioDetails, ScenarioSummary, ScenarioVersion, ScenarioVersionSummary } from '../scenarios/api.ts'
+import type { Trend } from '../trend/api.ts'
 
 export const CHECKOUT: ScenarioSummary = {
   id: 12,
@@ -63,3 +64,6 @@ export function setEditorText(text: string, index = 0) {
   if (!view) throw new Error('No CodeMirror editor on the page')
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } })
 }
+
+/** The trend of a scenario without ended runs (US-20). */
+export const NO_TREND: Trend = { scenarioId: 12, points: [], baseline: null, referenceRunId: null }

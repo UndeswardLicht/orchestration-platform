@@ -14,6 +14,7 @@ Distributed load test runs
 | [cancelRun](#cancelrun) | `POST /api/v1/runs/{id}/cancel` | Cancel a run |
 | [getRunMetrics](#getrunmetrics) | `GET /api/v1/runs/{id}/metrics` | Get a run's cluster seconds |
 | [compareRuns](#compareruns) | `GET /api/v1/runs/compare` | Compare two runs |
+| [getTrend](#gettrend) | `GET /api/v1/scenarios/{id}/trend` | Get a scenario's p95 trend |
 
 ### listRuns
 
@@ -1984,6 +1985,162 @@ Authentication: `session` or `apiToken` · Operation id: `compareRuns`
   "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
   "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
   "instance": "/api/v1/runs/compare",
+  "status": 500,
+  "title": "Internal Server Error",
+  "type": "about:blank"
+}
+```
+
+</details>
+
+### getTrend
+
+**`GET /api/v1/scenarios/{id}/trend`** — Get a scenario's p95 trend
+
+The p95 of the scenario's last runs, of every version, oldest first, and its active baseline (US-20), so that slow degradation shows even if no single run fails. Each p95 is the run's own summary (merged t-digests, never averaged).
+
+Every ended run that measured response times is a point. `partial` marks one that was cancelled or failed. `differsIn` names what was set up differently from the baseline's run (without a baseline: from the newest point): load, duration, number of workers or target. Such a run may be slower for that reason alone.
+
+The answer holds no logins and no target URLs; it is the same for every role.
+
+Authentication: `session` or `apiToken` · Operation id: `getTrend`
+
+| Parameter | In | Type | Required | Description |
+|---|---|---|---|---|
+| `id` | path | integer (int64) | yes | Scenario id. Example: `12` |
+| `last` | query | integer (int32) | no | How many runs at most, the newest ones; 1 to 100. Default: `20`. Example: `20` |
+
+**Responses**
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The points and the baseline | [Trend](data-models.md#trend) (`application/json`) |
+| 400 | `last` is out of range or not a number | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |
+| 401 | Not signed in, or the session has ended | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |
+| 404 | No such scenario | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |
+| 500 | Unexpected server error (a bug); quote the correlationId when reporting it | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |
+
+<details><summary>200 example (application/json)</summary>
+
+*No run with results yet*
+
+```json
+{
+  "scenarioId": 12,
+  "points": [],
+  "baseline": null,
+  "referenceRunId": null
+}
+```
+
+*Three runs, the first is the baseline*
+
+```json
+{
+  "scenarioId": 12,
+  "baseline": {
+    "runId": 481,
+    "p95": 77.4
+  },
+  "referenceRunId": 481,
+  "points": [
+    {
+      "runId": 481,
+      "createdAt": "2026-12-01T10:00:00Z",
+      "scenarioVersion": 3,
+      "status": "COMPLETED",
+      "verdict": "NO_BASELINE",
+      "p95": 77.4,
+      "partial": false,
+      "differsIn": []
+    },
+    {
+      "runId": 482,
+      "createdAt": "2026-12-02T10:00:00Z",
+      "scenarioVersion": 3,
+      "status": "COMPLETED",
+      "verdict": "FAIL",
+      "p95": 88.9,
+      "partial": false,
+      "differsIn": []
+    },
+    {
+      "runId": 485,
+      "createdAt": "2026-12-03T10:00:00Z",
+      "scenarioVersion": 4,
+      "status": "CANCELLED",
+      "verdict": "ERROR",
+      "p95": 141.3,
+      "partial": true,
+      "differsIn": [
+        "LOAD",
+        "WORKERS"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+<details><summary>400 example (application/problem+json)</summary>
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Validation failed",
+  "instance": "/api/v1/scenarios/12/trend",
+  "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+  "errors": [
+    {
+      "field": "last",
+      "message": "must be between 1 and 100"
+    }
+  ]
+}
+```
+
+</details>
+
+<details><summary>401 example (application/problem+json)</summary>
+
+```json
+{
+  "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+  "detail": "Sign in first.",
+  "instance": "/api/v1/scenarios/1/trend",
+  "status": 401,
+  "title": "Unauthorized",
+  "type": "about:blank"
+}
+```
+
+</details>
+
+<details><summary>404 example (application/problem+json)</summary>
+
+```json
+{
+  "type": "about:blank",
+  "title": "Not Found",
+  "status": 404,
+  "detail": "No scenario with id 12",
+  "instance": "/api/v1/scenarios/12/trend",
+  "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+}
+```
+
+</details>
+
+<details><summary>500 example (application/problem+json)</summary>
+
+```json
+{
+  "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+  "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+  "instance": "/api/v1/scenarios/1/trend",
   "status": 500,
   "title": "Internal Server Error",
   "type": "about:blank"

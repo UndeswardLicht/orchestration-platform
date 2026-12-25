@@ -4,7 +4,7 @@
 
 Every request and response body of the API, in alphabetical order.
 
-[Assign](#assign) · [AuditEntry](#auditentry) · [AuditPage](#auditpage) · [Baseline](#baseline) · [Cancel](#cancel) · [ChangeRoleRequest](#changerolerequest) · [ClusterSecond](#clustersecond) · [Command](#command) · [ComparedRun](#comparedrun) · [ComparedSecond](#comparedsecond) · [ComparisonWarning](#comparisonwarning) · [ConstantArrivalRateProfile](#constantarrivalrateprofile) · [ConstantArrivalRateSegmentLoad](#constantarrivalratesegmentload) · [ConstantVusProfile](#constantvusprofile) · [ConstantVusSegmentLoad](#constantvussegmentload) · [CreateScenarioRequest](#createscenariorequest) · [CreateTargetRequest](#createtargetrequest) · [CreateTokenRequest](#createtokenrequest) · [CreateUserRequest](#createuserrequest) · [CreatedToken](#createdtoken) · [CurrentUserResponse](#currentuserresponse) · [GateViolatedRule](#gateviolatedrule) · [HeartbeatRequest](#heartbeatrequest) · [HeartbeatResponse](#heartbeatresponse) · [LimitsResponse](#limitsresponse) · [LiveActiveRun](#liveactiverun) · [LiveOverview](#liveoverview) · [LivePoint](#livepoint) · [LiveSecond](#livesecond) · [LiveSegmentShare](#livesegmentshare) · [LiveWindow](#livewindow) · [LiveWorkerCounts](#liveworkercounts) · [LoadProfile](#loadprofile) · [LoginRequest](#loginrequest) · [MetricDifference](#metricdifference) · [MetricsBatch](#metricsbatch) · [MetricsSummary](#metricssummary) · [ProblemDetail](#problemdetail) · [Proof](#proof) · [RegisterResponse](#registerresponse) · [RegisterWorkerRequest](#registerworkerrequest) · [ReportedMetrics](#reportedmetrics) · [Rule](#rule) · [RuleRequest](#rulerequest) · [RuleResult](#ruleresult) · [RunComparison](#runcomparison) · [RunDetails](#rundetails) · [RunGate](#rungate) · [RunPage](#runpage) · [RunSegment](#runsegment) · [RunStarted](#runstarted) · [RunSummary](#runsummary) · [RunVerdict](#runverdict) · [SaveVersionRequest](#saveversionrequest) · [SavedVersion](#savedversion) · [ScenarioDetails](#scenariodetails) · [ScenarioSummary](#scenariosummary) · [ScenarioVersionDetails](#scenarioversiondetails) · [ScenarioVersionSummary](#scenarioversionsummary) · [SecondMetrics](#secondmetrics) · [SegmentAttempt](#segmentattempt) · [SegmentFinishRequest](#segmentfinishrequest) · [SegmentLoad](#segmentload) · [StartRunRequest](#startrunrequest) · [TargetView](#targetview) · [TokenView](#tokenview) · [UpdateLimitsRequest](#updatelimitsrequest) · [UserResponse](#userresponse) · [WorkerSummary](#workersummary)
+[Assign](#assign) · [AuditEntry](#auditentry) · [AuditPage](#auditpage) · [Baseline](#baseline) · [Cancel](#cancel) · [ChangeRoleRequest](#changerolerequest) · [ClusterSecond](#clustersecond) · [Command](#command) · [ComparedRun](#comparedrun) · [ComparedSecond](#comparedsecond) · [ComparisonWarning](#comparisonwarning) · [ConstantArrivalRateProfile](#constantarrivalrateprofile) · [ConstantArrivalRateSegmentLoad](#constantarrivalratesegmentload) · [ConstantVusProfile](#constantvusprofile) · [ConstantVusSegmentLoad](#constantvussegmentload) · [CreateScenarioRequest](#createscenariorequest) · [CreateTargetRequest](#createtargetrequest) · [CreateTokenRequest](#createtokenrequest) · [CreateUserRequest](#createuserrequest) · [CreatedToken](#createdtoken) · [CurrentUserResponse](#currentuserresponse) · [GateViolatedRule](#gateviolatedrule) · [HeartbeatRequest](#heartbeatrequest) · [HeartbeatResponse](#heartbeatresponse) · [LimitsResponse](#limitsresponse) · [LiveActiveRun](#liveactiverun) · [LiveOverview](#liveoverview) · [LivePoint](#livepoint) · [LiveSecond](#livesecond) · [LiveSegmentShare](#livesegmentshare) · [LiveWindow](#livewindow) · [LiveWorkerCounts](#liveworkercounts) · [LoadProfile](#loadprofile) · [LoginRequest](#loginrequest) · [MetricDifference](#metricdifference) · [MetricsBatch](#metricsbatch) · [MetricsSummary](#metricssummary) · [ProblemDetail](#problemdetail) · [Proof](#proof) · [RegisterResponse](#registerresponse) · [RegisterWorkerRequest](#registerworkerrequest) · [ReportedMetrics](#reportedmetrics) · [Rule](#rule) · [RuleRequest](#rulerequest) · [RuleResult](#ruleresult) · [RunComparison](#runcomparison) · [RunDetails](#rundetails) · [RunGate](#rungate) · [RunPage](#runpage) · [RunSegment](#runsegment) · [RunStarted](#runstarted) · [RunSummary](#runsummary) · [RunVerdict](#runverdict) · [SaveVersionRequest](#saveversionrequest) · [SavedVersion](#savedversion) · [ScenarioDetails](#scenariodetails) · [ScenarioSummary](#scenariosummary) · [ScenarioVersionDetails](#scenarioversiondetails) · [ScenarioVersionSummary](#scenarioversionsummary) · [SecondMetrics](#secondmetrics) · [SegmentAttempt](#segmentattempt) · [SegmentFinishRequest](#segmentfinishrequest) · [SegmentLoad](#segmentload) · [StartRunRequest](#startrunrequest) · [TargetView](#targetview) · [TokenView](#tokenview) · [Trend](#trend) · [TrendBaseline](#trendbaseline) · [TrendPoint](#trendpoint) · [UpdateLimitsRequest](#updatelimitsrequest) · [UserResponse](#userresponse) · [WorkerSummary](#workersummary)
 
 ## Assign
 
@@ -836,6 +836,41 @@ An API token of yours; the token itself is shown only once, when it is created
 | `prefix` | string | yes | `ltp_` and the first 8 characters: how to recognise the token in your CI settings. Example: `ltp_4fQ9xZ2b` |
 | `revokedAt` | string (date-time), nullable | no | When it was revoked; null: not revoked |
 | `status` | string: `ACTIVE`, `EXPIRED`, `REVOKED` | yes | ACTIVE: signs in; EXPIRED: past `expiresAt`; REVOKED: revoked by you, or when your role became VIEWER |
+
+## Trend
+
+The p95 of a scenario's last runs, with its baseline
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `baseline` | [TrendBaseline](#trendbaseline) | no | The run the scenario's later runs are compared with |
+| `points` | array of [TrendPoint](#trendpoint) | yes | One point per run, in the order the runs were requested (oldest first). Runs that have not ended or measured no response time are left out |
+| `referenceRunId` | integer (int64), nullable | no | The run that `differsIn` of every point refers to: the baseline's, or without a baseline the newest point's. Null when there is neither. Example: `481` |
+| `scenarioId` | integer (int64) | yes | Id of the scenario. Example: `12` |
+
+## TrendBaseline
+
+The run the scenario's later runs are compared with
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `p95` | number (double), nullable | no | Its p95, ms; null if it measured no response time. Example: `77.4` |
+| `runId` | integer (int64) | yes | Id of the baseline run. Example: `481` |
+
+## TrendPoint
+
+One run of the scenario
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `createdAt` | string (date-time) | yes | When the run was requested. Example: `2026-12-02T10:00:00Z` |
+| `differsIn` | array of string: `LOAD`, `DURATION`, `WORKERS`, `TARGET` | yes | What was set up differently from the run `referenceRunId`, so that a jump may come from it and not from the system under test; empty when nothing was |
+| `p95` | number (double) | yes | 95th percentile of the run's response time, ms, from the merged t-digests of its workers. Example: `88.9` |
+| `partial` | boolean | yes | The run did not COMPLETE: its p95 covers only a part of the planned time. Example: `false` |
+| `runId` | integer (int64) | yes | Id of the run. Example: `482` |
+| `scenarioVersion` | integer (int32) | yes | Version of the script it ran. Example: `3` |
+| `status` | string: `QUEUED`, `RUNNING`, `CANCELLING`, `COMPLETED`, `FAILED`, `CANCELLED` | yes | How the run ended: COMPLETED, FAILED or CANCELLED. Example: `COMPLETED` |
+| `verdict` | string: `PENDING`, `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR`, null | no | The run's stored verdict (US-13); null for runs that ended before automatic verdicts. Example: `PASS` |
 
 ## UpdateLimitsRequest
 

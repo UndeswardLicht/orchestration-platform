@@ -62,6 +62,7 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 | [TC-43](#tc-43) | A rule that asks for 2 runs in a row warns first and fails on the second slow run | P1 | Regression | US-14 | Decision table over consecutive runs (broken, cancelled, broken; edit; broken) + BVA (confirmation 0, 1, 5, 6) |
 | [TC-44](#tc-44) | Find the failed runs of a scenario in its history | P1 | Regression | US-18, US-23, US-25 | Use case (happy path) + decision table (filters) + BVA (days) |
 | [TC-45](#tc-45) | Compare two runs of a scenario | P1 | Regression | US-19, US-23, US-25 | Use case (happy path) + decision table (comparable, warned about, refused) |
+| [TC-46](#tc-46) | p95 trend of a scenario | P2 | Regression | US-20, US-23, US-25 | Use case (happy path) + equivalence classes (kinds of runs) |
 
 ## Set-up
 
@@ -495,3 +496,21 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
   6 also "Run … is CANCELLED: its results are partial." 7 "Run … has no results to compare". 8 "Only runs of one
   scenario can be compared" with both scenario names; then "Two different runs are needed." 9 the same numbers, who
   started the runs as `d***`; nothing scrolls sideways at 360 px.
+
+### TC-46
+**p95 trend of a scenario** · P2 · Regression · US-20, US-23, US-25
+- **Preconditions:** the demo data loaded ([test-data.md](../../database/test-data.md)) and no run started since; signed in as
+  `qa-developer`. Times are UTC.
+- **Steps:** 1. Open "Demo: Product catalogue" and go to *p95 trend*. 2. Point at (or tap) the square mark. 3. Press *Show the
+  values*, then open the run of the first row and go back. 4. Open "Demo: Search"; choose *Last 10*, then reload the page.
+  5. In its *Run history* choose the verdict *Fail*. 6. Open "Demo: Smoke test". 7. Create a scenario and open it. 8. Start a
+  run of 10 s of it, keep its page open in a second window and watch the trend there. 9. Sign in as `qa-viewer` and
+  repeat step 1. Do steps 1–4 at 360 px too, and once in the dark theme.
+- **Expected:** 1 five points; "Newest run #…: p95 104 ms, +18.8 % from the baseline (run #…, 87.5 ms)."; a dashed line at the
+  baseline, whose point is a triangle (Fail) with a ring; the newest point a diamond (Warn); the cancelled run a hollow
+  square, the oldest run a hollow circle; the legend explains each of these marks. 2 the run's number, "129 ms", its version
+  and time, "Cancelled: partial results" and "Other load and duration than run #…". 3 the same five runs, newest first, with
+  links. 4 20 points, then 10; the address has `last=10`, also after the reload; the baseline (78.2 ms) is still drawn,
+  although its run is older. 5 the list changes, the chart does not. 6 two points and "The scenario has no baseline to
+  measure it against."; the failed run is a hollow square. 7 "No run with results yet." 8 the point appears within a few
+  seconds after the run ended, without a reload. 9 the same chart; nothing scrolls sideways at 360 px.

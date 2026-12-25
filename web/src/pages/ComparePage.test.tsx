@@ -6,7 +6,7 @@ import type { RunDetails } from '../runs/api.ts'
 import { DEVELOPER, json, problem, signedInAs, VIEWER } from '../test/fakeApi.ts'
 import { renderRoute } from '../test/render.tsx'
 import { BASELINE, RUN, RUN_DETAILS } from '../test/runs.ts'
-import { CHECKOUT_WITH_V2 } from '../test/scenarios.ts'
+import { CHECKOUT_WITH_V2, NO_TREND } from '../test/scenarios.ts'
 
 const COMPARE = 'GET /api/v1/runs/compare'
 const DONE = { ...RUN, status: 'COMPLETED' as const, finishedAt: '2026-11-30T10:02:04Z', verdict: 'PASS' as const }
@@ -139,6 +139,7 @@ describe('The ways to the comparison (US-19)', () => {
     'GET /api/v1/scenarios/12/versions': () => json(200, CHECKOUT_WITH_V2.versions),
     'GET /api/v1/scenarios/12/baselines': () => json(200, []),
     'GET /api/v1/scenarios/12/rules': () => json(200, []),
+    'GET /api/v1/scenarios/12/trend': () => json(200, NO_TREND),
   }
 
   it('compares two runs ticked in the run history, the older one as the reference', async () => {

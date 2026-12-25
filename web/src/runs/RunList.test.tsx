@@ -5,7 +5,7 @@ import { openedStream } from '../test/eventSource.ts'
 import { DEVELOPER, json, problem, signedInAs, VIEWER, type FakeRoutes } from '../test/fakeApi.ts'
 import { renderRoute } from '../test/render.tsx'
 import { RUN } from '../test/runs.ts'
-import { CHECKOUT_V1, CHECKOUT_WITH_V2 } from '../test/scenarios.ts'
+import { CHECKOUT_V1, CHECKOUT_WITH_V2, NO_TREND } from '../test/scenarios.ts'
 import type { RunSummary } from './api.ts'
 
 const RUNS = 'GET /api/v1/runs'
@@ -22,6 +22,7 @@ const SCENARIO: FakeRoutes = {
   'GET /api/v1/scenarios/12/versions/1': () => json(200, CHECKOUT_V1),
   'GET /api/v1/scenarios/12/baselines': () => json(200, []),
   'GET /api/v1/scenarios/12/rules': () => json(200, []),
+  'GET /api/v1/scenarios/12/trend': () => json(200, NO_TREND),
 }
 
 const lastQuery = (api: ReturnType<typeof signedInAs>) => new URL(api.callsTo(RUNS).at(-1)!.url).searchParams

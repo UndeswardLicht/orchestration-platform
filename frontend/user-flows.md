@@ -93,6 +93,11 @@ flowchart LR
    the list scrolls), or press **Compare with the baseline** on an ended run. The page shows each metric of both runs, the
    difference in percent and whether it is better, worse or about the same, warns when the runs were set up differently or
    did not complete, and draws the p95 of both over time. Every role may compare.
+10. To see whether a scenario gets slower little by little, open it: **p95 trend** draws the p95 of its last 20 runs (10, 50 or
+   100 are a choice, kept in the address) with the baseline as a dashed line, and says how far the newest run is from it.
+   A run with the verdict Warn or Fail and one that did not complete have their own shapes; a hollow mark ran with another
+   load, duration, number of workers or target. **Show the values** lists the same runs with links. New runs appear by
+   themselves.
 
 ### 4. Verify a target (Developer, Admin)
 

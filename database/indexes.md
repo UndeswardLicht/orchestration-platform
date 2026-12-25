@@ -41,7 +41,7 @@ one), so joins from the parent and the existence check on a parent delete never 
 |---|---|---|---|
 | `runs_pkey` | `runs (id)` | PK | Run page; row locks by id |
 | `runs_created_idx` | `runs (created_at DESC)` | | Run list, newest first, paged |
-| `runs_scenario_version_created_idx` | `runs (scenario_version_id, created_at DESC)` | composite | Run history of a scenario (US-18), newest first: one range per version of the scenario; also the `scenario_version_id` foreign key |
+| `runs_scenario_version_created_idx` | `runs (scenario_version_id, created_at DESC)` | composite | Run history of a scenario (US-18) and its last runs for the p95 trend (US-20), newest first: one range per version of the scenario; also the `scenario_version_id` foreign key |
 | `runs_version_verdict_created_idx` | `runs (scenario_version_id, verdict, created_at DESC)` | composite | A scenario's runs of one verdict, newest first ("filter by FAIL", US-18). Used when the scenario has a small share of all runs |
 | `runs_verdict_created_idx` | `runs (verdict, created_at DESC)` | composite | The run list of all scenarios filtered by verdict, newest first (US-18); PostgreSQL also takes it for a scenario that has most of the runs |
 | `runs_status_idx` | `runs (status)` | | The watchdog's searches for QUEUED and RUNNING runs (few rows among many ended ones) |
