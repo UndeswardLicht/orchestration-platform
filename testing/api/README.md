@@ -6,7 +6,7 @@ or run it by hand, or run it with **Newman** (Postman's command-line runner) as 
 
 | File | What it is |
 |---|---|
-| [ltp.postman_collection.json](ltp.postman_collection.json) | The collection: 18 folders, 268 requests, 886 assertions per run |
+| [ltp.postman_collection.json](ltp.postman_collection.json) | The collection: 19 folders, 284 requests, 937 assertions per run |
 | [qa.postman_environment.json](qa.postman_environment.json) | Environment of the QA stack: `baseUrl`, `adminLogin`. `adminPassword` is empty on purpose |
 | [package.json](package.json) | Newman 6.2.3, pinned; `npm test` runs the collection with the CLI and JUnit reporters. No JSON reporter: it would write the environment, the password included, into the report |
 | `reports/` (not committed) | `newman-junit.xml` of the last run. The reports of each test cycle are copied to `testing/execution/cycle-N/` |
@@ -70,6 +70,7 @@ artifact `report-api-tests` and "API tests · Postman/Newman" in the run summary
 | 16 · Confirmation before FAIL | US-14 | The admin widens the p95 rule so only throughput decides, and adds an RPS rule (at least baseline − 5 %) that fails on 2 runs in a row; 6 and 0 runs are refused (400 naming `confirmRuns`). Three short runs of 4 VUs miss the throughput limit: the first is WARN (1 of 2 runs in a row; gate WARN, "Not confirmed yet"), the second FAIL (2 of 2; gate FAIL); after a change of the tolerance the third is WARN again. The audit log has the change with its confirmation; the rule is deleted and p95 restored |
 | 17 · Run history | US-18, RT-2 | The scenario's runs only, newest first; filtered by verdict FAIL only failed runs, within 1 s (the acceptance criterion; folder 16 made one); status and verdict combined; `from` includes the run's own time, `to` does not, and 1 ms later it does (BVA); one run per page with the full total; an unknown scenario is empty; a wrong verdict and time, `to` = `from`, sizes 0 and 101 and page −1 are 400 naming the parameter; a viewer reads the same runs with logins masked. Starts no run |
 | 18 · Compare two runs | US-19, RT-2 | Folder 7's run (40 VUs on 4 workers) against folder 16's (4 VUs on 1 worker): both values, the difference and the difference in % per metric, equal to the two summaries (the acceptance criterion); the other load and workers named as warnings; the other way round the direction turns; the p95 of two like runs by elapsed second. The same run twice, a missing or wrong id, a run of another scenario (400), an unknown run (404) and a run that is still going (409) are refused with the reason. A viewer reads the same numbers with logins masked. Starts two runs only to be refused, and cancels them |
+| 19 · p95 trend | US-20, RT-2 | The scenario's last runs, oldest first, each with the p95 of its own summary, and the active baseline (the acceptance criterion: at least 5 runs); cancelled runs are partial; a run with another load and number of workers than the baseline is named; with `last=1` the newest run only, the baseline stays; 0, 101 and a word are 400 naming `last` (BVA); an unknown scenario is 404, one without runs is empty; a viewer reads the same answer, with no login or URL in it. Starts no run |
 
 ## Results
 

@@ -12,6 +12,7 @@ import {
   CHECKOUT_WITH_V2,
   editorText,
   setEditorText,
+  NO_TREND,
 } from '../test/scenarios.ts'
 import { BASELINE } from '../test/runs.ts'
 
@@ -35,6 +36,7 @@ const ONE_VERSION: FakeRoutes = {
     ]),
   'GET /api/v1/scenarios/12/baselines': () => json(200, []),
   'GET /api/v1/scenarios/12/rules': () => json(200, []),
+  'GET /api/v1/scenarios/12/trend': () => json(200, NO_TREND),
   'GET /api/v1/runs': () => json(200, { items: [], page: 0, size: 20, total: 0 }),
 }
 
@@ -45,6 +47,7 @@ const TWO_VERSIONS: FakeRoutes = {
   'GET /api/v1/scenarios/12/versions/1': () => json(200, CHECKOUT_V1),
   'GET /api/v1/scenarios/12/baselines': () => json(200, []),
   'GET /api/v1/scenarios/12/rules': () => json(200, []),
+  'GET /api/v1/scenarios/12/trend': () => json(200, NO_TREND),
   'GET /api/v1/runs': () => json(200, { items: [], page: 0, size: 20, total: 0 }),
 }
 
@@ -197,6 +200,7 @@ describe('ScenarioPage', () => {
       'GET /api/v1/scenarios/12/versions': () => json(200, CHECKOUT_WITH_V2.versions),
       'GET /api/v1/scenarios/12/baselines': () => json(200, []),
       'GET /api/v1/scenarios/12/rules': () => json(200, []),
+      'GET /api/v1/scenarios/12/trend': () => json(200, NO_TREND),
       'GET /api/v1/runs': () => json(200, { items: [], page: 0, size: 20, total: 0 }),
       'POST /api/v1/scenarios/12/versions': () => {
         latest = CHECKOUT_WITH_V2.details

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Trend.schema.json",
+  "title": "Trend",
+  "type": "object",
+  "description": "The p95 of a scenario's last runs, with its baseline",
+  "properties": {
+    "baseline": {
+      "$ref": "TrendBaseline.schema.json"
+    },
+    "points": {
+      "type": "array",
+      "description": "One point per run, in the order the runs were requested (oldest first). Runs that have not ended or measured no response time are left out",
+      "items": {
+        "$ref": "TrendPoint.schema.json"
+      }
+    },
+    "referenceRunId": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64",
+      "description": "The run that `differsIn` of every point refers to: the baseline's, or without a baseline the newest point's. Null when there is neither",
+      "examples": [
+        481
+      ]
+    },
+    "scenarioId": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the scenario",
+      "examples": [
+        12
+      ]
+    }
+  },
+  "required": [
+    "points",
+    "scenarioId"
+  ]
+}

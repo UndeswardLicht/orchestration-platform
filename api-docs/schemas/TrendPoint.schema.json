@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TrendPoint.schema.json",
+  "title": "TrendPoint",
+  "type": "object",
+  "description": "One run of the scenario",
+  "properties": {
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the run was requested",
+      "examples": [
+        "2026-12-02T10:00:00Z"
+      ]
+    },
+    "differsIn": {
+      "type": "array",
+      "description": "What was set up differently from the run `referenceRunId`, so that a jump may come from it and not from the system under test; empty when nothing was",
+      "items": {
+        "type": "string",
+        "description": "What was set up differently from the run `referenceRunId`, so that a jump may come from it and not from the system under test; empty when nothing was",
+        "enum": [
+          "LOAD",
+          "DURATION",
+          "WORKERS",
+          "TARGET"
+        ]
+      }
+    },
+    "p95": {
+      "type": "number",
+      "format": "double",
+      "description": "95th percentile of the run's response time, ms, from the merged t-digests of its workers",
+      "examples": [
+        88.9
+      ]
+    },
+    "partial": {
+      "type": "boolean",
+      "description": "The run did not COMPLETE: its p95 covers only a part of the planned time",
+      "examples": [
+        false
+      ]
+    },
+    "runId": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Id of the run",
+      "examples": [
+        482
+      ]
+    },
+    "scenarioVersion": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Version of the script it ran",
+      "examples": [
+        3
+      ]
+    },
+    "status": {
+      "type": "string",
+      "description": "How the run ended: COMPLETED, FAILED or CANCELLED",
+      "enum": [
+        "QUEUED",
+        "RUNNING",
+        "CANCELLING",
+        "COMPLETED",
+        "FAILED",
+        "CANCELLED"
+      ],
+      "examples": [
+        "COMPLETED"
+      ]
+    },
+    "verdict": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The run's stored verdict (US-13); null for runs that ended before automatic verdicts",
+      "enum": [
+        "PENDING",
+        "PASS",
+        "WARN",
+        "FAIL",
+        "NO_BASELINE",
+        "ERROR",
+        null
+      ],
+      "examples": [
+        "PASS"
+      ]
+    }
+  },
+  "required": [
+    "createdAt",
+    "differsIn",
+    "p95",
+    "partial",
+    "runId",
+    "scenarioVersion",
+    "status"
+  ]
+}

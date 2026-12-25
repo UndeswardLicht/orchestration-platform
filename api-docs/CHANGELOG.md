@@ -21,6 +21,18 @@ Not built yet. Each item is a minor version (additions only) unless it says othe
 Not planned: an `Idempotency-Key` on `POST /api/v1/runs` (left out of US-15, Sprint 4 decision D-4; see
 [conventions](guides/conventions.md#retries-and-idempotency)).
 
+## [1.12.0] – 2026-12-25
+
+### Added
+
+- **p95 trend** (US-20): `GET /api/v1/scenarios/{id}/trend?last=N` returns the p95 of the scenario's last runs, of every
+  version, oldest first (`last` 1 to 100, default 20), and its active `baseline`, also when that run is older than the
+  points. Every ended run that measured response times is a point; `partial` marks one that did not complete.
+  `differsIn` names what was set up differently (`LOAD`, `DURATION`, `WORKERS`, `TARGET`) from the run `referenceRunId`:
+  the baseline's, or without a baseline the newest point's. New models `Trend`, `TrendPoint`, `TrendBaseline`.
+- It answers 400 for `last` out of range and 404 for an unknown scenario. The answer holds no logins and no target URLs, so
+  it is the same for every role.
+
 ## [1.11.0] – 2026-12-24
 
 ### Added

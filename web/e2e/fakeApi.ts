@@ -577,6 +577,36 @@ export async function fakeApi(
       })),
     }
   }
+  // US-20: the ended runs with results, oldest first, against the baseline or the newest one (Trend.of)
+  const trend = (scenarioId: number, last: number) => {
+    const active = storedBaselines.find((entry) => entry.scenarioId === scenarioId && entry.replacedAt === null)
+    const baseline = storedRuns.find((run) => run.id === active?.runId)
+    const points = storedRuns
+      .filter((run) => run.scenarioId === scenarioId && ended(run))
+      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id - b.id)
+      .slice(-last)
+    const reference = baseline ?? points.at(-1)
+    return {
+      scenarioId,
+      points: points.map((run) => ({
+        runId: run.id,
+        createdAt: run.createdAt,
+        scenarioVersion: run.scenarioVersion,
+        status: run.status,
+        verdict: runSummary(run).verdict,
+        p95: runResults(run)!.p95,
+        partial: run.status !== 'COMPLETED',
+        differsIn: [
+          ...(JSON.stringify(run.profile) === JSON.stringify(reference!.profile) ? [] : ['LOAD']),
+          ...(run.durationSec === reference!.durationSec ? [] : ['DURATION']),
+          ...(run.workers === reference!.workers ? [] : ['WORKERS']),
+          ...(run.targetUrl === reference!.targetUrl ? [] : ['TARGET']),
+        ],
+      })),
+      baseline: baseline ? { runId: baseline.id, p95: runResults(baseline)!.p95 } : null,
+      referenceRunId: reference?.id ?? null,
+    }
+  }
   const baselineView = (entry: (typeof storedBaselines)[number]) => {
     const run = storedRuns.find((candidate) => candidate.id === entry.runId)!
     const results = runResults(run)!
@@ -931,6 +961,14 @@ export async function fakeApi(
           .filter((b) => b.scenarioId === id)
           .sort((a, b) => Number(a.replacedAt !== null) - Number(b.replacedAt !== null) || b.id - a.id)
         return route.fulfill({ json: list.map(baselineView) })
+      }
+
+      const trendMatch = /^GET \/api\/v1\/scenarios\/(\d+)\/trend$/.exec(key)
+      if (trendMatch) {
+        const id = Number(trendMatch[1])
+        if (!saved.some((scenario) => scenario.id === id))
+          return route.fulfill(problem(404, `No scenario with id ${id}`))
+        return route.fulfill({ json: trend(id, Number(new URL(request.url()).searchParams.get('last') ?? 20)) })
       }
 
       // US-12: list, add, change, delete; one rule per metric and direction; the last rule stays with a baseline

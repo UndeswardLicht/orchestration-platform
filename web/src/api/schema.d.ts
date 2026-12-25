@@ -454,6 +454,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/scenarios/{id}/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a scenario's p95 trend
+         * @description The p95 of the scenario's last runs, of every version, oldest first, and its active baseline (US-20), so that slow degradation shows even if no single run fails. Each p95 is the run's own summary (merged t-digests, never averaged).
+         *
+         *     Every ended run that measured response times is a point. `partial` marks one that was cancelled or failed. `differsIn` names what was set up differently from the baseline's run (without a baseline: from the newest point): load, duration, number of workers or target. Such a run may be slower for that reason alone.
+         *
+         *     The answer holds no logins and no target URLs; it is the same for every role.
+         */
+        get: operations["getTrend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/scenarios/{id}/versions": {
         parameters: {
             query?: never;
@@ -2997,6 +3021,85 @@ export interface components {
              * @enum {string}
              */
             status: "ACTIVE" | "EXPIRED" | "REVOKED";
+        };
+        /** @description The p95 of a scenario's last runs, with its baseline */
+        Trend: {
+            baseline?: components["schemas"]["TrendBaseline"];
+            /** @description One point per run, in the order the runs were requested (oldest first). Runs that have not ended or measured no response time are left out */
+            points: components["schemas"]["TrendPoint"][];
+            /**
+             * Format: int64
+             * @description The run that `differsIn` of every point refers to: the baseline's, or without a baseline the newest point's. Null when there is neither
+             * @example 481
+             */
+            referenceRunId?: number | null;
+            /**
+             * Format: int64
+             * @description Id of the scenario
+             * @example 12
+             */
+            scenarioId: number;
+        };
+        /** @description The run the scenario's later runs are compared with */
+        TrendBaseline: {
+            /**
+             * Format: double
+             * @description Its p95, ms; null if it measured no response time
+             * @example 77.4
+             */
+            p95?: number | null;
+            /**
+             * Format: int64
+             * @description Id of the baseline run
+             * @example 481
+             */
+            runId: number;
+        } | null;
+        /** @description One run of the scenario */
+        TrendPoint: {
+            /**
+             * Format: date-time
+             * @description When the run was requested
+             * @example 2026-12-02T10:00:00Z
+             */
+            createdAt: string;
+            /** @description What was set up differently from the run `referenceRunId`, so that a jump may come from it and not from the system under test; empty when nothing was */
+            differsIn: ("LOAD" | "DURATION" | "WORKERS" | "TARGET")[];
+            /**
+             * Format: double
+             * @description 95th percentile of the run's response time, ms, from the merged t-digests of its workers
+             * @example 88.9
+             */
+            p95: number;
+            /**
+             * @description The run did not COMPLETE: its p95 covers only a part of the planned time
+             * @example false
+             */
+            partial: boolean;
+            /**
+             * Format: int64
+             * @description Id of the run
+             * @example 482
+             */
+            runId: number;
+            /**
+             * Format: int32
+             * @description Version of the script it ran
+             * @example 3
+             */
+            scenarioVersion: number;
+            /**
+             * @description How the run ended: COMPLETED, FAILED or CANCELLED
+             * @example COMPLETED
+             * @enum {string}
+             */
+            status: "QUEUED" | "RUNNING" | "CANCELLING" | "COMPLETED" | "FAILED" | "CANCELLED";
+            /**
+             * @description The run's stored verdict (US-13); null for runs that ended before automatic verdicts
+             * @example PASS
+             * @enum {string|null}
+             */
+            verdict?: "PENDING" | "PASS" | "WARN" | "FAIL" | "NO_BASELINE" | "ERROR" | null;
         };
         /** @description New run limits, k6 container resources and warm-up; all five are required */
         UpdateLimitsRequest: {
@@ -5812,6 +5915,120 @@ export interface operations {
                      *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
                      *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
                      *       "instance": "/api/v1/scenarios/1/rules/1",
+                     *       "status": 500,
+                     *       "title": "Internal Server Error",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getTrend: {
+        parameters: {
+            query?: {
+                /**
+                 * @description How many runs at most, the newest ones; 1 to 100
+                 * @example 20
+                 */
+                last?: number;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description Scenario id
+                 * @example 12
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The points and the baseline */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Trend"];
+                };
+            };
+            /** @description `last` is out of range or not a number */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Bad Request",
+                     *       "status": 400,
+                     *       "detail": "Validation failed",
+                     *       "instance": "/api/v1/scenarios/12/trend",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "errors": [
+                     *         {
+                     *           "field": "last",
+                     *           "message": "must be between 1 and 100"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Sign in first.",
+                     *       "instance": "/api/v1/scenarios/1/trend",
+                     *       "status": 401,
+                     *       "title": "Unauthorized",
+                     *       "type": "about:blank"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such scenario */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "No scenario with id 12",
+                     *       "instance": "/api/v1/scenarios/12/trend",
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected server error (a bug); quote the correlationId when reporting it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
+                     *       "detail": "Something went wrong on the server. If it happens again, report the correlationId of this answer.",
+                     *       "instance": "/api/v1/scenarios/1/trend",
                      *       "status": 500,
                      *       "title": "Internal Server Error",
                      *       "type": "about:blank"
