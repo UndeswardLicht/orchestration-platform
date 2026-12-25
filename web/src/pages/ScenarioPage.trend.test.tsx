@@ -80,9 +80,9 @@ describe('ScenarioPage: p95 trend (US-20)', () => {
     const trend = within(await region())
     await userEvent.setup().click(await trend.findByRole('button', { name: 'Show the values (5)' }))
 
-    const rows = within(trend.getByRole('list', { name: 'p95 of every run in the chart, newest first' })).getAllByRole(
-      'listitem',
-    )
+    // The list unfolds in an animation frame after the click, so it is waited for
+    const list = await trend.findByRole('list', { name: 'p95 of every run in the chart, newest first' })
+    const rows = within(list).getAllByRole('listitem')
     expect(rows).toHaveLength(5)
     expect(rows[0]).toHaveTextContent(/^Run #10494 msVerdict: FailVersion 2 · /)
     expect(within(rows[0]!).getByRole('link', { name: 'Run #104' })).toHaveAttribute('href', '/runs/104')
