@@ -176,6 +176,18 @@
     {
       "key": "historyAfter",
       "value": ""
+    },
+    {
+      "key": "compareRpsDiff",
+      "value": ""
+    },
+    {
+      "key": "compareScenarioId",
+      "value": ""
+    },
+    {
+      "key": "compareRunId",
+      "value": ""
     }
   ],
   "item": [
@@ -9739,6 +9751,765 @@
                   "const p = pm.response.json();",
                   "pm.test('The same runs', () => pm.expect(p.total).to.eql(Number(pm.collectionVariables.get('historyFails'))));",
                   "pm.test('Who started them is masked', () => p.items.forEach(r => pm.expect(r.startedBy).to.match(/^.\\*\\*\\*$/)));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "18 · Compare two runs (US-19): differences, warnings, refusals",
+      "description": "`GET /api/v1/runs/compare?a=&b=` on runs that earlier folders made: folder 7's run (40 VUs on 4 workers) against folder 16's (4 VUs on 1 worker) gives both values and the difference in % per metric (acceptance criterion), and names the other load and workers as warnings; the other way round the direction turns. The same run twice, a missing or wrong id, an unknown run, a run of another scenario and a run that is still going are refused with the reason. A viewer reads the same numbers with logins masked. It starts two runs only to be refused, and cancels them.",
+      "item": [
+        {
+          "name": "Get the CSRF cookie",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "csrf"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as the admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{adminLogin}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role ADMIN\", () => pm.expect(pm.response.json().role).to.eql(\"ADMIN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Two completed runs: values and differences in % (US-19 acceptance criterion)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/compare?a={{runId}}&b={{confirmRun1Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "compare"
+              ],
+              "query": [
+                {
+                  "key": "a",
+                  "value": "{{runId}}"
+                },
+                {
+                  "key": "b",
+                  "value": "{{confirmRun1Id}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const c = pm.response.json();",
+                  "const m = Object.fromEntries(c.metrics.map(x => [x.metric, x]));",
+                  "pm.test('The two runs, as asked', () => { pm.expect(c.a.run.id).to.eql(Number(pm.collectionVariables.get('runId'))); pm.expect(c.b.run.id).to.eql(Number(pm.collectionVariables.get('confirmRun1Id'))); });",
+                  "pm.test('p95, p99, error rate, RPS and average, in this order', () => pm.expect(c.metrics.map(x => x.metric)).to.eql(['P95', 'P99', 'ERROR_RATE', 'RPS', 'AVG']));",
+                  "pm.test('The values are those of the two summaries', () => { const of = {P95: 'p95', P99: 'p99', ERROR_RATE: 'errorRate', RPS: 'rps', AVG: 'mean'}; c.metrics.forEach(x => { pm.expect(x.a).to.eql(c.a.summary[of[x.metric]]); pm.expect(x.b).to.eql(c.b.summary[of[x.metric]]); }); });",
+                  "pm.test('The differences follow from them', () => c.metrics.forEach(x => { pm.expect(x.diff).to.be.closeTo(x.b - x.a, 1e-9); if (x.a === 0) { pm.expect(x.diffPct).to.eql(null); } else { pm.expect(x.diffPct).to.be.closeTo((x.b - x.a) / x.a * 100, 1e-6); } }));",
+                  "// Folder 16 ran with a tenth of the load of folder 7",
+                  "pm.test('A tenth of the throughput is WORSE', () => { pm.expect(m.RPS.diffPct).to.be.below(-5); pm.expect(m.RPS.change).to.eql('WORSE'); });",
+                  "pm.collectionVariables.set('compareRpsDiff', m.RPS.diff);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Other load and workers are named as warnings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/compare?a={{runId}}&b={{confirmRun1Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "compare"
+              ],
+              "query": [
+                {
+                  "key": "a",
+                  "value": "{{runId}}"
+                },
+                {
+                  "key": "b",
+                  "value": "{{confirmRun1Id}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const w = pm.response.json().warnings;",
+                  "pm.test('LOAD and WORKERS', () => pm.expect(w.map(x => x.code)).to.include.members(['LOAD', 'WORKERS']));",
+                  "pm.test('In plain words, with both runs', () => pm.expect(w.find(x => x.code === 'WORKERS').message).to.eql(`Run ${Number(pm.collectionVariables.get('runId'))} ran on 4 workers, run ${Number(pm.collectionVariables.get('confirmRun1Id'))} ran on 1 worker.`));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The other way round the direction turns",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/compare?a={{confirmRun1Id}}&b={{runId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "compare"
+              ],
+              "query": [
+                {
+                  "key": "a",
+                  "value": "{{confirmRun1Id}}"
+                },
+                {
+                  "key": "b",
+                  "value": "{{runId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const rps = pm.response.json().metrics.find(x => x.metric === 'RPS');",
+                  "pm.test('BETTER, the same distance', () => { pm.expect(rps.change).to.eql('BETTER'); pm.expect(rps.diff).to.be.closeTo(-Number(pm.collectionVariables.get('compareRpsDiff')), 1e-9); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The p95 of both runs by elapsed second",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/compare?a={{confirmRun1Id}}&b={{confirmRun2Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "compare"
+              ],
+              "query": [
+                {
+                  "key": "a",
+                  "value": "{{confirmRun1Id}}"
+                },
+                {
+                  "key": "b",
+                  "value": "{{confirmRun2Id}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const c = pm.response.json(), s = c.p95PerSecond.map(p => p.second);",
+                  "pm.test('Seconds from 0 on, ascending, each once', () => { pm.expect(s).to.not.be.empty; pm.expect(s).to.eql([...new Set(s)].sort((x, y) => x - y)); pm.expect(s[0]).to.be.at.least(0); });",
+                  "pm.test('Both runs share seconds', () => pm.expect(c.p95PerSecond.filter(p => p.a !== null && p.b !== null).length).to.be.above(3));",
+                  "pm.test('Set up the same way: no warning about it', () => pm.expect(c.warnings.filter(w => !['WARM_UP', 'MANY_FAILED'].includes(w.code))).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The same run twice is refused",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/compare?a={{runId}}&b={{runId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "compare"
+              ],
+              "query": [
+                {
+                  "key": "a",
+                  "value": "{{runId}}"
+                },
+                {
+                  "key": "b",
+                  "value": "{{runId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Names b in plain words', () => pm.expect(pm.response.json().errors).to.eql([{field: 'b', message: \"must be another run than 'a'\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Without the second run it is refused",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/compare?a={{runId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "compare"
+              ],
+              "query": [
+                {
+                  "key": "a",
+                  "value": "{{runId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Problem details', () => pm.expect(pm.response.json().status).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "An id that is no number is refused",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/compare?a=first&b={{runId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "compare"
+              ],
+              "query": [
+                {
+                  "key": "a",
+                  "value": "first"
+                },
+                {
+                  "key": "b",
+                  "value": "{{runId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Names a in plain words', () => pm.expect(pm.response.json().errors).to.eql([{field: 'a', message: 'must be a whole number'}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "An unknown run is 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/compare?a={{runId}}&b=999999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "compare"
+              ],
+              "query": [
+                {
+                  "key": "a",
+                  "value": "{{runId}}"
+                },
+                {
+                  "key": "b",
+                  "value": "999999999"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Says which', () => pm.expect(pm.response.json().detail).to.eql('No run with id 999999999'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Another scenario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Other {{suffix}}\",\n  \"script\": \"import http from 'k6/http';\\nexport default function () {\\n  http.get(__ENV.BASE_URL + '/products');\\n}\\n\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('compareScenarioId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start a run of it",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenarioId\": {{compareScenarioId}},\n  \"targetUrl\": \"http://demo-target:8090\",\n  \"profile\": {\"type\": \"constant-vus\", \"vus\": 1},\n  \"durationSec\": 60,\n  \"workers\": 1\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 202', () => pm.response.to.have.status(202));",
+                  "pm.collectionVariables.set('compareRunId', pm.response.json().runId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Runs of two scenarios are refused, naming both",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/compare?a={{runId}}&b={{compareRunId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "compare"
+              ],
+              "query": [
+                {
+                  "key": "a",
+                  "value": "{{runId}}"
+                },
+                {
+                  "key": "b",
+                  "value": "{{compareRunId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "const e = pm.response.json().errors[0];",
+                  "pm.test('Says why', () => { pm.expect(e.field).to.eql('b'); pm.expect(e.message).to.match(/^must be a run of the same scenario as 'a'/); pm.expect(e.message).to.include('Other ' + pm.collectionVariables.get('suffix')); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel it",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{compareRunId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{compareRunId}}",
+                "cancel"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 202', () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start a run of the suite's scenario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenarioId\": {{scenarioId}},\n  \"targetUrl\": \"http://demo-target:8090\",\n  \"profile\": {\"type\": \"constant-vus\", \"vus\": 1},\n  \"durationSec\": 60,\n  \"workers\": 1\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 202', () => pm.response.to.have.status(202));",
+                  "pm.collectionVariables.set('compareRunId', pm.response.json().runId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A run that is still going is refused (409)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/compare?a={{runId}}&b={{compareRunId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "compare"
+              ],
+              "query": [
+                {
+                  "key": "a",
+                  "value": "{{runId}}"
+                },
+                {
+                  "key": "b",
+                  "value": "{{compareRunId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Says when it can be compared', () => pm.expect(pm.response.json().detail).to.match(/ is still (QUEUED|RUNNING); it can be compared once it has ended\\.$/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel that one",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{compareRunId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{compareRunId}}",
+                "cancel"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 202', () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as the viewer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"viewer-{{suffix}}\",\n  \"password\": \"{{userPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role VIEWER\", () => pm.expect(pm.response.json().role).to.eql(\"VIEWER\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A viewer reads the same numbers, logins masked (RT-2)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/compare?a={{runId}}&b={{confirmRun1Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "compare"
+              ],
+              "query": [
+                {
+                  "key": "a",
+                  "value": "{{runId}}"
+                },
+                {
+                  "key": "b",
+                  "value": "{{confirmRun1Id}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const c = pm.response.json();",
+                  "pm.test('The same difference', () => pm.expect(c.metrics.find(x => x.metric === 'RPS').diff).to.eql(Number(pm.collectionVariables.get('compareRpsDiff'))));",
+                  "pm.test('Who started them is masked', () => [c.a, c.b].forEach(s => pm.expect(s.run.startedBy).to.match(/^.\\*\\*\\*$/)));"
                 ]
               }
             }

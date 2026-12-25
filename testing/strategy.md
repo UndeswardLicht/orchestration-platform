@@ -44,7 +44,7 @@ NFR-08 (360/768/1280 px). The breakdown is in [requirements.md](requirements.md)
 
 | Not tested | Why | When |
 |---|---|---|
-| US-09 live updates (SSE), US-19–20, US-26 | not implemented yet ([requirements.md](requirements.md#not-implemented-yet)); there is nothing to test. The UI polls instead of SSE; that is tested | with their sprint (S3–S5) |
+| US-09 live updates (SSE), US-20, US-26 | not implemented yet ([requirements.md](requirements.md#not-implemented-yet)); there is nothing to test. The UI polls instead of SSE; that is tested | with their sprint (S3–S5) |
 | Scripts that hide where they send load (T-06.3, DEF-13) | egress control checks the URL of each request; a request `name` tag, the `hosts` option and a gRPC connect without a call are not seen (ES-02 E1, E2, E11) | with an IP check or an egress proxy (future work) |
 | KPI-1 (regression detection), KPI-3 (scaling), KPI-4 (verdict latency) | need US-13/14 or many hours of runs on separate machines (evaluation plan: about 6 h). The short subset KPI-2/5/6 was chosen for this criterion | Sprint 6 (thesis experiments) |
 | NFR-07 SUS study with 5+ users | needs real people; replaced here by an expert heuristic evaluation, with its limits stated | Sprint 6 |
@@ -87,7 +87,7 @@ first, in every cycle and at every level. P4 only gets the full regression.
 | R10 | Admin settings out of range break runs | 1 | 2 | 2 | P3 | TC-25, Postman 5 |
 | R11 | Audit log misses an entry | 1 | 2 | 2 | P3 | TC-26, Postman 9, KPI-6 — found **DEF-09** (cycle 2) |
 | R12 | Cosmetic: wording, 404 page | 1 | 1 | 1 | P4 | TC-28 |
-| R13 | Wrong verdict or gate: a regression passes (false PASS) or a good build is stopped (false FAIL); a run that cannot be compared passes | 2 | 3 | 6 | **P1** | unit decision table (`RegressionDetectorTest`, 27 rows: every metric, operator and tolerance type at, beyond and inside the limit), integration (`VerdictApiTests`, `SchemaV15Tests`, `DemoDataTests`), **KPI-4** (`VerdictTimingTests`), TC-39, TC-40, Postman 13; the gate (US-16): `GateApiTests`, TC-42, Postman 15, the A/A gate on every push to `main` (T-17); confirmation before FAIL (US-14), against a false FAIL from noise: `ConfirmationTest` (decision table over consecutive runs: kept runs, skipped runs, a new baseline, rule edits, 1 to 5 runs), `SchemaV16Tests`, TC-43, Postman 16 |
+| R13 | Wrong verdict or gate: a regression passes (false PASS) or a good build is stopped (false FAIL); a run that cannot be compared passes | 2 | 3 | 6 | **P1** | unit decision table (`RegressionDetectorTest`, 27 rows: every metric, operator and tolerance type at, beyond and inside the limit), integration (`VerdictApiTests`, `SchemaV15Tests`, `DemoDataTests`), **KPI-4** (`VerdictTimingTests`), TC-39, TC-40, Postman 13; the gate (US-16): `GateApiTests`, TC-42, Postman 15, the A/A gate on every push to `main` (T-17); confirmation before FAIL (US-14), against a false FAIL from noise: `ConfirmationTest` (decision table over consecutive runs: kept runs, skipped runs, a new baseline, rule edits, 1 to 5 runs), `SchemaV16Tests`, TC-43, Postman 16; a comparison that misleads (US-19): `RunComparisonTest` (decision table: direction, limits, zero and missing values, every warning), TC-45, Postman 18 |
 
 \* R6 is raised to P2 by a project rule: *scenario versions are immutable* (CLAUDE.md). A broken version
 history destroys the comparison of runs, which is the purpose of the tool.

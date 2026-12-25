@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ComparisonWarning.schema.json",
+  "title": "ComparisonWarning",
+  "type": "object",
+  "description": "One reason why the two runs may not be comparable",
+  "properties": {
+    "code": {
+      "type": "string",
+      "description": "`NOT_COMPLETED` a run was cancelled or failed · `MANY_FAILED` a run had 10 % or more failed requests · `SCENARIO_VERSION`, `LOAD`, `DURATION`, `WORKERS`, `TARGET` the runs differ in it · `WARM_UP` other warm-up, or a run without steady seconds · `LIMITS` other request rate cap or k6 container",
+      "enum": [
+        "NOT_COMPLETED",
+        "MANY_FAILED",
+        "SCENARIO_VERSION",
+        "LOAD",
+        "DURATION",
+        "WORKERS",
+        "TARGET",
+        "WARM_UP",
+        "LIMITS"
+      ],
+      "examples": [
+        "WORKERS"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "The reason in plain words",
+      "examples": [
+        "Run 481 ran on 4 workers, run 482 on 2."
+      ]
+    }
+  },
+  "required": [
+    "code",
+    "message"
+  ]
+}

@@ -27,3 +27,12 @@
 .maxFull {
   max-width: 100%;
 }
+
+/* A bar that stays below the app's header while the list under it scrolls */
+.stickyBar {
+  position: sticky;
+  top: var(--app-shell-header-height, 0);
+  z-index: 1;
+  padding-block: 0.5rem;
+  background-color: var(--mantine-color-body);
+}

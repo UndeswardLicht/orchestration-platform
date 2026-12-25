@@ -74,8 +74,8 @@ Legend: ✅ met · ◐ partly · ✗ not done
 | Clear error messages (toast) | ✅ | Mantine toasts: "Not allowed", "Server error" (with the reference to report), "No connection" | `e2e/errors.spec.ts` |
 | 401 / 403 / 404 / 500 handled | ✅ | 401 → login with reason and return; 403 → toast; 404 → "not found" page or item; 500 → toast + inline message | `RequireAuth.test.tsx`, `globalErrors.test.ts`, `e2e/errors.spec.ts` |
 | Loading states for all async operations | ✅ | Loaders for every query, `loading` on every submit button, "connecting" state for live streams | page tests |
-| Unit tests, at least 3 components or services | ✅ | 24 files, 205 tests | `npm run test` |
-| Integration / e2e tests | ✅ | Playwright: 107 tests × 3 widths | `npx playwright test` |
+| Unit tests, at least 3 components or services | ✅ | 34 files, 353 tests | `npm run test` |
+| Integration / e2e tests | ✅ | Playwright: every flow at 3 widths, every page state on 8 projects (2 163 runs) | `npx playwright test` |
 | No inline styles without a reason | ✅ | None: CSS modules in `src/styles/` and next to components ([styling](architecture.md#styling)) | `grep -rn "style={" web/src` finds nothing |
 | Not one component for everything | ✅ | 13 pages and about 15 other components | `web/src` |
 | No tokens or passwords in code | ✅ | HttpOnly session cookie; CSRF token read at run time | |

@@ -72,6 +72,7 @@ Every refusal the API gives on purpose, with its `detail` (values in angle brack
 | `POST /api/v1/runs` | `The run is longer than the limit of <30 min> …` + `limit` | Shorten the run, or ask an admin to raise `maxDurationSec` |
 | `POST /api/v1/runs` | `The run asks for <2000> requests/s, more than the limit …` + `limit` | Lower the rate or the workers, or ask an admin to raise `maxRps` |
 | `GET /api/v1/runs`, `GET /api/v1/admin/audit` | `errors[].field = page / size / scenarioId / status / verdict / action / actor / from / to`; a wrong type is named in words: `must be one of PENDING, PASS, …`, `must be a time in ISO-8601 with a zone, such as 2026-12-01T00:00:00Z`, `must be a whole number` | Use a value the message names; `to` must be after `from` |
+| `GET /api/v1/runs/compare` | `errors[].field = b`: `must be another run than 'a'` / `must be a run of the same scenario as 'a': run <a> is of '<name>', run <b> of '<name>'` | Pick two runs of one scenario (`GET /api/v1/runs?scenarioId=`) |
 
 ### 401: sign in
 
@@ -108,6 +109,9 @@ path also answers 404 (`No static resource …`): check the path against the [re
 | `'<login>' is the last admin and must keep the ADMIN role` | Make another user an admin first |
 | `Scenario <id> already has a rule for <metric> <op>: rule <id> (…). Change that rule instead.` | `PUT` the existing rule (one rule per metric and direction) |
 | `Rule <id> (…) is the last rule of scenario <id>, which has a baseline. …` | Add another rule first, or change this one: a scenario with a baseline keeps at least one rule |
+| `Run <id> is still <status>; it can be compared once it has ended.` | Compare after the run ended (`GET /api/v1/runs/{id}`) |
+| `Run <id> has no results to compare: no worker reported any seconds.` | Pick another run: this one ended before it measured anything |
+| `The results of run <id> are still being computed; try again in a few seconds.` | Try again: the summary is stored a moment after the run ends |
 
 ### 5xx: not your fault
 

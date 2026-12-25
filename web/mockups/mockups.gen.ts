@@ -383,6 +383,18 @@ const GROUPS: Group[] = [
         ready: (page) =>
           visible(page.getByRole('region', { name: 'Run history' }).getByRole('link', { name: 'Run #106' })),
       },
+      {
+        id: 'S20',
+        title: 'Compare two runs',
+        description:
+          'Two runs of one scenario (US-19), ticked in its run history or opened from a run’s page against the baseline: each metric with both values, the difference in percent and whether it is better or worse, reasons why the runs may not be comparable, and the p95 of both over time. A table from 992 px, a card per metric below.',
+        path: '/runs/compare?a=104&b=106',
+        api: FULL,
+        ready: async (page) => {
+          await visible(page.getByRole('heading', { name: 'Differences' }))
+          await visible(page.locator('.recharts-line').first())
+        },
+      },
     ],
   },
   {

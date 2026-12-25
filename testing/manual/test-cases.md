@@ -61,6 +61,7 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 | [TC-42](#tc-42) | The quality gate passes a good build and fails a 30 % slower one | P1 | Smoke | US-16, T-07, KPI-1 | Use case (A/A, then +30 % latency) + state transition (PENDING → PASS / FAIL / NO_BASELINE / ERROR) + decision table (gate → exit code) |
 | [TC-43](#tc-43) | A rule that asks for 2 runs in a row warns first and fails on the second slow run | P1 | Regression | US-14 | Decision table over consecutive runs (broken, cancelled, broken; edit; broken) + BVA (confirmation 0, 1, 5, 6) |
 | [TC-44](#tc-44) | Find the failed runs of a scenario in its history | P1 | Regression | US-18, US-23, US-25 | Use case (happy path) + decision table (filters) + BVA (days) |
+| [TC-45](#tc-45) | Compare two runs of a scenario | P1 | Regression | US-19, US-23, US-25 | Use case (happy path) + decision table (comparable, warned about, refused) |
 
 ## Set-up
 
@@ -474,3 +475,23 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
   runs, both times. 6 "No runs match these filters". 7 runs of every scenario, with its name; the new run appears,
   changes its status and gets its verdict without a reload. 8 the same 6 runs, who started them as `d***`; nothing
   scrolls sideways at 360 px.
+
+### TC-45
+**Compare two runs of a scenario** · P1 · Regression · US-19, US-23, US-25
+- **Preconditions:** the demo data loaded ([test-data.md](../../database/test-data.md)); signed in as `qa-developer`.
+  Times are UTC.
+- **Steps:** 1. Open "Demo: Search"; in *Run history* tick the newest run with the verdict *Fail* (30 November 15:00), then
+  go to the last run (26 November 03:00, the baseline) and tick it. 2. Press *Compare*. 3. Press *Swap the runs*. 4. Open
+  the run of 30 November 15:00 and press *Compare with the baseline*. 5. In "Demo: Product catalogue" compare the runs of
+  1 December 09:00 and 10:15. 6. There compare the run of 1 December 10:15 with the cancelled one of 2 December 14:00.
+  7. In "Demo: Checkout" compare its two runs. 8. Change `b` in the address to the id of a run of another scenario, then
+  to the same id as `a`. 9. Sign in as `qa-viewer` and repeat step 2. Do steps 1–4 at 360 px too, and once in the dark
+  theme.
+- **Expected:** 1 after the first tick "Run #… is chosen"; after the second the other boxes are locked; the bar with
+  *Compare* stays in view while the list scrolls. 2 the older run is "Compared with"; "3 of 5 metrics are worse, none is
+  better": p95 78.2 → 123 ms (+44.9 ms, +57.4 %) *Worse*, p99 254 → 363 ms (+43 %) *Worse*, error rate 0 → 0 % and
+  20 → 20 req/s *About the same*, mean +56.1 % *Worse*; no warning; two lines in the chart, the reference dashed. 3 the
+  same three metrics are *Better*. 4 the same page as in step 2. 5 warnings: another version, load and duration.
+  6 also "Run … is CANCELLED: its results are partial." 7 "Run … has no results to compare". 8 "Only runs of one
+  scenario can be compared" with both scenario names; then "Two different runs are needed." 9 the same numbers, who
+  started the runs as `d***`; nothing scrolls sideways at 360 px.

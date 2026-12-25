@@ -543,6 +543,40 @@ export async function fakeApi(
           partial: run.status === 'FAILED' || run.status === 'CANCELLED',
           done: ended(run),
         }
+  const comparison = (a: FakeRun, b: FakeRun) => {
+    const [was, now] = [runResults(a)!, runResults(b)!]
+    const compared = (metric: 'P95' | 'P99' | 'ERROR_RATE' | 'RPS' | 'AVG') => {
+      const key = ({ P95: 'p95', P99: 'p99', AVG: 'mean', ERROR_RATE: 'errorRate', RPS: 'rps' } as const)[metric]
+      const diff = now[key] - was[key]
+      const diffPct = was[key] === 0 ? null : (diff / was[key]) * 100
+      const notable = metric === 'ERROR_RATE' ? Math.abs(diff) >= 0.001 - 1e-9 : Math.abs(diffPct ?? 100) >= 5 - 1e-9
+      const change = !notable ? 'SAME' : diff > 0 === (metric === 'RPS') ? 'BETTER' : 'WORSE'
+      return { metric, a: was[key], b: now[key], diff, diffPct, change }
+    }
+    const warnings = [a, b]
+      .filter((run) => run.status !== 'COMPLETED')
+      .map((run) => ({ code: 'NOT_COMPLETED', message: `Run ${run.id} is ${run.status}: its results are partial.` }))
+    if (a.scenarioVersion !== b.scenarioVersion) {
+      warnings.push({
+        code: 'SCENARIO_VERSION',
+        message: `Run ${a.id} ran version ${a.scenarioVersion} of the script, run ${b.id} version ${b.scenarioVersion}. If the script changed what it requests, the numbers are not comparable.`,
+      })
+    }
+    // Both runs have the same shape of seconds; b's are scaled to what it measured
+    const secondsOfA = clusterSeconds(a).slice(1)
+    const secondsOfB = clusterSeconds(b).slice(1)
+    return {
+      a: { run: runSummary(a), summary: was },
+      b: { run: runSummary(b), summary: now },
+      metrics: (['P95', 'P99', 'ERROR_RATE', 'RPS', 'AVG'] as const).map(compared),
+      warnings,
+      p95PerSecond: secondsOfA.map((second, i) => ({
+        second: i,
+        a: (second.p95 * was.p95) / 77.41,
+        b: (secondsOfB[(i * 7) % secondsOfB.length]!.p95 * now.p95) / 77.41,
+      })),
+    }
+  }
   const baselineView = (entry: (typeof storedBaselines)[number]) => {
     const run = storedRuns.find((candidate) => candidate.id === entry.runId)!
     const results = runResults(run)!
@@ -838,6 +872,29 @@ export async function fakeApi(
         const run = storedRuns.find((candidate) => candidate.id === Number(secondsMatch[1]))
         if (!run) return route.fulfill(problem(404, `No run with id ${secondsMatch[1]}`))
         return route.fulfill({ json: run.status === 'QUEUED' ? [] : clusterSeconds(run) })
+      }
+
+      // US-19: run b measured against run a, as the Control Service compares them (RunComparison)
+      if (key === 'GET /api/v1/runs/compare') {
+        const query = new URL(request.url()).searchParams
+        const [a, b] = ['a', 'b'].map((name) => storedRuns.find((run) => run.id === Number(query.get(name))))
+        if (!a || !b) return route.fulfill(problem(404, `No run with id ${query.get(a ? 'b' : 'a')}`))
+        if (a.scenarioId !== b.scenarioId) {
+          const [ofA, ofB] = [runSummary(a).scenarioName, runSummary(b).scenarioName]
+          return route.fulfill(
+            fieldProblem(
+              'b',
+              `must be a run of the same scenario as 'a': run ${a.id} is of '${ofA}', run ${b.id} of '${ofB}'`,
+            ),
+          )
+        }
+        const active = [a, b].find((run) => !ended(run))
+        if (active) {
+          return route.fulfill(
+            problem(409, `Run ${active.id} is still ${active.status}; it can be compared once it has ended.`),
+          )
+        }
+        return route.fulfill({ json: comparison(a, b) })
       }
 
       const runMatch = /^GET \/api\/v1\/runs\/(\d+)$/.exec(key)

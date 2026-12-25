@@ -9,7 +9,7 @@ public final class RunResults {
 
     private RunResults() {}
 
-    @Schema(
+    @Schema(nullable = true,
             name = "MetricsSummary",
             description = "The run's numbers over its steady seconds: from every worker started + warm-up to every worker "
                     + "started + duration. Percentiles come from the merged t-digests of all workers, never from averaging.")

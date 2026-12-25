@@ -89,6 +89,10 @@ flowchart LR
    (with confirmation) are on each rule; the last rule of a scenario with a baseline cannot be deleted.
 8. **Runs** lists all runs, newest first, with their verdict, filters (status, verdict, dates) and pages; a scenario's page has the same list for its own runs (**Run history**), so its failed runs are one filter away; **Live** shows every
    active run.
+9. To see what got worse, **tick two runs** in a scenario's run history and press **Compare** (the bar stays in view while
+   the list scrolls), or press **Compare with the baseline** on an ended run. The page shows each metric of both runs, the
+   difference in percent and whether it is better, worse or about the same, warns when the runs were set up differently or
+   did not complete, and draws the p95 of both over time. Every role may compare.
 
 ### 4. Verify a target (Developer, Admin)
 

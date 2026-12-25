@@ -3,6 +3,7 @@ import {
   Anchor,
   Button,
   Center,
+  Checkbox,
   Group,
   Loader,
   Pagination,
@@ -15,16 +16,17 @@ import {
   TextInput,
 } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { BaselineBadge } from '../baselines/BaselineBadge.tsx'
+import { CompareSelection, type ChosenRun } from '../compare/CompareSelection.tsx'
 import { formatDateTime } from '../format.ts'
 import layout from '../styles/layout.module.css'
 import text from '../styles/text.module.css'
 import touch from '../styles/touch.module.css'
 import { VERDICT_LABEL } from '../verdicts/describe.ts'
 import { VerdictBadge } from '../verdicts/VerdictBadge.tsx'
-import { RUN_STATUSES, RUNS_PAGE_SIZE, useRuns, type RunStatus, type RunSummary } from './api.ts'
+import { isActive, RUN_STATUSES, RUNS_PAGE_SIZE, useRuns, type RunStatus, type RunSummary } from './api.ts'
 import { describeProfile, formatDuration } from './describe.ts'
 import { useRunFilter, VERDICTS } from './filter.ts'
 import { useLiveRunLists } from './liveList.ts'
@@ -47,7 +49,8 @@ interface RunListProps {
 /**
  * Runs, newest first, 20 per page, filtered by status, verdict and the day they were requested (US-18). Used by the
  * runs page and by a scenario's run history. The filters live in the address. New, changed and ended runs appear
- * without a reload (RT-1).
+ * without a reload (RT-1). In a scenario's history two runs can be ticked and compared (US-19): only runs of one
+ * scenario are comparable. The choice survives filters and pages, so an old run can be compared with a new one.
  */
 export function RunList({ label, scenarioId, whenEmpty }: RunListProps) {
   const { filter, page, filtered, badRange, setFilter, setPage, clear } = useRunFilter()
@@ -55,10 +58,24 @@ export function RunList({ label, scenarioId, whenEmpty }: RunListProps) {
   const runs = useRuns({ ...filter, scenarioId }, page - 1, { live, enabled: !badRange })
   const wide = useMediaQuery(WIDE, false, { getInitialValueInEffect: false })
 
+  const [selected, setSelected] = useState<ChosenRun[]>([])
+  const selection: Selection | undefined =
+    scenarioId === undefined
+      ? undefined
+      : {
+          selected,
+          toggle: ({ id, createdAt }) =>
+            setSelected((runs) =>
+              runs.some((run) => run.id === id)
+                ? runs.filter((run) => run.id !== id)
+                : [...runs, { id, createdAt }].slice(0, 2),
+            ),
+        }
+
   // With days in the wrong order the last answer would still be shown: it does not belong to these filters
   const data = badRange ? undefined : runs.data
   const pages = data ? Math.ceil(data.total / RUNS_PAGE_SIZE) : 0
-  const rows = data && { runs: data.items, label, withScenario: scenarioId === undefined }
+  const rows = data && { runs: data.items, label, withScenario: scenarioId === undefined, selection }
 
   return (
     <Stack>
@@ -144,6 +161,9 @@ export function RunList({ label, scenarioId, whenEmpty }: RunListProps) {
 
       {rows && rows.runs.length > 0 && (
         <>
+          {selection && (data.total > 1 || selected.length > 0) && (
+            <CompareSelection selected={selected} onClear={() => setSelected([])} />
+          )}
           {wide ? <RunTable {...rows} /> : <RunCards {...rows} />}
           {pages > 1 && (
             <Center>
@@ -161,6 +181,34 @@ interface RowsProps {
   label: string
   /** The scenario's name in each row; a scenario's own history shows only the version. */
   withScenario: boolean
+  /** Ticking runs to compare them; none where the list holds runs of several scenarios. */
+  selection?: Selection
+}
+
+interface Selection {
+  selected: ChosenRun[]
+  toggle: (run: ChosenRun) => void
+}
+
+/** Ticks the run for a comparison: not while it goes, and not a third one. The label around it is the touch target. */
+function CompareCheckbox({ run, selection, text }: { run: RunSummary; selection: Selection; text?: string }) {
+  const checked = selection.selected.some((chosen) => chosen.id === run.id)
+  return (
+    <label className={touch.check}>
+      <Checkbox
+        size="xs"
+        aria-label={`Compare run #${run.id}`}
+        checked={checked}
+        disabled={!checked && (isActive(run.status) || selection.selected.length >= 2)}
+        onChange={() => selection.toggle(run)}
+      />
+      {text && (
+        <Text size="xs" component="span">
+          {text}
+        </Text>
+      )}
+    </label>
+  )
 }
 
 function RunLink({ run }: { run: RunSummary }) {
@@ -175,11 +223,12 @@ function load(run: RunSummary): string {
   return `${describeProfile(run.profile)} on ${run.workers} ${run.workers === 1 ? 'worker' : 'workers'}, ${formatDuration(run.durationSec)}`
 }
 
-function RunTable({ runs, label, withScenario }: RowsProps) {
+function RunTable({ runs, label, withScenario, selection }: RowsProps) {
   return (
     <Table striped verticalSpacing="sm" aria-label={label}>
       <Table.Thead>
         <Table.Tr>
+          {selection && <Table.Th>Compare</Table.Th>}
           <Table.Th>Run</Table.Th>
           <Table.Th>Status</Table.Th>
           <Table.Th>Verdict</Table.Th>
@@ -192,6 +241,11 @@ function RunTable({ runs, label, withScenario }: RowsProps) {
       <Table.Tbody>
         {runs.map((run) => (
           <Table.Tr key={run.id}>
+            {selection && (
+              <Table.Td>
+                <CompareCheckbox run={run} selection={selection} />
+              </Table.Td>
+            )}
             <Table.Td>
               <RunLink run={run} />
             </Table.Td>
@@ -218,7 +272,7 @@ function RunTable({ runs, label, withScenario }: RowsProps) {
   )
 }
 
-function RunCards({ runs, label, withScenario }: RowsProps) {
+function RunCards({ runs, label, withScenario, selection }: RowsProps) {
   return (
     <Stack gap="sm" component="ul" className={layout.plainList} aria-label={label}>
       {runs.map((run) => (
@@ -240,9 +294,12 @@ function RunCards({ runs, label, withScenario }: RowsProps) {
             <Text size="sm" className={text.breakAll}>
               {run.targetUrl}
             </Text>
-            <Text size="xs" c="dimmed">
-              {formatDateTime(run.createdAt)} by {run.startedBy}
-            </Text>
+            <Group justify="space-between" gap="xs">
+              <Text size="xs" c="dimmed">
+                {formatDateTime(run.createdAt)} by {run.startedBy}
+              </Text>
+              {selection && <CompareCheckbox run={run} selection={selection} text="Compare" />}
+            </Group>
           </Stack>
         </Paper>
       ))}
