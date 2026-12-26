@@ -71,7 +71,7 @@ table("runs", "exec", 3, 125, [
     ("rate", "int", "", N), ("pre_allocated_vus", "int", "", N), ("max_vus", "int", "", N),
     ("duration_sec", "int", "", 0), ("worker_count", "int", "", 0), ("rps_limit", "int", "", N),
     ("k6_cpus", "numeric(4,2)", "", N), ("k6_mem_mb", "int", "", N), ("warmup_sec", "int", "", N),
-    ("status", "varchar(16)", "", 0), ("failure_reason", "varchar(1000)", "", N), ("verdict", "varchar(16)", "", N),
+    ("status", "varchar(16)", "", 0), ("failure_reason", "varchar(1000)", "", N), ("k6_errors", "varchar(4000)", "", N), ("verdict", "varchar(16)", "", N),
     ("source", "varchar(8)", "", 0),
     ("created_at", "timestamptz", "", 0), ("started_at", "timestamptz", "", N), ("finished_at", "timestamptz", "", N),
     ("cancel_requested_at", "timestamptz", "", N), ("reassigned", "bool", "", 0), ("version", "bigint", "", 0)])
@@ -215,7 +215,7 @@ WIDTH, HEIGHT = 1740, 1370
 out.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}" font-family="{SANS}">')
 out.append(f'<rect width="{WIDTH}" height="{HEIGHT}" fill="#ffffff"/>')
 out.append(f'<text x="25" y="36" font-size="22" font-weight="700" fill="#0f172a">LTP — logical database schema</text>')
-out.append(f'<text x="25" y="60" font-size="13" fill="#475569">PostgreSQL 18 · 18 tables · Flyway migrations V1–V16 · keys are listed first in each table; italic = nullable</text>')
+out.append(f'<text x="25" y="60" font-size="13" fill="#475569">PostgreSQL 18 · 18 tables · Flyway migrations V1–V18 · keys are listed first in each table; italic = nullable</text>')
 
 # Legend: notation (top right)
 lx = 1000

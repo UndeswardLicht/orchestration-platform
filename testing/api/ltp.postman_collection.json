@@ -212,6 +212,22 @@
     {
       "key": "trendScenarioId",
       "value": ""
+    },
+    {
+      "key": "errorScenarioId",
+      "value": ""
+    },
+    {
+      "key": "errorRunId",
+      "value": ""
+    },
+    {
+      "key": "throwScenarioId",
+      "value": ""
+    },
+    {
+      "key": "throwRunId",
+      "value": ""
     }
   ],
   "item": [
@@ -11130,6 +11146,537 @@
                   "pm.test('Status 200', () => pm.response.to.have.status(200));",
                   "pm.test('The same answer', () => pm.expect(pm.response.json()).to.eql(JSON.parse(pm.collectionVariables.get('trendBody'))));",
                   "pm.test('No login, no URL', () => { pm.expect(pm.response.text()).to.not.include('startedBy'); pm.expect(pm.response.text()).to.not.include('http'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "20 · Errors in plain words (T-15): what k6 reported, messages of wrong input",
+      "description": "Two scripts with a mistake, run for real. One cannot be loaded: its run is FAILED and `k6Errors` has the message and the script line. One throws in every iteration: k6 ends normally, so its run is COMPLETED, and `k6Errors` has the message once; what the script printed itself is not in it. A viewer reads the same lines with every URL cut to its host. Then wrong input: missing, empty and too small fields, a body that is not JSON and an id that is no number are refused in plain words, without class names. It starts two runs of 5 s on one worker.",
+      "item": [
+        {
+          "name": "Get the CSRF cookie",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "csrf"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as the admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{adminLogin}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role ADMIN\", () => pm.expect(pm.response.json().role).to.eql(\"ADMIN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A script that cannot be loaded",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"A script that cannot be loaded {{suffix}}\",\n  \"script\": \"import http from 'k6/http';\\nconst url = settings.url;\\nexport default function () {\\n  http.get(url);\\n}\\n\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('errorScenarioId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start it",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenarioId\": {{errorScenarioId}},\n  \"targetUrl\": \"http://demo-target:8090\",\n  \"profile\": {\"type\": \"constant-vus\", \"vus\": 1},\n  \"durationSec\": 5,\n  \"workers\": 1\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 202', () => pm.response.to.have.status(202));",
+                  "pm.collectionVariables.set('errorRunId', pm.response.json().runId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Its run fails with the script line and message (R-2)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{errorRunId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{errorRunId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "const tries = (pm.collectionVariables.get('tries') || 0) + 1;",
+                  "if (!['COMPLETED', 'FAILED', 'CANCELLED'].includes(d.run.status) && tries < 45) {",
+                  "    pm.collectionVariables.set('tries', tries);",
+                  "    setTimeout(() => {}, 2000);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('tries', 0);",
+                  "    pm.test('FAILED, exit code 107', () => { pm.expect(d.run.status).to.eql('FAILED'); pm.expect(d.run.failureReason).to.include('exit code 107'); });",
+                  "    pm.test('What k6 reported: the message and the line', () => { pm.expect(d.k6Errors).to.include('ReferenceError: settings is not defined'); pm.expect(d.k6Errors).to.include('script.js:2:'); });",
+                  "    pm.test('No path of the container', () => pm.expect(d.k6Errors).to.not.include('k6-io'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A script that throws in every iteration",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scenarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"A script that throws in every iteration {{suffix}}\",\n  \"script\": \"import http from 'k6/http';\\nimport { sleep } from 'k6';\\nexport default function () {\\n  sleep(0.2);\\n  http.get(__ENV.BASE_URL + '/products');\\n  console.error('not for the run page');\\n  throw new Error('no items at ' + __ENV.BASE_URL + '/products?page=1');\\n}\\n\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('throwScenarioId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start that one",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenarioId\": {{throwScenarioId}},\n  \"targetUrl\": \"http://demo-target:8090\",\n  \"profile\": {\"type\": \"constant-vus\", \"vus\": 1},\n  \"durationSec\": 5,\n  \"workers\": 1\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 202', () => pm.response.to.have.status(202));",
+                  "pm.collectionVariables.set('throwRunId', pm.response.json().runId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Its run completes and still shows the error (R-2)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{throwRunId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{throwRunId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "const tries = (pm.collectionVariables.get('tries') || 0) + 1;",
+                  "if (!['COMPLETED', 'FAILED', 'CANCELLED'].includes(d.run.status) && tries < 45) {",
+                  "    pm.collectionVariables.set('tries', tries);",
+                  "    setTimeout(() => {}, 2000);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('tries', 0);",
+                  "    pm.test('COMPLETED, without a failure reason', () => { pm.expect(d.run.status).to.eql('COMPLETED'); pm.expect(d.run.failureReason).to.eql(null); });",
+                  "    pm.test('The message once, with its line', () => { pm.expect(d.k6Errors.split('no items at').length).to.eql(2); pm.expect(d.k6Errors).to.include('script.js:7:'); });",
+                  "    pm.test('An admin reads the whole URL', () => pm.expect(d.k6Errors).to.include('http://demo-target:8090/products?page=1'));",
+                  "    pm.test('Nothing that the script printed itself', () => pm.expect(d.k6Errors).to.not.include('not for the run page'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A run without errors has none",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{confirmRun1Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{confirmRun1Id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('k6Errors is null', () => pm.expect(pm.response.json().k6Errors).to.eql(null));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wrong fields are named in plain words (R-3)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetUrl\": \"\",\n  \"profile\": {\"type\": \"constant-vus\", \"vus\": 1},\n  \"durationSec\": 5,\n  \"workers\": 0\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "const m = Object.fromEntries(pm.response.json().errors.map(e => [e.field, e.message]));",
+                  "pm.test('Too small', () => pm.expect(m.workers).to.eql('must be at least 1'));",
+                  "pm.test('Empty', () => pm.expect(m.targetUrl).to.eql('must not be empty'));",
+                  "pm.test('Missing', () => pm.expect(m.scenarioId).to.eql('is required'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A body that is not JSON",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"workers\": "
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Says what to send, no class name', () => { const t = pm.response.json().detail; pm.expect(t).to.include('could not be read'); pm.expect(t).to.not.match(/Exception|java|Jackson/); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "An id that is no number",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "abc"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Names the part of the address', () => pm.expect(pm.response.json().detail).to.eql(\"'id' in the address must be a whole number, but is 'abc'\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as the viewer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"viewer-{{suffix}}\",\n  \"password\": \"{{userPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role VIEWER\", () => pm.expect(pm.response.json().role).to.eql(\"VIEWER\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A viewer sees the error with the URL cut to its host (RT-2)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{throwRunId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{throwRunId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json().k6Errors;",
+                  "pm.test('The message and the line stay', () => { pm.expect(t).to.include('no items at'); pm.expect(t).to.include('script.js:7:'); });",
+                  "pm.test('Only the host of the URL', () => { pm.expect(t).to.include('http://demo-target:8090/…'); pm.expect(t).to.not.include('page=1'); });"
                 ]
               }
             }

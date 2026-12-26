@@ -84,14 +84,16 @@ export default function () {
 
 export default function () {
   const body = JSON.stringify({ items: [{ productId: 3, quantity: 2 }] });
-  http.post(__ENV.BASE_URL + "/checkout", body, { headers: { "Content-Type": "application/json" } });
+  http.post(__ENV.BASE_URL + "/checkout", body, { headers: { "Content-Type": "application/json" } }).json();
 }
 ', 'demo-former-developer', '2026-11-21 11:00:00+00'),
-    -- Version 1 has a typo (http.gett): the run of 2 December fails with a script error
+    -- Version 1 aborts when the home page is down: so does the run of 2 December
     ('Demo: Smoke test', 1, 'import http from "k6/http";
+import exec from "k6/execution";
 
 export default function () {
-  http.gett(__ENV.BASE_URL + "/");
+  const home = http.get(__ENV.BASE_URL + "/");
+  if (home.status !== 200) exec.test.abort("the home page answered " + home.status);
 }
 ', 'demo-developer', '2026-11-26 09:00:00+00'),
     ('Demo: Smoke test', 2, 'import http from "k6/http";
@@ -221,9 +223,9 @@ FROM (VALUES
     ('2026-12-01 11:00:00+00', 'Demo: Checkout', 1, 'constant-vus', '10', NULL, NULL, NULL, 60, 2, '1000', '1.00', '512', '10',
      'FAILED', 'Not every worker started k6 within 30 s: ''demo-worker-2'' (segment 2 of 2)',
      'demo-former-developer', 'UI', NULL, '2026-12-01 11:00:31+00', NULL, NULL, false),
-    -- R4 Failed during its warm-up (script error); smaller k6 containers that morning; its last second has no request
+    -- R4 Failed during its warm-up (the script aborted); smaller k6 containers that morning; its last second has no request
     ('2026-12-02 09:30:00+00', 'Demo: Smoke test', 1, 'constant-vus', '5', NULL, NULL, NULL, 60, 1, '1000', '0.50', '256', '10',
-     'FAILED', 'k6 on worker ''demo-worker-1'' (segment 1 of 1) ended with exit code 107: the script threw an error',
+     'FAILED', 'k6 on worker ''demo-worker-1'' (segment 1 of 1) ended with exit code 108: the script aborted the test',
      'demo-developer', 'UI', '2026-12-02 09:30:03+00', '2026-12-02 09:30:10+00', NULL, NULL, false),
     -- R5 Cancelled; one worker did not confirm the stop in time; higher request limit that afternoon
     ('2026-12-02 14:00:00+00', 'Demo: Product catalogue', 2, 'constant-vus', '40', NULL, NULL, NULL, 60, 2, '2000', '1.00', '512', '5',
@@ -267,6 +269,19 @@ JOIN scenario_versions sv ON sv.scenario_id = s.id
 JOIN users starter ON starter.login = 'demo-developer'
 ORDER BY n;
 
+-- What k6 logged as errors (T-15): why the script aborted R4; and R7, COMPLETED although some of its iterations threw,
+-- because a checkout without an answer has no JSON
+UPDATE runs r SET k6_errors = v.k6_errors
+FROM (VALUES
+    ('2026-12-02 09:30:00+00', 'Demo: Smoke test',
+     'test aborted: the home page answered 503 at default (script.js:6:43(22))'),
+    ('2026-12-03 15:00:00+00', 'Demo: Checkout',
+     E'GoError: the body is null so we can''t transform it to JSON - this likely was because of a request error getting the response\n  at reflect.methodValueCall (native)\n  at default (script.js:5:106(28))')
+) AS v(created_at, scenario, k6_errors)
+JOIN scenarios s ON s.name = v.scenario
+JOIN scenario_versions sv ON sv.scenario_id = s.id
+WHERE r.scenario_version_id = sv.id AND r.created_at = v.created_at::timestamptz;
+
 -- The runs of 3 December went to the Demo Target while it was verified; they keep the reference after its deletion
 UPDATE runs r SET target_id = t.id
 FROM targets t
@@ -287,7 +302,7 @@ FROM (VALUES
     -- R3: one worker started k6, the other never did (no start time, no exit code)
     ('2026-12-01 11:00:00+00', 0, '0:1/2', '0,1/2,1', 'demo-worker-1', 1, 'FAILED',   '2026-12-01 11:00:00+00', '2026-12-01 11:00:02+00', '2026-12-01 11:00:31+00', NULL),
     ('2026-12-01 11:00:00+00', 1, '1/2:1', '0,1/2,1', 'demo-worker-2', 1, 'FAILED',   '2026-12-01 11:00:00+00', NULL,                     '2026-12-01 11:00:31+00', NULL),
-    ('2026-12-02 09:30:00+00', 0, '0:1',   '0,1',     'demo-worker-1', 1, 'FAILED',   '2026-12-02 09:30:00+00', '2026-12-02 09:30:03+00', '2026-12-02 09:30:09+00', '107'),
+    ('2026-12-02 09:30:00+00', 0, '0:1',   '0,1',     'demo-worker-1', 1, 'FAILED',   '2026-12-02 09:30:00+00', '2026-12-02 09:30:03+00', '2026-12-02 09:30:09+00', '108'),
     ('2026-12-02 14:00:00+00', 0, '0:1/2', '0,1/2,1', 'demo-worker-1', 1, 'CANCELLED', '2026-12-02 14:00:00+00', '2026-12-02 14:00:04+00', '2026-12-02 14:00:17+00', NULL),
     ('2026-12-02 14:00:00+00', 1, '1/2:1', '0,1/2,1', 'demo-worker-2', 1, 'CANCELLED', '2026-12-02 14:00:00+00', '2026-12-02 14:00:04+00', '2026-12-02 14:00:27+00', NULL),
     ('2026-12-03 10:00:00+00', 0, '0:1/2', '0,1/2,1', 'demo-worker-1', 1, 'FINISHED', '2026-12-03 10:00:00+00', '2026-12-03 10:00:04+00', '2026-12-03 10:00:45+00', '0'),

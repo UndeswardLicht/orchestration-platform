@@ -133,6 +133,9 @@ class SocketProxyTest {
         K6Segment segment = runner.start(assign, "export default function () {}");
         try {
             assertThat(runner.awaitExit(segment, Duration.ZERO)).as("still running or already ended").isNotNull();
+            // T-15: k6's log, here the error that the new volume has no script
+            await().atMost(Duration.ofSeconds(20)).untilAsserted(
+                    () -> assertThat(runner.errorLines(segment)).contains("script.js").contains("couldn't be found"));
             runner.stop(segment, Duration.ofSeconds(1));
             assertThat(runner.awaitExit(segment, Duration.ofSeconds(10))).isPresent();
             assertThat(runner.removeStale(Instant.now(), Duration.ofHours(1), Duration.ofHours(1))).isEmpty();

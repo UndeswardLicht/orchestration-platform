@@ -63,6 +63,7 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 | [TC-44](#tc-44) | Find the failed runs of a scenario in its history | P1 | Regression | US-18, US-23, US-25 | Use case (happy path) + decision table (filters) + BVA (days) |
 | [TC-45](#tc-45) | Compare two runs of a scenario | P1 | Regression | US-19, US-23, US-25 | Use case (happy path) + decision table (comparable, warned about, refused) |
 | [TC-46](#tc-46) | p95 trend of a scenario | P2 | Regression | US-20, US-23, US-25 | Use case (happy path) + equivalence classes (kinds of runs) |
+| [TC-47](#tc-47) | Errors in plain words: failed runs, script errors, wrong input | P2 | Regression | T-15, US-23, US-25 | Error guessing + equivalence classes (load error, error in the iterations, wrong input) |
 
 ## Set-up
 
@@ -514,3 +515,19 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
   although its run is older. 5 the list changes, the chart does not. 6 two points and "The scenario has no baseline to
   measure it against."; the failed run is a hollow square. 7 "No run with results yet." 8 the point appears within a few
   seconds after the run ended, without a reload. 9 the same chart; nothing scrolls sideways at 360 px.
+
+### TC-47
+**Errors in plain words: failed runs, script errors, wrong input** · P2 · Regression · T-15, US-23, US-25
+- **Preconditions:** the stack runs with a free worker and a verified target; the demo data loaded
+  ([test-data.md](../../database/test-data.md)); signed in as `qa-developer`.
+- **Steps:** 1. Create a scenario whose second line is `const url = settings.url;` and start it with 1 VU for 10 s. 2. Save a new
+  version whose default function is `throw new Error('no items at ' + __ENV.BASE_URL + '/products?page=1')` after a
+  `console.error('secret')`, and start it the same way. 3. Open the run of "Demo: Smoke test" of 2 December 09:30 and that of
+  "Demo: Checkout" of 3 December 15:00. 4. On *Targets* add the host `not a host`. 5. Open `/api/v1/runs/abc` in the browser.
+  6. Sign in as `qa-viewer` and open the runs of steps 1 and 2. Do steps 1 and 2 at 360 px too, and once in the dark theme.
+- **Expected:** 1 *Failed*; the red box gives the reason with exit code 107 and, under "What k6 reported", "ReferenceError:
+  settings is not defined" and "at script.js:2:…". 2 *Completed*; an orange box "The script threw errors" has the message
+  once, with its line, and not the word "secret"; the page needed no reload in either step. 3 "test aborted: the home page
+  answered 503 at default (script.js:6:43(22))" under the failure reason; the orange box in the completed run. 4 the
+  message stands under the input as a sentence. 5 "'id' in the address must be a whole number, but is 'abc'". 6 the same
+  lines, the URL as `http://demo-target:8090/…`; nothing scrolls sideways at 360 px.

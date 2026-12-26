@@ -116,7 +116,17 @@ Authentication: `workerSecret` · Operation id: `finishSegment`
 {
   "attempt": 1,
   "exitCode": -1,
-  "error": "Cannot load the script: connection refused"
+  "error": "Cannot start k6: Docker did not answer this worker"
+}
+```
+
+*script error*
+
+```json
+{
+  "attempt": 1,
+  "exitCode": 107,
+  "k6Errors": "ReferenceError: settings is not defined\n  at script.js:2:11(11)"
 }
 ```
 
@@ -567,7 +577,7 @@ Authentication: `registrationToken` · Operation id: `registerWorker`
   "errors": [
     {
       "field": "cpus",
-      "message": "must be greater than or equal to 1"
+      "message": "must be at least 1"
     }
   ]
 }

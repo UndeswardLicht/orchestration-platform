@@ -85,7 +85,7 @@ describe('SettingsPage', () => {
         json(400, {
           status: 400,
           detail: 'Validation failed',
-          errors: [{ field: 'maxRps', message: 'must be less than or equal to 100000' }],
+          errors: [{ field: 'maxRps', message: 'must be at most 100000' }],
         }),
     })
     renderRoute('/settings')
@@ -95,7 +95,7 @@ describe('SettingsPage', () => {
     await setNumber(/^Max requests per second/, '900')
     await user.click(screen.getByRole('button', { name: 'Save limits' }))
 
-    expect(await screen.findByText('must be less than or equal to 100000')).toBeInTheDocument()
+    expect(await screen.findByText('Must be at most 100000.')).toBeInTheDocument()
   })
 
   it.each([DEVELOPER, VIEWER])('shows the limits to a $role without a form', async (user) => {

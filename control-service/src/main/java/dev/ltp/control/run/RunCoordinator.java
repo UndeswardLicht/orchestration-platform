@@ -74,6 +74,8 @@ public class RunCoordinator implements WorkerCommands {
     /** What the common k6 exit codes mean (k6 {@code errext/exitcodes}). */
     static final Map<Integer, String> K6_EXIT_CODES = Map.of(
             RunSegment.NOT_STARTED, "k6 could not be started",
+            100, "the script's setup() took too long",
+            101, "the script's teardown() took too long",
             104, "the k6 options are invalid",
             105, "k6 was stopped from outside",
             107, "the script threw an error",
@@ -219,6 +221,7 @@ public class RunCoordinator implements WorkerCommands {
         boolean hasError = foreign || report.error() != null && !report.error().isBlank();
         segment.finish(report.exitCode(), hasError, now);
         all = segments.findByRunId(runId);
+        run.k6Reported(report.k6Errors(), segment.getStatus() == SegmentStatus.FAILED);
         if (segment.getStatus() == SegmentStatus.FAILED) {
             failRun(run, all, failureReason(run, segment, report), now);
         } else {

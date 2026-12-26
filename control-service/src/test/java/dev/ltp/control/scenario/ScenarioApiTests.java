@@ -151,7 +151,7 @@ class ScenarioApiTests {
         create(signInAs(Role.DEVELOPER), body)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("name"))
-                .andExpect(jsonPath("$.errors[0].message").value("must not be blank"));
+                .andExpect(jsonPath("$.errors[0].message").value("must not be empty"));
     }
 
     @ParameterizedTest
@@ -164,7 +164,7 @@ class ScenarioApiTests {
         create(signInAs(Role.DEVELOPER), body)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("script"))
-                .andExpect(jsonPath("$.errors[0].message").value("must not be blank"));
+                .andExpect(jsonPath("$.errors[0].message").value("must not be empty"));
         assertThat(scenarios.findByNameIgnoreCase("Empty script")).isEmpty();
     }
 

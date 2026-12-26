@@ -1,26 +1,32 @@
 package dev.ltp.worker.runner;
 
 import com.github.dockerjava.api.DockerClient;
+import com.github.dockerjava.api.async.ResultCallback;
 import com.github.dockerjava.api.command.InspectContainerResponse;
 import com.github.dockerjava.api.exception.ConflictException;
 import com.github.dockerjava.api.exception.NotFoundException;
 import com.github.dockerjava.api.exception.NotModifiedException;
 import com.github.dockerjava.api.model.Capability;
 import com.github.dockerjava.api.model.Container;
+import com.github.dockerjava.api.model.Frame;
 import com.github.dockerjava.api.model.HostConfig;
 import com.github.dockerjava.api.model.Mount;
 import com.github.dockerjava.api.model.MountType;
 import dev.ltp.common.protocol.WorkerProtocol.Assign;
 import dev.ltp.worker.config.WorkerProperties;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
@@ -89,6 +95,11 @@ public class K6ContainerRunner implements SegmentRunner {
 
     static final long PIDS_LIMIT = 256;
     static final Duration POLL_INTERVAL = Duration.ofMillis(250);
+
+    /** How much of k6's log is read for its errors ({@link #errorLines}): the end, whatever its size. */
+    static final int LOG_LINES = 1000;
+    static final int LOG_BYTES = 1024 * 1024;
+    static final Duration LOG_TIMEOUT = Duration.ofSeconds(5);
 
     private static final Logger log = LoggerFactory.getLogger(K6ContainerRunner.class);
     private static final Pattern WINDOWS_PATH = Pattern.compile("^[A-Za-z]:[\\\\/].*");
@@ -286,6 +297,46 @@ public class K6ContainerRunner implements SegmentRunner {
             docker.stopContainerCmd(segment.containerId()).withTimeout((int) grace.toSeconds()).exec();
         } catch (NotModifiedException | NotFoundException e) {
             // already stopped or removed
+        }
+    }
+
+    /** Reads the end of k6's log (stderr) and picks its errors ({@link K6ErrorLines}). */
+    @Override
+    public String errorLines(K6Segment segment) {
+        LogEnd end = new LogEnd();
+        try (end) {
+            docker.logContainerCmd(segment.containerId()).withStdErr(true).withTail(LOG_LINES).exec(end);
+            if (!end.awaitCompletion(LOG_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)) {
+                log.warn("Reading k6's log of segment {} took over {} s; using what arrived",
+                        segment.segmentId(), LOG_TIMEOUT.toSeconds());
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (IOException | RuntimeException e) {
+            log.warn("Could not read k6's log of segment {}: {}", segment.segmentId(), e.toString());
+        }
+        return K6ErrorLines.of(end.text());
+    }
+
+    /** Keeps the last {@link #LOG_BYTES} of a container's log, at least one frame. */
+    private static final class LogEnd extends ResultCallback.Adapter<Frame> {
+
+        private final Deque<byte[]> frames = new ArrayDeque<>();
+        private int bytes;
+
+        @Override
+        public synchronized void onNext(Frame frame) {
+            frames.addLast(frame.getPayload());
+            bytes += frame.getPayload().length;
+            while (bytes > LOG_BYTES && frames.size() > 1) {
+                bytes -= frames.removeFirst().length;
+            }
+        }
+
+        synchronized String text() {
+            ByteArrayOutputStream all = new ByteArrayOutputStream(bytes);
+            frames.forEach(all::writeBytes);
+            return all.toString(StandardCharsets.UTF_8);
         }
     }
 
@@ -490,6 +541,8 @@ public class K6ContainerRunner implements SegmentRunner {
             } catch (InterruptedException ie) {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException("Interrupted while pulling " + image, ie);
+            } catch (RuntimeException notPulled) {
+                throw new PlainReasons.K6ImageException(image, notPulled);
             }
         }
     }

@@ -74,6 +74,7 @@ class WorkerProtocolTest {
         // T-06: the short forms carry no egress check and no foreign host
         assertThat(new FinishRequest(1, 0, null, null).foreignHost()).isNull();
         assertThat(new FinishRequest(1, 105, null, "k6 sent a request to 'x'", "x").foreignHost()).isEqualTo("x");
+        assertThat(new FinishRequest(1, 105, null, "k6 sent a request to 'x'", "x").k6Errors()).isNull();
         assertThat(new Assign(1, 2, 1, "3", "0:1", "0,1", null, null, null, 0, 0, 0).allowedHost()).isNull();
         assertThat(new Assign(1, 2, 1, "3", "0:1", "0,1", null, null, null, 0, 0, 0, "demo-target").allowedHost())
                 .isEqualTo("demo-target");

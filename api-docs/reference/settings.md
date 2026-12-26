@@ -132,7 +132,7 @@ Authentication: `session` · Operation id: `updateRunLimits`
   "errors": [
     {
       "field": "maxRps",
-      "message": "must be less than or equal to 100000"
+      "message": "must be at most 100000"
     }
   ]
 }

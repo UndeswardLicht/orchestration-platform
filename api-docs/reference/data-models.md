@@ -569,6 +569,7 @@ A run with its parameters, segments and summary
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `baseline` | [Baseline](#baseline) | no | A run marked as the known good result of its scenario |
+| `k6Errors` | string, nullable | no | What k6 logged as errors, one below the other: the script line and the message (at most 10 different ones, 4000 characters). On a FAILED run it explains `run.failureReason`; a COMPLETED run has it if the script threw errors in its iterations, which does not end k6. Without the script's own console output. For a VIEWER every URL is cut to its host. Null if k6 logged no error. Example: `ReferenceError: settings is not defined   at script.js:2:11(11)` |
 | `run` | [RunSummary](#runsummary) | yes | A run with all its parameters |
 | `segments` | array of [RunSegment](#runsegment) | yes | Execution segments, one per worker, in segment order |
 | `summary` | [MetricsSummary](#metricssummary) | no | The run's numbers over its steady seconds: from every worker started + warm-up to every worker started + duration. Percentiles come from the merged t-digests of all workers, never from averaging |
@@ -780,9 +781,10 @@ How k6 of the segment ended
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `attempt` | integer (int32) | yes | Attempt from the ASSIGN command. ≥ 1. Example: `1` |
-| `error` | string, nullable | no | Why the worker could not run the segment, or why it stopped k6. ≤ 2000 characters. Example: `Cannot load the script: connection refused` |
+| `error` | string, nullable | no | Why the worker could not run the segment, or why it stopped k6. ≤ 2000 characters. Example: `Cannot start k6: Docker did not answer this worker` |
 | `exitCode` | integer (int32) | yes | k6 exit code: 0 ok, 99 the script's thresholds failed (still a normal end), other values fail the run; -1 if k6 could not be started. ≥ -1. Example: `0` |
 | `foreignHost` | string, nullable | no | The first host other than the ASSIGN command's `allowedHost` that k6 sent a request to; the worker then stopped k6. Fails the run (egress control). ≤ 253 characters. Example: `api.example.org` |
+| `k6Errors` | string, nullable | no | What k6 logged as errors (script line and message), one below the other, whatever the exit code; null if nothing. ≤ 4000 characters. Example: `ReferenceError: settings is not defined   at script.js:2:11(11)` |
 | `k6Summary` | string, nullable | no | End-of-test summary of k6, if any. ≤ 65536 characters |
 
 ## SegmentLoad

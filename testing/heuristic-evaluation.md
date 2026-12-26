@@ -16,8 +16,8 @@ of this criterion. NFR-07 (5+ users, SUS ≥ 70) needs real test users and is pl
 | ID | Heuristic | Where | Problem | Sev. | Evidence | Action |
 |---|---|---|---|---|---|---|
 | HE-01 | H1 Visibility of system status | Run page | A run in which every request failed shows a green COMPLETED badge and p95 0 ms | 3 | [P3-other-host.png](exploratory/evidence/session-01/P3-other-host.png) | DEF-08, fixed |
-| HE-02 | H9 Help users recognise, diagnose and recover from errors | Run page | DEF-01's reason shows a Java class name: "Cannot start k6: org.apache.hc.core5.http.NoHttpResponseException: socket-proxy:2375 failed to respond". The user cannot tell if they can retry | 2 | [P8-failed-run.png](exploratory/evidence/session-01/P8-failed-run.png) | the cause is fixed (DEF-01). Recommendation R-3: reasons in plain words |
-| HE-03 | H9 | Run page | A script error gives only "exit code 107: the script threw an error", not the line or k6's message | 3 | [P4-syntax-error.png](exploratory/evidence/session-01/P4-syntax-error.png) | improvement I-1, recommendation R-2 |
+| HE-02 | H9 Help users recognise, diagnose and recover from errors | Run page | DEF-01's reason shows a Java class name: "Cannot start k6: org.apache.hc.core5.http.NoHttpResponseException: socket-proxy:2375 failed to respond". The user cannot tell if they can retry | 2 | [P8-failed-run.png](exploratory/evidence/session-01/P8-failed-run.png) | the cause is fixed (DEF-01). R-3 fixed in Sprint 5 (T-15): reasons in plain words, with what to do next |
+| HE-03 | H9 | Run page | A script error gives only "exit code 107: the script threw an error", not the line or k6's message | 3 | [P4-syntax-error.png](exploratory/evidence/session-01/P4-syntax-error.png) | R-2 / I-1 fixed in Sprint 5 (T-15): k6's message and the script line are on the run page |
 | HE-04 | H9 | Launch page | "Must not be null." under *Scenario* | 2 | [DEF-04-must-not-be-null.png](manual/evidence/cycle-1/DEF-04-must-not-be-null.png) | DEF-04, fixed |
 | HE-05 | H5 Error prevention | Launch page | Duration 0 is silently changed to 1 and the run starts | 3 | [TC-17-0.png](manual/evidence/cycle-1/TC-17-0.png) | DEF-02, fixed |
 | HE-06 | H5 / H1 | Launch page | 3 VUs on 4 workers: the preview says "0–1 VUs" instead of warning; the error comes only after *Start run* | 2 | [TC-14-3-vus.png](manual/evidence/cycle-1/TC-14-3-vus.png) | DEF-03, fixed |
@@ -31,8 +31,8 @@ of this criterion. NFR-07 (5+ users, SUS ≥ 70) needs real test users and is pl
 | HE-14 | H10 Help and documentation | all | No link to help or the API docs in the UI. Field descriptions in the form answer most questions | 1 | — | recommendation R-5 |
 
 **Summary by severity:** 0 × 4 (catastrophe) · 4 × 3 (major: HE-01, 03, 05 and DEF-01's cause behind HE-02) ·
-5 × 2 · 5 × 1. Of these, 8 are fixed for cycle 2. HE-03 and HE-07 need changes in the worker, so they are
-recommendations. HE-08, 12 and 13 were judged and left as they are.
+5 × 2 · 5 × 1. Of these, 8 are fixed for cycle 2. HE-03 and HE-07 needed changes in the worker, so they were
+recommendations; HE-03 was fixed in Sprint 5 (T-15). HE-08, 12 and 13 were judged and left as they are.
 
 ## Cycle 2: check of the fixes and new findings
 

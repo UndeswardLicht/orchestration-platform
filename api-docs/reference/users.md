@@ -149,7 +149,7 @@ Authentication: `session` · Operation id: `createUser`
   "errors": [
     {
       "field": "password",
-      "message": "size must be between 12 and 72"
+      "message": "must have 12 to 72 characters"
     }
   ]
 }

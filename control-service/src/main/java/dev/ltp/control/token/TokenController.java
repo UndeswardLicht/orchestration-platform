@@ -63,7 +63,7 @@ class TokenController {
     static final String VALIDATION_EXAMPLE = """
             {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
              "instance": "/api/v1/tokens", "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
-             "errors": [{"field": "name", "message": "must not be blank"}]}""";
+             "errors": [{"field": "name", "message": "must not be empty"}]}""";
 
     static final String FORBIDDEN_ROLE_EXAMPLE = """
             {"type": "about:blank", "title": "Forbidden", "status": 403,

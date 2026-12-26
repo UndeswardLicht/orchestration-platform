@@ -290,6 +290,7 @@ be repeated exactly even after the admin changes the settings.
 | `warmup_sec` | `integer` | yes | | | 0 – 600 | `warmup_sec` at the start. NULL only before V6 |
 | `status` | `varchar(16)` | NO | | | `QUEUED`, `RUNNING`, `CANCELLING`, `COMPLETED`, `FAILED`, `CANCELLED` | See the life cycle below |
 | `failure_reason` | `varchar(1000)` | yes | | | see rules | Why it FAILED; for CANCELLED, which workers did not confirm the stop |
+| `k6_errors` | `varchar(4000)` | yes | | | not blank (`runs_k6_errors_ck`) | The errors k6 logged, one per line with the script line (T-15); of the segment that failed the run, else of the first one that reported any. Also for COMPLETED runs whose script threw. May quote URLs: the API cuts them to the host for viewers. NULL = none, or a run from before V18 |
 | `verdict` | `varchar(16)` | yes | `'PENDING'` | | `PENDING`, `PASS`, `WARN`, `FAIL`, `NO_BASELINE`, `ERROR` (`runs_verdict_ck`); a new run starts `PENDING`, which changes once, to the run's row in `verdicts` (trigger `runs_verdict_once`) | Copy of `verdicts.verdict` for lists and filters (US-13). `PENDING` while the run goes and until its verdict is stored; NULL for runs that ended before V15 |
 | `started_by` | `bigint` | NO | | FK → `users` | | |
 | `source` | `varchar(8)` | NO | | | `UI`, `API` | Where it was started: `UI` in the web app (password sign-in), `API` with an API token (US-15). Runs started with a token before US-15 say `UI`; their `run.started` audit entry has actor kind `TOKEN` |

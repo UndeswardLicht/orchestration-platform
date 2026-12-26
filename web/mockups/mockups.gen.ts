@@ -74,6 +74,7 @@ const RUNS: FakeRunInput[] = [
     workers: 2,
     durationSec: 90,
     failureReason: "k6 on worker 'worker-2' (segment 2 of 2) ended with exit code 107: the script threw an error",
+    k6Errors: 'ReferenceError: settings is not defined\n  at script.js:4:18(11)',
   },
   {
     scenarioId: 1,
@@ -421,6 +422,15 @@ const GROUPS: Group[] = [
           await visible(page.locator('g[data-kind]').first())
         },
         from: (page) => page.getByRole('region', { name: 'p95 trend' }),
+      },
+      {
+        id: 'S22',
+        title: 'Run: why it failed',
+        description:
+          'A failed run says why in words and shows what k6 reported, with the script line (T-15). A run that k6 ended normally although its script threw errors gets the same lines in an orange note, because its results may be useless.',
+        path: '/runs/102',
+        api: FULL,
+        ready: (page) => visible(page.getByLabel('Errors reported by k6')),
       },
     ],
   },

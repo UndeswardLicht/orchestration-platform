@@ -106,7 +106,7 @@ describe('TokensPage', () => {
           type: 'about:blank',
           status: 400,
           detail: 'Validation failed',
-          errors: [{ field: 'name', message: 'must be at most 100 characters' }],
+          errors: [{ field: 'name', message: 'must have at most 100 characters' }],
         }),
     })
     renderRoute('/tokens')
@@ -115,7 +115,7 @@ describe('TokensPage', () => {
     await user.type(await screen.findByRole('textbox', { name: /^Name/ }), 'x')
     await user.click(screen.getByRole('button', { name: 'Create token' }))
 
-    expect(await screen.findByText('must be at most 100 characters')).toBeInTheDocument()
+    expect(await screen.findByText('Must have at most 100 characters.')).toBeInTheDocument()
     expect(screen.queryByTestId('new-token')).not.toBeInTheDocument()
   })
 

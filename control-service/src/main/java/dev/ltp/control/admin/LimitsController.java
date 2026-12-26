@@ -44,7 +44,7 @@ class LimitsController {
     private static final String VALIDATION_EXAMPLE = """
             {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
              "instance": "/api/v1/settings/limits", "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
-             "errors": [{"field": "maxRps", "message": "must be less than or equal to 100000"}]}""";
+             "errors": [{"field": "maxRps", "message": "must be at most 100000"}]}""";
 
     private static final String FORBIDDEN_EXAMPLE = """
             {"type": "about:blank", "title": "Forbidden", "status": 403,

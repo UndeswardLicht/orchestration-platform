@@ -77,10 +77,10 @@ there is no "unload" script. For a database without demo data, start from a new 
 | 1 Dec 09:00 | Catalogue v2 | 20 VUs, 30 s, warm-up 5 s | 2 | COMPLETED | A normal run from the UI: 1 000 requests in the steady window, p95 ≈ 76 ms |
 | 1 Dec 10:15 | Catalogue v3 | 50 requests/s (arrival rate, 10–40 VUs), 20 s | 2 | COMPLETED | The other load profile; started through the API (CI) |
 | 1 Dec 11:00 | Checkout v1 | 10 VUs, 60 s | 2 | FAILED | Failed before it started: no `started_at`, no metrics; one worker never started k6. Started by a user who was deleted later |
-| 2 Dec 09:30 | Smoke test v1 | 5 VUs, 60 s, warm-up 10 s | 1 | FAILED | Script error (exit code 107) after 6 s, still in warm-up: the summary uses all seconds (`warmup_left_out = false`) and is `partial`; the last second has no requests (empty digest, NULL percentiles); smaller k6 containers (0.50 CPU, 256 MB) |
+| 2 Dec 09:30 | Smoke test v1 | 5 VUs, 60 s, warm-up 10 s | 1 | FAILED | The script aborted the test after 6 s (exit code 108; `k6_errors` has the line and why), still in warm-up: the summary uses all seconds (`warmup_left_out = false`) and is `partial`; the last second has no requests (empty digest, NULL percentiles); smaller k6 containers (0.50 CPU, 256 MB) |
 | 2 Dec 14:00 | Catalogue v2 | 40 VUs, 60 s | 2 | CANCELLED | Cancelled by another user after 12 s; one worker did not confirm the stop; request limit 2 000/s that afternoon; `partial` summary |
 | 3 Dec 10:00 | Smoke test v2 | 8 VUs, 40 s | 2 | COMPLETED | `demo-worker-3` was lost; its segment moved to `demo-worker-4` (attempt 2, the first attempt is in `run_segment_attempts`). The 5 seconds with one worker are left out of the summary (`gap_seconds = 5`) |
-| 3 Dec 15:00 | Checkout v1 | 4 VUs, 60 s, warm-up 10 s | 1 | COMPLETED | Its only worker was lost 8 s before the end: too late to move, the segment ended LOST. Error rate 4.4 % |
+| 3 Dec 15:00 | Checkout v1 | 4 VUs, 60 s, warm-up 10 s | 1 | COMPLETED | Its only worker was lost 8 s before the end: too late to move, the segment ended LOST. Error rate 4.4 %; the failed requests made the script throw (`k6_errors`), which does not fail a run |
 | 3 Dec 16:00 | Catalogue v3 | 50 requests/s (arrival rate, 10–40 VUs), 20 s, warm-up 5 s | 2 | COMPLETED | A pipeline's run (API) against the baseline of 1 Dec 10:15, with the same version and profile and a median 1 ms slower: PASS |
 | 3 Dec 17:30 | Catalogue v3 | as 3 Dec 16:00 | 2 | COMPLETED | The pipeline's next run, with a median of 57 ms instead of 45: p95 about 19 % above the baseline's: WARN |
 

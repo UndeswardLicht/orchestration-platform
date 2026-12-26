@@ -64,7 +64,7 @@ class WorkerProtocolController {
     private static final String VALIDATION_EXAMPLE = """
             {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",
              "instance": "/internal/v1/workers/register",
-             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61", "errors": [{"field": "cpus", "message": "must be greater than or equal to 1"}]}""";
+             "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61", "errors": [{"field": "cpus", "message": "must be at least 1"}]}""";
 
     private static final String BAD_STATUS_EXAMPLE = """
             {"type": "about:blank", "title": "Bad Request", "status": 400, "detail": "Validation failed",

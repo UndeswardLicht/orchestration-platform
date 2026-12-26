@@ -17,10 +17,12 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -54,6 +56,10 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     /** Detail of a 500: says what to do, reveals nothing about the server. */
     static final String INTERNAL_ERROR_DETAIL =
             "Something went wrong on the server. If it happens again, report the correlationId of this answer.";
+
+    /** Detail of a 400 for a body that cannot be read. */
+    static final String UNREADABLE_BODY_DETAIL =
+            "The request body could not be read: send JSON with the fields and types that the API reference lists.";
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
@@ -108,8 +114,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     /**
      * A query parameter that cannot be read as its type (an unknown status or verdict, a time that is not ISO-8601,
-     * a word for a number) is named like any other wrong field, with the values it takes. A wrong path id keeps
-     * the base class's answer ({@code Failed to convert 'id' …}).
+     * a word for a number) is named like any other wrong field, with the values it takes. A wrong path id is named
+     * in {@code detail}: it is the address that is wrong, not a field.
      */
     @Override
     protected ResponseEntity<Object> handleTypeMismatch(
@@ -120,7 +126,30 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             problem.setProperty("errors", List.of(new FieldProblem(mismatch.getName(), expected(mismatch.getRequiredType()))));
             return handleExceptionInternal(e, problem, headers, status, request);
         }
+        if (e instanceof MethodArgumentTypeMismatchException mismatch) {
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, "'" + mismatch.getName() + "' in the address "
+                    + expected(mismatch.getRequiredType()) + ", but is '" + mismatch.getValue() + "'");
+            return handleExceptionInternal(e, problem, headers, status, request);
+        }
         return super.handleTypeMismatch(e, headers, status, request);
+    }
+
+    /** A body that is missing, is no JSON or has a value of the wrong type; what exactly is in the server's log. */
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(
+            HttpMessageNotReadableException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        log.debug("Unreadable request body: {}", e.getMessage());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, UNREADABLE_BODY_DETAIL);
+        return handleExceptionInternal(e, problem, headers, status, request);
+    }
+
+    /** A required query parameter that is not there, named like any other wrong field. */
+    @Override
+    protected ResponseEntity<Object> handleMissingServletRequestParameter(
+            MissingServletRequestParameterException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, "Validation failed");
+        problem.setProperty("errors", List.of(new FieldProblem(e.getParameterName(), "is required")));
+        return handleExceptionInternal(e, problem, headers, status, request);
     }
 
     /** What a query parameter of this type takes, in plain words. */

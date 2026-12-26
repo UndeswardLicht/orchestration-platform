@@ -39,7 +39,7 @@ flowchart TB
     end
     subgraph Features["feature folders"]
       f1["scenarios/<br/>api.ts · ScriptEditor · VersionPicker · UnsavedChangesGuard"]
-      f2["runs/<br/>api.ts · live.ts · Results · PerSecond · LiveNow · StatusBadge"]
+      f2["runs/<br/>api.ts · live.ts · Results · PerSecond · LiveNow · K6Errors · StatusBadge"]
       f3["baselines/ · rules/ · verdicts/ · live/ · targets/ · workers/ · settings/ · tokens/ · audit/ · auth/"]
     end
     subgraph Shared["shared"]
@@ -189,7 +189,7 @@ every browser would need its own protection.
 | Kind | Tool | Count | Examples |
 |---|---|---|---|
 | Unit and component | Vitest + Testing Library + jsdom, fake `fetch` (`src/test/fakeApi.ts`) | 29 files, 253 tests | `client.test.ts` (CSRF, 401 middleware), `globalErrors.test.ts`, `RouteErrorPage.test.tsx`, `logger.test.ts`, `useEventStream.test.ts`, one test file per page with forms, validation, filters and states |
-| End-to-end | Playwright, fake API in the browser (`e2e/fakeApi.ts`) | 2 220 runs on 8 projects (phone to desktop, landscape, zoom 200 %, dark, large text) | sign-in, scenarios, start and cancel a run, compare two runs, p95 trend, live view, baselines, threshold rules, targets, workers, limits, API tokens, audit, error toasts |
+| End-to-end | Playwright, fake API in the browser (`e2e/fakeApi.ts`) | 2 268 runs on 8 projects (phone to desktop, landscape, zoom 200 %, dark, large text) | sign-in, scenarios, start and cancel a run, compare two runs, p95 trend, live view, baselines, threshold rules, targets, workers, limits, API tokens, audit, error toasts |
 | Accessibility | axe-core in Playwright | every page at 360, 768, 1280 px | `responsive.spec.ts`, `errors.spec.ts` |
 
 Run them: `cd web && npm run test` and `npx playwright test`.

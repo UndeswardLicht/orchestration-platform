@@ -29,6 +29,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -215,13 +217,31 @@ class SegmentExecutorTest {
         control.verify();
     }
 
+    // T-15 (R-2): the errors k6 logged go with the end report, whatever the exit code
+    @ParameterizedTest
+    @ValueSource(ints = {0, 107})
+    void theErrorsK6LoggedAreReadBeforeTheContainerIsRemovedAndReported(int exitCode) throws Exception {
+        runner.k6Errors = "ReferenceError: settings is not defined";
+        expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
+        expectFinish("{\"attempt\": 1, \"exitCode\": " + exitCode + ", \"error\": null, "
+                + "\"k6Errors\": \"ReferenceError: settings is not defined\"}").andRespond(withNoContent());
+
+        executor.handle(List.of(ASSIGN), REGISTRATION);
+        await().atMost(Duration.ofSeconds(5)).until(() -> runner.started.size() == 1);
+        runner.exit(exitCode);
+
+        await().atMost(Duration.ofSeconds(5)).until(() -> executor.state().equals(State.IDLE));
+        assertThat(runner.logReadAfterRemove).isFalse();
+        control.verify();
+    }
+
     @Test
     void aScriptThatCannotBeLoadedIsReportedAsNotStartedWithTheReason() {
         expectScript().andRespond(withStatus(HttpStatus.FORBIDDEN));
         control.expect(once(), requestTo(CONTROL + "/internal/v1/segments/7/finish"))
                 .andExpect(content().json("{\"attempt\": 1, \"exitCode\": -1}"))
                 .andExpect(request -> assertThat(((MockClientHttpRequest) request).getBodyAsString())
-                        .contains("Cannot load the script of scenario version 31"))
+                        .contains("Cannot load the script: the Control Service refused it (HTTP 403)"))
                 .andRespond(withNoContent());
 
         executor.handle(List.of(ASSIGN), REGISTRATION);
@@ -234,9 +254,10 @@ class SegmentExecutorTest {
     @Test
     void k6ThatCannotStartIsReportedAsNotStartedWithTheReason() {
         expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
-        runner.failStart = new IllegalStateException("no such image");
+        runner.failStart = PlainReasonsTest.DOCKER_SILENT;
         control.expect(once(), requestTo(CONTROL + "/internal/v1/segments/7/finish"))
-                .andExpect(content().json("{\"attempt\": 1, \"exitCode\": -1, \"error\": \"Cannot start k6: no such image\"}"))
+                .andExpect(content().json("{\"attempt\": 1, \"exitCode\": -1, \"error\": \"Cannot start k6: Docker did not answer this worker. "
+                        + PlainReasons.TRY_AGAIN + "\"}"))
                 .andRespond(withNoContent());
 
         executor.handle(List.of(ASSIGN), REGISTRATION);
@@ -422,6 +443,9 @@ class SegmentExecutorTest {
         volatile Integer exitOnStop;
         /** Where "k6" writes its JSON output; by default a file that never exists. */
         volatile Path outputFile = Path.of("run", "out.json");
+        /** What "k6" logged as errors. */
+        volatile String k6Errors;
+        volatile boolean logReadAfterRemove;
         /** The logging context (correlation ID, run, segment, worker) the last start ran in. */
         volatile Map<String, String> contextAtStart;
 
@@ -463,6 +487,12 @@ class SegmentExecutorTest {
             if (exitOnStop != null) {
                 exit(exitOnStop);
             }
+        }
+
+        @Override
+        public String errorLines(K6Segment segment) {
+            logReadAfterRemove = !removed.isEmpty();
+            return k6Errors;
         }
 
         @Override

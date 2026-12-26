@@ -109,7 +109,7 @@ class ApiExceptionHandlerTest {
     void anApiRefusalKeepsItsFieldsAndGetsTheId() {
         ProblemDetail problem;
         try (Correlation.Scope scope = Correlation.begin("it-api")) {
-            problem = handler.handleApiException(ApiException.badRequest("name", "must not be blank"));
+            problem = handler.handleApiException(ApiException.badRequest("name", "must not be empty"));
         }
 
         assertThat(problem.getStatus()).isEqualTo(400);
@@ -118,7 +118,7 @@ class ApiExceptionHandlerTest {
                 .containsKey("errors");
         assertThat(problem.getProperties().get("errors"))
                 .asInstanceOf(InstanceOfAssertFactories.LIST)
-                .containsExactly(new ApiExceptionHandler.FieldProblem("name", "must not be blank"));
+                .containsExactly(new ApiExceptionHandler.FieldProblem("name", "must not be empty"));
         assertThat(problem.getProperties()).hasSize(2);
     }
 }

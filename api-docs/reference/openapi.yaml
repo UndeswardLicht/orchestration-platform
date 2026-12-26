@@ -14,7 +14,7 @@ info:
     name: GPL-3.0
     url: https://www.gnu.org/licenses/gpl-3.0.html
   title: LTP Control Service API
-  version: 1.12.0
+  version: 1.13.0
 servers:
 - description: The host this document is served from
   url: /
@@ -2958,7 +2958,7 @@ paths:
                 correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
                 errors:
                 - field: script
-                  message: must not be blank
+                  message: must not be empty
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "Name or script is empty, too long or too large; `errors` names\
@@ -4300,7 +4300,7 @@ paths:
                 correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
                 errors:
                 - field: script
-                  message: must not be blank
+                  message: must not be empty
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "Script empty or larger than 1 MB, or no `basedOnVersion`;\
@@ -4584,7 +4584,7 @@ paths:
                 correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
                 errors:
                 - field: maxRps
-                  message: must be less than or equal to 100000
+                  message: must be at most 100000
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: A value is missing or out of range; `errors` names it
@@ -5329,7 +5329,7 @@ paths:
                 correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
                 errors:
                 - field: name
-                  message: must not be blank
+                  message: must not be empty
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "Blank or too long name, or an unknown expiry; `errors` names\
@@ -5613,7 +5613,7 @@ paths:
                 correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
                 errors:
                 - field: password
-                  message: size must be between 12 and 72
+                  message: must have 12 to 72 characters
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: A field is missing or invalid; `errors` names it
@@ -5914,7 +5914,15 @@ paths:
                 value:
                   attempt: 1
                   exitCode: -1
-                  error: "Cannot load the script: connection refused"
+                  error: "Cannot start k6: Docker did not answer this worker"
+              script error:
+                description: script error
+                value:
+                  attempt: 1
+                  exitCode: 107
+                  k6Errors: |-
+                    ReferenceError: settings is not defined
+                      at script.js:2:11(11)
             schema:
               $ref: "#/components/schemas/SegmentFinishRequest"
         required: true
@@ -6142,7 +6150,7 @@ paths:
                 correlationId: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
                 errors:
                 - field: cpus
-                  message: must be greater than or equal to 1
+                  message: must be at least 1
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: Invalid request
@@ -8167,6 +8175,18 @@ components:
       properties:
         baseline:
           $ref: "#/components/schemas/Baseline"
+        k6Errors:
+          type: string
+          description: "What k6 logged as errors, one below the other: the script\
+            \ line and the message (at most 10 different ones, 4000 characters). On\
+            \ a FAILED run it explains `run.failureReason`; a COMPLETED run has it\
+            \ if the script threw errors in its iterations, which does not end k6.\
+            \ Without the script's own console output. For a VIEWER every URL is cut\
+            \ to its host. Null if k6 logged no error"
+          example: |-
+            ReferenceError: settings is not defined
+              at script.js:2:11(11)
+          nullable: true
         run:
           $ref: "#/components/schemas/RunSummary"
         segments:
@@ -8941,7 +8961,7 @@ components:
           type: string
           description: "Why the worker could not run the segment, or why it stopped\
             \ k6"
-          example: "Cannot load the script: connection refused"
+          example: "Cannot start k6: Docker did not answer this worker"
           maxLength: 2000
           minLength: 0
           nullable: true
@@ -8959,6 +8979,16 @@ components:
             control)
           example: api.example.org
           maxLength: 253
+          minLength: 0
+          nullable: true
+        k6Errors:
+          type: string
+          description: "What k6 logged as errors (script line and message), one below\
+            \ the other, whatever the exit code; null if nothing"
+          example: |-
+            ReferenceError: settings is not defined
+              at script.js:2:11(11)
+          maxLength: 4000
           minLength: 0
           nullable: true
         k6Summary:

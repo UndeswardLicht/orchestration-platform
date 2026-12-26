@@ -74,6 +74,8 @@ flowchart LR
    not be compared). Then the stream closes. The verdict never changes afterwards; it is also in the run
    header and the run list. The page names the scenario's baseline and draws its p95 as a dashed line in the response-time chart;
    it warns when the baseline ran another version of the script.
+   A run that failed says why in words, and **What k6 reported** shows k6's message with the script line. A completed run
+   whose script threw errors has the same lines in an orange note, because its results may be useless.
 6. **Set as baseline** (Developer, Admin; with confirmation) on a COMPLETED run with complete results makes
    it the scenario's baseline: later runs are compared with it. The confirmation names the baseline it
    replaces and warns about many failed requests or a lost worker. The run gets a **Baseline** badge here and

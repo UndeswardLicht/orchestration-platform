@@ -1,5 +1,6 @@
 package dev.ltp.control.run;
 
+import dev.ltp.common.protocol.WorkerProtocol;
 import dev.ltp.common.segment.SegmentMath;
 import dev.ltp.control.admin.RunLimits;
 import dev.ltp.control.auth.User;
@@ -93,6 +94,10 @@ public class Run {
 
     @Column(name = "failure_reason", length = MAX_REASON)
     private String failureReason;
+
+    /** What k6 logged as errors (T-15): why the script failed, or what went wrong although the run COMPLETED. */
+    @Column(name = "k6_errors", length = WorkerProtocol.MAX_K6_ERRORS)
+    private String k6Errors;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "started_by", nullable = false)
@@ -208,6 +213,17 @@ public class Run {
         finishedAt = now;
     }
 
+    /**
+     * What k6 of an ended segment logged as errors. All segments run the same script, so one worker's errors are
+     * kept: those of the segment that failed the run, else the first ones reported.
+     */
+    void k6Reported(String errors, boolean failedTheRun) {
+        String text = errors == null ? "" : errors.replace("\0", "").strip();
+        if (!text.isEmpty() && (failedTheRun || k6Errors == null)) {
+            k6Errors = text;
+        }
+    }
+
     /** A segment of the run was reissued to another worker or ended LOST (US-07). */
     void markReassigned() {
         reassigned = true;
@@ -310,6 +326,10 @@ public class Run {
 
     public String getFailureReason() {
         return failureReason;
+    }
+
+    public String getK6Errors() {
+        return k6Errors;
     }
 
     public User getStartedBy() {

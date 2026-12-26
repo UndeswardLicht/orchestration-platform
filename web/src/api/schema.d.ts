@@ -2275,6 +2275,12 @@ export interface components {
         /** @description A run with its parameters, segments and summary */
         RunDetails: {
             baseline?: components["schemas"]["Baseline"];
+            /**
+             * @description What k6 logged as errors, one below the other: the script line and the message (at most 10 different ones, 4000 characters). On a FAILED run it explains `run.failureReason`; a COMPLETED run has it if the script threw errors in its iterations, which does not end k6. Without the script's own console output. For a VIEWER every URL is cut to its host. Null if k6 logged no error
+             * @example ReferenceError: settings is not defined
+             *       at script.js:2:11(11)
+             */
+            k6Errors?: string | null;
             run: components["schemas"]["RunSummary"];
             /** @description Execution segments, one per worker, in segment order */
             segments: components["schemas"]["RunSegment"][];
@@ -2872,7 +2878,7 @@ export interface components {
             attempt: number;
             /**
              * @description Why the worker could not run the segment, or why it stopped k6
-             * @example Cannot load the script: connection refused
+             * @example Cannot start k6: Docker did not answer this worker
              */
             error?: string | null;
             /**
@@ -2886,6 +2892,12 @@ export interface components {
              * @example api.example.org
              */
             foreignHost?: string | null;
+            /**
+             * @description What k6 logged as errors (script line and message), one below the other, whatever the exit code; null if nothing
+             * @example ReferenceError: settings is not defined
+             *       at script.js:2:11(11)
+             */
+            k6Errors?: string | null;
             /** @description End-of-test summary of k6, if any */
             k6Summary?: string | null;
         };
@@ -5065,7 +5077,7 @@ export interface operations {
                      *       "errors": [
                      *         {
                      *           "field": "script",
-                     *           "message": "must not be blank"
+                     *           "message": "must not be empty"
                      *         }
                      *       ]
                      *     }
@@ -6202,7 +6214,7 @@ export interface operations {
                      *       "errors": [
                      *         {
                      *           "field": "script",
-                     *           "message": "must not be blank"
+                     *           "message": "must not be empty"
                      *         }
                      *       ]
                      *     }
@@ -6513,7 +6525,7 @@ export interface operations {
                      *       "errors": [
                      *         {
                      *           "field": "maxRps",
-                     *           "message": "must be less than or equal to 100000"
+                     *           "message": "must be at most 100000"
                      *         }
                      *       ]
                      *     }
@@ -7175,7 +7187,7 @@ export interface operations {
                      *       "errors": [
                      *         {
                      *           "field": "name",
-                     *           "message": "must not be blank"
+                     *           "message": "must not be empty"
                      *         }
                      *       ]
                      *     }
@@ -7458,7 +7470,7 @@ export interface operations {
                      *       "errors": [
                      *         {
                      *           "field": "password",
-                     *           "message": "size must be between 12 and 72"
+                     *           "message": "must have 12 to 72 characters"
                      *         }
                      *       ]
                      *     }
@@ -8093,7 +8105,7 @@ export interface operations {
                      *       "errors": [
                      *         {
                      *           "field": "cpus",
-                     *           "message": "must be greater than or equal to 1"
+                     *           "message": "must be at least 1"
                      *         }
                      *       ]
                      *     }
