@@ -275,6 +275,9 @@ REPS = {"kpi1": 30, "kpi2": 5, "all": 5, "scale": 5, "kill": 10}
 
 
 def main() -> None:
+    # Windows writes pipes and log files in cp1252, which has no "\u2192": an experiment of hours would stop at a print
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("kpi", choices=["kpi1", "kpi2", "kpi3", "kpi4", "kpi5", "kpi6", "all", "analyse-kpi2"])
     parser.add_argument("--reps", type=int, help="repetitions per condition; default: 30 (kpi1), 5 (kpi2, kpi3 scale), 10 (kpi3 kill)")
