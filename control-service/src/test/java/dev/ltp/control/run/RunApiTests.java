@@ -564,14 +564,118 @@ class RunApiTests {
         long runId = idOf(start(developer, body(scenarioId, 1)).andExpect(status().isAccepted()));
         long segmentId = one.takeAssignment().path("segmentId").asLong();
 
-        one.finish(segmentId, 1, -1, "Cannot start k6: no such image").andExpect(status().isNoContent());
+        one.finish(segmentId, 1, -1, "Cannot start k6: Docker did not answer this worker").andExpect(status().isNoContent());
 
         JsonNode run = details(runId);
         assertThat(run.path("run").path("status").asString()).isEqualTo("FAILED");
         assertThat(run.path("run").path("failureReason").asString())
-                .isEqualTo("Worker '" + one.name + "' could not run segment 1 of 1: Cannot start k6: no such image");
+                .isEqualTo("Worker '" + one.name + "' could not run segment 1 of 1: Cannot start k6: Docker did not answer this worker");
         assertThat(run.path("segments").get(0).path("startedAt").isNull()).isTrue();
         assertThat(run.path("segments").get(0).path("exitCode").asInt()).isEqualTo(-1);
+    }
+
+    // --- What k6 logged as errors (T-15, R-2) ---------------------------------------------------------
+
+    @Test
+    void aFailedRunShowsTheErrorsOfTheSegmentThatFailedIt() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        FakeWorker two = worker();
+        long runId = idOf(start(developer, body(scenarioId, 2)).andExpect(status().isAccepted()));
+        long first = startK6(one);
+        long second = startK6(two);
+        assertThat(details(runId).path("k6Errors").isNull()).isTrue();
+
+        one.finishWithErrors(first, 0, "TypeError: in one iteration").andExpect(status().isNoContent());
+        two.finishWithErrors(second, 107, "ReferenceError: settings is not defined\n  at script.js:2:11(11)\0\n")
+                .andExpect(status().isNoContent());
+
+        JsonNode details = details(runId);
+        assertThat(details.path("run").path("status").asString()).isEqualTo("FAILED");
+        assertThat(details.path("k6Errors").asString())
+                .isEqualTo("ReferenceError: settings is not defined\n  at script.js:2:11(11)");
+    }
+
+    /** k6 ends with 0 even if the script threw in every iteration, so the run COMPLETES; the errors say what is wrong. */
+    @Test
+    void aCompletedRunShowsTheFirstErrorsThatAWorkerReported() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        FakeWorker two = worker();
+        FakeWorker three = worker();
+        long runId = idOf(start(developer, body(scenarioId, 3)).andExpect(status().isAccepted()));
+        long first = startK6(one);
+        long second = startK6(two);
+        long third = startK6(three);
+
+        one.finishWithErrors(first, 0, "  ").andExpect(status().isNoContent());
+        two.finishWithErrors(second, 0, "TypeError: no items").andExpect(status().isNoContent());
+        three.finishWithErrors(third, 99, "TypeError: no stock").andExpect(status().isNoContent());
+
+        JsonNode details = details(runId);
+        assertThat(details.path("run").path("status").asString()).isEqualTo("COMPLETED");
+        assertThat(details.path("run").path("failureReason").isNull()).isTrue();
+        assertThat(details.path("k6Errors").asString()).isEqualTo("TypeError: no items");
+    }
+
+    /** RT-2: the errors quote the URLs that the script called; a viewer sees only their hosts. */
+    @Test
+    void aViewerSeesTheErrorsWithUrlsCutToTheirHost() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        long runId = idOf(start(developer, body(scenarioId, 1)).andExpect(status().isAccepted()));
+        String errors = "GoError: Get \"http://demo-target:8090/cart?token=s3cret\": timeout";
+        one.finishWithErrors(startK6(one), 107, errors).andExpect(status().isNoContent());
+
+        assertThat(details(runId).path("k6Errors").asString()).isEqualTo(errors);
+        mvc.perform(get("/api/v1/runs/" + runId).session(signInAs(Role.VIEWER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.k6Errors").value("GoError: Get \"http://demo-target:8090/…\": timeout"));
+    }
+
+    @Test
+    void errorsLongerThanTheProtocolAllowsAreRefused() throws Exception {
+        long scenarioId = scenario();
+        FakeWorker one = worker();
+        start(developer, body(scenarioId, 1)).andExpect(status().isAccepted());
+        long segmentId = startK6(one);
+
+        one.finishWithErrors(segmentId, 107, "x".repeat(4001))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("k6Errors"))
+                .andExpect(jsonPath("$.errors[0].message").value("must have at most 4000 characters"));
+        one.finishWithErrors(segmentId, 107, "x".repeat(4000)).andExpect(status().isNoContent());
+    }
+
+    // --- Refusals in plain words (T-15, R-3) ----------------------------------------------------------
+
+    /** O-1: not Bean Validation's own text, and English like the rest of the API whatever the browser prefers. */
+    @Test
+    void validationMessagesAreInPlainEnglishWhateverTheRequestsLanguage() throws Exception {
+        Map<String, Object> body = body(scenario(), 0);
+        body.put("targetUrl", "");
+
+        mvc.perform(post("/api/v1/runs").with(browserCsrf()).session(developer).locale(java.util.Locale.GERMAN)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[?(@.field == 'workers')].message").value("must be at least 1"))
+                .andExpect(jsonPath("$.errors[?(@.field == 'targetUrl')].message").value("must not be empty"));
+    }
+
+    @Test
+    void anAddressBodyOrParameterThatCannotBeReadIsNamedInPlainWords() throws Exception {
+        mvc.perform(get("/api/v1/runs/abc").session(developer))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("'id' in the address must be a whole number, but is 'abc'"));
+        mvc.perform(post("/api/v1/runs").with(browserCsrf()).session(developer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"workers\": \"many\""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("could not be read")))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.not(containsString("Exception"))));
+        mvc.perform(get("/api/v1/runs/compare").param("a", "1").session(developer))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("b"))
+                .andExpect(jsonPath("$.errors[0].message").value("is required"));
     }
 
     @Test

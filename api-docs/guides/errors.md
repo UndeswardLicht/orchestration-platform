@@ -65,9 +65,9 @@ Every refusal the API gives on purpose, with its `detail` (values in angle brack
 
 | Where | `detail` / `errors` | What to do |
 |---|---|---|
-| Any body or query parameter | `Validation failed` + `errors[]` (`must not be blank`, `must be between 1 and 100`, …) | Correct each named field |
-| Any body | `Failed to read request` | Send valid JSON with `Content-Type: application/json` |
-| Any path id | `Failed to convert 'id' with value: '<abc>'` | Ids are numbers |
+| Any body or query parameter | `Validation failed` + `errors[]` (`is required`, `must not be empty`, `must have at most 100 characters`, `must be at least 1`, `must be between 1 and 100`, …) | Correct each named field |
+| Any body | `The request body could not be read: send JSON with the fields and types that the API reference lists.` | Send valid JSON with `Content-Type: application/json`; numbers as numbers |
+| Any path id | `'id' in the address must be a whole number, but is '<abc>'` | Ids are numbers |
 | `POST /api/v1/runs` | `errors[].field = targetUrl`: not a verified target / not http(s) | Verify the host ([tutorial step 3](tutorial-first-load-test.md#step-3-make-sure-the-target-is-verified)) |
 | `POST /api/v1/runs` | `The run is longer than the limit of <30 min> …` + `limit` | Shorten the run, or ask an admin to raise `maxDurationSec` |
 | `POST /api/v1/runs` | `The run asks for <2000> requests/s, more than the limit …` + `limit` | Lower the rate or the workers, or ask an admin to raise `maxRps` |
@@ -130,11 +130,24 @@ texts are not a contract; the common ones:
 | `failureReason` starts with | Meaning | What to do |
 |---|---|---|
 | `Not every worker started k6 within 30 s` | A worker did not start its part in time | Check the named workers (`GET /api/v1/workers`) and start again |
-| `k6 on worker '<w>' (segment <i> of <n>) ended with exit code <c>` | k6 itself failed, e.g. a script error | Read the exit code's meaning in the text; fix the script |
-| `Worker '<w>' could not run segment …` | The worker could not load the script or start k6 | Usually a worker or Docker problem: check the worker's log |
+| `k6 on worker '<w>' (segment <i> of <n>) ended with exit code <c>` | k6 itself failed, e.g. a script error | The text says what the code means; `k6Errors` has k6's message and the script line. Fix the script |
+| `Worker '<w>' could not run segment …` | The worker could not load the script or start k6, with the reason: Docker or the Control Service did not answer, the k6 image is missing, … | The script is not the cause: start the run again. If it repeats, an administrator checks the worker's log |
 | `Worker '<w>' was lost (no heartbeat) …` | A worker died and no free worker took its part over within 30 s | Start again when enough workers are free |
 | `The run did not end within …` | A worker never reported its end | Check the named workers |
 | `The script sent a request to '<host>', which is not this run's verified target host …` | Egress control (T-06): k6 called another host, so the worker stopped it and the run was aborted. A redirect to another host counts too | Call only the run's target host (use `__ENV.BASE_URL`); for a redirect, start the run against the host it redirects to, or set `redirects: 0` in the script. Every case is in the audit log as `egress.violation` |
+
+**What k6 reported.** `k6Errors` (same places) holds the errors that k6 logged itself: each different message once with
+its script line, the last 10, for example
+
+```
+ReferenceError: settings is not defined
+  at script.js:2:11(11)
+```
+
+It is null when k6 logged none. A **COMPLETED** run can have it too: when a script throws, k6 gives up only that iteration
+and ends normally, so the run did not fail, but its results may cover much less than the scenario describes. What a script
+prints with `console.*` is not included, and a run that was cancelled gets no lines from the workers that were stopped. A
+VIEWER sees every URL cut to its host (`http://shop.example/…`).
 
 ## Handling errors in a client
 

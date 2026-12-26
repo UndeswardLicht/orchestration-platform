@@ -17,7 +17,7 @@ import {
   Tooltip,
 } from '@mantine/core'
 import { useState, type FormEvent } from 'react'
-import { ApiError } from '../api/problem.ts'
+import { fieldMessage } from '../api/problem.ts'
 import { canChange } from '../auth/roles.ts'
 import { useCurrentUser } from '../auth/session.ts'
 import { formatDateTime } from '../format.ts'
@@ -128,10 +128,7 @@ function CreateToken({ onCreated }: { onCreated: (created: CreatedToken) => void
     )
   }
 
-  const fieldError =
-    create.error instanceof ApiError
-      ? create.error.problem?.errors?.find((e) => e.field === 'name')?.message
-      : undefined
+  const fieldError = fieldMessage(create.error, 'name')
 
   return (
     <Paper withBorder p="md" component="form" onSubmit={submit} aria-label="Create an API token">

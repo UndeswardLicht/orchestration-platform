@@ -21,6 +21,25 @@ Not built yet. Each item is a minor version (additions only) unless it says othe
 Not planned: an `Idempotency-Key` on `POST /api/v1/runs` (left out of US-15, Sprint 4 decision D-4; see
 [conventions](guides/conventions.md#retries-and-idempotency)).
 
+## [1.13.0] – 2026-12-26
+
+### Added
+
+- **What k6 reported** (T-15): `k6Errors` in the run's details (`GET /api/v1/runs/{id}`, the answers of cancel and the live
+  events that carry a run) holds the errors that k6 logged, with the script line: up to 10 different messages, 4000
+  characters. A FAILED run has them besides its `failureReason`. A COMPLETED run has them when its script threw errors,
+  because k6 then ends normally. It is null when k6 logged none, and never holds what a script printed itself. For a VIEWER
+  every URL in it is cut to its host.
+
+### Changed
+
+- **Messages in plain words** (T-15). The texts are for people and not a contract; fields, status codes and shapes are
+  unchanged. `errors[].message` says `is required`, `must not be empty`, `must have at most 100 characters`, `must be at
+  least 1`, always in English. An id that is no number, a body that cannot be read and a missing query parameter are named
+  without class or Java type names.
+- `failureReason` says in words why a worker could not load the script or start k6 and whether starting the run again can
+  help. The k6 exit codes 100 and 101 (setup and teardown timeouts) are explained too.
+
 ## [1.12.0] – 2026-12-25
 
 ### Added

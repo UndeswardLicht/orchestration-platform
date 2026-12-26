@@ -21,7 +21,7 @@
       ],
       "description": "Why the worker could not run the segment, or why it stopped k6",
       "examples": [
-        "Cannot load the script: connection refused"
+        "Cannot start k6: Docker did not answer this worker"
       ],
       "maxLength": 2000,
       "minLength": 0
@@ -45,6 +45,18 @@
         "api.example.org"
       ],
       "maxLength": 253,
+      "minLength": 0
+    },
+    "k6Errors": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "What k6 logged as errors (script line and message), one below the other, whatever the exit code; null if nothing",
+      "examples": [
+        "ReferenceError: settings is not defined\n  at script.js:2:11(11)"
+      ],
+      "maxLength": 4000,
       "minLength": 0
     },
     "k6Summary": {

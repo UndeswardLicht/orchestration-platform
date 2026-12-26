@@ -210,6 +210,7 @@ public class SegmentExecutor implements SegmentWork {
         int exitCode = NOT_STARTED;
         String error = null;
         String overrun = null;
+        String k6Errors = null;
         try {
             String script = control.script(registration, assign.scriptRef());
             if (isCancelled()) {
@@ -248,8 +249,9 @@ public class SegmentExecutor implements SegmentWork {
             Thread.currentThread().interrupt();
             error = "The worker was interrupted";
         } catch (RuntimeException e) {
-            error = describe(assign, started, e);
-            log.error("Run {} segment {}: {}", assign.runId(), assign.segmentId(), error, e);
+            error = describe(started, e);
+            log.error("Run {} segment {} (scenario version id {}): {}",
+                    assign.runId(), assign.segmentId(), assign.scriptRef(), error, e);
             if (started != null) {
                 runner.stop(started, STOP_GRACE);
             }
@@ -264,6 +266,9 @@ public class SegmentExecutor implements SegmentWork {
                 }
             }
             if (started != null) {
+                if (!isCancelled()) {
+                    k6Errors = runner.errorLines(started);
+                }
                 runner.remove(started);
             }
             // A foreign request may also be in the lines read after k6 exited
@@ -277,8 +282,8 @@ public class SegmentExecutor implements SegmentWork {
                             + assign.allowedHost() + "'";
             // Also after CANCEL: the report is the Control Service's confirmation that k6 is gone (US-04)
             FinishRequest finish = error != null
-                    ? new FinishRequest(assign.attempt(), NOT_STARTED, null, error, foreign)
-                    : new FinishRequest(assign.attempt(), exitCode, null, reason, foreign);
+                    ? new FinishRequest(assign.attempt(), NOT_STARTED, null, error, foreign, k6Errors)
+                    : new FinishRequest(assign.attempt(), exitCode, null, reason, foreign, k6Errors);
             report(assign, finish);
             synchronized (this) {
                 current = null;
@@ -323,12 +328,12 @@ public class SegmentExecutor implements SegmentWork {
         return assign.stopAfterSec() > 0 ? Duration.ofSeconds(assign.stopAfterSec()) : MAX_SEGMENT_TIME;
     }
 
-    private static String describe(Assign assign, K6Segment started, RuntimeException e) {
-        String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-        if (e instanceof RestClientException && started == null) {
-            return "Cannot load the script of scenario version " + assign.scriptRef() + ": " + message;
+    /** For the user, in plain words; the exception goes to the log. */
+    private static String describe(K6Segment started, RuntimeException e) {
+        if (e instanceof RestClientException notLoaded && started == null) {
+            return PlainReasons.cannotLoadScript(notLoaded);
         }
-        return started == null ? "Cannot start k6: " + message : "Lost track of k6: " + message;
+        return started == null ? PlainReasons.cannotStart(e) : PlainReasons.lostTrack(e);
     }
 
     private synchronized boolean isCancelled() {

@@ -28,6 +28,19 @@ export class ApiError extends Error {
   }
 }
 
+/** A message of `errors[]` ("must be at least 1") as a sentence under its input: "Must be at least 1." */
+export function sentence(message: string): string {
+  const text = message.charAt(0).toUpperCase() + message.slice(1)
+  return /[.!?]$/.test(text) ? text : `${text}.`
+}
+
+/** What the server says about one input of a form, if it refused that field. */
+export function fieldMessage(error: unknown, field: string): string | undefined {
+  const problem = error instanceof ApiError ? error.problem : undefined
+  const message = problem?.errors?.find((e) => e.field === field)?.message
+  return message && sentence(message)
+}
+
 export function isProblem(value: unknown): value is Problem {
   return typeof value === 'object' && value !== null && ('detail' in value || 'status' in value)
 }

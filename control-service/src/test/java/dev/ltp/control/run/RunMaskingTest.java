@@ -42,11 +42,13 @@ class RunMaskingTest {
     @Test
     void detailsAndPagesAreMaskedToo() {
         RunSummary run = run("dana", null, "http://demo-target:8090");
-        RunDetails details = new RunDetails(run, List.of(), null, null, null);
+        RunDetails details = new RunDetails(run, List.of(), null, null, null, "Get \"http://demo-target:8090/a?t=1\"");
         RunPage page = new RunPage(List.of(run), 0, 20, 1);
 
         assertThat(RunMasking.mask(details, Role.VIEWER).run().startedBy()).isEqualTo("d***");
         assertThat(RunMasking.mask(details, Role.VIEWER).run().cancelledBy()).isNull();
+        assertThat(RunMasking.mask(details, Role.VIEWER).k6Errors()).isEqualTo("Get \"http://demo-target:8090/…\"");
+        assertThat(RunMasking.mask(details, Role.DEVELOPER).k6Errors()).contains("/a?t=1");
         assertThat(RunMasking.mask(page, Role.VIEWER).items()).singleElement()
                 .satisfies(item -> assertThat(item.startedBy()).isEqualTo("d***"));
         assertThat(RunMasking.mask(page, Role.VIEWER).total()).isEqualTo(1);
@@ -65,6 +67,26 @@ class RunMaskingTest {
             """)
     void theTargetKeepsSchemeHostPortAndPath(String url, String expected) {
         assertThat(RunMasking.targetUrl(url)).isEqualTo(expected);
+    }
+
+    /** T-15: in k6's error lines nothing but the host of a URL is left, whatever stands around or in it. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', nullValues = "NULL", quoteCharacter = '`', textBlock = """
+            no url here                                   | no url here
+            Get "http://shop:80/a/b?t=s3cret": EOF        | Get "http://shop:80/…": EOF
+            see https://shop.example.                     | see https://shop.example.
+            see https://shop.example/, then               | see https://shop.example/…, then
+            http://dana:s3cret@shop.example/a             | http://shop.example/…
+            https://shop.example?q=a'b"s3cret             | https://shop.example/…
+            https://shop.example#s3cret@x                 | https://shop.example/…
+            (http://[::1]:8080/x)                         | (http://[::1]:8080/…)
+            WSS://shop/s3cret and http://b/s3cret         | WSS://shop/… and http://b/…
+            http://a/?next=http://b/s3cret                | http://a/…
+            http://                                       | http://
+            NULL                                          | NULL
+            """)
+    void aViewerSeesOnlyTheHostOfUrlsInFreeText(String text, String expected) {
+        assertThat(RunMasking.urls(text)).isEqualTo(expected);
     }
 
     @ParameterizedTest

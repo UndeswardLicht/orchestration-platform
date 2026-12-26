@@ -1,7 +1,7 @@
 import { Alert, Button, Group, Loader, NumberInput, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { ApiError } from '../api/problem.ts'
+import { ApiError, sentence } from '../api/problem.ts'
 import { useCurrentUser } from '../auth/session.ts'
 import { formatDateTime, formatMemory, formatNumber } from '../format.ts'
 import { formatDuration } from '../runs/describe.ts'
@@ -33,7 +33,7 @@ function validate(form: Form): FieldErrors {
 function serverFieldErrors(error: ApiError): FieldErrors {
   const errors: FieldErrors = {}
   for (const { field, message } of error.problem?.errors ?? []) {
-    if ((FIELDS as string[]).includes(field)) errors[field as Field] = message
+    if ((FIELDS as string[]).includes(field)) errors[field as Field] = sentence(message)
   }
   return errors
 }

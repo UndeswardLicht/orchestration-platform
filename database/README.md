@@ -7,7 +7,7 @@ metrics concurrently, and the database keeps all of that consistent.
 | | |
 |---|---|
 | DBMS | PostgreSQL 18.7 (`postgres:18.7-alpine`, same image in Compose and in the tests) |
-| Schema source | [`control-service/src/main/resources/db/migration/`](../control-service/src/main/resources/db/migration) (`V1__init.sql` … `V17__run_history_indexes.sql`) |
+| Schema source | [`control-service/src/main/resources/db/migration/`](../control-service/src/main/resources/db/migration) (`V1__init.sql` … `V18__run_k6_errors.sql`) |
 | Applied by | Flyway, when the Control Service starts; Hibernate only validates (`ddl-auto: validate`) |
 | Tables | 18 tables + Flyway's own `flyway_schema_history` |
 | Owner of the data | `control-service` (the only service that connects to the database) |
@@ -115,6 +115,7 @@ no layers.
 | `V15__verdicts.sql` | US-13 | `verdicts`, `verdict_rule_results` (insert-only by trigger, a copy of each rule as it was checked, status agrees with the limit by CHECK), `runs.verdict` (PENDING, then set once to the stored verdict; NULL for runs that ended before); grants: insert-only for the application, all of it for the read role (no personal data) |
 | `V16__verdict_confirmation.sql` | US-14 | `verdict_rule_results.confirm_runs`, `in_a_row` (the rule's confirmation as it was, and on how many runs in a row it was broken; CHECKs tie them to the status; old results filled once), deferred trigger: the verdict follows its rule results (FAIL, else WARN, else PASS); grants unchanged (the table grants of V15 cover the new columns) |
 | `V17__run_history_indexes.sql` | US-18 | Two indexes on `runs` for the run history filtered by verdict: per scenario version, and over all scenarios. No new table or column, so grants are unchanged |
+| `V18__run_k6_errors.sql` | T-15 | `runs.k6_errors`: what k6 logged as errors, with the script line. The column belongs to a table whose rights are granted for the whole table, so grants are unchanged |
 
 ## Run it and look inside
 

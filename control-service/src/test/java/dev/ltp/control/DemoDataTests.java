@@ -167,6 +167,9 @@ class DemoDataTests {
                 select exists (select from run_segments s join workers w on w.id = s.worker_id
                     join runs r on r.id = s.run_id
                     where w.name like 'demo-worker-%' and s.status = 'LOST' and r.status = 'COMPLETED')""");
+        cases.put("k6's errors of a failed run and of a completed one", """
+                select count(distinct r.status) = 2 from runs r join users u on u.id = r.started_by
+                where u.login like 'demo-%' and r.k6_errors like '%script.js:%' and r.status in ('FAILED', 'COMPLETED')""");
         cases.put("a run from before the limits existed", """
                 select exists (select from runs r join users u on u.id = r.started_by where u.login like 'demo-%'
                     and r.rps_limit is null and r.k6_cpus is null and r.warmup_sec is null)""");

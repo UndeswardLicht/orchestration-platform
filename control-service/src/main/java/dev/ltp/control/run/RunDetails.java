@@ -27,7 +27,16 @@ public record RunDetails(
                         nullable = true,
                         description = "The run's verdict with one result per threshold rule (US-13); null while "
                                 + "`run.verdict` is `PENDING`, and for runs that ended before automatic verdicts")
-                VerdictView verdict) {
+                VerdictView verdict,
+        @Schema(
+                        example = "ReferenceError: settings is not defined\n  at script.js:2:11(11)",
+                        nullable = true,
+                        description = "What k6 logged as errors, one below the other: the script line and the message (at "
+                                + "most 10 different ones, 4000 characters). On a FAILED run it explains "
+                                + "`run.failureReason`; a COMPLETED run has it if the script threw errors in its "
+                                + "iterations, which does not end k6. Without the script's own console output. For a "
+                                + "VIEWER every URL is cut to its host. Null if k6 logged no error")
+                String k6Errors) {
 
     @Schema(name = "RunSegment", description = "One k6 execution segment of the run, the worker that runs it, its share of the load and what it reported")
     public record Segment(
@@ -146,6 +155,7 @@ public record RunDetails(
                         .toList(),
                 summary,
                 baseline,
-                verdict);
+                verdict,
+                run.getK6Errors());
     }
 }

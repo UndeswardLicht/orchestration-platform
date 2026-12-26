@@ -48,6 +48,7 @@ import { LiveNow } from '../runs/LiveNow.tsx'
 import { BaselineBadge } from '../baselines/BaselineBadge.tsx'
 import { BaselineNote } from '../baselines/BaselineNote.tsx'
 import { SetBaseline } from '../baselines/SetBaseline.tsx'
+import { RunFailure, ScriptErrors } from '../runs/K6Errors.tsx'
 import { PerSecond } from '../runs/PerSecond.tsx'
 import { Results } from '../runs/Results.tsx'
 import { ReassignedBadge, RunStatusBadge, SegmentStatusBadge } from '../runs/StatusBadge.tsx'
@@ -150,12 +151,10 @@ function RunView({ id }: { id: number }) {
       />
 
       {run.status === 'FAILED' && run.failureReason && (
-        <Alert color="red" title="The run failed" role="alert">
-          <Text size="sm" className={text.wrapAnywhere}>
-            {run.failureReason}
-          </Text>
-        </Alert>
+        <RunFailure reason={run.failureReason} errors={query.data.k6Errors} />
       )}
+
+      <ScriptErrors status={run.status} errors={query.data.k6Errors} />
 
       {run.status === 'CANCELLED' && run.failureReason && (
         // Orange alerts get a darker title from the theme (NFR-08)

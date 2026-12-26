@@ -15,7 +15,7 @@ import {
 import { notifications } from '@mantine/notifications'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { ApiError } from '../api/problem.ts'
+import { ApiError, sentence } from '../api/problem.ts'
 import { canChange } from '../auth/roles.ts'
 import { useCurrentUser } from '../auth/session.ts'
 import { formatNumber } from '../format.ts'
@@ -106,11 +106,6 @@ function validate(form: Form, limits: RunLimits | undefined): FieldErrors {
     }
   }
   return Object.fromEntries(Object.entries(errors).filter(([, message]) => message !== undefined))
-}
-
-function sentence(message: string): string {
-  const text = message.charAt(0).toUpperCase() + message.slice(1)
-  return /[.!?]$/.test(text) ? text : `${text}.`
 }
 
 /** Field errors from the server: `errors[]` of a 400, or the worker shortage of a 409. */

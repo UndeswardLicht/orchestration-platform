@@ -25,7 +25,7 @@ final class TargetHost {
     static String parse(String raw) {
         String text = raw == null ? "" : raw.strip();
         if (text.isEmpty()) {
-            throw invalid("must not be blank");
+            throw invalid("must not be empty");
         }
         if (text.contains("://")) {
             text = hostOfUrl(text);

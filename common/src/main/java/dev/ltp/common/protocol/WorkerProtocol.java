@@ -27,6 +27,9 @@ public final class WorkerProtocol {
     public static final String BASE_PATH = "/internal/v1";
     public static final String REGISTRATION_TOKEN_HEADER = "X-Registration-Token";
 
+    /** Longest {@link FinishRequest#k6Errors}, in characters. */
+    public static final int MAX_K6_ERRORS = 4000;
+
     private WorkerProtocol() {}
 
     public enum WorkerStatus {
@@ -207,8 +210,17 @@ public final class WorkerProtocol {
      *     report with an error always fails the segment.
      * @param foreignHost the first host other than {@link Assign#allowedHost} that k6 reported a request to;
      *     the worker then stopped k6 and {@code error} says so (T-06). {@code null} if there was none
+     * @param k6Errors what k6 itself logged as errors, one below the other (script line and message, at most {@link
+     *     #MAX_K6_ERRORS} characters), whatever the exit code: k6 also ends with 0 if the script threw in every
+     *     iteration (T-15). {@code null} if it logged none, or if k6 never ran
      */
-    public record FinishRequest(int attempt, int exitCode, String k6Summary, String error, String foreignHost) {
+    public record FinishRequest(int attempt, int exitCode, String k6Summary, String error, String foreignHost,
+            String k6Errors) {
+
+        /** A report without errors of k6. */
+        public FinishRequest(int attempt, int exitCode, String k6Summary, String error, String foreignHost) {
+            this(attempt, exitCode, k6Summary, error, foreignHost, null);
+        }
 
         /** A report without a foreign host. */
         public FinishRequest(int attempt, int exitCode, String k6Summary, String error) {

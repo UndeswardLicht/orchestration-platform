@@ -20,7 +20,7 @@ public record TargetUrl(String url, String host) {
     public static TargetUrl parse(String raw) {
         String url = raw == null ? "" : raw.strip();
         if (url.isEmpty()) {
-            throw invalid("must not be blank");
+            throw invalid("must not be empty");
         }
         if (url.length() > MAX_LENGTH) {
             throw invalid("must be at most " + MAX_LENGTH + " characters");

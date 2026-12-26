@@ -18,6 +18,12 @@ public interface SegmentRunner {
     /** Stops k6: SIGTERM, then SIGKILL after {@code grace}. */
     void stop(K6Segment segment, Duration grace);
 
+    /**
+     * What k6 reported as errors, for the user (script line and message), or {@code null} if nothing. Call it before
+     * {@link #remove}. Never fails: a log that cannot be read is no reason to change how the run ended.
+     */
+    String errorLines(K6Segment segment);
+
     /** Removes the container and its files. Safe to call more than once. */
     void remove(K6Segment segment);
 }

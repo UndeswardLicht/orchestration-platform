@@ -55,6 +55,8 @@ export interface FakeRunInput {
   targetUrl?: string
   /** For FAILED: why; for CANCELLED: the workers that did not confirm the stop. */
   failureReason?: string
+  /** T-15: what k6 logged as errors. */
+  k6Errors?: string
   /** For CANCELLING and CANCELLED. */
   cancelledBy?: string
   /** US-07: the last worker was lost 20 s after the start and an extra worker took its segment over. */
@@ -744,6 +746,7 @@ export async function fakeApi(
     verdict: verdictOf(run),
     baseline: activeBaseline(run.scenarioId) ? baselineView(activeBaseline(run.scenarioId)!) : null,
     summary: runResults(run),
+    k6Errors: ended(run) ? (run.k6Errors ?? null) : null,
     segments: Array.from({ length: run.workers }, (_, index) => {
       // US-07: the last segment moved to an extra worker 20 s after the start
       const moved = run.reassigned === true && index === run.workers - 1
@@ -1106,7 +1109,7 @@ export async function fakeApi(
                 status: 400,
                 detail: 'Validation failed',
                 errors: [
-                  { field: 'name', message: name === '' ? 'must not be blank' : 'size must be between 0 and 100' },
+                  { field: 'name', message: name === '' ? 'must not be empty' : 'must have at most 100 characters' },
                 ],
               },
             })

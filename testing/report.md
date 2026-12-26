@@ -232,8 +232,8 @@ the report would have said "100 % passed" about a page that told users a failed 
 | ID | Recommendation | From | Priority |
 |---|---|---|---|
 | R-1 | Close DEF-07 with egress control on the k6 network (a proxy with the allow-list), and extend KPI-6 to scripts that call other hosts | DEF-07, R4 | before public deployment |
-| R-2 | On a failed run, show the last lines of k6's error output (which line of the script, what error) | HE-03, I-1 | Sprint 3 |
-| R-3 | Failure reasons and API validation messages in plain words ("Docker did not answer, the run can be started again" instead of a Java class name; no raw "size must be between 0 and 200") | HE-02, O-1 | Sprint 3 |
+| R-2 | On a failed run, show the last lines of k6's error output (which line of the script, what error) | HE-03, I-1 | done in Sprint 5 (T-15, TC-47) |
+| R-3 | Failure reasons and API validation messages in plain words ("Docker did not answer, the run can be started again" instead of a Java class name; no raw "size must be between 0 and 200") | HE-02, O-1 | done in Sprint 5 (T-15, TC-47) |
 | R-4 | Readable worker names (`LTP_WORKER_NAME`, default the host name) instead of container ids | HE-07 | Sprint 4 |
 | R-5 | A label for every audit action, and a link to help and the API docs in the UI | HE-14, HE-15 | Sprint 4 (labels done after the Sprint 3 exit demo; the help link is cut) |
 

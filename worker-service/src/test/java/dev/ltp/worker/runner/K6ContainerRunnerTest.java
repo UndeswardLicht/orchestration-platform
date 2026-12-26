@@ -244,6 +244,36 @@ class K6ContainerRunnerTest {
     }
 
     /**
+     * T-15 (R-2): the line and message of a script error, read from the real k6: an error while the script loads
+     * (exit code 107), and one in every iteration, after which k6 still ends normally.
+     */
+    @Test
+    void theErrorLinesNameTheScriptLineAndMessage() throws Exception {
+        assertThat(errorsOf(20, "const url = settings.url;\nexport default function () {}", 107))
+                .contains("ReferenceError: settings is not defined").contains("script.js:1:")
+                .doesNotContain("k6-io", "level=");
+        assertThat(errorsOf(21, "export default function () {\n  console.error('s3cret');\n  throw new Error('no stock');\n}", 0))
+                .contains("Error: no stock").contains("script.js:3:")
+                .doesNotContain("s3cret", "k6-io")
+                .containsOnlyOnce("no stock");
+        assertThat(errorsOf(22, "export default function () { console.log('fine') }", 0)).isNull();
+    }
+
+    private String errorsOf(long segmentId, String script, int expectedExitCode) throws Exception {
+        K6ContainerRunner runner = runner();
+        Assign assign = new Assign(4, segmentId, 1, "v1", "0:1", "0,1", List.of("--vus", "1", "--iterations", "3"),
+                Map.of(), null, 0, 0, 0);
+        K6Segment segment = runner.start(assign, script);
+        try {
+            assertThat(runner.awaitExit(segment, Duration.ofSeconds(30))).hasValue(expectedExitCode);
+            return runner.errorLines(segment);
+        } finally {
+            runner.remove(segment);
+            assertThat(runner.errorLines(segment)).as("a removed container has no log, which is no failure").isNull();
+        }
+    }
+
+    /**
      * US-08 AC: given a segment is assigned to a worker, when the worker starts k6, then the container has
      * the configured CPU/RAM limits and is removed after the run. The limits come with the assignment
      * (the administrator's setting), not from the worker's own defaults (1 CPU, 512 MB).

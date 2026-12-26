@@ -284,6 +284,51 @@ describe('RunPage', () => {
     expect(within(alert).getByText(reason)).toBeInTheDocument()
   })
 
+  // T-15 (R-2)
+  const K6_ERRORS = 'ReferenceError: settings is not defined\n  at script.js:2:11(11)'
+
+  it('shows the script line and message that k6 reported for a failed run', async () => {
+    signedInAs(DEVELOPER, {
+      'GET /api/v1/runs/481': () =>
+        json(200, {
+          ...RUN_DETAILS,
+          run: { ...RUN, status: 'FAILED', failureReason: 'exit code 107' },
+          k6Errors: K6_ERRORS,
+        }),
+    })
+    renderRoute('/runs/481')
+
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText('What k6 reported')).toBeInTheDocument()
+    expect(within(alert).getByLabelText('Errors reported by k6').textContent).toBe(K6_ERRORS)
+    expect(screen.queryByText('The script threw errors')).not.toBeInTheDocument()
+  })
+
+  it('explains the errors of a script in a run that k6 ended normally', async () => {
+    signedInAs(DEVELOPER, {
+      'GET /api/v1/runs/481': () =>
+        json(200, { ...RUN_DETAILS, run: { ...RUN, status: 'COMPLETED' }, k6Errors: K6_ERRORS }),
+    })
+    renderRoute('/runs/481')
+
+    expect(await screen.findByText('The script threw errors')).toBeInTheDocument()
+    expect(screen.getByText(/this run did not fail, but its results may not show/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Errors reported by k6').textContent).toBe(K6_ERRORS)
+    expect(screen.queryByText('The run failed')).not.toBeInTheDocument()
+  })
+
+  it.each(['RUNNING', 'COMPLETED'] as const)(
+    'says nothing about script errors of a %s run without any',
+    async (status) => {
+      signedInAs(DEVELOPER, { 'GET /api/v1/runs/481': () => json(200, { ...RUN_DETAILS, run: { ...RUN, status } }) })
+      renderRoute('/runs/481')
+
+      expect(await screen.findByRole('heading', { name: 'Run #481' })).toBeInTheDocument()
+      expect(screen.queryByLabelText('Errors reported by k6')).not.toBeInTheDocument()
+      expect(screen.queryByText('What k6 reported')).not.toBeInTheDocument()
+    },
+  )
+
   // US-04 acceptance criterion as the user sees it: Cancel, then CANCELLING, then CANCELLED without reloading
   it('cancels a running run after asking, and follows it until every worker has stopped', async () => {
     const cancelling = {

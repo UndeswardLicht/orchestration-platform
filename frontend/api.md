@@ -146,11 +146,12 @@ X-Correlation-Id: 4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61
   "detail": "Validation failed",
   "instance": "/api/v1/runs",
   "correlationId": "4f6c1b2e-0d1a-4c9e-9a51-2f0e3c7d8b61",
-  "errors": [{ "field": "workers", "message": "must be greater than or equal to 1" }]
+  "errors": [{ "field": "workers", "message": "must be at least 1" }]
 }
 ```
 
-The launch form shows `errors[].message` next to the field named in `errors[].field`.
+The forms show `errors[].message` next to the field named in `errors[].field`, as a sentence (`fieldMessage` in
+`api/problem.ts`).
 
 ## Live streams (SSE)
 

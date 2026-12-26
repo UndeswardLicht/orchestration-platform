@@ -4,11 +4,14 @@ import dev.ltp.control.auth.LoginMasking;
 import dev.ltp.control.auth.Role;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * What a VIEWER may not see of a run: who started or cancelled it, and the parts of the target URL that may
- * carry secrets (user-info, query, fragment). Applied to every read of a run, in the REST answers and in the
- * live stream alike, so a page never switches between masked and plain values.
+ * What a VIEWER may not see of a run: who started or cancelled it, the parts of the target URL that may carry
+ * secrets (user-info, query, fragment), and all but the host of the URLs in k6's error lines. Applied to
+ * every read of a run, in the REST answers and in the live stream alike, so a page never switches between
+ * masked and plain values.
  *
  * <p>DEVELOPERs and ADMINs see everything: they start and cancel runs, and repeating a run exactly (KPI-5)
  * needs its full target URL. A VIEWER cannot start runs, so a VIEWER never sees their own runs masked.
@@ -61,7 +64,8 @@ public final class RunMasking {
                         details.segments(),
                         details.summary(),
                         details.baseline() == null ? null : details.baseline().shownTo(role),
-                        details.verdict())
+                        details.verdict(),
+                        urls(details.k6Errors()))
                 : details;
     }
 
@@ -74,6 +78,35 @@ public final class RunMasking {
     /** {@code dana} → {@code d***}: enough to tell two people apart in a list, not enough to name them. */
     public static String login(String login) {
         return LoginMasking.mask(login);
+    }
+
+    /** A URL in free text: from its scheme to the next space. */
+    private static final Pattern URL = Pattern.compile("([A-Za-z][A-Za-z0-9+.-]*)://(\\S+)");
+
+    /** What follows the host of a URL. */
+    private static final Pattern AFTER_HOST = Pattern.compile("[/?#\\\\\"'`<>(){},;|].*$");
+
+    /** Punctuation after a URL in a sentence. */
+    private static final Pattern CLOSING = Pattern.compile("[\"'`<>(){},;:.!?]+$");
+
+    /**
+     * Free text with every URL cut to scheme, host and port ({@code http://shop.example:8080/…}): k6's error lines
+     * quote the URLs that the script called, whose path and query may hold secrets or personal data (RT-2).
+     */
+    static String urls(String text) {
+        if (text == null) {
+            return null;
+        }
+        return URL.matcher(text).replaceAll(match -> {
+            String rest = match.group(2);
+            Matcher closing = CLOSING.matcher(rest);
+            String after = closing.find() ? closing.group() : "";
+            rest = rest.substring(0, rest.length() - after.length());
+            String authority = AFTER_HOST.matcher(rest).replaceFirst("");
+            String host = authority.substring(authority.lastIndexOf('@') + 1);
+            String cut = authority.length() < rest.length() ? "/…" : "";
+            return Matcher.quoteReplacement(match.group(1) + "://" + host + cut + after);
+        });
     }
 
     /**

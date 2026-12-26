@@ -48,7 +48,8 @@ flowchart TB
 | Controllers and services | [`ApiException`](../control-service/src/main/java/dev/ltp/control/config/ApiException.java) | Refusals the code decides: `badRequest(field, message)`, `limitExceeded(…)`, `unauthorized`, `forbidden`, `notFound`, `conflict`, `unavailable`. Services throw them; they never build HTTP responses |
 | [`ApiExceptionHandler`](../control-service/src/main/java/dev/ltp/control/config/ApiExceptionHandler.java) (`@RestControllerAdvice`) | own handler | `ApiException` → its status, detail, field errors and extra members |
 | | `handleMethodArgumentNotValid` | Bean Validation of request bodies (`@Valid`) → `400` with `errors` |
-| | base class `ResponseEntityExceptionHandler` | Spring MVC's own errors: unknown path (`404`), wrong method (`405`), unreadable JSON or wrong parameter type (`400`), wrong media type (`415`), … |
+| | `handleTypeMismatch`, `handleHttpMessageNotReadable`, `handleMissingServletRequestParameter` | A path id or parameter of the wrong type, an unreadable body, a missing parameter → `400` in plain words, without class names (T-15) |
+| | base class `ResponseEntityExceptionHandler` | Spring MVC's other errors: unknown path (`404`), wrong method (`405`), wrong media type (`415`), … |
 | | catch-all `@ExceptionHandler(Exception.class)` | Everything else is a **bug**: logged at `ERROR` with method, path and stack trace; answered `500` with *"Something went wrong on the server. If it happens again, report the correlationId of this answer."* No exception message, class name or SQL reaches the client |
 
 Two exceptions are not bugs and are passed through: Spring Security's own exceptions (a `@PreAuthorize`
@@ -75,6 +76,9 @@ Every operation's possible codes, each with an example body, are in the OpenAPI 
 - Request bodies are records with Bean Validation annotations (`@NotBlank`, `@Size`, `@Min`, `@Max`,
   `@Pattern`, …) checked by `@Valid`; paging parameters have ranges (`size` 1–100 for runs, 1–200 for the
   audit log).
+- The messages of the standard annotations are our own, in plain words
+  ([`ValidationMessages.properties`](../control-service/src/main/resources/ValidationMessages.properties)): "must not be
+  empty", "must have at most 100 characters". They are English whatever language the caller or the server prefers.
 - Business rules are checked in the services: verified target host (US-21), run limits (US-22), scenario
   script size, login and password rules, URL schemes.
 - SQL injection: the code never builds SQL from input. JPA queries and `JdbcClient` statements use bound
@@ -87,6 +91,11 @@ Every operation's possible codes, each with an example body, are in the OpenAPI 
 The worker treats the Control Service's answers the same way on every call: `401`/`404` on a heartbeat →
 register again; network errors → retry with back-off (1, 2, 4, 5 s); a refused end report is logged and
 dropped; metrics that cannot be delivered are kept and resent, and counted as lost only after the retries.
+Why a segment could not run is told in words for the person who started the run, with what to do next
+([`PlainReasons`](../worker-service/src/main/java/dev/ltp/worker/runner/PlainReasons.java)); the exception itself goes to the
+worker's log. When k6 ends, the worker reads the end of its log and reports only the errors that k6 logged itself
+([`K6ErrorLines`](../worker-service/src/main/java/dev/ltp/worker/runner/K6ErrorLines.java)): never `console.*` output, which
+may hold secrets, at most 10 messages and 4 000 characters. If the log cannot be read, the report goes without it.
 A failure in one heartbeat never stops the agent loop (`WorkerAgentRunner`).
 
 ## Tests
@@ -94,6 +103,8 @@ A failure in one heartbeat never stops the agent loop (`WorkerAgentRunner`).
 | What | Test |
 |---|---|
 | Catch-all: `500`, no internal details, logged with stack trace; Security exceptions passed on; closed clients ignored | `ApiExceptionHandlerTest` |
+| Own messages of the validation annotations, English in any locale; no class names in type and body errors | `ValidationMessagesTest`, `ApiExceptionHandlerTest`, `RunApiTests` |
+| Reasons of the worker in plain words; the error lines read from real k6 logs | `PlainReasonsTest`, `K6ErrorLinesTest`, `K6ContainerRunnerTest` |
 | `correlationId` in the bodies of Security refusals, API refusals and Spring MVC errors | `CorrelationIdTests` |
 | Every operation refuses anonymous calls with `401` | `AllEndpointsRequireSignInTests` |
 | Validation messages per field, limits, conflicts, `404`s | the API tests of each feature (`RunApiTests`, `ScenarioApiTests`, `TargetApiTests`, `UserManagementTests`, `LimitsApiTests`, …) and the Postman collection ([testing/api](../testing/api/README.md)) |

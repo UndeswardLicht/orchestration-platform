@@ -207,7 +207,7 @@ Authentication: `session` · Operation id: `createToken`
   "errors": [
     {
       "field": "name",
-      "message": "must not be blank"
+      "message": "must not be empty"
     }
   ]
 }

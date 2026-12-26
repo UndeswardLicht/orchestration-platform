@@ -8,6 +8,16 @@
     "baseline": {
       "$ref": "Baseline.schema.json"
     },
+    "k6Errors": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "What k6 logged as errors, one below the other: the script line and the message (at most 10 different ones, 4000 characters). On a FAILED run it explains `run.failureReason`; a COMPLETED run has it if the script threw errors in its iterations, which does not end k6. Without the script's own console output. For a VIEWER every URL is cut to its host. Null if k6 logged no error",
+      "examples": [
+        "ReferenceError: settings is not defined\n  at script.js:2:11(11)"
+      ]
+    },
     "run": {
       "$ref": "RunSummary.schema.json"
     },

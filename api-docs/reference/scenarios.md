@@ -157,7 +157,7 @@ Authentication: `session` or `apiToken` · Operation id: `createScenario`
   "errors": [
     {
       "field": "script",
-      "message": "must not be blank"
+      "message": "must not be empty"
     }
   ]
 }
@@ -547,7 +547,7 @@ Authentication: `session` or `apiToken` · Operation id: `saveScenarioVersion`
   "errors": [
     {
       "field": "script",
-      "message": "must not be blank"
+      "message": "must not be empty"
     }
   ]
 }

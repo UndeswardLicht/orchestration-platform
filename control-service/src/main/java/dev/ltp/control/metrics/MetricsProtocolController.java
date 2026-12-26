@@ -48,7 +48,7 @@ class MetricsProtocolController {
                             arraySchema = @Schema(description = "At most 600 seconds; a second already stored is kept as it is"),
                             schema = @Schema(implementation = SecondBody.class))
                     @NotNull
-                    @Size(max = MetricsService.MAX_SECONDS)
+                    @Size(max = MetricsService.MAX_SECONDS, message = "must have at most {max} seconds")
                     List<@Valid @NotNull SecondBody> seconds) {
 
         MetricsBatch toBatch() {

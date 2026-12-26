@@ -146,7 +146,7 @@ describe('TargetsPage', () => {
     await user.type(await screen.findByRole('textbox', { name: /^Host/ }), 'bad_host!')
     await user.click(screen.getByRole('button', { name: 'Add host' }))
 
-    expect(await screen.findByText('is not a host name or IPv4 address')).toBeInTheDocument()
+    expect(await screen.findByText('Is not a host name or IPv4 address.')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: /^Host/ })).toHaveAttribute('aria-invalid', 'true')
   })
 

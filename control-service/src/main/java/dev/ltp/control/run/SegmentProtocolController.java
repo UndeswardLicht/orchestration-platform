@@ -50,7 +50,7 @@ class SegmentProtocolController {
                     Integer exitCode,
             @Schema(nullable = true, description = "End-of-test summary of k6, if any") @Size(max = 65_536) String k6Summary,
             @Schema(
-                            example = "Cannot load the script: connection refused",
+                            example = "Cannot start k6: Docker did not answer this worker",
                             nullable = true,
                             description = "Why the worker could not run the segment, or why it stopped k6")
                     @Size(max = 2000)
@@ -62,7 +62,14 @@ class SegmentProtocolController {
                                     + "sent a request to; the worker then stopped k6. Fails the run (egress "
                                     + "control)")
                     @Size(max = 253)
-                    String foreignHost) {}
+                    String foreignHost,
+            @Schema(
+                            example = "ReferenceError: settings is not defined\n  at script.js:2:11(11)",
+                            nullable = true,
+                            description = "What k6 logged as errors (script line and message), one below the other, "
+                                    + "whatever the exit code; null if nothing")
+                    @Size(max = WorkerProtocol.MAX_K6_ERRORS)
+                    String k6Errors) {}
 
     private final RunCoordinator coordinator;
 
@@ -111,8 +118,12 @@ class SegmentProtocolController {
                     content = @Content(examples = {
                         @ExampleObject(name = "ended", value = "{\"attempt\": 1, \"exitCode\": 0}"),
                         @ExampleObject(
+                                name = "script error",
+                                value = "{\"attempt\": 1, \"exitCode\": 107, \"k6Errors\": \"ReferenceError: settings is "
+                                        + "not defined\\n  at script.js:2:11(11)\"}"),
+                        @ExampleObject(
                                 name = "not started",
-                                value = "{\"attempt\": 1, \"exitCode\": -1, \"error\": \"Cannot load the script: connection refused\"}"),
+                                value = "{\"attempt\": 1, \"exitCode\": -1, \"error\": \"Cannot start k6: Docker did not answer this worker\"}"),
                         @ExampleObject(
                                 name = "foreign host",
                                 value = "{\"attempt\": 1, \"exitCode\": 105, \"error\": \"k6 sent a request to "
@@ -158,7 +169,8 @@ class SegmentProtocolController {
         coordinator.finish(
                 worker.workerId(),
                 segmentId,
-                new FinishRequest(body.attempt(), body.exitCode(), body.k6Summary(), body.error(), body.foreignHost()));
+                new FinishRequest(body.attempt(), body.exitCode(), body.k6Summary(), body.error(), body.foreignHost(),
+                        body.k6Errors()));
         return ResponseEntity.noContent().build();
     }
 }

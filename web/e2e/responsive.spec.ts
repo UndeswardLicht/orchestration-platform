@@ -61,6 +61,9 @@ const RUNS: FakeRunInput[] = [
     // T-06: the longest reason, with a foreign host that has no spaces to wrap at
     failureReason:
       "The script sent a request to 'a-rather-long-host-name-for-the-checkout-service.staging.eu-central-1.example.com', which is not this run's verified target host 'demo-target', so worker '3f9c2a7b1e4d-a-rather-long-worker-name-from-a-container-host-name' stopped k6 (segment 2 of 2) and the run was aborted. A redirect to another host counts too: start the run against the host it redirects to, or set redirects: 0 in the script",
+    // T-15: a stack with a URL that has no spaces to wrap at
+    k6Errors:
+      'GoError: Get "http://a-rather-long-host-name-for-the-checkout-service.staging.eu-central-1.example.com/checkout?with=a-query-without-any-spaces": timeout\n  at go.k6.io/k6/v2/internal/js/modules/k6.(*K6).Fail-fm (native)\n  at default (script.js:12:106(28))',
   },
   {
     scenarioId: 1,
@@ -79,6 +82,7 @@ const RUNS: FakeRunInput[] = [
     workers: 2,
     durationSec: 120,
     reassigned: true,
+    k6Errors: "TypeError: Cannot read property 'id' of undefined\n  at default (script.js:7:31(24))",
   },
   // US-11: an older version's run, the scenario's baseline; 103 was the baseline before it
   {
@@ -405,7 +409,15 @@ const PAGES: PageCase[] = [
     signedIn: true,
     withScenarios: true,
     withRuns: true,
-    ready: (page) => page.getByText('The run failed', { exact: true }),
+    ready: (page) => page.getByLabel('Errors reported by k6'),
+  },
+  {
+    title: '/runs/103 (script errors)',
+    path: '/runs/103',
+    signedIn: true,
+    withScenarios: true,
+    withRuns: true,
+    ready: (page) => page.getByText('The script threw errors', { exact: true }),
   },
   {
     // US-04: the confirmation, with its red buttons

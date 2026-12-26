@@ -92,7 +92,7 @@ public class TokenService {
         requirePassword(user, "create");
         String name = rawName == null ? "" : rawName.strip();
         if (name.isEmpty()) {
-            throw ApiException.badRequest("name", "must not be blank");
+            throw ApiException.badRequest("name", "must not be empty");
         }
         if (name.length() > ApiToken.MAX_NAME) {
             throw ApiException.badRequest("name", "must be at most " + ApiToken.MAX_NAME + " characters");

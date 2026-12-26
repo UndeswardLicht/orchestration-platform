@@ -3,7 +3,7 @@
 ![LTP logical database schema](logical-schema.svg)
 
 Also as [PNG](logical-schema.png). The diagram is drawn by
-[`tools/draw_logical_schema.py`](tools/draw_logical_schema.py) from the tables of migrations V1–V17; column
+[`tools/draw_logical_schema.py`](tools/draw_logical_schema.py) from the tables of migrations V1–V18; column
 details are in the [data dictionary](data-dictionary.md).
 
 **Reading the diagram**
@@ -225,6 +225,7 @@ erDiagram
         int warmup_sec
         varchar status
         varchar failure_reason
+        varchar k6_errors
         varchar verdict
         varchar source
         timestamptz created_at

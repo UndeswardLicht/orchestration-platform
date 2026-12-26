@@ -1,6 +1,6 @@
 import { Alert, Button, Group, Modal, NumberInput, SegmentedControl, Select, Stack, Text } from '@mantine/core'
 import { useState, type FormEvent } from 'react'
-import { ApiError } from '../api/problem.ts'
+import { ApiError, sentence } from '../api/problem.ts'
 import { useSaveRule, type Rule, type RuleMetric, type RuleOperator, type ToleranceType } from './api.ts'
 import {
   MAX_CONFIRM_RUNS,
@@ -100,7 +100,7 @@ export function RuleForm({
         onSuccess: close,
         onError: (error) => {
           const fields = error instanceof ApiError ? (error.problem?.errors ?? []) : []
-          setErrors(Object.fromEntries(fields.map((e) => [e.field, e.message])))
+          setErrors(Object.fromEntries(fields.map((e) => [e.field, sentence(e.message)])))
         },
       },
     )
