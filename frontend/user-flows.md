@@ -107,6 +107,8 @@ flowchart LR
 2. The page shows a DNS TXT record and a file URL with a token. The owner of the host publishes one of them.
 3. **Verify now** → VERIFIED. Only verified hosts can be load-tested; a start against another host is
    refused with a link to Targets.
+4. **Delete** on the card names the tests that are loading the host now, with links, because confirming cancels them. Their
+   run pages then say that the target was deleted, and by whom.
 
 ### 5. Get an API token for CI (Developer, Admin)
 

@@ -569,6 +569,7 @@ A run with its parameters, segments and summary
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `baseline` | [Baseline](#baseline) | no | A run marked as the known good result of its scenario |
+| `cancelledWithTarget` | boolean | yes | True if the run was cancelled because its target was deleted while it ran: the host may no longer be loaded. `run.cancelledBy` is then who deleted the target. Example: `false` |
 | `k6Errors` | string, nullable | no | What k6 logged as errors, one below the other: the script line and the message (at most 10 different ones, 4000 characters). On a FAILED run it explains `run.failureReason`; a COMPLETED run has it if the script threw errors in its iterations, which does not end k6. Without the script's own console output. For a VIEWER every URL is cut to its host. Null if k6 logged no error. Example: `ReferenceError: settings is not defined   at script.js:2:11(11)` |
 | `run` | [RunSummary](#runsummary) | yes | A run with all its parameters |
 | `segments` | array of [RunSegment](#runsegment) | yes | Execution segments, one per worker, in segment order |

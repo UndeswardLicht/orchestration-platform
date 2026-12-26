@@ -91,7 +91,7 @@ The same palette, type scale and components are used at every size; only the arr
 |---|---|
 | Cover | Device variants, how to read the pages, contents |
 | Screens S01–S22 | Every page at phone, tablet and desktop size, labelled with ID, name, purpose and address |
-| States T01–T07 | Navigation open, loading, empty, form errors, server error toast, confirmation dialog, not found |
+| States T01–T08 | Navigation open, loading, empty, form errors, server error toast, confirmation dialog, not found, delete a target |
 | Orientation O01–O03 | Phone and tablet in landscape |
 | Dark theme D01–D02 | Run and scenario pages in the dark theme |
 | Component library L01–L08 | Colours, typography, buttons, form fields, status badges, messages, navigation, data display; each interactive element in its states (default, hover, keyboard focus, pressed, disabled, loading, error, active), at desktop and phone size and in the dark theme |
@@ -146,7 +146,7 @@ Legend: ✅ met · ◐ partly · ✗ not done
 | Clear labels for pages and components | ✅ | Every PDF page: ID, name, purpose, address; every variant: device, size, input | PDF |
 | 3 variants for different devices | ✅ | Phone, tablet, desktop for every screen; landscape in addition | PDF S01–S22 |
 | Library of reusable components | ✅ | PDF L01–L08 from `ComponentSheet.tsx` | PDF |
-| States of interactive elements | ✅ | Default, hover, focus, pressed, disabled, loading, error, active; page states T01–T07 | PDF L03, L04, L07, T01–T07 |
+| States of interactive elements | ✅ | Default, hover, focus, pressed, disabled, loading, error, active; page states T01–T08 | PDF L03, L04, L07, T01–T08 |
 
 ### Maximum
 

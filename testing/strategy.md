@@ -78,7 +78,7 @@ first, in every cycle and at every level. P4 only gets the full regression.
 | R1 | Wrong load is generated: VUs or rate split wrongly over the workers, rate cap missing | 2 | 3 | 6 | **P1** | unit (`SegmentLoadTest`, `SegmentMathTest`, `K6CommandTest`), TC-14, TC-15, TC-18, Postman 7 |
 | R2 | Wrong results: percentiles averaged instead of merged, wrong window (warm-up) | 2 | 3 | 6 | **P1** | unit (`ClusterMathTest`, `DigestCodecTest`, `K6ContainerRunnerTest`), TC-16, **KPI-2** |
 | R3 | A run never ends or ends wrongly: lost worker, cancel, k6 start failure | 2 | 3 | 6 | **P1** | integration (`RunCancelApiTests`, `RunReassignApiTests`, `RunTransitionsTest`), TC-15, TC-21, TC-22, ES-01 — found **DEF-01** |
-| R4 | Misuse: load against a host that is not a verified target, or above the limits | 2 | 3 | 6 | **P1** | TC-17–19, TC-24, TC-29–31, Postman 6–7, **KPI-6**, ES-01 — found **DEF-07** (fixed by US-21 + T-06), ES-02 — found **DEF-12**, **DEF-13**, **DEF-14** (see below) |
+| R4 | Misuse: load against a host that is not a verified target, or above the limits | 2 | 3 | 6 | **P1** | TC-17–19, TC-24, TC-29–31, Postman 6–7, **KPI-6**, ES-01 — found **DEF-07** (fixed by US-21 + T-06), ES-02 — found **DEF-12**, **DEF-13**, **DEF-14** (see below); TC-48 |
 | R5 | Access without the right role; CSRF; data of the API without sign-in | 2 | 3 | 6 | **P1** | `AllEndpointsRequireSignInTests`, `BrowserSignInFlowTests`, TC-01–06, Postman 1, 7 |
 | R6 | A scenario version changes or is lost (versions are immutable) | 1 | 3 | 3 | P3 → **P2*** | integration (`ScenarioVersionApiTests`, `ScenarioVersionConcurrencyTests`), TC-09, TC-10, Postman 4, ES-01 P5 |
 | R7 | A run's record is incomplete, so it cannot be repeated | 2 | 2 | 4 | **P2** | **KPI-5**, TC-16 |
@@ -97,9 +97,9 @@ history destroys the comparison of runs, which is the purpose of the tool.
 control (T-06); ES-02 confirmed the fix. What remains of R4 are the gaps of a URL-only check: the request
 `name` tag and the `hosts` option (accepted when T-06 was designed) and a gRPC connect without a call
 (DEF-13, found by ES-02). They are accepted for the QA and demo stacks because only signed-in developers can
-start runs, every start is audited, and the rate and duration limits still apply. DEF-12 (k6 fetching
-extension binaries) is fixed; DEF-14 (deleting a target does not stop its runs) is open, with a proposed fix
-in [defects.md](execution/defects.md).
+start runs, every start is audited, and the rate and duration limits still apply. The decision on
+DEF-13, what limits it and when to decide again are in [defects.md](execution/defects.md#def-13). DEF-12 (k6
+fetching extension binaries) and DEF-14 (deleting a target did not stop its runs) are fixed.
 
 **Effect of the prioritisation, measured in cycle 1:** the 14 P1 cases are 50 % of the 28 cases and
 74 % of the execution time (the P1 cases are the long ones: they start runs). They found 3 of the 4

@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -40,6 +41,7 @@ public class TargetService {
     private final DnsTxtCheck dnsCheck;
     private final Audit audit;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     TargetService(
@@ -49,6 +51,7 @@ public class TargetService {
             DnsTxtCheck dnsCheck,
             Audit audit,
             Clock clock,
+            ApplicationEventPublisher events,
             PlatformTransactionManager transactions) {
         this.targets = targets;
         this.users = users;
@@ -56,6 +59,7 @@ public class TargetService {
         this.dnsCheck = dnsCheck;
         this.audit = audit;
         this.clock = clock;
+        this.events = events;
         this.tx = new TransactionTemplate(transactions);
     }
 
@@ -122,13 +126,21 @@ public class TargetService {
         });
     }
 
-    /** Marks the target deleted; runs keep their reference. A new target for the host gets a new token. */
+    /**
+     * Marks the target deleted; runs keep their reference. Its owner no longer allows load on the host, so the
+     * runs that are loading it are cancelled in the same transaction (DEF-14, {@link TargetDeleted}). The row lock
+     * makes a run start of the same moment either finish first, and be cancelled too, or find no target. A new
+     * target for the host gets a new token.
+     */
     @Transactional
     public void delete(long id, AuthenticatedUser user) {
         Target target = targets.lockById(id).filter(t -> !t.isDeleted()).orElseThrow(() -> notFound(id));
         requireManage(target, user, "delete");
-        target.delete(user(user.id()), now());
+        User by = user(user.id());
+        Instant now = now();
+        target.delete(by, now);
         audit.record("target.deleted", user.login(), details(target));
+        events.publishEvent(new TargetDeleted(id, by, now));
     }
 
     /**

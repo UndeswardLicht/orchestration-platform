@@ -32,6 +32,7 @@ export const RUN: RunSummary = {
 
 export const RUN_DETAILS: RunDetails = {
   run: RUN,
+  cancelledWithTarget: false,
   segments: [
     {
       index: 0,
@@ -109,6 +110,7 @@ export const BASELINE: Baseline = {
  */
 export const REASSIGNED_DETAILS: RunDetails = {
   run: { ...RUN, reassigned: true },
+  cancelledWithTarget: false,
   segments: [
     RUN_DETAILS.segments[0]!,
     {

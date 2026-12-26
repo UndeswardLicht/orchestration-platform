@@ -102,6 +102,7 @@ class RunController {
                "load": {"type": "constant-vus", "vus": 50}, "rpsLimit": 250,
                "metrics": {"seconds": 57, "requests": 2871, "failed": 0, "peakVus": 50, "lastSecond": "2026-11-30T10:00:59Z"},
                "previousAttempts": []}],
+             "cancelledWithTarget": false,
              "summary": {"p50": 38.2, "p95": 77.4, "p99": 301.9, "mean": 47.1, "max": 1210.5, "rps": 398.6, "errorRate": 0.002,
               "requests": 19930, "failed": 40, "seconds": 50, "from": "2026-11-30T10:00:13Z", "to": "2026-11-30T10:01:02Z",
               "warmupSec": 10, "warmupLeftOut": true, "gapSeconds": 0, "partial": false, "done": false},
@@ -126,7 +127,8 @@ class RunController {
                "assignedAt": "2026-12-11T10:00:00Z", "startedAt": "2026-12-11T10:00:03Z", "finishedAt": "2026-12-11T10:02:04Z",
                "exitCode": 0, "load": {"type": "constant-vus", "vus": 200}, "rpsLimit": 1000,
                "metrics": {"seconds": 121, "requests": 48210, "failed": 96, "peakVus": 200, "lastSecond": "2026-12-11T10:02:03Z"},
-               "previousAttempts": []}]""";
+               "previousAttempts": []}],
+             "cancelledWithTarget": false""";
 
     private static final String BASELINE_EXAMPLE = """
             , "baseline": {"id": 7, "scenarioId": 12, "runId": 455, "scenarioVersion": 3, "active": true, "setBy": "dana",
@@ -195,6 +197,7 @@ class RunController {
                "exitCode": 107, "load": {"type": "constant-vus", "vus": 200}, "rpsLimit": 1000,
                "metrics": {"seconds": 37, "requests": 14021, "failed": 3120, "peakVus": 200, "lastSecond": "2026-12-11T10:00:39Z"},
                "previousAttempts": []}],
+             "cancelledWithTarget": false,
              "summary": {"p50": 48.2, "p95": 95.0, "p99": 402.7, "mean": 58.8, "max": 1388.0, "rps": 383.9, "errorRate": 0.223,
               "requests": 10364, "failed": 2311, "seconds": 27, "from": "2026-12-11T10:00:13Z", "to": "2026-12-11T10:00:39Z",
               "warmupSec": 10, "warmupLeftOut": true, "gapSeconds": 0, "partial": true, "done": true}""" + BASELINE_EXAMPLE + """

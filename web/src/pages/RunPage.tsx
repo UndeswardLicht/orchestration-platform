@@ -54,6 +54,7 @@ import { Results } from '../runs/Results.tsx'
 import { ReassignedBadge, RunStatusBadge, SegmentStatusBadge } from '../runs/StatusBadge.tsx'
 import { VerdictBadge } from '../verdicts/VerdictBadge.tsx'
 import { VerdictPanel } from '../verdicts/VerdictPanel.tsx'
+import { hostOf } from '../targets/api.ts'
 import layout from '../styles/layout.module.css'
 import text from '../styles/text.module.css'
 import touch from '../styles/touch.module.css'
@@ -143,7 +144,7 @@ function RunView({ id }: { id: number }) {
           <CancelRun run={run} />
         </Group>
       </Group>
-      <StatusLine run={run} />
+      <StatusLine run={run} withTarget={query.data.cancelledWithTarget} />
       <BaselineNote run={run} baseline={baseline} />
       <LiveStatus
         state={live.state}
@@ -272,8 +273,12 @@ function Reassignment({ segments }: { segments: RunSegment[] }) {
   )
 }
 
-function StatusLine({ run }: { run: RunSummary }) {
-  const cancelled = `Cancelled by ${run.cancelledBy ?? 'a user'} ${run.cancelRequestedAt ? formatDateTime(run.cancelRequestedAt) : ''}`
+function StatusLine({ run, withTarget }: { run: RunSummary; withTarget: boolean }) {
+  const by = `${run.cancelledBy ?? 'a user'} ${run.cancelRequestedAt ? formatDateTime(run.cancelRequestedAt) : ''}`
+  // DEF-14: nobody pressed Cancel; the host may no longer be loaded
+  const cancelled = withTarget
+    ? `Cancelled because its target ${hostOf(run.targetUrl)} was deleted by ${by}`
+    : `Cancelled by ${by}`
   const text: Record<RunSummary['status'], string> = {
     QUEUED: 'Waiting until every worker has started k6.',
     RUNNING: `Every worker is generating load since ${run.startedAt ? formatDateTime(run.startedAt) : '–'}.`,

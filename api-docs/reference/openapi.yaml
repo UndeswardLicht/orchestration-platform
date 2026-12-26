@@ -14,7 +14,7 @@ info:
     name: GPL-3.0
     url: https://www.gnu.org/licenses/gpl-3.0.html
   title: LTP Control Service API
-  version: 1.13.0
+  version: 1.14.0
 servers:
 - description: The host this document is served from
   url: /
@@ -1572,6 +1572,7 @@ paths:
                         peakVus: 50
                         lastSecond: 2026-11-30T10:00:59Z
                       previousAttempts: []
+                    cancelledWithTarget: false
                     summary:
                       p50: 38.2
                       p95: 77.4
@@ -1658,6 +1659,7 @@ paths:
                         peakVus: 200
                         lastSecond: 2026-12-11T10:00:39Z
                       previousAttempts: []
+                    cancelledWithTarget: false
                     summary:
                       p50: 48.2
                       p95: 95.0
@@ -1751,6 +1753,7 @@ paths:
                         peakVus: 200
                         lastSecond: 2026-12-11T10:02:03Z
                       previousAttempts: []
+                    cancelledWithTarget: false
                     summary:
                       p50: 50.1
                       p95: 101.2
@@ -1871,6 +1874,7 @@ paths:
                         peakVus: 200
                         lastSecond: 2026-12-11T10:02:03Z
                       previousAttempts: []
+                    cancelledWithTarget: false
                     summary:
                       p50: 39.0
                       p95: 79.0
@@ -1952,6 +1956,7 @@ paths:
                         peakVus: 200
                         lastSecond: 2026-12-11T10:02:03Z
                       previousAttempts: []
+                    cancelledWithTarget: false
                     summary:
                       p50: 39.0
                       p95: 79.0
@@ -2072,6 +2077,7 @@ paths:
                         peakVus: 200
                         lastSecond: 2026-12-11T10:02:03Z
                       previousAttempts: []
+                    cancelledWithTarget: false
                     summary:
                       p50: 45.6
                       p95: 88.9
@@ -4856,9 +4862,11 @@ paths:
       - Targets
   /api/v1/targets/{id}:
     delete:
-      description: Runs can no longer target the host; earlier runs keep their reference.
-        Adding the host again issues a new token. Only the target's creator or an
-        admin.
+      description: "Runs can no longer target the host. Runs that are QUEUED or RUNNING\
+        \ against it, whoever started them, are cancelled at once: k6 stops within\
+        \ about 10 s, and their details say `cancelledWithTarget`. Ended runs keep\
+        \ their results and reference. Adding the host again issues a new token. Only\
+        \ the target's creator or an admin."
       operationId: deleteTarget
       parameters:
       - description: Target id
@@ -4871,7 +4879,7 @@ paths:
           format: int64
       responses:
         "204":
-          description: Deleted
+          description: Deleted; its active runs are CANCELLING
         "401":
           content:
             application/problem+json:
@@ -8175,6 +8183,12 @@ components:
       properties:
         baseline:
           $ref: "#/components/schemas/Baseline"
+        cancelledWithTarget:
+          type: boolean
+          description: "True if the run was cancelled because its target was deleted\
+            \ while it ran: the host may no longer be loaded. `run.cancelledBy` is\
+            \ then who deleted the target"
+          example: false
         k6Errors:
           type: string
           description: "What k6 logged as errors, one below the other: the script\
@@ -8199,6 +8213,7 @@ components:
         verdict:
           $ref: "#/components/schemas/RunVerdict"
       required:
+      - cancelledWithTarget
       - run
       - segments
     RunGate:

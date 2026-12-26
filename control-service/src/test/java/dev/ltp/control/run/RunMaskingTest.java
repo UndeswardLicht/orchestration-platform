@@ -42,13 +42,14 @@ class RunMaskingTest {
     @Test
     void detailsAndPagesAreMaskedToo() {
         RunSummary run = run("dana", null, "http://demo-target:8090");
-        RunDetails details = new RunDetails(run, List.of(), null, null, null, "Get \"http://demo-target:8090/a?t=1\"");
+        RunDetails details = new RunDetails(run, List.of(), null, null, null, "Get \"http://demo-target:8090/a?t=1\"", true);
         RunPage page = new RunPage(List.of(run), 0, 20, 1);
 
         assertThat(RunMasking.mask(details, Role.VIEWER).run().startedBy()).isEqualTo("d***");
         assertThat(RunMasking.mask(details, Role.VIEWER).run().cancelledBy()).isNull();
         assertThat(RunMasking.mask(details, Role.VIEWER).k6Errors()).isEqualTo("Get \"http://demo-target:8090/…\"");
         assertThat(RunMasking.mask(details, Role.DEVELOPER).k6Errors()).contains("/a?t=1");
+        assertThat(RunMasking.mask(details, Role.VIEWER).cancelledWithTarget()).isTrue();
         assertThat(RunMasking.mask(page, Role.VIEWER).items()).singleElement()
                 .satisfies(item -> assertThat(item.startedBy()).isEqualTo("d***"));
         assertThat(RunMasking.mask(page, Role.VIEWER).total()).isEqualTo(1);

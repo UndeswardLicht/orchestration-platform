@@ -16,6 +16,7 @@ import dev.ltp.control.scenario.ScenarioRepository;
 import dev.ltp.control.scenario.ScenarioVersion;
 import dev.ltp.control.scenario.ScenarioVersionRepository;
 import dev.ltp.control.target.Target;
+import dev.ltp.control.target.TargetDeleted;
 import dev.ltp.control.target.TargetService;
 import dev.ltp.control.worker.Worker;
 import java.math.BigDecimal;
@@ -30,9 +31,11 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -184,15 +187,33 @@ public class RunService {
             throw ApiException.conflict("Run " + id + " has already ended (" + run.getStatus()
                     + "); only a QUEUED or RUNNING run can be cancelled.");
         }
+        requestCancel(run, user, now(), Map.of());
+        return RunSummary.of(run, false);
+    }
+
+    /**
+     * Cancels every QUEUED and RUNNING run of a target that is being deleted (DEF-14), whoever started them: the
+     * host may no longer be loaded. In the deleting transaction, and with its time as the time of the cancel, by
+     * which {@link RunDetails#cancelledWithTarget} knows these runs.
+     */
+    @EventListener
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cancelRunsOf(TargetDeleted deleted) {
+        for (Run run : runs.lockStoppableOfTarget(deleted.targetId())) {
+            requestCancel(run, deleted.by(), deleted.at(), Map.of("reason", "target_deleted", "target", deleted.targetId()));
+        }
+    }
+
+    private void requestCancel(Run run, User user, Instant at, Map<String, ?> why) {
         RunStatus previous = run.getStatus();
-        run.requestCancel(user, now());
-        log.info("Run {} CANCELLING: cancelled by '{}' while {}", id, user.getLogin(), previous);
+        run.requestCancel(user, at);
+        log.info("Run {} CANCELLING: cancelled by '{}' while {} {}", run.getId(), user.getLogin(), previous, why);
         Map<String, Object> details = new LinkedHashMap<>();
-        details.put("run", id);
+        details.put("run", run.getId());
         details.put("status", previous);
         details.put("host", run.getTargetHost());
+        details.putAll(new TreeMap<>(why));
         audit.record("run.cancelled", user.getLogin(), details);
-        return RunSummary.of(run, false);
     }
 
     /**
@@ -225,7 +246,8 @@ public class RunService {
         return RunDetails.of(run, segments.findByRunId(id), attempts.findByRunId(id), metrics.perSegment(id),
                 cluster.summary(id).map(RunResults.Summary::of).orElse(null),
                 baselines.active(run.getScenarioVersion().getScenario().getId()).orElse(null),
-                verdicts.view(id).orElse(null));
+                verdicts.view(id).orElse(null),
+                runs.isCancelledWithTarget(id));
     }
 
     /** The run's cluster seconds (US-10), oldest first. */

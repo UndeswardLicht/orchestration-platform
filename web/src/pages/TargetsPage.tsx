@@ -1,12 +1,14 @@
 import {
   ActionIcon,
   Alert,
+  Anchor,
   Badge,
   Button,
   Center,
   Code,
   CopyButton,
   Group,
+  List,
   Loader,
   Paper,
   Stack,
@@ -16,7 +18,7 @@ import {
   Tooltip,
 } from '@mantine/core'
 import { useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { fieldMessage } from '../api/problem.ts'
 import { canChange } from '../auth/roles.ts'
 import { useCurrentUser } from '../auth/session.ts'
@@ -26,6 +28,7 @@ import {
   hostOf,
   useCreateTarget,
   useDeleteTarget,
+  useRunsLoading,
   useTargets,
   useVerifyTarget,
   type TargetProof,
@@ -281,6 +284,44 @@ function Copyable({ label, value }: { label: string; value: string }) {
   )
 }
 
+/** Which tests the deletion ends, before it is confirmed (DEF-14): they may be someone else's. */
+function RunsToCancel({ host }: { host: string }) {
+  const runs = useRunsLoading(host)
+  if (runs.isPending) {
+    return <Text size="sm">Looking for tests that load this host…</Text>
+  }
+  if (runs.isError) {
+    return (
+      <Text size="sm" fw={600}>
+        Tests that are loading this host now are cancelled.
+      </Text>
+    )
+  }
+  if (runs.data.length === 0) {
+    return <Text size="sm">No test is loading this host now.</Text>
+  }
+  return (
+    <div>
+      <Text size="sm" fw={600}>
+        {runs.data.length === 1
+          ? '1 test is loading this host now. It is cancelled:'
+          : `${runs.data.length} tests are loading this host now. They are cancelled:`}
+      </Text>
+      <List size="sm" aria-label="Tests that are cancelled">
+        {runs.data.map((run) => (
+          <List.Item key={run.id} className={text.wrapAnywhere}>
+            {/* The link blue on the red of the confirmation has less than 4.5:1 contrast (NFR-08) */}
+            <Anchor component={Link} to={`/runs/${run.id}`} inherit c="inherit" underline="always">
+              Run #{run.id}
+            </Anchor>{' '}
+            of {run.scenarioName}, started by {run.startedBy}
+          </List.Item>
+        ))}
+      </List>
+    </div>
+  )
+}
+
 function Actions({ target }: { target: TargetView }) {
   const verify = useVerifyTarget()
   const remove = useDeleteTarget()
@@ -335,6 +376,7 @@ function Actions({ target }: { target: TargetView }) {
       {confirming && (
         <Alert color="red" title={`Delete ${target.host}?`} p="xs">
           <Stack gap="xs" align="flex-start">
+            <RunsToCancel host={target.host} />
             <Text size="sm">
               New runs against this host are refused until it is added and verified again (with a new token). Past runs
               keep their results.

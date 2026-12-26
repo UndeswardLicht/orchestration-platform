@@ -354,7 +354,7 @@ Authentication: `session` or `apiToken` · Operation id: `getTarget`
 
 **`DELETE /api/v1/targets/{id}`** — Delete a target
 
-Runs can no longer target the host; earlier runs keep their reference. Adding the host again issues a new token. Only the target's creator or an admin.
+Runs can no longer target the host. Runs that are QUEUED or RUNNING against it, whoever started them, are cancelled at once: k6 stops within about 10 s, and their details say `cancelledWithTarget`. Ended runs keep their results and reference. Adding the host again issues a new token. Only the target's creator or an admin.
 
 Authentication: `session` or `apiToken` · Operation id: `deleteTarget`
 
@@ -366,7 +366,7 @@ Authentication: `session` or `apiToken` · Operation id: `deleteTarget`
 
 | Status | Meaning | Body |
 |---|---|---|
-| 204 | Deleted | — |
+| 204 | Deleted; its active runs are CANCELLING | — |
 | 401 | Not signed in, or the session has ended | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |
 | 403 | Not the target's creator or an admin; or a missing or invalid CSRF token | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |
 | 404 | No such target, or it was deleted | [ProblemDetail](data-models.md#problemdetail) (`application/problem+json`) |

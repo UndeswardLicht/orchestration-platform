@@ -21,6 +21,20 @@ Not built yet. Each item is a minor version (additions only) unless it says othe
 Not planned: an `Idempotency-Key` on `POST /api/v1/runs` (left out of US-15, Sprint 4 decision D-4; see
 [conventions](guides/conventions.md#retries-and-idempotency)).
 
+## [1.14.0] – 2026-12-26
+
+### Changed
+
+- **Deleting a target cancels the runs that load it** (DEF-14): `DELETE /api/v1/targets/{id}` moves every `QUEUED` and
+  `RUNNING` run against the host to `CANCELLING`, whoever started it; k6 stops within about 10 s. Before, those runs went
+  on to their end. `run.cancelledBy` is then who deleted the target. Ended runs keep their results, and who may delete a
+  target is unchanged.
+
+### Added
+
+- `cancelledWithTarget` in the run's details (`GET /api/v1/runs/{id}` and the live events that carry a run): true if the
+  run was cancelled this way, so that nobody looks for a person who pressed *Cancel*.
+
 ## [1.13.0] – 2026-12-26
 
 ### Added

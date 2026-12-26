@@ -1,9 +1,11 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import type { RunSummary } from '../runs/api.ts'
 import type { TargetView } from '../targets/api.ts'
 import { ADMIN, CSRF_TOKEN, DEVELOPER, json, noContent, problem, signedInAs, VIEWER } from '../test/fakeApi.ts'
 import { renderRoute } from '../test/render.tsx'
+import { RUN } from '../test/runs.ts'
 import { DEMO_TARGET, FAILED_ERROR, failed, PENDING_TARGET, proof, TOKEN, verified } from '../test/targets.ts'
 
 /** The list as the server holds it; mutations below change it like the Control Service would. */
@@ -171,6 +173,48 @@ describe('TargetsPage', () => {
     expect(await screen.findByText(/Added by a\*\*\*/)).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: /^Host/ })).not.toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Targets' })).queryByRole('button')).toBeNull()
+  })
+
+  // DEF-14: deleting a target cancels the tests that load it, so the confirmation names them first
+  it('names the tests that a deletion cancels, and only those', async () => {
+    const page = (...items: RunSummary[]) => json(200, { items, page: 0, size: 100, total: items.length })
+    const on = (id: number, targetUrl: string): RunSummary => ({ ...RUN, id, targetUrl, startedBy: 'dana' })
+    targetsApi(DEVELOPER, [DEMO_TARGET, PENDING_TARGET], {
+      'GET /api/v1/runs': (request: Request) =>
+        new URL(request.url).searchParams.get('status') === 'RUNNING'
+          ? page(on(12, 'https://API.example.com:8443/shop'), on(13, 'http://demo-target:8090'))
+          : page(on(14, 'http://api.example.com')),
+    })
+    renderRoute('/targets')
+    const target = await findCard('api.example.com')
+    await userEvent.setup().click(within(target).getByRole('button', { name: 'Delete' }))
+
+    expect(
+      await within(target).findByText('2 tests are loading this host now. They are cancelled:'),
+    ).toBeInTheDocument()
+    const listed = within(target).getByRole('list', { name: 'Tests that are cancelled' })
+    expect(within(listed).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(listed).getByRole('link', { name: 'Run #12' })).toHaveAttribute('href', '/runs/12')
+    expect(within(listed).getAllByText(/started by dana/)).toHaveLength(2)
+    expect(within(listed).queryByText(/#13/)).not.toBeInTheDocument()
+  })
+
+  it('says so when no test is loading the host, and warns when it cannot tell', async () => {
+    let status = 200
+    targetsApi(DEVELOPER, [PENDING_TARGET], {
+      'GET /api/v1/runs': () =>
+        status === 200 ? json(200, { items: [], page: 0, size: 100, total: 0 }) : problem(status, 'Broken'),
+    })
+    const first = renderRoute('/targets')
+    const user = userEvent.setup()
+    await user.click(within(await findCard('api.example.com')).getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByText('No test is loading this host now.')).toBeInTheDocument()
+    first.unmount()
+
+    status = 500
+    renderRoute('/targets')
+    await user.click(within(await findCard('api.example.com')).getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByText('Tests that are loading this host now are cancelled.')).toBeInTheDocument()
   })
 
   it('deletes a target only after a confirmation', async () => {

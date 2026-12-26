@@ -36,7 +36,13 @@ public record RunDetails(
                                 + "`run.failureReason`; a COMPLETED run has it if the script threw errors in its "
                                 + "iterations, which does not end k6. Without the script's own console output. For a "
                                 + "VIEWER every URL is cut to its host. Null if k6 logged no error")
-                String k6Errors) {
+                String k6Errors,
+        @Schema(
+                        example = "false",
+                        description = "True if the run was cancelled because its target was deleted while it ran: the host "
+                                + "may no longer be loaded. `run.cancelledBy` is then who deleted the target",
+                        requiredMode = Schema.RequiredMode.REQUIRED)
+                boolean cancelledWithTarget) {
 
     @Schema(name = "RunSegment", description = "One k6 execution segment of the run, the worker that runs it, its share of the load and what it reported")
     public record Segment(
@@ -141,7 +147,8 @@ public record RunDetails(
             Map<Long, MetricsService.SegmentMetrics> metrics,
             RunResults.Summary summary,
             BaselineView baseline,
-            VerdictView verdict) {
+            VerdictView verdict,
+            boolean cancelledWithTarget) {
         Map<Long, List<SegmentAttempt>> earlier =
                 attempts.stream().collect(Collectors.groupingBy(SegmentAttempt::getRunSegmentId));
         return new RunDetails(
@@ -156,6 +163,7 @@ public record RunDetails(
                 summary,
                 baseline,
                 verdict,
-                run.getK6Errors());
+                run.getK6Errors(),
+                cancelledWithTarget);
     }
 }

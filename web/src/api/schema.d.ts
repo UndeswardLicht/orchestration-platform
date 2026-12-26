@@ -586,7 +586,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a target
-         * @description Runs can no longer target the host; earlier runs keep their reference. Adding the host again issues a new token. Only the target's creator or an admin.
+         * @description Runs can no longer target the host. Runs that are QUEUED or RUNNING against it, whoever started them, are cancelled at once: k6 stops within about 10 s, and their details say `cancelledWithTarget`. Ended runs keep their results and reference. Adding the host again issues a new token. Only the target's creator or an admin.
          */
         delete: operations["deleteTarget"];
         options?: never;
@@ -2275,6 +2275,11 @@ export interface components {
         /** @description A run with its parameters, segments and summary */
         RunDetails: {
             baseline?: components["schemas"]["Baseline"];
+            /**
+             * @description True if the run was cancelled because its target was deleted while it ran: the host may no longer be loaded. `run.cancelledBy` is then who deleted the target
+             * @example false
+             */
+            cancelledWithTarget: boolean;
             /**
              * @description What k6 logged as errors, one below the other: the script line and the message (at most 10 different ones, 4000 characters). On a FAILED run it explains `run.failureReason`; a COMPLETED run has it if the script threw errors in its iterations, which does not end k6. Without the script's own console output. For a VIEWER every URL is cut to its host. Null if k6 logged no error
              * @example ReferenceError: settings is not defined
@@ -6893,7 +6898,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Deleted */
+            /** @description Deleted; its active runs are CANCELLING */
             204: {
                 headers: {
                     [name: string]: unknown;

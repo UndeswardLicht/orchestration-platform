@@ -65,7 +65,8 @@ public final class RunMasking {
                         details.summary(),
                         details.baseline() == null ? null : details.baseline().shownTo(role),
                         details.verdict(),
-                        urls(details.k6Errors()))
+                        urls(details.k6Errors()),
+                        details.cancelledWithTarget())
                 : details;
     }
 

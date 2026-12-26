@@ -8,6 +8,13 @@
     "baseline": {
       "$ref": "Baseline.schema.json"
     },
+    "cancelledWithTarget": {
+      "type": "boolean",
+      "description": "True if the run was cancelled because its target was deleted while it ran: the host may no longer be loaded. `run.cancelledBy` is then who deleted the target",
+      "examples": [
+        false
+      ]
+    },
     "k6Errors": {
       "type": [
         "string",
@@ -36,6 +43,7 @@
     }
   },
   "required": [
+    "cancelledWithTarget",
     "run",
     "segments"
   ]

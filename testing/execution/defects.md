@@ -29,8 +29,8 @@ failing case passes) → Closed. If the retest fails, the defect goes back to Op
 | [DEF-10](#def-10) | A status or version badge is cut ("CANCE…") when a long cell squeezes its column | Low | P3 | TC-23 (evidence compared with cycle 1) | cycle 2 | **Closed** | cycle 2 (TC-23 repeated): PASS | _#_ |
 | [DEF-11](#def-11) | A viewer sees the login of every scenario's and version's author | Medium | P1 | API documentation review (known gaps) | after cycle 2 | **Fixed** (T-18); retest in cycle 3 (TC-03, Postman folder 8) | — | _#_ |
 | [DEF-12](#def-12) | A script importing a `k6/x/…` extension makes k6 download and try to run a custom k6 binary | Medium | P1 | Exploratory ES-02 (E10) | after cycle 2 | **Fixed**; retest in cycle 3 (ES-02 probe E10) | — | _#_ |
-| [DEF-13](#def-13) | A gRPC `connect` without a call reaches any host and is not detected | Medium | P3 | Exploratory ES-02 (E11) | after cycle 2 | **Open** | — | _#_ |
-| [DEF-14](#def-14) | Deleting a verified target does not stop the runs that load it | Low | P3 | Exploratory ES-02 (V3) | after cycle 2 | **Open** | — | _#_ |
+| [DEF-13](#def-13) | A gRPC `connect` without a call reaches any host and is not detected | Medium | P3 | Exploratory ES-02 (E11) | after cycle 2 | **Open**, risk accepted (26 Dec 2026) | — | _#_ |
+| [DEF-14](#def-14) | Deleting a verified target does not stop the runs that load it | Low | P3 | Exploratory ES-02 (V3) | after cycle 2 | **Fixed**; retest in cycle 3 (ES-02 probe V3, TC-48) | — | _#_ |
 
 Write the issue number in the *Issue* column once the issue exists. Retest results: [cycle 2](cycle-2.md).
 DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt service.
@@ -275,8 +275,16 @@ DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt
   2 VUs. A connect writes no `grpc_req_duration` point, so the worker's URL check never sees it.
 - **Why it matters:** a third way round the URL-only check, next to the accepted `name` tag and `hosts`
   gaps (T-06.3). It sends connections, not requests, so it does less harm than those two.
-- **Proposed fix:** none at the URL level. Closed by checking the IP addresses k6 connects to or by an egress
-  proxy on an internal k6 network, both future work of T-06. Until then: documented residual risk.
+- **Possible fix:** none at the URL level. Closed by checking the IP addresses k6 connects to or by an egress
+  proxy on an internal k6 network, both future work of T-06.
+- **Risk decision (26 Dec 2026): accepted, stays open.**
+  - *Why not now:* the proxy is a new container in every deployment and changes how k6 reaches each target, so it
+    would need the performance experiments again. That is out of proportion to a gap that opens connections only.
+  - *What limits it:* only a signed-in DEVELOPER or ADMIN can write such a script; versions are immutable and name
+    their author; every start is in the audit log; duration, CPU and memory of k6 are limited, and an admin or
+    developer can cancel the run. The rate limit does not count connections.
+  - *When to decide again:* before people who do not trust each other share an installation, or when the egress proxy
+    is built.
 
 ---
 
@@ -290,8 +298,14 @@ DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt
 - **Actual:** the delete succeeds (204), the run goes on to COMPLETED; only new runs are refused.
 - **Why it matters:** the owner of a host who deletes the target, for example during an incident, likely
   expects the load to stop. A run lasts at most 30 min (US-22), so the harm is bounded.
-- **Proposed fix:** when a target is deleted, cancel the active runs against it with a reason ("the target
-  was deleted"), and audit it.
+- **Fix (Sprint 5):** deleting a target cancels its QUEUED and RUNNING runs in the same transaction, whoever started
+  them, so the workers stop k6 within about 10 s as after *Cancel run*. A run that is being started at that moment is
+  saved first and then cancelled too. The run page says that the target was deleted and by whom
+  (`cancelledWithTarget`), the audit entry `run.cancelled` has `"reason": "target_deleted"` and the target, and the
+  confirmation on *Targets* names the runs before the delete. Tests: `TargetDeletionApiTests` (running and queued
+  runs, other runs untouched, a refused delete cancels nothing, viewer), `TargetDeletionConcurrencyTests` (the race);
+  both fail with the old behaviour. Web: `TargetsPage.test.tsx`, `RunPage.test.tsx`, `targets.spec.ts`. Retest: probe
+  V3 of ES-02 and TC-48 in cycle 3.
 
 ---
 

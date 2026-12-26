@@ -2628,6 +2628,7 @@
                   "    pm.test('CANCELLED', () => pm.expect(run.status).to.eql('CANCELLED'));",
                   "    const took = new Date(run.finishedAt) - new Date(run.cancelRequestedAt);",
                   "    pm.test('Containers stopped within 10 s (took ' + took + ' ms)', () => pm.expect(took).to.be.below(10000));",
+                  "    pm.test('Not marked as cancelled with its target (DEF-14)', () => pm.expect(pm.response.json().cancelledWithTarget).to.eql(false));",
                   "}"
                 ]
               }

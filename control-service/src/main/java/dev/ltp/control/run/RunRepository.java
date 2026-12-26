@@ -18,6 +18,20 @@ public interface RunRepository extends JpaRepository<Run, Long> {
     @Query("select r from Run r where r.id = :id")
     Optional<Run> lockById(long id);
 
+    /** The QUEUED and RUNNING runs against a target, locked like {@link #lockById}, always in the same order. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select r from Run r
+            where r.targetId = :targetId and r.status in (dev.ltp.control.run.RunStatus.QUEUED, dev.ltp.control.run.RunStatus.RUNNING)
+            order by r.id""")
+    List<Run> lockStoppableOfTarget(long targetId);
+
+    /** Whether the run was cancelled by the deletion of its target (DEF-14): both have the same time. */
+    @Query("""
+            select count(r) > 0 from Run r join Target t on t.id = r.targetId
+            where r.id = :id and r.cancelRequestedAt = t.deletedAt""")
+    boolean isCancelledWithTarget(long id);
+
     @Query("""
             select r from Run r
             join fetch r.scenarioVersion v join fetch v.scenario join fetch r.startedBy

@@ -57,6 +57,8 @@ export interface FakeRunInput {
   failureReason?: string
   /** T-15: what k6 logged as errors. */
   k6Errors?: string
+  /** DEF-14: cancelled because its target was deleted. */
+  withTarget?: boolean
   /** For CANCELLING and CANCELLED. */
   cancelledBy?: string
   /** US-07: the last worker was lost 20 s after the start and an extra worker took its segment over. */
@@ -747,6 +749,7 @@ export async function fakeApi(
     baseline: activeBaseline(run.scenarioId) ? baselineView(activeBaseline(run.scenarioId)!) : null,
     summary: runResults(run),
     k6Errors: ended(run) ? (run.k6Errors ?? null) : null,
+    cancelledWithTarget: run.withTarget ?? false,
     segments: Array.from({ length: run.workers }, (_, index) => {
       // US-07: the last segment moved to an extra worker 20 s after the start
       const moved = run.reassigned === true && index === run.workers - 1
@@ -1079,6 +1082,19 @@ export async function fakeApi(
         if (!target) return route.fulfill(problem(404, `No target with id ${id}`))
         if (method === 'DELETE' && !verify) {
           storedTargets = storedTargets.filter((candidate) => candidate !== target)
+          // DEF-14: the active runs against its host are cancelled
+          for (const run of storedRuns) {
+            if (
+              (run.status !== 'QUEUED' && run.status !== 'RUNNING') ||
+              new URL(run.targetUrl).hostname !== target.host
+            )
+              continue
+            run.status = 'CANCELLING'
+            run.cancelledBy = ADMIN.login
+            run.cancelRequestedAt = new Date().toISOString()
+            run.withTarget = true
+            run.reads = 0
+          }
           return route.fulfill({ status: 204 })
         }
         target.checkedAt = new Date().toISOString()

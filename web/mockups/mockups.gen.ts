@@ -511,6 +511,20 @@ const GROUPS: Group[] = [
         api: FULL,
         ready: (page) => visible(page.getByRole('heading', { name: 'Page not found' })),
       },
+      {
+        id: 'T08',
+        title: 'Delete a target',
+        description: 'The confirmation names the tests that are loading the host, because deleting it cancels them.',
+        path: '/targets',
+        api: FULL,
+        ready: (page) => visible(page.getByRole('listitem', { name: 'demo-target' })),
+        prepare: async (page) => {
+          const target = page.getByRole('listitem', { name: 'demo-target' })
+          await target.getByRole('button', { name: 'Delete' }).click()
+          await visible(target.getByRole('list', { name: 'Tests that are cancelled' }))
+        },
+        from: (page) => page.getByRole('listitem', { name: 'demo-target' }),
+      },
     ],
   },
   {
