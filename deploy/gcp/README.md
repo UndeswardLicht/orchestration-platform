@@ -80,6 +80,10 @@ attached to a running VM) are still charged.
 VM uses 4. For the KPI-3 scaling experiment (Demo Target 2 vCPU + 4 workers × 1 vCPU) shrink the platform VM to
 `e2-standard-2` for the runs (see *Operating it*) and back afterwards.
 
+[`experiment-vms.sh`](experiment-vms.sh) creates those extra VMs, joins them to the platform and deletes them again;
+they also delete themselves after 12 hours. The whole procedure is in
+[runbook-vms.md](../../testing/experiments/runbook-vms.md).
+
 ## Operating it
 
 From your machine (or Cloud Shell), with `Z="--zone europe-west1-b"`:

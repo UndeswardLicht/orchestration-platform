@@ -19,7 +19,7 @@ web unit, e2e, Postman, manual, experiment.
 | | US-05 Even split over the workers | done | US-05.1 400 VUs on 4 → 100 each (±1) · .2 fewer VUs than workers refused | P1–P2 |
 | | US-26 Multi-region | Won't | — | — |
 | E3 Workers | US-06 Register workers, see status | done | US-06.1 ONLINE within 10 s, heartbeat · .2 wrong token 401 · .3 restart reuses the record | P1–P3 |
-| | US-07 Reassign a lost worker's work | done | US-07.1 LOST after 15 s, segment reissued · .2 none free → FAILED with reason | P1–P2 |
+| | US-07 Reassign a lost worker's work | done | US-07.1 LOST within 15 s, segment reissued · .2 none free → FAILED with reason | P1–P2 |
 | | US-08 k6 in containers with limits | done | US-08.1 CPU/RAM limits, removed after the run · .2 too-small workers not booked | P1–P2 |
 | E4 Aggregation | US-09 Live metrics (SSE) | **not yet** (the UI polls) | — | — |
 | | US-10 Correct percentiles | done | US-10.1 p95/p99 within 5 % (merged t-digests) · .2 warm-up and tail left out | P1 |

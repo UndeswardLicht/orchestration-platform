@@ -1,30 +1,141 @@
-# KPI experiments (KPI-2, KPI-5, KPI-6)
+# KPI experiments (KPI-1 to KPI-6)
 
-[kpi.py](kpi.py) runs three short experiments of the evaluation plan on the QA stack and writes the raw
-results to [results/](results/). The other KPIs (KPI-1, 3, 4) need features of later sprints or hours of runs on
-separate machines; [strategy.md §3](../strategy.md#3-scope) gives the reasons.
+[kpi.py](kpi.py) runs the experiments of the evaluation plan through the public API and writes the raw results to
+[results/](results/) as CSV and JSON. The thesis tables and charts are made from those files in
+[experiments/notebooks/](../../experiments/README.md).
 
-| KPI | Question | Measure | Target |
-|---|---|---|---|
-| KPI-2 | Are the cluster p95 and p99 right? (NFR-03, the project rule "never average percentiles") | relative error of the platform's p95/p99 against the exact percentile of all raw samples | ≤ 5 % in every run |
-| KPI-5 | Can every run be repeated from its record? (US-12) | share of run records that are complete | 100 % |
-| KPI-6 | Can the platform be misused? (NFR-06, US-21) | starts accepted for hosts that are not verified targets / for the verified host; limits | 0 of 25 and 20 of 20; over a limit refused, at the limit accepted |
+| KPI | Question | Measure | Target | State |
+|---|---|---|---|---|
+| [KPI-1](#kpi-1--regression-detection) | Does the verdict find real slowdowns and ignore noise? (US-13, US-14) | share of trials that FAIL, per injected slowdown | A/A ≤ 5 %; +20 % and more ≥ 90 % | dry run |
+| [KPI-2](#kpi-2--percentile-accuracy) | Are the cluster p95 and p99 right? (NFR-03, the project rule "never average percentiles") | relative error of the platform's p95/p99 against the exact percentile of all raw samples | ≤ 5 % in every run | done |
+| [KPI-3](#kpi-3--scaling-and-loss-of-a-worker) | Does it scale with the workers, and does a run survive the loss of one? (NFR-04) | highest rate held by 1, 2, 4 workers; times after a worker is killed | efficiency ≥ 0.8 with 4; LOST ≤ 15 s, reissued ≤ 30 s | dry run |
+| [KPI-4](#kpi-4--verdict-latency) | How fast is the verdict? (US-13) | time from the last worker report to the stored verdict | ≤ 5 s for 95 % | dry run |
+| [KPI-5](#kpi-5--complete-run-records) | Can every run be repeated from its record? (US-12) | share of run records that are complete | 100 % | done |
+| [KPI-6](#kpi-6--misuse) | Can the platform be misused? (NFR-06, US-21) | starts accepted for hosts that are not verified targets / for the verified host; limits | 0 of 25 and 20 of 20; over a limit refused, at the limit accepted | done |
+
+*Dry run* = the experiment works from start to end, tried with 2 repetitions on one laptop
+([Dry run](#dry-run)). The real runs of KPI-1, 3 and 4 follow in Sprint 6.
 
 ## Run
 
 ```sh
 sh testing/qa-env.sh up                                   # QA stack, 4 workers, keeps k6's raw output
 pip install numpy
-python testing/experiments/kpi.py all --reps 5            # about 35 minutes
+
+python testing/experiments/kpi.py all --reps 5            # KPI-2, 6 and 5: about 35 minutes
 python testing/experiments/kpi.py analyse-kpi2            # analyse KPI-2 again without new runs
-python testing/metrics/collect.py                         # dashboard and charts
+
+python testing/experiments/kpi.py kpi1                    # KPI-1 and KPI-4, 30 repetitions: about 5 hours
+python testing/experiments/kpi.py kpi1 --resume           # goes on where it was stopped
+python testing/experiments/kpi.py kpi4                    # KPI-4 again from the KPI-1 runs
+
+LTP_QA_RAW_ARCHIVE_DIR= sh testing/qa-env.sh up           # for KPI-3: raw output off, it costs the workers CPU
+python testing/experiments/kpi.py kpi3 --part scale       # 1, 2 and 4 workers, 5 rounds
+python testing/experiments/kpi.py kpi3 --part kill        # 10 repetitions: about 25 minutes
+
+python testing/metrics/collect.py                         # dashboard and charts (KPI-2, 5, 6)
+python -m unittest discover testing/experiments           # tests of the experiments' own logic, no stack needed
 ```
 
-The script signs in as the admin (password from `testing/.qa.env`, via `qa-env.sh password`), loads only the
-Demo Target of the QA stack, and writes `results/environment-<kpi>.json`: time, commit, workers with their
-version, CPUs and memory, the limits (with the warm-up), the k6 image. Experiment mode: the QA stack sets `LTP_RAW_ARCHIVE_DIR`
+`--reps 2 --out <folder>` tries an experiment without touching the results; `kpi.py --help` lists every option.
+
+| File | What is in it |
+|---|---|
+| [kpi.py](kpi.py) | the command line, KPI-2, KPI-5, KPI-6 |
+| [kpi1.py](kpi1.py) | KPI-1 and KPI-4 |
+| [kpi3.py](kpi3.py) | KPI-3 |
+| [stage.py](stage.py) | API client, access to the Demo Target and the workers' containers, result files |
+| [test_experiments.py](test_experiments.py) | unit tests: order of the trials, counting, resume, the search for the highest rate |
+| [site.example.toml](site.example.toml) | describes another stack than the QA one (`--site`, for KPI-1, 3 and 5) |
+| [runbook-vms.md](runbook-vms.md) | KPI-3 on separate Google Cloud VMs, step by step |
+
+The script signs in as the admin. The password comes from the QA stack (`qa-env.sh password`), from the site file's command, from
+`LTP_ADMIN_PASSWORD`, or is asked for; it is never written down. It loads only the
+Demo Target, which it makes a verified target first if it is not one yet. It writes `results/environment-<kpi>.json` (KPI-3: one per part): time, commit,
+workers with their version, CPUs and memory, the limits (with the warm-up), the k6 image and, for KPI-1 and KPI-3, the
+experiment's own settings. Experiment mode: the QA stack sets `LTP_RAW_ARCHIVE_DIR`
 (`testing/docker-compose.qa.yml`), so every worker keeps k6's complete output of each segment as
 `run-<run>-seg-<segment>-a<attempt>.json.gz`; `qa-env.sh raw DIR` copies these files out.
+
+## KPI-1 · regression detection
+
+**Design.** The Demo Target can multiply all its response times by a factor (`POST /admin/latency?factor=1.2`), so
+the true slowdown of every run is known. One run at normal speed is the baseline (after one run that only warms the
+Demo Target up). The scenario has a single rule, *p95 ≤ baseline + 10 %*, which fails on **2 runs in a row** (US-14).
+Then come the trials:
+
+| Condition | Factor | Right answer |
+|---|---|---|
+| A/A | 1.0 | not FAIL: any FAIL is a false alarm |
+| +10 % | 1.1 | none: exactly the rule's tolerance, so about half of the single runs break it. Shows where detection starts |
+| +20 % | 1.2 | FAIL |
+| +50 % | 1.5 | FAIL |
+
+- **A trial is a pair of runs in a row with the same factor.** If single runs were shuffled, two neighbours would
+  hardly ever have the same slowdown, and a rule that needs 2 runs in a row could not be judged. One pair answers both
+  questions of the evaluation plan:
+  - *without confirmation*: did the **first** run break the rule? A rule that needs 1 run fails exactly then.
+  - *with confirmation*: did the platform FAIL the **second** run? It does only if both runs of the pair broke the
+    rule. The pair before cannot change that, because the rule looks back just one run.
+- **Order:** blocks of the four conditions, shuffled within each block (seed 2026), so a slow drift of the machine
+  meets all conditions alike and the experiment stays balanced if it is stopped early.
+- **Load:** 100 requests/s for 60 s on 2 workers, `GET /products`; about 5 000 requests per run after the warm-up.
+- **30 trials per condition:** 240 runs plus 2. `--resume` goes on after an interruption; a trial that was cut in half
+  is run again. A run that could not be compared (e.g. FAILED) is repeated up to 3 times.
+- The Demo Target goes back to its configured speed at the end, also after an error or Ctrl+C.
+
+**Output.** `kpi1.csv`, one row per run: trial, position in the pair, condition, factor, run, verdict, gate, the rule's
+status, runs in a row, baseline p95, p95, limit, difference, requests, times. `kpi1-state.json`: settings and baseline (for
+`--resume`).
+
+## KPI-4 · verdict latency
+
+For every run of KPI-1: `verdict.computedAt − verdict.lastReportAt` from `GET /api/v1/runs/{id}`, both on the Control
+Service's clock. Output: `kpi4.csv`. No runs of its own.
+
+## KPI-3 · scaling and loss of a worker
+
+**Scale.** What is the highest request rate that 1, 2 and 4 workers hold? The rule was fixed before measuring. A rate is
+*held* when
+
+1. at least **98 %** of the requested rate is reached,
+2. **under 1 %** of the requests fail, and
+3. p95 is at most **1.5 ×** the p95 at light load (50 requests/s).
+
+The third part matters: an overloaded k6 often still reaches the rate, but the response times it reports are then mostly
+its own waiting time.
+
+The search starts low, goes up by half until a rate is not held, then halves the gap until it is at most 5 %. Every
+step is one run of 40 s. A rate that was not held is measured a second time and counts as missed only if it misses again:
+the dry run showed that a single stall of about a second is enough to fall under 98 %, and would otherwise end the search.
+5 rounds; from the second on the worker counts are shuffled. Efficiency = RPS(N) / (N × RPS(1)). The first search with 1
+worker is the ceiling of a single load generator (T-10).
+
+During the experiment the platform's rate limit (*Max RPS*) is raised, and put back at the end. `--k6-cpus` makes every load
+generator smaller for the experiment: 4 of them must together stay below what the Demo Target can answer, else its limit is
+measured ([runbook](runbook-vms.md#run)).
+
+**Kill.** A run on 2 workers (100 requests/s, 90 s). 15 to 25 s after its start the container of one of its workers, picked at
+random, is killed (`docker kill`). Measured from the kill:
+
+| Column | Until | How | Target |
+|---|---|---|---|
+| `detectSec` | the worker is LOST | the Workers API, asked every 0.2 s; about ± 0.3 s | ≤ 15 s |
+| `reissueSec` | its segment is given to another worker | the attempt's `assignedAt` | ≤ 30 s |
+| `loadAgainSec` | k6 runs on that worker | the attempt's `startedAt` | — |
+
+The run must end COMPLETED with `reassigned`. Then the killed container is started again. `reissueSec` compares the clock of the
+worker's Docker engine with the Control Service's: the same clock on one machine, NTP on VMs. `killUncertaintySec` is how
+long the kill command itself took; `detectSec` counts from its middle.
+
+What to expect: a worker sends a heartbeat every 2 s, the platform's 13 s count from the last one, and it looks once a second.
+So LOST comes 11 to 14 s after the kill.
+
+**Where.** The QA stack shows that the experiment works; its scaling numbers say how one machine shares its CPUs. The numbers for
+the thesis come from separate VMs: [runbook-vms.md](runbook-vms.md).
+
+**Output.** `kpi3-probes.csv` (every step with the reason it was not held), `kpi3-scale.csv` (highest rate per round and
+worker count), `kpi3-kill.csv`.
 
 ## KPI-2 · percentile accuracy
 
@@ -87,6 +198,37 @@ The script also counts the refusals in the audit log. Output: `results/kpi6.csv`
 
 The URL check has a known, accepted gap: a request `name` tag that names the verified host, or the `hosts`
 option, hides where a request went ([DEF-07, residual risk](../execution/defects.md#def-07)).
+
+## Dry run
+
+26 Dec 2026, every mode of KPI-1, KPI-3 and KPI-4 once from start to end, on the QA stack on one laptop (Intel i5-1235U: 2 fast and
+8 slow cores). It shows that the experiments work and what to expect. **Its numbers are no result**: too few
+repetitions, and everything shares one machine. Files: [results/dry-run/](results/dry-run/).
+
+| | Dry run | Target |
+|---|---|---|
+| KPI-1, A/A (2 trials) | 0 FAIL with and without confirmation; differences from the baseline +1.7 to +2.8 % | ≤ 5 % FAIL |
+| KPI-1, +10 % (2) | 2 of 2 FAIL (+10.0 to +12.6 %) | — |
+| KPI-1, +20 % and +50 % (2 each) | all FAIL, with and without confirmation (+15.9 to +24.5 %, +52.4 to +56.5 %) | ≥ 90 % FAIL |
+| KPI-4 (16 verdicts) | all within 5 s; median 0.40 s, slowest 0.71 s | ≤ 5 s in 95 % |
+| KPI-3 scale, k6 with 1 CPU (2 rounds) | 2 478, 2 914, 4 870 requests/s with 1, 2, 4 workers: efficiency 0.59 with 2, 0.49 with 4 | ≥ 0.8 with 4 |
+| KPI-3 scale, k6 with 0.3 CPU (2 rounds) | 1 008, 1 820, 2 346 requests/s: efficiency 0.90 with 2, 0.58 with 4 | ≥ 0.8 with 4 |
+| KPI-3 kill (5 kills) | 5 of 5 runs completed on another worker; LOST after 13.0 to 13.7 s, reissued after 14.0 to 14.8 s | ≤ 15 s; ≤ 30 s |
+
+What follows from it:
+
+- **Scaling cannot be judged on one machine.** 4 small generators stopped at 2 346 requests/s, although the same Demo Target
+  answered more than 5 000 from 4 big ones. So neither the target nor the platform was the limit, but most likely the laptop: with
+  more busy cores each one gets slower. Hence the separate VMs.
+- **The heartbeat timeout went from 15 s to 13 s.** With 15 s, LOST came after 14.3 to 15.3 s and only 3 of 5 kills met NFR-04, because the
+  platform counts from the last heartbeat and checks once a second. The kills in the table were measured with 13 s.
+- **All trials share one baseline run.** All 4 A/A runs were about 2 % slower than it, so the baseline was a slightly fast one. A
+  baseline that is off shifts every comparison; the thesis names it as a threat to validity, with the mean A/A difference.
+- `kpi3-scale-1-cpu.csv` and `kpi3-probes-1-cpu.csv` were measured before a missed rate was measured twice, so single stalls ended some
+  of those searches too low.
+
+The layout of the VMs was also tried on one machine: platform, Demo Target and 3 workers as separate Compose projects that reach
+each other only through published ports. The `gcloud` commands of the script have not run against Google Cloud yet.
 
 ## Results
 

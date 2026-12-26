@@ -19,8 +19,9 @@ services:
       LTP_K6_IO_VOLUME: ltp-qa-k6-io
       LTP_K6_NETWORK: ltp-qa-k6
       # Experiment mode: each segment's k6 JSON output is kept gzipped (about 2 KB per request), inside the
-      # k6-io volume that the worker can write to; qa-env.sh raw copies it out
-      LTP_RAW_ARCHIVE_DIR: /k6-io/raw
+      # k6-io volume that the worker can write to; qa-env.sh raw copies it out. LTP_QA_RAW_ARCHIVE_DIR= (empty)
+      # switches it off: the KPI-3 experiment does, because writing the archive costs the workers CPU
+      LTP_RAW_ARCHIVE_DIR: ${LTP_QA_RAW_ARCHIVE_DIR-/k6-io/raw}
 
 networks:
   k6:

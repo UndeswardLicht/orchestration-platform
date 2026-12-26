@@ -46,7 +46,7 @@ NFR-08 (360/768/1280 px). The breakdown is in [requirements.md](requirements.md)
 |---|---|---|
 | US-09 live updates (SSE), US-26 | not implemented yet ([requirements.md](requirements.md#not-implemented-yet)); there is nothing to test. The UI polls instead of SSE; that is tested | with their sprint (S3–S5) |
 | Scripts that hide where they send load (T-06.3, DEF-13) | egress control checks the URL of each request; a request `name` tag, the `hosts` option and a gRPC connect without a call are not seen (ES-02 E1, E2, E11) | with an IP check or an egress proxy (future work) |
-| KPI-1 (regression detection), KPI-3 (scaling), KPI-4 (verdict latency) | need US-13/14 or many hours of runs on separate machines (evaluation plan: about 6 h). The short subset KPI-2/5/6 was chosen for this criterion | Sprint 6 (thesis experiments) |
+| KPI-1 (regression detection), KPI-3 (scaling), KPI-4 (verdict latency) | many hours of runs, KPI-3 on separate machines (evaluation plan: about 6 h). The short subset KPI-2/5/6 was chosen for this criterion. The experiments are ready and tried ([experiments/](experiments/README.md#dry-run)) | Sprint 6 (thesis experiments) |
 | NFR-07 SUS study with 5+ users | needs real people; replaced here by an expert heuristic evaluation, with its limits stated | Sprint 6 |
 | NFR-01/02 throughput and resource limits under long load | needs separate hosts; one laptop measures the laptop | Sprint 6 |
 | Browsers other than Chromium; screen readers | e2e runs Chromium at 3 widths with axe-core. Firefox and Safari are not in CI yet | before release |
@@ -144,7 +144,7 @@ and R7, and criterion 5 makes sure no requirement is left untested by accident.
 | System, manual | 28 cases on the real stack, with screenshots | [manual/test-cases.md](manual/test-cases.md), helper [capture.mjs](manual/capture.mjs) | each cycle | assisted |
 | Exploratory | what the cases do not expect | session-based ([exploratory/](exploratory/)) | once per release | no |
 | Usability | Nielsen's heuristics | [heuristic-evaluation.md](heuristic-evaluation.md) | once per UI release | no |
-| Non-functional | accuracy (KPI-2), history (KPI-5), misuse (KPI-6) | [experiments/kpi.py](experiments/kpi.py) | each cycle | yes |
+| Non-functional | accuracy (KPI-2), history (KPI-5), misuse (KPI-6); detection (KPI-1), scaling (KPI-3) and verdict latency (KPI-4) in Sprint 6 | [experiments/kpi.py](experiments/kpi.py) | each cycle | yes |
 | Regression | everything above that is automated, plus the manual cases | CI + cycles | every push / cycle | mostly |
 
 ## 8. Design techniques

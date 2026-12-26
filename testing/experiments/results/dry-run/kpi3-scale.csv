@@ -1,0 +1,7 @@
+rep,workers,maxRps,atCeiling,probes
+1,1,1075,False,14
+1,2,1941,False,11
+1,4,2336,False,11
+2,4,2357,False,7
+2,1,941,False,11
+2,2,1700,False,10

@@ -101,7 +101,9 @@ ltp:
   worker:
     # Shared secret of the workers (deploy/.env). Required: no default, an empty value stops the start
     registration-token: ${LTP_WORKER_REGISTRATION_TOKEN:}
-    heartbeat-timeout: 15s
+    # NFR-04: a worker that dies is LOST within 15 s. Its last heartbeat came up to 2 s before, the monitor looks
+    # once a second, so 13 s gives 11 to 14 s after its death
+    heartbeat-timeout: 13s
   runs:
     # A run fails if not every worker has started k6 this long after the start
     start-timeout: 30s

@@ -375,7 +375,7 @@ Workers by status
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `busy` | integer (int32) | yes | Workers running a segment. Example: `4` |
-| `lost` | integer (int32) | yes | Workers without a heartbeat for more than 15 s. Example: `0` |
+| `lost` | integer (int32) | yes | Workers without a heartbeat for more than 13 s. Example: `0` |
 | `offline` | integer (int32) | yes | Workers that stopped cleanly. Example: `2` |
 | `online` | integer (int32) | yes | Free workers. Example: `1` |
 
@@ -911,5 +911,5 @@ A registered worker and its status
 | `memMb` | integer (int32) | yes | Memory the worker can use, MB. Example: `4096` |
 | `name` | string | yes | Unique worker name. Example: `worker-1` |
 | `registeredAt` | string (date-time) | yes | First registration. Example: `2026-11-27T08:00:00Z` |
-| `status` | string: `ONLINE`, `BUSY`, `LOST`, `OFFLINE` | yes | ONLINE: free; BUSY: runs a segment; LOST: no heartbeat for more than 15 s; OFFLINE: stopped cleanly. Example: `ONLINE` |
+| `status` | string: `ONLINE`, `BUSY`, `LOST`, `OFFLINE` | yes | ONLINE: free; BUSY: runs a segment; LOST: no heartbeat for more than 13 s; OFFLINE: stopped cleanly. Example: `ONLINE` |
 | `version` | string | yes | Worker software version. Example: `0.1.0` |

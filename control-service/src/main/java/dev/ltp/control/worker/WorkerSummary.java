@@ -12,7 +12,7 @@ public record WorkerSummary(
         @Schema(
                         example = "ONLINE",
                         requiredMode = RequiredMode.REQUIRED,
-                        description = "ONLINE: free; BUSY: runs a segment; LOST: no heartbeat for more than 15 s; "
+                        description = "ONLINE: free; BUSY: runs a segment; LOST: no heartbeat for more than 13 s; "
                                 + "OFFLINE: stopped cleanly")
                 WorkerStatus status,
         @Schema(example = "2", requiredMode = RequiredMode.REQUIRED, description = "CPUs the worker can use")

@@ -159,7 +159,7 @@ class WorkerProtocolController {
             summary = "Send a heartbeat",
             description = "Every 2 s. Updates the last heartbeat time (Control Service clock) and the status; a "
                     + "LOST or OFFLINE worker becomes ONLINE again. A worker without a heartbeat for more than "
-                    + "15 s is marked LOST. The answer carries commands for the worker: ASSIGN (run a segment; "
+                    + "13 s is marked LOST. The answer carries commands for the worker: ASSIGN (run a segment; "
                     + "repeated until the worker reports it as `activeSegment`) and CANCEL (stop the k6 container "
                     + "of a segment that no longer counts as running). On 401 the worker registers again.",
             security = @SecurityRequirement(name = WORKER_SECRET),

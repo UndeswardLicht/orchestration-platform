@@ -14,7 +14,7 @@ Load generators and their status
 
 **`GET /api/v1/workers`** — List workers
 
-Every registered worker with its status and last heartbeat, ordered by name. Statuses: ONLINE (free), BUSY (runs a segment), LOST (no heartbeat for more than 15 s), OFFLINE (stopped cleanly).
+Every registered worker with its status and last heartbeat, ordered by name. Statuses: ONLINE (free), BUSY (runs a segment), LOST (no heartbeat for more than 13 s), OFFLINE (stopped cleanly).
 
 Authentication: `session` or `apiToken` · Operation id: `listWorkers`
 

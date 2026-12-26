@@ -32,7 +32,7 @@ const STATUS_COLOR: Record<WorkerStatus, string> = {
 const STATUS_HINT: Record<WorkerStatus, string> = {
   ONLINE: 'Free for a run',
   BUSY: 'Running part of a test',
-  LOST: 'No heartbeat for more than 15 s',
+  LOST: 'No heartbeat for more than 13 s',
   OFFLINE: 'Stopped cleanly',
 }
 

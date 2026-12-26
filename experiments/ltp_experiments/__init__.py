@@ -1,1 +1,1 @@
-"""Experiment runner for the LTP evaluation (T-09). See ../README.md."""
+"""Analysis of the LTP evaluation: reads the results that testing/experiments/kpi.py wrote. See ../README.md."""

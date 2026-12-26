@@ -1,0 +1,26 @@
+# Another stack than the QA one for kpi.py --site FILE (kpi1, kpi3, kpi5).
+# deploy/gcp/experiment-vms.sh connect writes such a file for the experiment VMs (site.toml, not committed).
+# Addresses and commands only: no password and no token belongs in here.
+
+name = "Google Cloud: platform e2-standard-2, Demo Target e2-standard-2, 4 workers n1-standard-1"
+
+# The platform as a browser reaches it
+base_url = "https://203-0-113-10.sslip.io"
+verify_tls = true
+login = "admin"
+# Prints the admin password. Leave it out to be asked for it, or set LTP_ADMIN_PASSWORD
+password_command = ["ssh", "-i", "~/.ssh/ltp_deploy", "deploy@203.0.113.10", "cat ltp/deploy/secrets/admin_password"]
+
+[target]
+# The Demo Target as the workers and the Control Service reach it
+url = "http://10.10.0.20:8090"
+# The docker command line of its machine, and its container: kpi1 changes its speed from inside it
+docker = ["ssh", "-i", "~/.ssh/ltp_deploy", "deploy@203.0.113.20", "docker"]
+container = "ltp-demo-target-1"
+
+# The docker command line of each machine with workers: kpi3 kills and restarts a worker's container
+[[workers]]
+docker = ["ssh", "-i", "~/.ssh/ltp_deploy", "deploy@203.0.113.21", "docker"]
+
+[[workers]]
+docker = ["ssh", "-i", "~/.ssh/ltp_deploy", "deploy@203.0.113.22", "docker"]

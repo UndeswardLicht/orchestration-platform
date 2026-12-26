@@ -30,7 +30,7 @@ import org.springframework.web.client.RestClientException;
  *       started first is ONLINE within a few seconds of the Control Service.
  *   <li>Registration token refused (401): log an error, retry every 30 s.
  *   <li>Heartbeat refused (401/404: secret replaced, record gone): register again at once.
- *   <li>Other heartbeat errors: keep the registration and try again next interval; after 15 s without
+ *   <li>Other heartbeat errors: keep the registration and try again next interval; after 13 s without
  *       heartbeats the Control Service shows the worker LOST.
  * </ul>
  */

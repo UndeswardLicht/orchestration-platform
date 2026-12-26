@@ -52,7 +52,9 @@ the host.
 Only Caddy publishes ports. The database and the Docker API proxy are on `internal` networks without a
 route outside the host, and each network joins only the containers that must talk to each other
 ([Architecture](architecture.md#containers-and-networks)). The worker protocol `/internal/**` is
-answered with 404 by Caddy, so it is reachable only on the `workers` network.
+answered with 404 by Caddy, so it is reachable only on the `workers` network. The one exception, for the hours of the KPI-3
+experiment, is the [experiment override](environments.md#experiment-separate-machines): it publishes the Control Service
+on the machine's private address, behind the network's firewall, and every `/internal/**` call still needs a token.
 
 ## Image versions
 

@@ -1,150 +1,44 @@
-"""Short KPI experiments of the testing criterion: KPI-2, KPI-5 and KPI-6 (docs: testing/experiments/README.md).
+"""KPI experiments: KPI-1 to KPI-6 of the evaluation plan (docs: testing/experiments/README.md).
 
-    python testing/experiments/kpi.py kpi2 [--reps 5]   percentile accuracy on 1, 2 and 4 workers
-    python testing/experiments/kpi.py kpi6              misuse matrix (20 never added, 5 not verified, 20 verified, limits,
-                                                        2 scripts that call another host: T-06)
-    python testing/experiments/kpi.py kpi5              completeness of every run in the history
-    python testing/experiments/kpi.py all
+    python testing/experiments/kpi.py kpi1 [--reps 30]     regression detection: A/A, +10 %, +20 %, +50 %; then kpi4
+    python testing/experiments/kpi.py kpi2 [--reps 5]      percentile accuracy on 1, 2 and 4 workers
+    python testing/experiments/kpi.py kpi3 [--part scale|kill]  scaling with 1, 2, 4 workers; loss of a worker
+    python testing/experiments/kpi.py kpi4                 verdict latency of the kpi1 runs (no new runs)
+    python testing/experiments/kpi.py kpi5                 completeness of every run in the history
+    python testing/experiments/kpi.py kpi6                 misuse matrix (20 never added, 5 not verified, 20 verified, limits,
+                                                           2 scripts that call another host: T-06)
+    python testing/experiments/kpi.py all                  the short ones: kpi2, kpi6, kpi5
 
-Needs the QA environment (sh testing/qa-env.sh up, 4 workers) and Python 3.11+ with numpy. Results go to
-testing/experiments/results/ as CSV and JSON; testing/metrics/collect.py draws them. Only the Demo Target is loaded.
+Needs the QA environment (sh testing/qa-env.sh up, 4 workers) or, for kpi1, kpi3 and kpi5, another stack
+(--site FILE), and Python 3.11+ with numpy. Results go to testing/experiments/results/ (--out) as CSV and JSON;
+testing/metrics/collect.py and experiments/notebooks/ draw them. Only the Demo Target is loaded.
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
 import gzip
 import hashlib
-import http.cookiejar
 import json
 import random
-import ssl
 import subprocess
 import sys
 import tempfile
-import time
-import urllib.error
-import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent.parent
-RESULTS = HERE / "results"
-BASE = "https://localhost:18543"
-TARGET = "http://demo-target:8090"
-NL = "\n"
+import kpi1
+import kpi3
+import stage
+from stage import NL, ROOT, Api, DemoTarget, Site, connect, ensure_target, environment, scenario, wait_end, wait_free, write_csv, write_json
 
-# ---- API client --------------------------------------------------------------------------------------------
-
-
-class Api:
-    """The public API with a session cookie and the CSRF token, as the web app uses it."""
-
-    def __init__(self, base: str, login: str, password: str):
-        self.base = base
-        self.jar = http.cookiejar.CookieJar()
-        context = ssl.create_default_context()
-        context.check_hostname = False
-        context.verify_mode = ssl.CERT_NONE  # the QA stack's certificate comes from Caddy's local CA
-        self.opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(self.jar), urllib.request.HTTPSHandler(context=context)
-        )
-        self.call("GET", "/api/v1/auth/csrf")
-        status, _ = self.call("POST", "/api/v1/auth/login", {"login": login, "password": password})
-        if status != 200:
-            raise SystemExit(f"sign-in failed: {status}")
-
-    def _xsrf(self) -> str:
-        return next((c.value for c in self.jar if c.name == "XSRF-TOKEN"), "")
-
-    def call(self, method: str, path: str, body: object | None = None) -> tuple[int, object]:
-        data = None if body is None else json.dumps(body).encode()
-        request = urllib.request.Request(self.base + path, data=data, method=method)
-        request.add_header("X-XSRF-TOKEN", self._xsrf())
-        if data is not None:
-            request.add_header("Content-Type", "application/json")
-        try:
-            with self.opener.open(request, timeout=30) as response:
-                raw = response.read()
-                status = response.status
-        except urllib.error.HTTPError as error:
-            raw, status = error.read(), error.code
-        try:
-            return status, json.loads(raw) if raw else None
-        except json.JSONDecodeError:
-            return status, raw.decode(errors="replace")
-
-    def get(self, path: str) -> object:
-        status, body = self.call("GET", path)
-        if status != 200:
-            raise RuntimeError(f"GET {path}: {status} {body}")
-        return body
+TARGET = Site().target_url  # KPI-2 and KPI-6 run on the QA stack only
 
 
 def qa(*args: str) -> str:
     return subprocess.run(["sh", str(ROOT / "testing" / "qa-env.sh"), *args], check=True, capture_output=True, text=True).stdout.strip()
-
-
-def connect() -> Api:
-    return Api(BASE, "admin", qa("password"))
-
-
-def scenario(api: Api, name: str, script: str) -> int:
-    status, body = api.call("POST", "/api/v1/scenarios", {"name": f"{name} {int(time.time())}", "script": script})
-    if status != 201:
-        raise RuntimeError(f"scenario {name}: {status} {body}")
-    return body["id"]
-
-
-def wait_end(api: Api, run_id: int, timeout: float) -> dict:
-    until = time.time() + timeout
-    while True:
-        details = api.get(f"/api/v1/runs/{run_id}")
-        run = details["run"]
-        if run["status"] in ("COMPLETED", "FAILED", "CANCELLED") and (run["status"] != "COMPLETED" or (details["summary"] or {}).get("done")):
-            return details
-        if time.time() > until:
-            return details
-        time.sleep(1)
-
-
-def wait_free(api: Api, workers: int, timeout: float = 60) -> None:
-    until = time.time() + timeout
-    while time.time() < until:
-        online = [w for w in api.get("/api/v1/workers") if w["status"] == "ONLINE"]
-        busy = {s["workerId"] for r in api.get("/api/v1/runs?size=20")["items"] if r["status"] in ("QUEUED", "RUNNING", "CANCELLING")
-                for s in api.get(f"/api/v1/runs/{r['id']}")["segments"]}
-        if len([w for w in online if w["id"] not in busy]) >= workers:
-            return
-        time.sleep(1)
-    raise RuntimeError(f"{workers} workers did not become free")
-
-
-def write_csv(name: str, rows: list[dict]) -> Path:
-    RESULTS.mkdir(parents=True, exist_ok=True)
-    path = RESULTS / name
-    with path.open("w", newline="", encoding="utf-8") as out:
-        writer = csv.DictWriter(out, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
-    return path
-
-
-def environment(api: Api) -> dict:
-    workers = api.get("/api/v1/workers")
-    commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
-    dirty = bool(subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"], capture_output=True, text=True).stdout.strip())
-    return {
-        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "commit": commit + (" + uncommitted changes" if dirty else ""),
-        "workers": [{k: w.get(k) for k in ("name", "status", "cpus", "memMb", "version")} for w in workers],
-        "limits": api.get("/api/v1/settings/limits"),
-        "k6": "grafana/k6:2.4.0",
-    }
 
 
 # ---- KPI-2: is the cluster p95/p99 right? ------------------------------------------------------------------
@@ -184,7 +78,7 @@ def kpi2(api: Api, reps: int, duration: int, vus_per_worker: int) -> None:
         print(f"KPI-2 {i}/{len(plan)}: run {run['id']} {load} on {workers} → {run['status']} {run.get('failureReason') or ''}", flush=True)
         runs.append({"runId": run["id"], "load": load, "workers": workers, "status": run["status"], "failureReason": run.get("failureReason"),
                      "summary": details["summary"]})
-    (RESULTS / "kpi2-runs.json").write_text(json.dumps(runs, indent=1), encoding="utf-8")
+    write_json("kpi2-runs.json", runs)
     analyse_kpi2(runs)
 
 
@@ -229,6 +123,8 @@ def analyse_kpi2(runs: list[dict]) -> None:
                     f"p{q}PlatformErrorPct": round(abs(platform - exact) / exact * 100, 3),
                     f"p{q}NaiveErrorPct": round(abs(naive - exact) / exact * 100, 3)}
         rows.append(row)
+    if not rows:
+        raise SystemExit("KPI-2: no k6 output found. Do the workers keep it? It is off after LTP_QA_RAW_ARCHIVE_DIR= (KPI-3): sh testing/qa-env.sh up")
     write_csv("kpi2.csv", rows)
     print(f"KPI-2: {len(rows)} runs analysed → results/kpi2.csv")
 
@@ -375,20 +271,58 @@ def kpi5(api: Api) -> None:
           f"{sum(r['complete'] for r in rows)} of {len(rows)} runs of any status")
 
 
+REPS = {"kpi1": 30, "kpi2": 5, "all": 5, "scale": 5, "kill": 10}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("kpi", choices=["kpi2", "kpi5", "kpi6", "all", "analyse-kpi2"])
-    parser.add_argument("--reps", type=int, default=5)
-    parser.add_argument("--duration", type=int, default=30)
-    parser.add_argument("--vus-per-worker", type=int, default=4)
+    parser.add_argument("kpi", choices=["kpi1", "kpi2", "kpi3", "kpi4", "kpi5", "kpi6", "all", "analyse-kpi2"])
+    parser.add_argument("--reps", type=int, help="repetitions per condition; default: 30 (kpi1), 5 (kpi2, kpi3 scale), 10 (kpi3 kill)")
+    parser.add_argument("--duration", type=int, help="seconds of load per run; default: 60 (kpi1), 30 (kpi2), 40 (kpi3 scale), 90 (kpi3 kill)")
+    parser.add_argument("--seed", type=int, default=2026, help="of the random order")
+    parser.add_argument("--site", type=Path, help="TOML file of another stack than the QA one (site.example.toml); kpi1, kpi3 and kpi5")
+    parser.add_argument("--out", type=Path, default=stage.RESULTS, help="folder of the results")
+    parser.add_argument("--vus-per-worker", type=int, default=4, help="kpi2")
+    parser.add_argument("--resume", action="store_true", help="kpi1: go on with the experiment that was stopped")
+    parser.add_argument("--rate", type=int, default=100, help="kpi1, kpi3 kill: requests per second")
+    parser.add_argument("--workers", type=int, default=2, help="kpi1: workers per run")
+    parser.add_argument("--tolerance", type=float, default=10, help="kpi1: the rule allows p95 of the baseline + this many percent")
+    parser.add_argument("--part", choices=["scale", "kill", "both"], default="both", help="kpi3")
+    parser.add_argument("--worker-counts", type=lambda text: [int(n) for n in text.split(",")], default=[1, 2, 4], help="kpi3 scale, e.g. 1,2,4")
+    parser.add_argument("--first-rate", type=int, default=400, help="kpi3 scale: requests/s per worker the search starts with")
+    parser.add_argument("--k6-cpus", type=float, help="kpi3 scale: CPUs of each k6 container during the experiment; default: the platform's setting")
+    parser.add_argument("--max-rate", type=int, default=20_000, help="kpi3 scale: the search goes no higher")
     args = parser.parse_args()
-    RESULTS.mkdir(parents=True, exist_ok=True)
-    api = connect()
-    (RESULTS / f"environment-{args.kpi}.json").write_text(json.dumps(environment(api), indent=1), encoding="utf-8")
+    stage.use_results(args.out.resolve())
+    if args.kpi == "kpi4":
+        return kpi1.kpi4()
+    if args.site and args.kpi not in ("kpi1", "kpi3", "kpi5"):
+        parser.error("--site works with kpi1, kpi3 and kpi5; the others need the QA stack")
+
+    site = Site.load(args.site)
+    api = connect(site)
+    demo = DemoTarget(site)
+    parameters = {k: v for k, v in vars(args).items() if k not in ("site", "out", "kpi")} if args.kpi in ("kpi1", "kpi3") else {}
+    if not args.resume:
+        part = f"-{args.part}" if args.kpi == "kpi3" and args.part != "both" else ""  # the parts are often run on their own
+        write_json(f"environment-{args.kpi}{part}.json", environment(api, site, **parameters))
+    if args.kpi in ("kpi1", "kpi3"):
+        ensure_target(api, site, demo)
+    if args.kpi == "kpi1":
+        kpi1.start(api, site, demo, args.resume, reps=args.reps or REPS["kpi1"], seed=args.seed, rate=args.rate,
+                   duration=args.duration or 60, workers=args.workers, tolerance=args.tolerance)
+        kpi1.kpi4()
+    if args.kpi == "kpi3":
+        demo.reset()
+        if args.part in ("scale", "both"):
+            kpi3.scale(api, site, args.reps or REPS["scale"], args.seed, args.worker_counts, args.duration or 40, light_rate=50,
+                       first_rate=args.first_rate, max_rate=args.max_rate, k6_cpus=args.k6_cpus)
+        if args.part in ("kill", "both"):
+            kpi3.kill(api, site, args.reps or REPS["kill"], args.seed, args.duration if args.part == "kill" and args.duration else 90, args.rate)
     if args.kpi == "analyse-kpi2":
-        analyse_kpi2(json.loads((RESULTS / "kpi2-runs.json").read_text(encoding="utf-8")))
+        analyse_kpi2(json.loads((stage.RESULTS / "kpi2-runs.json").read_text(encoding="utf-8")))
     if args.kpi in ("kpi2", "all"):
-        kpi2(api, args.reps, args.duration, args.vus_per_worker)
+        kpi2(api, args.reps or REPS["kpi2"], args.duration or 30, args.vus_per_worker)
     if args.kpi in ("kpi6", "all"):
         kpi6(api)
     if args.kpi in ("kpi5", "all"):

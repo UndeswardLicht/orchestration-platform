@@ -10,6 +10,7 @@ Compose merges the files given with `-f` in order, so the base stays the single 
 | [`deploy/docker-compose.test.yml`](../deploy/docker-compose.test.yml) | Test (local and CI) | Separate project, database in memory, other port, smoke test container |
 | [`deploy/docker-compose.prod.yml`](../deploy/docker-compose.prod.yml) | Production (server) | Registry images only, secrets from files, log rotation, secure cookies forced |
 | [`deploy/docker-compose.registry.yml`](../deploy/docker-compose.registry.yml) | Test in CI (added after `docker-compose.test.yml`) | Registry images only: no build sections |
+| [`deploy/docker-compose.experiment.yml`](../deploy/docker-compose.experiment.yml) | KPI-3 experiment (added after `docker-compose.prod.yml`) | Control Service and Demo Target also listen on the machine's private address, so every part can run on a machine of its own |
 
 ```mermaid
 flowchart LR
@@ -110,6 +111,25 @@ docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml up
 | Log rotation (`json-file`, 5 × 10 MB per container) | Logs cannot fill the disk |
 | `LTP_SECURE_COOKIES=true` | Session cookies only over HTTPS, whatever `.env` says |
 | `LTP_ENVIRONMENT=production` | Every JSON log line says which stack wrote it (`service.environment`) |
+
+## Experiment: separate machines
+
+For KPI-3 the platform, the Demo Target and each worker run on a VM of their own. The same Compose files start each
+part; [`deploy/docker-compose.experiment.yml`](../deploy/docker-compose.experiment.yml) adds what they need to find each
+other: the Control Service listens on port 8080 and the Demo Target on 80 and 8090 of the machine's **private** address
+(`LTP_PRIVATE_IP`; without it only on `127.0.0.1`). This is the one exception to "only Caddy publishes ports": it lasts
+for the hours of the experiment, and the network's firewall admits only the experiment's own machines.
+
+```sh
+F="-f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml -f deploy/docker-compose.experiment.yml"
+docker compose $F up -d --no-build --no-deps control                # platform (Caddy and PostgreSQL already run)
+docker compose $F up -d --no-build --no-deps demo-target            # the target's machine
+docker network create ltp-k6                                       # a worker's machine: none of its services is in k6's network, so Compose does not create it
+docker compose $F up -d --no-build --no-deps socket-proxy worker    # a worker's machine: LTP_CONTROL_URL=http://<platform>:8080
+```
+
+[`deploy/gcp/experiment-vms.sh`](../deploy/gcp/experiment-vms.sh) does all of this on Google Cloud
+([runbook](../testing/experiments/runbook-vms.md)).
 
 ## Debug mode in short
 

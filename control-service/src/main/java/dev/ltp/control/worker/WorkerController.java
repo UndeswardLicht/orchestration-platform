@@ -29,7 +29,7 @@ class WorkerController {
             operationId = "listWorkers",
             summary = "List workers",
             description = "Every registered worker with its status and last heartbeat, ordered by name. "
-                    + "Statuses: ONLINE (free), BUSY (runs a segment), LOST (no heartbeat for more than 15 s), "
+                    + "Statuses: ONLINE (free), BUSY (runs a segment), LOST (no heartbeat for more than 13 s), "
                     + "OFFLINE (stopped cleanly).")
     @ApiResponse(
             responseCode = "200",

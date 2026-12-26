@@ -85,7 +85,7 @@ describe('WorkersPage', () => {
       expect.stringMatching(/^worker-1ONLINE(just now|\d+ s ago)2 CPUs, 4 GB0\.1\.0/),
       expect.stringMatching(/^worker-2LOST2 min ago2 CPUs, 4 GB0\.1\.0/),
     ])
-    expect(within(rows[2]!).getByTitle('No heartbeat for more than 15 s')).toHaveTextContent('LOST')
+    expect(within(rows[2]!).getByTitle('No heartbeat for more than 13 s')).toHaveTextContent('LOST')
   })
 
   it('is open to every signed-in role, viewers included', async () => {
