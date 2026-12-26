@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client.ts'
 import { ApiError, isProblem } from '../api/problem.ts'
 import type { components } from '../api/schema'
+import { RUNS_KEY, type RunSummary } from '../runs/api.ts'
 
 export type TargetView = components['schemas']['TargetView']
 export type TargetStatus = TargetView['status']
@@ -9,6 +10,8 @@ export type TargetProof = NonNullable<TargetView['proof']>
 export type VerificationMethod = NonNullable<TargetView['verifiedBy']>
 
 export const TARGETS_KEY = ['targets'] as const
+
+const ACTIVE_RUNS_REFRESH_MS = 5000
 
 function fail(response: Response, error: unknown, fallback: string): never {
   throw new ApiError(response.status, isProblem(error) ? error : undefined, fallback)
@@ -60,7 +63,31 @@ export function useVerifyTarget() {
   })
 }
 
-/** Removes the target; runs that used it keep their history, new runs against the host are refused. */
+/**
+ * The QUEUED and RUNNING runs against a host, which deleting its target cancels (DEF-14). Read while the
+ * confirmation is open, and again every few seconds, because runs start and end meanwhile.
+ */
+export function useRunsLoading(host: string) {
+  return useQuery({
+    queryKey: [...RUNS_KEY, 'loading', host],
+    queryFn: async (): Promise<RunSummary[]> => {
+      const pages = await Promise.all(
+        (['RUNNING', 'QUEUED'] as const).map(async (status) => {
+          const { data, error, response } = await api.GET('/api/v1/runs', {
+            params: { query: { status, page: 0, size: 100 } },
+          })
+          if (!data) fail(response, error, `Could not load the runs (HTTP ${response.status}).`)
+          return data.items
+        }),
+      )
+      return pages.flat().filter((run) => hostOf(run.targetUrl) === host)
+    },
+    refetchInterval: ACTIVE_RUNS_REFRESH_MS,
+    retry: false,
+  })
+}
+
+/** Removes the target: its active runs are cancelled, ended ones keep their results, new ones are refused. */
 export function useDeleteTarget() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -68,7 +95,10 @@ export function useDeleteTarget() {
       const { error, response } = await api.DELETE('/api/v1/targets/{id}', { params: { path: { id } } })
       if (!response.ok) fail(response, error, `Could not delete the target (HTTP ${response.status}).`)
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: TARGETS_KEY }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: RUNS_KEY })
+      return queryClient.invalidateQueries({ queryKey: TARGETS_KEY })
+    },
   })
 }
 

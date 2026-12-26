@@ -53,3 +53,27 @@ test('reports a failed check and keeps the instructions', async ({ page, baseURL
   await expect(api.getByText(/^Not found\. HTTPS: connection refused or unreachable; HTTP: status 404/)).toBeVisible()
   await expect(api.getByText('_ltp-challenge.api.example.com', { exact: true })).toBeVisible()
 })
+
+// DEF-14 at every viewport: the confirmation names the test that is loading the host; deleting the target cancels it
+test('cancels the running test of a deleted target', async ({ page, baseURL }) => {
+  await fakeApi(page, baseURL!, {
+    signedIn: true,
+    scenarios: [{ name: 'Checkout', scripts: [SCRIPT] }],
+    workers: [fakeWorker(1, 'worker-1', 'ONLINE')],
+    runs: [
+      { scenarioId: 1, status: 'RUNNING', profile: { type: 'constant-vus', vus: 40 }, workers: 1, durationSec: 120 },
+    ],
+  })
+
+  await page.goto('/targets')
+  const target = page.getByRole('listitem', { name: 'demo-target' })
+  await target.getByRole('button', { name: 'Delete' }).click()
+  await expect(target.getByText('1 test is loading this host now. It is cancelled:')).toBeVisible()
+  await expect(target.getByRole('link', { name: 'Run #100' })).toBeVisible()
+  await target.getByRole('button', { name: 'Delete target' }).click()
+  await expect(target).toBeHidden()
+
+  await page.goto('/runs/100')
+  await expect(page.getByText(/^Cancelled because its target demo-target was deleted by admin/)).toBeVisible()
+  await expect(page.getByText('CANCELLED', { exact: true }).first()).toBeVisible({ timeout: 10_000 })
+})

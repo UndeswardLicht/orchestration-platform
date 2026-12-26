@@ -136,6 +136,10 @@ texts are not a contract; the common ones:
 | `The run did not end within …` | A worker never reported its end | Check the named workers |
 | `The script sent a request to '<host>', which is not this run's verified target host …` | Egress control (T-06): k6 called another host, so the worker stopped it and the run was aborted. A redirect to another host counts too | Call only the run's target host (use `__ENV.BASE_URL`); for a redirect, start the run against the host it redirects to, or set `redirects: 0` in the script. Every case is in the audit log as `egress.violation` |
 
+**Cancelled without a cancel call.** Deleting a target cancels the runs that load its host. Such a run ends as `CANCELLED`
+with `cancelledWithTarget: true`, and `run.cancelledBy` is who deleted the target. Starting it again is refused until the host
+is added and verified again.
+
 **What k6 reported.** `k6Errors` (same places) holds the errors that k6 logged itself: each different message once with
 its script line, the last 10, for example
 

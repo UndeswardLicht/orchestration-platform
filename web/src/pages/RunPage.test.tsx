@@ -45,6 +45,7 @@ describe('RunPage', () => {
     const segment = RUN_DETAILS.segments[0]!
     const details: RunDetails = {
       run: { ...RUN, profile: { type: 'constant-arrival-rate', rate: 10, preAllocatedVus: 6, maxVus: 10 }, workers: 4 },
+      cancelledWithTarget: false,
       segments: [
         {
           ...segment,
@@ -282,6 +283,25 @@ describe('RunPage', () => {
     const alert = await screen.findByRole('alert')
     expect(within(alert).getByText('The run failed')).toBeInTheDocument()
     expect(within(alert).getByText(reason)).toBeInTheDocument()
+  })
+
+  // DEF-14: nobody pressed Cancel, so the page says what happened
+  it('says that a run was cancelled because its target was deleted', async () => {
+    const run = {
+      ...RUN,
+      status: 'CANCELLED' as const,
+      cancelledBy: 'dana',
+      cancelRequestedAt: '2026-11-30T10:01:10Z',
+      finishedAt: '2026-11-30T10:01:15Z',
+    }
+    signedInAs(DEVELOPER, {
+      'GET /api/v1/runs/481': () => json(200, { ...RUN_DETAILS, run, cancelledWithTarget: true }),
+    })
+    renderRoute('/runs/481')
+
+    expect(
+      await screen.findByText(/^Cancelled because its target demo-target was deleted by dana .*Stopped /),
+    ).toBeInTheDocument()
   })
 
   // T-15 (R-2)

@@ -237,9 +237,11 @@ class TargetController {
     @Operation(
             operationId = "deleteTarget",
             summary = "Delete a target",
-            description = "Runs can no longer target the host; earlier runs keep their reference. Adding the host again "
+            description = "Runs can no longer target the host. Runs that are QUEUED or RUNNING against it, whoever "
+                    + "started them, are cancelled at once: k6 stops within about 10 s, and their details say "
+                    + "`cancelledWithTarget`. Ended runs keep their results and reference. Adding the host again "
                     + "issues a new token. Only the target's creator or an admin.")
-    @ApiResponse(responseCode = "204", description = "Deleted")
+    @ApiResponse(responseCode = "204", description = "Deleted; its active runs are CANCELLING")
     @ApiResponse(
             responseCode = "403",
             description = "Not the target's creator or an admin",

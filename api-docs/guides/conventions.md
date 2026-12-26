@@ -113,7 +113,7 @@ the request causes, on the Control Service and on the workers, carries it
 | `GET` | yes | yes |
 | `PUT /api/v1/settings/limits` | yes: the same body gives the same state | yes |
 | `PATCH /api/v1/users/{id}` | yes | yes |
-| `DELETE /api/v1/targets/{id}` | yes in effect: the second call answers 404 | yes; treat 404 as done |
+| `DELETE /api/v1/targets/{id}` | yes in effect: the second call answers 404. Its active runs are cancelled once | yes; treat 404 as done |
 | `POST /api/v1/targets/{id}/verify`, `POST /api/v1/runs/{id}/cancel` | yes in effect: a verified target stays verified, an ended run answers 409 | yes |
 | `POST /api/v1/scenarios`, `POST /api/v1/targets`, `POST /api/v1/users` | no, but a repeat answers 409 (the name exists) | yes; on 409 read the existing one |
 | `POST /api/v1/scenarios/{id}/versions` | no, but a repeat answers 409 (`basedOnVersion` is old) | yes; on 409 check the latest version |

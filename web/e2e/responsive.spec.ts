@@ -562,10 +562,14 @@ const PAGES: PageCase[] = [
     path: '/targets',
     signedIn: true,
     targets: TARGETS,
-    ready: (page) => page.getByRole('listitem', { name: 'api.example.com' }),
+    withScenarios: true,
+    withRuns: true,
+    ready: (page) => page.getByRole('listitem', { name: 'demo-target' }),
     prepare: async (page) => {
-      await page.getByRole('listitem', { name: 'api.example.com' }).getByRole('button', { name: 'Delete' }).click()
+      await page.getByRole('listitem', { name: 'demo-target' }).getByRole('button', { name: 'Delete' }).click()
       await expect(page.getByRole('button', { name: 'Delete target' })).toBeVisible()
+      // DEF-14: the tests that the deletion cancels
+      await expect(page.getByRole('list', { name: 'Tests that are cancelled' })).toBeVisible()
     },
   },
   {

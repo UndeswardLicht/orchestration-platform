@@ -64,6 +64,7 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 | [TC-45](#tc-45) | Compare two runs of a scenario | P1 | Regression | US-19, US-23, US-25 | Use case (happy path) + decision table (comparable, warned about, refused) |
 | [TC-46](#tc-46) | p95 trend of a scenario | P2 | Regression | US-20, US-23, US-25 | Use case (happy path) + equivalence classes (kinds of runs) |
 | [TC-47](#tc-47) | Errors in plain words: failed runs, script errors, wrong input | P2 | Regression | T-15, US-23, US-25 | Error guessing + equivalence classes (load error, error in the iterations, wrong input) |
+| [TC-48](#tc-48) | Delete a target while tests load it | P1 | Regression | US-21, US-04 (DEF-14) | State transition (queued, running, ended) + error guessing |
 
 ## Set-up
 
@@ -531,3 +532,19 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
   answered 503 at default (script.js:6:43(22))" under the failure reason; the orange box in the completed run. 4 the
   message stands under the input as a sentence. 5 "'id' in the address must be a whole number, but is 'abc'". 6 the same
   lines, the URL as `http://demo-target:8090/…`; nothing scrolls sideways at 360 px.
+
+### TC-48
+**Delete a target while tests load it** · P1 · Regression · US-21, US-04 (DEF-14)
+- **Preconditions:** the stack runs with at least two free workers; the Demo Target is verified. Two browsers: `admin` in one,
+  `qa-developer` in the other.
+- **Steps:** 1. As `qa-developer` start a run of 1 worker, 5 VUs, 120 s against `http://demo-target:8090` and keep its page
+  open. 2. As `admin` open *Targets*, press *Delete* on `demo-target`, then *Keep it*. 3. *Delete* again, then *Delete target*;
+  watch the page of step 1. 4. Look for k6 containers (`docker ps --filter label=ltp.managed=true`). 5. As `qa-developer`
+  start the same run again. 6. As `admin` open *Audit log*. 7. As `qa-viewer` open the run. 8. `sh testing/qa-env.sh verify`,
+  then delete the target again without a run. Do steps 2 and 3 at 360 px too.
+- **Expected:** 2 the confirmation says "1 test is loading this host now. It is cancelled:" and names the run, its scenario and
+  who started it; *Keep it* changes nothing. 3 without a reload the run page goes to *Cancelling*, then *Cancelled*:
+  "Cancelled because its target demo-target was deleted by admin …"; its results are marked partial. 4 none after about 10 s.
+  5 refused: the host is not a verified target. 6 `target.deleted`, and `run.cancelled` with `"reason": "target_deleted"` and
+  the target's id. 7 the same sentence with `a***`. 8 "No test is loading this host now."
+- **Afterwards:** `sh testing/qa-env.sh verify`; without it every later run is refused.

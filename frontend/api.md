@@ -31,7 +31,7 @@ how.
 | `GET /api/v1/scenarios/{id}/versions` | Scenario page, launch form | Its versions |
 | `GET /api/v1/scenarios/{id}/versions/{version}` | Scenario page | One version's script |
 | `POST /api/v1/scenarios/{id}/versions` | Scenario page | Save a new version (409 if a newer one exists) |
-| `GET /api/v1/runs?scenarioId=&status=&verdict=&from=&to=&page=&size=` | Runs, scenario page (run history) | Runs, newest first, filtered by scenario, status, verdict and time, each with its verdict |
+| `GET /api/v1/runs?scenarioId=&status=&verdict=&from=&to=&page=&size=` | Runs, scenario page (run history), Targets (the tests that a delete cancels) | Runs, newest first, filtered by scenario, status, verdict and time, each with its verdict |
 | `GET /api/v1/scenarios/{id}/trend?last=` | Scenario page (p95 trend) | The p95 of the last runs with verdict and what was set up differently, and the baseline |
 | `GET /api/v1/runs/compare?a=&b=` | Compare runs | Both runs, each metric with the difference in % and its direction, warnings, the p95 of both per second |
 | `POST /api/v1/runs` | Launch form | Start a run (202) |
@@ -50,7 +50,7 @@ how.
 | `GET /api/v1/targets` | Targets, launch form | Targets and their verification state |
 | `POST /api/v1/targets` | Targets | Add a host; the answer holds its token |
 | `POST /api/v1/targets/{id}/verify` | Targets | Check the token now |
-| `DELETE /api/v1/targets/{id}` | Targets | Remove a target |
+| `DELETE /api/v1/targets/{id}` | Targets | Remove a target; its active runs are cancelled |
 | `GET /api/v1/workers` | Workers, launch form | Workers with status and resources |
 | `GET /api/v1/settings/limits` | Settings, launch form | Run limits |
 | `PUT /api/v1/settings/limits` | Settings | Change the limits (Admin) |
