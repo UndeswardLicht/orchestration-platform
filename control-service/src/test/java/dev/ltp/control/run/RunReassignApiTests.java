@@ -433,7 +433,7 @@ class RunReassignApiTests {
 
     /**
      * The worker's last heartbeat was 16 s ago, so the monitor marks it LOST; returns when it counts as
-     * lost (last heartbeat + the 15 s timeout).
+     * lost (last heartbeat + the 13 s timeout).
      */
     Instant lose(FakeWorker worker) {
         // In whole microseconds like the database, so "exactly 30 s later" is not off by a rounding

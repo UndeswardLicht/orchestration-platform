@@ -54,7 +54,7 @@
     },
     "status": {
       "type": "string",
-      "description": "ONLINE: free; BUSY: runs a segment; LOST: no heartbeat for more than 15 s; OFFLINE: stopped cleanly",
+      "description": "ONLINE: free; BUSY: runs a segment; LOST: no heartbeat for more than 13 s; OFFLINE: stopped cleanly",
       "enum": [
         "ONLINE",
         "BUSY",

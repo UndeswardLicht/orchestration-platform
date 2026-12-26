@@ -31,6 +31,7 @@ repository; PostgreSQL, the Docker socket proxy and k6 use official or upstream 
 | [`deploy/docker-compose.test.yml`](../deploy/docker-compose.test.yml) | Test override: separate project, database in memory, smoke test container |
 | [`deploy/docker-compose.prod.yml`](../deploy/docker-compose.prod.yml) | Production override: pulled images only, secrets from files, log rotation |
 | [`deploy/docker-compose.registry.yml`](../deploy/docker-compose.registry.yml) | CI override for the test stack: registry images only, no build sections |
+| [`deploy/docker-compose.experiment.yml`](../deploy/docker-compose.experiment.yml) | Experiment override (KPI-3): the parts run on separate machines of a private network |
 | [`deploy/images.sh`](../deploy/images.sh) | Build pipeline: build with timing, list, prune old versions, Trivy scan |
 | [`deploy/smoke/smoke.sh`](../deploy/smoke/smoke.sh) | Smoke test of a running stack (13 checks, up to a finished load test) |
 | [`deploy/secrets/README.md`](../deploy/secrets/README.md) | How to create the secret files on a server |
@@ -79,7 +80,7 @@ https://localhost/swagger-ui.html. Sign in with `LTP_ADMIN_LOGIN` / `LTP_ADMIN_P
 | Stop, keep data | `docker compose -f deploy/docker-compose.yml --profile demo down` |
 | Stop and delete all data | `docker compose -f deploy/docker-compose.yml --profile demo down -v` |
 | More workers | `LTP_WORKER_REPLICAS=4` in `deploy/.env`, then `up -d` again |
-| Worker on another machine | `docker compose -f deploy/docker-compose.yml --profile worker up -d worker socket-proxy` with `LTP_CONTROL_URL=http://<control host>:8080` (the Control Service port must then be reachable from that machine) |
+| Worker on another machine | `docker compose -f deploy/docker-compose.yml --profile worker up -d worker socket-proxy` (once before it: `docker network create ltp-k6`, which Compose creates only together with the Demo Target) with `LTP_CONTROL_URL=http://<control host>:8080`. The Control Service must then listen on its private address: start it with [`docker-compose.experiment.yml`](environments.md#experiment-separate-machines) and `LTP_PRIVATE_IP` |
 | Ports 80/443 taken | `LTP_HTTP_PORT` / `LTP_HTTPS_PORT` in `deploy/.env` |
 
 Profiles keep the core small: `postgres`, `control` and `caddy` always start; `demo` adds the socket

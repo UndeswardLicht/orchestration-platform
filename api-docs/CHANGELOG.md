@@ -21,6 +21,14 @@ Not built yet. Each item is a minor version (additions only) unless it says othe
 Not planned: an `Idempotency-Key` on `POST /api/v1/runs` (left out of US-15, Sprint 4 decision D-4; see
 [conventions](guides/conventions.md#retries-and-idempotency)).
 
+## [1.15.0] – 2026-12-26
+
+### Changed
+
+- **A silent worker is `LOST` after 13 s** without a heartbeat instead of 15 s (NFR-04). With the check every second, a worker
+  that dies is `LOST` within 15 s of its death; before, it could take 16 s. Its segment is reissued 2 s sooner as well. No
+  field, path or status code changed.
+
 ## [1.14.0] – 2026-12-26
 
 ### Changed

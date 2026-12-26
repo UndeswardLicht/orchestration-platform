@@ -1,0 +1,63 @@
+{
+ "at": "2026-12-26T17:06:43+00:00",
+ "site": "QA stack (testing/qa-env.sh)",
+ "commit": "6b01fd7 + uncommitted changes",
+ "workers": [
+  {
+   "name": "0d9e9bac8d79",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  },
+  {
+   "name": "7e2adad48618",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  },
+  {
+   "name": "9692893635c3",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  },
+  {
+   "name": "ce21d7b9eabe",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  }
+ ],
+ "limits": {
+  "maxRps": 1000,
+  "maxDurationSec": 1800,
+  "k6Cpus": 1,
+  "k6MemoryMb": 512,
+  "warmupSec": 10,
+  "updatedAt": "2026-12-26T17:06:01.109076Z"
+ },
+ "k6": "grafana/k6:2.4.0",
+ "parameters": {
+  "reps": 5,
+  "duration": null,
+  "seed": 2026,
+  "vus_per_worker": 4,
+  "resume": false,
+  "rate": 100,
+  "workers": 2,
+  "tolerance": 10,
+  "part": "kill",
+  "worker_counts": [
+   1,
+   2,
+   4
+  ],
+  "first_rate": 400,
+  "k6_cpus": null,
+  "max_rate": 20000
+ }
+}

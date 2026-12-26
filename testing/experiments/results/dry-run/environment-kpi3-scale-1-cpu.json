@@ -1,0 +1,90 @@
+{
+ "at": "2026-12-26T14:32:44+00:00",
+ "site": "QA stack (testing/qa-env.sh)",
+ "commit": "6b01fd7 + uncommitted changes",
+ "workers": [
+  {
+   "name": "121213998a76",
+   "status": "OFFLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  },
+  {
+   "name": "29ebccb2f925",
+   "status": "OFFLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  },
+  {
+   "name": "5e187fb1b920",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  },
+  {
+   "name": "932878b1fc75",
+   "status": "OFFLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  },
+  {
+   "name": "a7115d5cefac",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  },
+  {
+   "name": "b15ad0658b61",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  },
+  {
+   "name": "b76286adcfe2",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  },
+  {
+   "name": "c23666f149b1",
+   "status": "OFFLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  }
+ ],
+ "limits": {
+  "maxRps": 1000,
+  "maxDurationSec": 1800,
+  "k6Cpus": 1,
+  "k6MemoryMb": 512,
+  "warmupSec": 10,
+  "updatedAt": "2026-12-26T14:07:13.058476Z"
+ },
+ "k6": "grafana/k6:2.4.0",
+ "parameters": {
+  "reps": 2,
+  "duration": null,
+  "seed": 2026,
+  "vus_per_worker": 4,
+  "resume": false,
+  "rate": 100,
+  "workers": 2,
+  "tolerance": 10,
+  "part": "scale",
+  "worker_counts": [
+   1,
+   2,
+   4
+  ],
+  "first_rate": 400,
+  "max_rate": 20000
+ }
+}

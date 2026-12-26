@@ -221,7 +221,7 @@ Hosts that run k6 (US-06). A worker that registers again under the same name reu
 |---|---|---|---|---|---|---|
 | `id` | `bigint` identity | NO | identity | PK | | |
 | `name` | `varchar(100)` | NO | | UK | not blank | Host name the worker reports |
-| `status` | `varchar(16)` | NO | | | `ONLINE`, `BUSY`, `LOST`, `OFFLINE` | `ONLINE`/`BUSY` from heartbeats; `LOST` after 15 s without one; `OFFLINE` after a clean shutdown |
+| `status` | `varchar(16)` | NO | | | `ONLINE`, `BUSY`, `LOST`, `OFFLINE` | `ONLINE`/`BUSY` from heartbeats; `LOST` after 13 s without one; `OFFLINE` after a clean shutdown |
 | `cpus` | `double precision` | NO | | | `> 0` | CPUs of the host |
 | `mem_mb` | `integer` | NO | | | `> 0` | Memory of the host |
 | `version` | `varchar(64)` | NO | | | | Worker software version |

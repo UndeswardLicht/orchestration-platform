@@ -55,7 +55,7 @@ flowchart LR
 |---|---|---|---|
 | `frontend` | caddy, control | no | Caddy forwards API calls to the Control Service. Needs the internet for Let's Encrypt certificates |
 | `backend` | control, postgres | **yes** | Only the Control Service may reach the database. Caddy, workers and k6 cannot even resolve `postgres` |
-| `workers` | control, worker | no | Workers register and report metrics. Not internal, because on a worker-only host the Control Service is on another machine |
+| `workers` | control, worker | no | Workers register and report metrics. Not internal, because on a worker-only host the Control Service is on another machine (then [`docker-compose.experiment.yml`](../deploy/docker-compose.experiment.yml) publishes its port on the private address) |
 | `docker-api` | worker, socket-proxy | **yes** | Only the worker reaches the filtered Docker API |
 | `ltp-k6` | k6 containers, demo-target | no | Load traffic only. k6 must reach external targets too; it cannot reach the Control Service or the database |
 | `targets` | control, demo-target (and the smoke test) | **yes** | Ownership check of the Demo Target (US-21): the Control Service fetches `http://demo-target/.well-known/ltp-verification/<token>` on port 80. The Demo Target still cannot open connections to the Control Service: it only answers |

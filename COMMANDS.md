@@ -155,6 +155,12 @@ pip install -r testing/metrics/requirements.txt
 python testing/experiments/kpi.py all --reps 5       # kpi2 + kpi5 + kpi6, about 35 min
 python testing/experiments/kpi.py kpi2 --reps 5      # or kpi5, kpi6 alone
 python testing/experiments/kpi.py analyse-kpi2       # re-analyse without new runs
+python testing/experiments/kpi.py kpi1               # KPI-1 + KPI-4, 30 repetitions, about 5 h; --resume goes on
+python testing/experiments/kpi.py kpi4               # KPI-4 again from the KPI-1 runs
+LTP_QA_RAW_ARCHIVE_DIR= sh testing/qa-env.sh up      # before KPI-3: k6's raw output off
+python testing/experiments/kpi.py kpi3 --part scale  # or: --part kill
+python testing/experiments/kpi.py kpi1 --reps 2 --out <dir>   # try one without touching the results
+python -m unittest discover testing/experiments      # tests of the experiments' own logic
 
 # Live latency (NFR-01): clients, seconds
 cd web && node ../analytics/measure-latency.mjs 20 600 && cd ..
@@ -165,6 +171,7 @@ cd web && npx vitest run --reporter=default --reporter=junit --outputFile.junit=
 
 # Thesis notebooks
 cd experiments && python -m venv .venv && . .venv/Scripts/activate && pip install -r requirements.txt && jupyter lab
+python -m unittest discover -s tests -t .            # tests of the analysis (in the same environment)
 ```
 
 ## 5 · API documentation, web types, mockups, DB schema
@@ -227,6 +234,9 @@ sudo -iu deploy                                       # then switch to deploy (o
 # First boot and the VM's own log (Docker logs are on the VM, §8)
 ssh -i ~/.ssh/ltp_deploy deploy@<ip> cloud-init status --wait
 gcloud compute instances get-serial-port-output ltp-vm $Z | grep -i cloud-init
+
+# Extra VMs of the KPI-3 experiment (testing/experiments/runbook-vms.md)
+GCP_PROJECT=<project id> bash deploy/gcp/experiment-vms.sh create    # then: connect, status, delete
 
 # Remove everything
 gcloud projects delete <project id>

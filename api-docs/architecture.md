@@ -113,7 +113,7 @@ sequenceDiagram
 ```
 
 `POST /api/v1/runs/{id}/cancel` puts a `CANCEL` command into the next heartbeat answers; a worker that
-stops sending heartbeats for 15 s loses its segment to a free worker (`run.reassigned`).
+stops sending heartbeats for 13 s loses its segment to a free worker (`run.reassigned`).
 
 ## Resources
 
@@ -173,7 +173,7 @@ its part of the OpenAPI document, so code and contract cannot disagree.
 |---|---|
 | Direction | Workers always call; the Control Service never connects to a worker. Commands travel in heartbeat answers |
 | Identity | `X-Registration-Token` (shared) → `workerId` + a secret per worker → `Authorization: Bearer`. Registering again gives a new secret and voids the old one; any 401 means "register again" |
-| Liveness | Heartbeat every 2 s; none for more than 15 s → the worker is `LOST` and its running segment goes to a free worker (`run.reassigned`). `deregister` on shutdown shows it `OFFLINE` at once |
+| Liveness | Heartbeat every 2 s; none for more than 13 s → the worker is `LOST` and its running segment goes to a free worker (`run.reassigned`). `deregister` on shutdown shows it `OFFLINE` at once |
 | Commands | `ASSIGN` (run segment *i* of *N*: execution segment, profile, script reference, `BASE_URL`, limits) is repeated until the worker reports the segment as `activeSegment`; `CANCEL` stops a segment that no longer runs. |
 | Script | `GET /scenario-versions/{id}/script` only for a worker holding a segment of a run of that version |
 | Metrics | About once per second: whole UTC seconds from k6's timestamps, with a t-digest of the response times per second. Resending is safe (a stored second is kept); accepted up to 60 s after the segment ended; counts as a heartbeat |

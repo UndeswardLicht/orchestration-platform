@@ -52,7 +52,7 @@ Two-value BVA on each side of every limit (the boundary and its neighbour outsid
 | Password length | 12–72 bytes | 11, 12, 72, 73 | Postman 3 | ✔ |
 | Script size | ≤ 1 MB | 1 MB, 1 MB + 1 byte | Postman 4 | ✔ |
 | Scenario name length | ≤ 200 | 200, 300 | ES-01 P6 | ✔ (O-1: raw message from the API) |
-| Worker loss | LOST after 15 s | killed worker; time to LOST 13.9 s, reissued at 15.0 s | TC-22 | ✔ |
+| Worker loss | LOST within 15 s | killed worker; time to LOST 13.9 s, reissued at 15.0 s | TC-22 | ✔ |
 | Failed-requests warning (DEF-08 fix) | warn at ≥ 10 % | 0, 9.9 %, 10 %, 100 % | `RunPage.test.tsx` | ✔ |
 
 **Saving work:** the UI and the API check the same limits. The full set of values runs against the API
@@ -161,7 +161,7 @@ The defect showed in 21 % of the runs on the cycle-1 build.
 | Model | States | Covered by |
 |---|---|---|
 | Segment | ASSIGNED → RUNNING → FINISHED / FAILED / CANCELLED; RUNNING → LOST → a new attempt ASSIGNED | TC-22 (attempt 2 after 15.0 s), RunReassignApiTests, RunTransitionsTest |
-| Worker | ONLINE ⇄ BUSY; → LOST (no heartbeat 15 s); → OFFLINE (clean stop); LOST/OFFLINE → ONLINE (same record) | TC-13 (OFFLINE after `docker stop`, ONLINE again 16 s later, same entry), TC-22 (LOST after `docker kill`, 13.9 s), HeartbeatMonitorTickTests |
+| Worker | ONLINE ⇄ BUSY; → LOST (no heartbeat 13 s); → OFFLINE (clean stop); LOST/OFFLINE → ONLINE (same record) | TC-13 (OFFLINE after `docker stop`, ONLINE again 16 s later, same entry), TC-22 (LOST after `docker kill`, 13.9 s), HeartbeatMonitorTickTests |
 | Scenario version | v1 → (changed script) → v2; (same script) → v1 stays; (save from an old version) → 409 | TC-09, TC-10, Postman 4, ES-01 P5 |
 
 ## 5. Cause–effect graph

@@ -32,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * US-06: workers register with the registration token, send heartbeats, and show their status. Rolled
  * back after every test. LOST is tested by calling {@link HeartbeatMonitor#markLost} with a later time,
- * so no test waits 15 s.
+ * so no test waits 13 s.
  */
 @IntegrationTest
 @Transactional
@@ -152,15 +152,15 @@ class WorkerProtocolApiTests {
     // --- LOST, OFFLINE and coming back ---------------------------------------------------------------
 
     @Test
-    void workerWithoutHeartbeatForMoreThan15SecondsIsLost() throws Exception {
+    void workerWithoutHeartbeatForMoreThan13SecondsIsLost() throws Exception {
         String name = uniqueName();
         register(name);
         Instant lastHeartbeat = Instant.parse(listedWorker(name).path("lastHeartbeatAt").asString());
 
-        monitor.markLost(lastHeartbeat.plus(Duration.ofSeconds(14)));
+        monitor.markLost(lastHeartbeat.plus(Duration.ofSeconds(12)));
         assertThat(listedWorker(name).path("status").asString()).isEqualTo("ONLINE");
 
-        monitor.markLost(lastHeartbeat.plus(Duration.ofSeconds(16)));
+        monitor.markLost(lastHeartbeat.plus(Duration.ofSeconds(14)));
         assertThat(listedWorker(name).path("status").asString()).isEqualTo("LOST");
     }
 

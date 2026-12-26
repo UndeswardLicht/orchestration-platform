@@ -1,0 +1,25 @@
+# Experiment override (KPI-3, testing/experiments/runbook-vms.md): the parts of the stack run on separate
+# machines, so the Control Service and the Demo Target must be reachable from the other ones.
+# Only for the hours of the experiment, only on a private network whose firewall lets nobody else in:
+#   - Caddy still does not route /internal/**, but port 8080 published here serves it to the private network
+#     (each call needs the registration token or a worker's own secret)
+#   - LTP_PRIVATE_IP is this machine's address in that network. Left out, the ports open on this machine alone
+#     (127.0.0.1), never on every address
+# On a server, with docker-compose.prod.yml (deploy/gcp/experiment-vms.sh does all of this):
+#   platform  docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml \
+#               -f deploy/docker-compose.experiment.yml up -d --no-build --no-deps control
+#   target    … up -d --no-build --no-deps demo-target
+#   worker    … up -d --no-build --no-deps socket-proxy worker     (LTP_CONTROL_URL=http://<platform>:8080)
+#             first: docker network create ltp-k6   (Compose creates only the networks of the services it starts,
+#             and k6's own network has none of them on this machine)
+
+services:
+  control:
+    ports:
+      - "${LTP_PRIVATE_IP:-127.0.0.1}:8080:8080"
+
+  demo-target:
+    ports:
+      # 80 serves only its ownership file (US-21), 8090 the shop API and the admin endpoints (token)
+      - "${LTP_PRIVATE_IP:-127.0.0.1}:80:80"
+      - "${LTP_PRIVATE_IP:-127.0.0.1}:8090:8090"

@@ -24,7 +24,7 @@ class ControlConfig {
 
     static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);
 
-    /** Shorter than the heartbeat timeout of the Control Service (15 s), so a hung call cannot hide. */
+    /** Shorter than the heartbeat timeout of the Control Service (13 s), so a hung call cannot hide. */
     static final Duration READ_TIMEOUT = Duration.ofSeconds(5);
 
     @Bean

@@ -28,7 +28,7 @@ not show: whether a result is understood correctly. Why: [strategy.md §1](strat
 | [heuristic-evaluation.md](heuristic-evaluation.md) | Heuristic evaluation of the UI against Nielsen's 10 heuristics, with screenshots and severity |
 | [execution/cycle-1.md](execution/cycle-1.md), [cycle-2.md](execution/cycle-2.md) | **Execution reports**: environment, verdict per case, defects, retest, artifacts |
 | [execution/defects.md](execution/defects.md) | Defects DEF-01…10: steps, expected / actual, root cause, fix, retest; GitHub issue texts |
-| [experiments/](experiments/README.md) | KPI experiments KPI-2 (percentile accuracy), KPI-5 (complete run records), KPI-6 (misuse) |
+| [experiments/](experiments/README.md) | KPI experiments KPI-1 (regression detection), KPI-2 (percentile accuracy), KPI-3 (scaling, loss of a worker), KPI-4 (verdict latency), KPI-5 (complete run records), KPI-6 (misuse) |
 | [metrics/](metrics/README.md) | `collect.py` computes every metric and draws the charts; [dashboard.md](metrics/dashboard.md) |
 
 ## Workflow

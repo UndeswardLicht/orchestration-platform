@@ -16,7 +16,7 @@
     "lost": {
       "type": "integer",
       "format": "int32",
-      "description": "Workers without a heartbeat for more than 15 s",
+      "description": "Workers without a heartbeat for more than 13 s",
       "examples": [
         0
       ]

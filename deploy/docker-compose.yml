@@ -2,6 +2,7 @@
 #   Core (caddy, control, postgres):          docker compose -f deploy/docker-compose.yml up -d
 #   + 2 workers + Demo Target (NFR-09 demo):  docker compose -f deploy/docker-compose.yml --profile demo up -d
 #   Worker-only host (KPI-3 experiments):     docker compose -f deploy/docker-compose.yml --profile worker up -d worker socket-proxy
+#                                             (first: docker network create ltp-k6)
 # Images are built locally from the repo (tag LTP_VERSION, default "dev"); CD pushes ghcr.io/<owner>/ltp/*
 # tagged with the commit (sha-xxxxxxx) or release (v1.2.3), and a production host sets LTP_IMAGE_PREFIX
 # and LTP_VERSION to one of those. Never "latest".

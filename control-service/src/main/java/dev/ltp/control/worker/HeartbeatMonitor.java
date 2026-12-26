@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Marks workers LOST that sent no heartbeat for longer than {@code ltp.worker.heartbeat-timeout}
- * (US-06; NFR-04: timeout 15 s, checked every second, so a lost worker shows within about 16 s of its
+ * (US-06; NFR-04: timeout 13 s, checked every second, so a lost worker shows within about 14 s of its
  * last heartbeat). {@code RunWatchdog} then reissues its segment (US-07). The bulk update bypasses the
  * entity listeners of the live view, so it announces the change on the live bus itself (US-09).
  */

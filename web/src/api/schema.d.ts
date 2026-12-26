@@ -711,7 +711,7 @@ export interface paths {
         };
         /**
          * List workers
-         * @description Every registered worker with its status and last heartbeat, ordered by name. Statuses: ONLINE (free), BUSY (runs a segment), LOST (no heartbeat for more than 15 s), OFFLINE (stopped cleanly).
+         * @description Every registered worker with its status and last heartbeat, ordered by name. Statuses: ONLINE (free), BUSY (runs a segment), LOST (no heartbeat for more than 13 s), OFFLINE (stopped cleanly).
          */
         get: operations["listWorkers"];
         put?: never;
@@ -833,7 +833,7 @@ export interface paths {
         put?: never;
         /**
          * Send a heartbeat
-         * @description Every 2 s. Updates the last heartbeat time (Control Service clock) and the status; a LOST or OFFLINE worker becomes ONLINE again. A worker without a heartbeat for more than 15 s is marked LOST. The answer carries commands for the worker: ASSIGN (run a segment; repeated until the worker reports it as `activeSegment`) and CANCEL (stop the k6 container of a segment that no longer counts as running). On 401 the worker registers again.
+         * @description Every 2 s. Updates the last heartbeat time (Control Service clock) and the status; a LOST or OFFLINE worker becomes ONLINE again. A worker without a heartbeat for more than 13 s is marked LOST. The answer carries commands for the worker: ASSIGN (run a segment; repeated until the worker reports it as `activeSegment`) and CANCEL (stop the k6 container of a segment that no longer counts as running). On 401 the worker registers again.
          */
         post: operations["sendHeartbeat"];
         delete?: never;
@@ -1724,7 +1724,7 @@ export interface components {
             busy: number;
             /**
              * Format: int32
-             * @description Workers without a heartbeat for more than 15 s
+             * @description Workers without a heartbeat for more than 13 s
              * @example 0
              */
             lost: number;
@@ -3218,7 +3218,7 @@ export interface components {
              */
             registeredAt: string;
             /**
-             * @description ONLINE: free; BUSY: runs a segment; LOST: no heartbeat for more than 15 s; OFFLINE: stopped cleanly
+             * @description ONLINE: free; BUSY: runs a segment; LOST: no heartbeat for more than 13 s; OFFLINE: stopped cleanly
              * @example ONLINE
              * @enum {string}
              */

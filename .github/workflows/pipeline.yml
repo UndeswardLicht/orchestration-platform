@@ -711,6 +711,8 @@ jobs:
           cache-dependency-path: testing/metrics/requirements.txt
       - name: Install the chart libraries
         run: pip install --quiet -r testing/metrics/requirements.txt
+      - name: Tests of the KPI experiments' own logic (no stack needed)
+        run: python3 -m unittest discover testing/experiments
       - name: Build metrics.json, charts and dashboard.md
         run: python3 testing/metrics/collect.py --reports ci-reports --out metrics-out
       - name: Report to the run summary

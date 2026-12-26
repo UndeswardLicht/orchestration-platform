@@ -37,3 +37,6 @@ __pycache__/
 
 # QA environment secrets (testing/qa-env.sh)
 testing/.qa.env
+
+# Addresses of the experiment VMs (deploy/gcp/experiment-vms.sh connect)
+testing/experiments/site.toml

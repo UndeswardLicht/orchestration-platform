@@ -27,6 +27,7 @@ application, where Compose does not set the variable).
 | `LTP_WORKER_REPLICAS` | `2` | Number of worker containers (profiles `demo`, `worker`) |
 | `LTP_HTTP_PORT` | `80` | Host port for HTTP (redirects to HTTPS) |
 | `LTP_HTTPS_PORT` | `443` | Host port for HTTPS |
+| `LTP_PRIVATE_IP` | `127.0.0.1` | Experiment override only: this machine's address in the private network, on which the Control Service (8080) and the Demo Target (80, 8090) are published |
 | `LTP_DEV_DB_PORT` | `5432` | Dev override only: host port of PostgreSQL (localhost) |
 | `LTP_DEBUG_SUSPEND` | `n` | Dev override only: `y` = Java services wait for a debugger before starting |
 | `LTP_TEST_HTTPS_PORT` | `18443` | Test override only: host port of HTTPS (localhost) |
@@ -104,8 +105,9 @@ exactly these values.
 | `LTP_K6_CPUS` | `1.0` | | k6 CPU limit if an assignment carries none (normally the admin setting is sent) |
 | `LTP_K6_MEMORY_MB` | `512` | | k6 memory limit in MB, same rule |
 | `LTP_METRICS_GRACE` | `500ms` | | How long after a second ends the worker waits for k6's samples of it before reporting that second |
+| `LTP_RAW_ARCHIVE_DIR` | empty (off) | | Experiment mode: folder in which the worker keeps k6's complete output of every segment (gzip). Only the QA stack sets it (KPI-2); `LTP_QA_RAW_ARCHIVE_DIR=` switches it off there for KPI-3 |
 
-The last five are not set in the Compose file; the defaults come from the application.
+The last six are not set in the Compose file; the defaults come from the application.
 
 ## demo-target
 

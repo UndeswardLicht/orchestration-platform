@@ -10,7 +10,8 @@ import org.springframework.validation.annotation.Validated;
  * Worker settings of the Control Service ({@code ltp.worker.*}, US-06).
  *
  * @param registrationToken shared token from {@code .env}; a worker exchanges it for its own secret
- * @param heartbeatTimeout a worker without a heartbeat for longer than this is LOST (NFR-04: 15 s)
+ * @param heartbeatTimeout a worker without a heartbeat for longer than this is LOST (13 s: with the
+ *     monitor's check every second, a dead worker is LOST within the 15 s of NFR-04)
  */
 @Validated
 @ConfigurationProperties("ltp.worker")
