@@ -55,7 +55,7 @@ export function ScenariosPage() {
   )
 }
 
-/** NFR-07: a first-time user sees what to do next. */
+/** A first-time user sees what to do next. */
 function EmptyState({ mayCreate }: { mayCreate: boolean }) {
   return (
     <Paper withBorder p="xl">

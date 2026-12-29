@@ -211,7 +211,7 @@ function NewToken({ created, onDone }: { created: CreatedToken; onDone: () => vo
   )
 }
 
-/** NFR-07: a first-time user sees what to do. */
+/** A first-time user sees what to do. */
 function EmptyState() {
   return (
     <Paper withBorder p="xl">

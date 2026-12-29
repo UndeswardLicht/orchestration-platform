@@ -199,6 +199,9 @@ The script also counts the refusals in the audit log. Output: `results/kpi6.csv`
 The URL check has a known, accepted gap: a request `name` tag that names the verified host, or the `hosts`
 option, hides where a request went ([DEF-07, residual risk](../execution/defects.md#def-07)).
 
+**Keep the computer awake that runs `kpi.py`:** in standby the experiment pauses, and a long one can lose its connection
+(then `--resume`). On Windows, plug it in and set *Settings → System → Power* → *sleep* to *Never* for that night.
+
 ## Dry run
 
 26 Dec 2026, every mode of KPI-1, KPI-3 and KPI-4 once from start to end, on the QA stack on one laptop (Intel i5-1235U: 2 fast and
@@ -229,6 +232,11 @@ What follows from it:
 
 The layout of the VMs was also tried on one machine: platform, Demo Target and 3 workers as separate Compose projects that reach
 each other only through published ports. The `gcloud` commands of the script have not run against Google Cloud yet.
+
+**Repeated on the public host** on 29 Dec 2026 (`kpi1 --reps 2` over the internet against the Google Cloud VM, everything on that one
+VM; [results/public-dry-run/](results/public-dry-run/)): 16 of 16 runs completed; A/A never broke the rule (−1.9 to +2.1 %), +20 % and
++50 % always failed, +10 % broke it in 3 of 4 runs (+8.3 to +12.2 %, right at the limit); verdicts after 0.41 s (median), 0.69 s at most. The
+gap of almost 7 minutes in the times is the laptop that ran `kpi.py` in standby.
 
 ## Results
 

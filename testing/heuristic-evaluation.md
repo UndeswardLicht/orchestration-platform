@@ -1,8 +1,7 @@
 # Heuristic evaluation of the web UI
 
-An expert review of the web UI against Nielsen's 10 usability heuristics. It is the qualitative usability check
-of this criterion. NFR-07 (5+ users, SUS ≥ 70) needs real test users and is planned for Sprint 6; see
-[strategy.md §3](strategy.md#3-scope).
+An expert review of the web UI against Nielsen's 10 usability heuristics. It is the project's only usability check:
+there is no study with real users ([strategy.md §3](strategy.md#3-scope)).
 
 | | |
 |---|---|
@@ -64,7 +63,7 @@ The second fix gives the cell a minimum width of 12 characters, so short logins 
 | H4 / adaptivity | At 360 px: burger menu, tables become cards, no horizontal scrolling (NFR-08) | [TC-27-menu.png](manual/evidence/cycle-1/TC-27-menu.png), [TC-27-run.png](manual/evidence/cycle-1/TC-27-run.png) |
 
 ## Limits of this evaluation
-One evaluator, who also knows the code: this person may miss problems that a new user would hit. So the
-SUS study with 5+ real users (NFR-07) is still needed, and is planned. Accessibility is only partly covered
+One evaluator, who also knows the code: this person may miss problems that a new user would hit. No study with
+real users was done, so nothing here says how quickly a new user succeeds. Accessibility is only partly covered
 here. The Playwright e2e suite runs axe-core on the main pages (`web/e2e`), but there was no screen-reader
 walk-through.

@@ -28,7 +28,7 @@ import { useWorkers } from '../workers/api.ts'
 import text from '../styles/text.module.css'
 import touch from '../styles/touch.module.css'
 
-/** The Demo Target of the demo deployment, verified as a target when the stack starts (NFR-07, US-21). */
+/** The Demo Target of the demo deployment, verified as a target when the stack starts (US-21). */
 export const DEMO_TARGET_URL = 'http://demo-target:8090'
 
 const LATEST = 'latest'

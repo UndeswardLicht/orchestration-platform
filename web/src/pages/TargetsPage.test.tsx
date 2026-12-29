@@ -255,7 +255,7 @@ describe('TargetsPage', () => {
     expect(screen.getByRole('textbox', { name: /^Host/ })).toHaveValue('')
   })
 
-  // NFR-07: a first-time user sees what to do
+  // A first-time user sees what to do
   it('explains what targets are when there is none', async () => {
     targetsApi(VIEWER, [])
     renderRoute('/targets')

@@ -42,7 +42,7 @@ web unit, e2e, Postman, manual, experiment.
 | | US-24 API tokens for CI | done (Sprint 3) | US-24.1 create, use, revoke → 401 · .2 shown once, hash and prefix only, never logged · .3 DEVELOPER rights at most, no CSRF · .4 malformed, unknown, revoked, expired 401 without session fallback; demotion to VIEWER revokes · .5 own tokens only, viewers none, name and expiry rules · .6 V12 rules, TOKEN audit | P1–P2 |
 | E10 Adaptive UI | US-25 360/768/1280 px | done for all pages so far | US-25.1 no horizontal scrolling, actions reachable | P3 |
 | NFRs | NFR-03 accuracy · NFR-04 worker loss · NFR-05 security · NFR-06 misuse · NFR-08 adaptivity | checkable on one machine | one item each | P1–P3 |
-| | NFR-01/02 throughput, NFR-07 SUS, NFR-09 deploy time | need several hosts or real users; NFR-09 is checked by the CI/CD criterion | — | — |
+| | NFR-01/02 throughput, NFR-09 deploy time | need several hosts; NFR-09 is checked by the CI/CD criterion | — | — |
 
 ## Totals
 

@@ -46,14 +46,14 @@ Legend: ✅ met · ◐ partly · ✗ not done
 | API description | ✅ | OpenAPI 3.0 with an example for every operation and every error; Swagger UI | https://localhost/swagger-ui.html; [`api-docs/`](../api-docs/README.md); `OpenApiDocumentTests`, `AllEndpointsRequireSignInTests` read the document |
 | Global error handling | ✅ | `ApiExceptionHandler` (catch-all included), `ProblemResponseWriter` ([error handling](error-handling.md)) | `ApiExceptionHandlerTest`, `CorrelationIdTests` |
 | Structured logging | ✅ | JSON lines (ECS) with correlation, run, segment and worker IDs ([logging](logging.md)) | `docker compose … logs control` |
-| Production deployment, reachable by external users | ◐ | Ready, not live yet: images in GHCR, production override, SSH deploy job with a public check, runbook and scripts for the Google Cloud host ([deploy/server](../deploy/server/README.md), [deploy/gcp](../deploy/gcp/README.md)). Live once the VM is created and CD switched on | After the VM exists: the production job's run page, `sh deploy/smoke/public-check.sh <url>` |
+| Production deployment, reachable by external users | ✅ | Live on a Google Cloud VM over HTTPS: every push to `main` is deployed over SSH from the images in GHCR and checked from outside ([deploy/server](../deploy/server/README.md), [deploy/gcp](../deploy/gcp/README.md)) | The address: the repository's *Deployments* → production; `sh deploy/smoke/public-check.sh <url>` |
 | Unit tests, ≥ 70 % coverage | ✅ | Line coverage 94 % control, 88 % worker, 96 % demo-target, 100 % common; JaCoCo gate at 70 % per module ([tests](architecture.md#tests)) | `./mvnw verify` → `*/target/site/jacoco/index.html`; the run summary in Actions |
 | No paid libraries | ✅ | Apache-2.0 / MIT / EPL libraries; k6 AGPL as a separate container | `pom.xml`, [LICENSE](../README.md#license) |
 | No vulnerable packages | ✅ | `npm audit`; Trivy on the Java libraries in the jars and on every image; the pipeline fails on high/critical findings with a fix | Stage 3 and 4 reports in Actions |
 | Version control | ✅ | Git, one pull request per story | Repository history |
 | JSON | ✅ | All API bodies JSON; errors `application/problem+json` | Swagger UI |
 | No secrets in the repository | ✅ | Secrets only in `deploy/.env` / `deploy/secrets/` (ignored) or GitHub Secrets; no defaults anywhere ([environment](../containerization/environment.md)) | `git grep -i password` finds only placeholders and docs |
-| Automatic deployment from the repository | ✅ | Every push to `main` builds, tests, packages and deploys the stack (test environment; production when switched on) | Actions → CI/CD runs |
+| Automatic deployment from the repository | ✅ | Every push to `main` builds, tests, packages and deploys the stack (test environment, then production) | Actions → CI/CD runs |
 | No custom crypto | ✅ | bcrypt via Spring Security's `DelegatingPasswordEncoder`; SHA-256 for random worker secrets; sessions and CSRF from Spring Security; TLS by Caddy | `SecurityConfig`, `WorkerSecrets` |
 | No outdated / educational libraries | ✅ | Current Spring Boot, Tomcat, Hibernate | `pom.xml` |
 | No stubs | ✅ | Every endpoint reads or writes PostgreSQL or the workers | API tests against the real database |
@@ -62,7 +62,7 @@ Legend: ✅ met · ◐ partly · ✗ not done
 
 | Criterion | | Where | Gap |
 |---|---|---|---|
-| CI/CD: image → registry → deploy with injected secrets | ✅ | `pipeline.yml`: GHCR, test deploy with generated secrets, production job over SSH with secrets from files on the server ([CI/CD](../cicd/README.md)) | Production job switched on with the VM |
+| CI/CD: image → registry → deploy with injected secrets | ✅ | `pipeline.yml`: GHCR, test deploy with generated secrets, production job over SSH with secrets from files on the server ([CI/CD](../cicd/README.md)) | — |
 | Microservices, independently deployable | ◐ | Control, worker (scaled 1…N, also on other hosts) and demo-target: own images, own release cycle, own Compose services | The Control Service holds several domains in one service (by design, one developer) |
 | Asynchronous communication | ◐ | Workers pull work and push metrics in batches; state changes reach the live view through PostgreSQL `LISTEN/NOTIFY` after commit | No message broker (RabbitMQ / Kafka) |
 | Caching | ✗ | — | Planned: immutable data (scenario versions, finished run results) |

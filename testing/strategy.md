@@ -47,7 +47,7 @@ NFR-08 (360/768/1280 px). The breakdown is in [requirements.md](requirements.md)
 | US-09 live updates (SSE), US-26 | not implemented yet ([requirements.md](requirements.md#not-implemented-yet)); there is nothing to test. The UI polls instead of SSE; that is tested | with their sprint (S3–S5) |
 | Scripts that hide where they send load (T-06.3, DEF-13) | egress control checks the URL of each request; a request `name` tag, the `hosts` option and a gRPC connect without a call are not seen (ES-02 E1, E2, E11) | with an IP check or an egress proxy (future work) |
 | KPI-1 (regression detection), KPI-3 (scaling), KPI-4 (verdict latency) | many hours of runs, KPI-3 on separate machines (evaluation plan: about 6 h). The short subset KPI-2/5/6 was chosen for this criterion. The experiments are ready and tried ([experiments/](experiments/README.md#dry-run)) | Sprint 6 (thesis experiments) |
-| NFR-07 SUS study with 5+ users | needs real people; replaced here by an expert heuristic evaluation, with its limits stated | Sprint 6 |
+| Usability with real users | an expert heuristic evaluation is done instead, with its limits stated | not planned |
 | NFR-01/02 throughput and resource limits under long load | needs separate hosts; one laptop measures the laptop | Sprint 6 |
 | Browsers other than Chromium; screen readers | e2e runs Chromium at 3 widths with axe-core. Firefox and Safari are not in CI yet | before release |
 | Load testing of the Control Service itself | the platform's own capacity is part of KPI-3 | Sprint 6 |
