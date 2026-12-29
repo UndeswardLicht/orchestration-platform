@@ -34,8 +34,8 @@ The five P1 risks are wrong load (R1), wrong results (R2), runs that never end o
 execution, and the depth: P1 risks are covered at every level, from unit test to KPI experiment.
 
 **Scope.** Everything implemented. Not tested, with reasons and a date ([strategy.md §3](strategy.md#3-scope)):
-stories that do not exist yet, KPI-1/3/4 (need later features or hours on separate machines), a SUS study
-(needs real users), other browsers.
+stories that do not exist yet, KPI-1/3/4 (need later features or hours on separate machines), usability with
+real users (not planned), other browsers.
 
 **Entry and exit criteria** ([strategy.md §6](strategy.md#6-entry-and-exit-criteria)): a cycle starts on a build
 that passed the whole pipeline and the 4 smoke cases; the system is release-ready when all P1 cases pass, no
@@ -192,7 +192,7 @@ That is the intended trade-off.
 | API tests (Postman / Newman) | 0 | 30–40 s per run; ~240 assertions | the deployed stack end to end: TLS, cookies, CSRF, roles, limits | the UI: the API refused duration 0 while the form turned it into 1 s (DEF-02) |
 | Scripted manual cases (28) | 5 | ~35 min per cycle, 5 min of it the helper | the UI as a user meets it; state transitions with timing | rare inputs nobody wrote a case for |
 | Exploratory session (40 min) | 3, incl. the security gap | 40 min | new risks: DEF-07 (High), DEF-08 | coverage is not repeatable unless the probes are kept (they are) |
-| Heuristic evaluation | 3 overlap + 2 recommendations | ~1 h | why a screen misleads (HE-01 = DEF-08) | measured usability: needs real users (NFR-07) |
+| Heuristic evaluation | 3 overlap + 2 recommendations | ~1 h | why a screen misleads (HE-01 = DEF-08) | how real users manage: that needs a study with users |
 | KPI experiments | 1 (DEF-09) | ~45 min of machine time | numbers no other method gives (percentile accuracy); load on 81 runs, which made DEF-01's retest meaningful | — |
 | Review of test tooling | 1 (DEF-06) | minutes | cheap | — |
 
@@ -244,7 +244,7 @@ the report would have said "100 % passed" about a page that told users a failed 
 | R-6 | Run a short KPI-2 (uneven load, 2 workers, 3 runs) nightly in CI | it is the only end-to-end check of the merge on real k6 output; a regression would not show in unit tests |
 | R-7 | After any change to the worker's Docker access, a soak test of 50+ runs | DEF-01's first fix passed its unit tests and failed on the real stack |
 | R-8 | Test data with long values in every e2e page (and visual snapshots) | DEF-10 depended on data; the e2e check found it on three more pages once it looked |
-| R-9 | ES-02 after US-21 (try to get round target verification); a SUS study with 5+ users for NFR-07; 3–5 evaluators for the heuristic evaluation | the qualitative methods found the most serious defects but were run once, by one evaluator |
+| R-9 | ES-02 after US-21 (try to get round target verification); 3–5 evaluators for the heuristic evaluation | the qualitative methods found the most serious defects but were run once, by one evaluator |
 | R-10 | Firefox and WebKit in the e2e matrix | only Chromium is tested today |
 
 ## 9. Limits of this work
@@ -252,7 +252,7 @@ the report would have said "100 % passed" about a page that told users a failed 
 - **Who tested.** The cases, the exploratory session and the heuristic evaluation were carried out by an AI
   assistant (Claude) on the author's request, with a Playwright helper driving the browser; the author
   spot-checked the evidence. A human tester would see more in the exploratory session; one evaluator
-  finds fewer usability problems than the 3–5 Nielsen recommends.
+  finds fewer usability problems than the 3–5 Nielsen recommends, and no real users were asked.
 - **One machine.** All stacks ran on one laptop; KPI-2 measures accuracy, not capacity. Response times of
   the Demo Target vary with the laptop's load, which does not affect the comparison (the exact and the
   platform value come from the same requests).

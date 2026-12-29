@@ -170,7 +170,7 @@ function AddTarget({ initialHost }: { initialHost: string }) {
   )
 }
 
-/** NFR-07: a first-time user sees what to do. */
+/** A first-time user sees what to do. */
 function EmptyState({ mayAdd }: { mayAdd: boolean }) {
   return (
     <Paper withBorder p="xl">

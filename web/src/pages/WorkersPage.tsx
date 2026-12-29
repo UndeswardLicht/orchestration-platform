@@ -114,7 +114,7 @@ function cpuText(cpus: number) {
   return `${cpus} ${cpus === 1 ? 'CPU' : 'CPUs'}`
 }
 
-/** NFR-07: a first-time admin sees how to get workers. */
+/** A first-time admin sees how to get workers. */
 function EmptyState() {
   return (
     <Paper withBorder p="xl">

@@ -11,7 +11,7 @@ visible on the repository's **Actions** tab.
 | Workflow | One file, 12 jobs in 6 stages + notification |
 | Runs on | Pull requests, pushes to `main`, release tags `v*`, manual start |
 | Artifacts | Service jars, web build, test/lint/scan reports, 5 Docker images in GHCR, GitHub Release for tags |
-| Deploys to | Test environment: the whole Docker Compose stack on the runner, checked by a smoke test. Production (a Google Cloud VM over SSH): runs once switched on |
+| Deploys to | Test environment: the whole Docker Compose stack on the runner, checked by a smoke test. Production: a Google Cloud VM over SSH, checked from outside |
 | Notifications | E-mail through Gmail with the result of every stage |
 
 **Why GitHub Actions:** the code is already on GitHub. Actions needs no server of its own, is free for
@@ -142,7 +142,7 @@ The test and production jobs use GitHub **Environments** (`test`, `production`),
 listed under the repository's **Deployments**. The Compose override files are described in
 [Containerization → Environments](../containerization/environments.md).
 
-**Production runs only when switched on.** The runbook [deploy/server/README.md](../deploy/server/README.md)
+**Production runs only when switched on** (it is, since December 2026). The runbook [deploy/server/README.md](../deploy/server/README.md)
 creates the VM ([`deploy/gcp/create-vm.sh`](../deploy/gcp/README.md) on Google Cloud, the host in use, or
 [`deploy/azure/create-vm.sh`](../deploy/azure/README.md); cloud-init installs Docker and clones the
 repository), prepares it (`setup-server.sh`: random secrets in
