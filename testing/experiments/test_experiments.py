@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import socket
+import subprocess
+import sys
 import tempfile
 import unittest
 from collections import Counter
@@ -191,6 +194,15 @@ class KillTest(Results):
             kpi3.warn_about_raw_archive(mock.Mock(worker_dockers=[["off"], ["docker"]]))
         self.assertIn("could not check", self.out.getvalue())
         self.assertIn("KPI-3 WARNING", self.out.getvalue())
+
+
+class OutputTest(unittest.TestCase):
+    def test_a_windows_log_file_takes_every_character(self):
+        code = ("import sys, kpi; sys.argv = ['kpi.py', 'kpi4']; "
+                "kpi.stage.use_results = lambda _: None; kpi.kpi1.kpi4 = lambda: print('LOST \\u2192 COMPLETED'); kpi.main()")
+        done = subprocess.run([sys.executable, "-c", code], cwd=Path(kpi1.__file__).parent, capture_output=True,
+                              env={**os.environ, "PYTHONIOENCODING": "cp1252"})
+        self.assertEqual("LOST \u2192 COMPLETED", done.stdout.decode("utf-8").strip(), done.stderr.decode("utf-8", "replace"))
 
 
 class StageTest(unittest.TestCase):
