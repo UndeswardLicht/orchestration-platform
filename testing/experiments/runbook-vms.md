@@ -68,6 +68,9 @@ python testing/experiments/kpi.py kpi3 $S --part kill         # 10 repetitions
 python testing/experiments/kpi.py kpi1 $S                     # optional: KPI-1 and KPI-4 on the same VMs, about 5 h
 ```
 
+A short loss of your internet connection does no harm: the script waits and goes on. If the script itself was stopped, repeat the same
+command with `--resume` ([Interruptions](README.md#interruptions)). Keep the VMs' 12 hours in mind.
+
 **Why smaller load generators.** The Demo Target needs 0.4 to 0.7 CPU per 1 000 requests/s (measured in the dry run on a
 laptop; a cloud vCPU is slower), so its 2 vCPUs are full at about 3 000 requests/s, while one k6 with a whole CPU
 already makes about 2 400. Four of them would only measure the target. Choose `--k6-cpus` so that **4 × what one worker holds
@@ -86,7 +89,7 @@ Write what you see into the notes of the run. If the target is busier than that,
 ## After
 
 1. Results are in `testing/experiments/results/`: `kpi3-probes.csv`, `kpi3-scale.csv`, `kpi3-kill.csv`,
-   `environment-kpi3-scale.json`, `environment-kpi3-kill.json`. Commit them.
+   `environment-kpi3-scale.json`, `environment-kpi3-kill.json`, `kpi3-scale-state.json`, `kpi3-kill-state.json`. Commit them.
 2. **Delete the VMs and put the platform back** (its own workers and Demo Target start, port 8080 closes):
 
    ```sh
@@ -105,6 +108,6 @@ Write what you see into the notes of the run. If the target is busier than that,
 | `connect`: *unauthorized* or *denied* when pulling | The GHCR images are private: make them public or sign in on that VM |
 | Workers do not appear on the Workers page | On the worker: `docker logs ltp-worker-1`; `curl -s http://<platform private ip>:8080/actuator/health` must answer |
 | *… could not be verified* | The Control Service must reach port 80 of the target: is the rule `ltp-net-allow-experiment` there? |
-| The script stopped in the middle of `scale` | It puts the platform's rate limit and k6 CPUs back when it ends. If your machine went off, set both in *Settings* back by hand (the old values are in `environment-kpi3-scale.json`) |
-| The script stopped in the middle of `kill` | On the worker's VM: `docker start <container>`, or repeat `connect` |
+| The script stopped in the middle of `scale` | Repeat the command with `--resume`. This also puts the platform's rate limit and k6 CPUs back if your machine went off before the script could. To give up instead, set both back in *Settings* (`limitsBefore` in `kpi3-scale-state.json`) |
+| The script stopped in the middle of `kill` | Repeat the command with `--resume`: it starts the killed worker again and does the missing repetitions |
 | The VMs were deleted by the time limit | Run `delete` anyway: it removes the rules and puts the platform back |

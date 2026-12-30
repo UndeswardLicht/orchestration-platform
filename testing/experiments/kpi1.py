@@ -19,7 +19,7 @@ import time
 from dataclasses import dataclass
 
 import stage
-from stage import NL, Api, DemoTarget, Site, instant, read_csv, scenario, wait_end, wait_free, write_csv, write_json
+from stage import NL, Api, Deadline, DemoTarget, Site, instant, read_csv, scenario, start_run, wait_end, wait_free, write_csv, write_json
 
 CONDITIONS = {"A/A": 1.0, "+10 %": 1.1, "+20 %": 1.2, "+50 %": 1.5}
 CONFIRM_RUNS = 2
@@ -57,10 +57,10 @@ def body(state: dict) -> dict:
 def one_run(api: Api, state: dict) -> dict:
     """Starts a run and waits until it has ended and its verdict is stored."""
     wait_free(api, state["workers"], 120)
-    run_id = api.expect(202, "POST", "/api/v1/runs", body(state))["runId"]
+    run_id = start_run(api, body(state))
     details = wait_end(api, run_id, state["duration"] + 180)
-    until = time.time() + 30
-    while details["verdict"] is None and time.time() < until:
+    deadline = Deadline(30)
+    while details["verdict"] is None and not deadline.passed():
         time.sleep(0.5)
         details = api.get(f"/api/v1/runs/{run_id}")
     if details["verdict"] is None:
@@ -187,6 +187,7 @@ def start(api: Api, site: Site, demo: DemoTarget, resume: bool, **settings) -> N
         print(f"KPI-1 goes on with the settings it was started with: {len(complete_trials(rows))} of {len(CONDITIONS) * state['reps']} trials done")
     else:
         state, rows = set_up(api, site, demo, **settings), []
+        stage.set_aside("kpi1.csv")
         write_json(STATE, state)
     kpi1(api, site, demo, state, rows)
 

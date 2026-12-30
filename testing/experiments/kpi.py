@@ -286,7 +286,7 @@ def main() -> None:
     parser.add_argument("--site", type=Path, help="TOML file of another stack than the QA one (site.example.toml); kpi1, kpi3 and kpi5")
     parser.add_argument("--out", type=Path, default=stage.RESULTS, help="folder of the results")
     parser.add_argument("--vus-per-worker", type=int, default=4, help="kpi2")
-    parser.add_argument("--resume", action="store_true", help="kpi1: go on with the experiment that was stopped")
+    parser.add_argument("--resume", action="store_true", help="kpi1, kpi3: go on with the experiment that was stopped")
     parser.add_argument("--rate", type=int, default=100, help="kpi1, kpi3 kill: requests per second")
     parser.add_argument("--workers", type=int, default=2, help="kpi1: workers per run")
     parser.add_argument("--tolerance", type=float, default=10, help="kpi1: the rule allows p95 of the baseline + this many percent")
@@ -296,6 +296,8 @@ def main() -> None:
     parser.add_argument("--k6-cpus", type=float, help="kpi3 scale: CPUs of each k6 container during the experiment; default: the platform's setting")
     parser.add_argument("--max-rate", type=int, default=20_000, help="kpi3 scale: the search goes no higher")
     args = parser.parse_args()
+    if args.resume and args.kpi not in ("kpi1", "kpi3"):
+        parser.error("--resume works with kpi1 and kpi3")
     stage.use_results(args.out.resolve())
     if args.kpi == "kpi4":
         return kpi1.kpi4()
@@ -317,11 +319,16 @@ def main() -> None:
         kpi1.kpi4()
     if args.kpi == "kpi3":
         demo.reset()
+        if args.part == "both" and not args.resume:
+            stage.set_aside(kpi3.KILL_STATE)  # so --resume knows whether this start got as far as the second part
         if args.part in ("scale", "both"):
-            kpi3.scale(api, site, args.reps or REPS["scale"], args.seed, args.worker_counts, args.duration or 40, light_rate=50,
-                       first_rate=args.first_rate, max_rate=args.max_rate, k6_cpus=args.k6_cpus)
+            kpi3.scale(api, site, args.resume, reps=args.reps or REPS["scale"], seed=args.seed, workers=args.worker_counts, duration=args.duration or 40,
+                       lightRate=50, firstRate=args.first_rate, maxRate=args.max_rate, k6Cpus=args.k6_cpus)
         if args.part in ("kill", "both"):
-            kpi3.kill(api, site, args.reps or REPS["kill"], args.seed, args.duration if args.part == "kill" and args.duration else 90, args.rate)
+            # both parts, stopped in the first: the second one has not begun yet
+            resume = args.resume and (args.part == "kill" or kpi3.saved(kpi3.KILL_STATE) is not None)
+            kpi3.kill(api, site, resume, reps=args.reps or REPS["kill"], seed=args.seed, rate=args.rate, workers=2,
+                      duration=args.duration if args.part == "kill" and args.duration else 90)
     if args.kpi == "analyse-kpi2":
         analyse_kpi2(json.loads((stage.RESULTS / "kpi2-runs.json").read_text(encoding="utf-8")))
     if args.kpi in ("kpi2", "all"):
