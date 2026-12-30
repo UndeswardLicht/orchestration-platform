@@ -1,0 +1,25 @@
+{
+ "reps": 5,
+ "seed": 2026,
+ "workers": [
+  1,
+  2,
+  4
+ ],
+ "duration": 40,
+ "lightRate": 50,
+ "firstRate": 150,
+ "maxRate": 20000,
+ "k6Cpus": 0.3,
+ "target": "http://10.10.0.3:8090",
+ "limitsBefore": {
+  "maxRps": 1000,
+  "maxDurationSec": 1800,
+  "k6Cpus": 1,
+  "k6MemoryMb": 512,
+  "warmupSec": 10
+ },
+ "raised": false,
+ "lightP95": 79.65289535522462,
+ "scenarioId": 7
+}

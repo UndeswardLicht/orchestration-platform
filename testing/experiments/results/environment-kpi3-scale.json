@@ -1,0 +1,203 @@
+{
+ "at": "2026-12-30T16:35:30+00:00",
+ "site": "Google Cloud europe-west1-b: Demo Target e2-standard-2, 4 workers n1-standard-1, each on its own VM",
+ "commit": "c267ca9",
+ "workers": [
+  {
+   "name": "04fba500b0b1",
+   "status": "OFFLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-1b27c69"
+  },
+  {
+   "name": "169d3f30f4de",
+   "status": "OFFLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-3a482cb"
+  },
+  {
+   "name": "2d9d391eed51",
+   "status": "OFFLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-64658d3"
+  },
+  {
+   "name": "3ffd0c7ba5ca",
+   "status": "LOST",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-050bbc8"
+  },
+  {
+   "name": "42344e84dd2f",
+   "status": "OFFLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-7b38784"
+  },
+  {
+   "name": "42c710ac4b8f",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-c267ca9"
+  },
+  {
+   "name": "5a73734cb54e",
+   "status": "LOST",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-6b01fd7"
+  },
+  {
+   "name": "5f4ea69d5679",
+   "status": "OFFLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-64658d3"
+  },
+  {
+   "name": "62825689978c",
+   "status": "OFFLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-c267ca9"
+  },
+  {
+   "name": "6295a02875a3",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-c267ca9"
+  },
+  {
+   "name": "753c5f916294",
+   "status": "OFFLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-c267ca9"
+  },
+  {
+   "name": "764656a1f562",
+   "status": "LOST",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-1b27c69"
+  },
+  {
+   "name": "79b5e31d7da0",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-c267ca9"
+  },
+  {
+   "name": "7d6b1ab445eb",
+   "status": "LOST",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-a2a663c"
+  },
+  {
+   "name": "875941dff3db",
+   "status": "LOST",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-7b38784"
+  },
+  {
+   "name": "8fb5696bbc8f",
+   "status": "OFFLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-480086f"
+  },
+  {
+   "name": "8fb972525cbb",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-c267ca9"
+  },
+  {
+   "name": "917e334364df",
+   "status": "OFFLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-3a482cb"
+  },
+  {
+   "name": "b1d85bb6330c",
+   "status": "LOST",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-6088a30"
+  },
+  {
+   "name": "ba7e011f158e",
+   "status": "LOST",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-480086f"
+  },
+  {
+   "name": "bfaf958eaefd",
+   "status": "OFFLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-6088a30"
+  },
+  {
+   "name": "dac90f613809",
+   "status": "LOST",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-050bbc8"
+  },
+  {
+   "name": "f28221832b32",
+   "status": "LOST",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-a2a663c"
+  },
+  {
+   "name": "f90b971a4047",
+   "status": "LOST",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "sha-6b01fd7"
+  }
+ ],
+ "limits": {
+  "maxRps": 1000,
+  "maxDurationSec": 1800,
+  "k6Cpus": 1,
+  "k6MemoryMb": 512,
+  "warmupSec": 10,
+  "updatedAt": "2026-12-30T16:01:21.529081Z"
+ },
+ "k6": "grafana/k6:2.4.0",
+ "parameters": {
+  "reps": null,
+  "duration": null,
+  "seed": 2026,
+  "vus_per_worker": 4,
+  "resume": false,
+  "rate": 100,
+  "workers": 2,
+  "tolerance": 10,
+  "part": "scale",
+  "worker_counts": [
+   1,
+   2,
+   4
+  ],
+  "first_rate": 150,
+  "k6_cpus": 0.3,
+  "max_rate": 20000
+ }
+}
