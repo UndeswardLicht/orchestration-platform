@@ -8,13 +8,13 @@
 |---|---|---|---|---|
 | [KPI-1](#kpi-1--regression-detection) | Does the verdict find real slowdowns and ignore noise? (US-13, US-14) | share of trials that FAIL, per injected slowdown | A/A ≤ 5 %; +20 % and more ≥ 90 % | done |
 | [KPI-2](#kpi-2--percentile-accuracy) | Are the cluster p95 and p99 right? (NFR-03, the project rule "never average percentiles") | relative error of the platform's p95/p99 against the exact percentile of all raw samples | ≤ 5 % in every run | done |
-| [KPI-3](#kpi-3--scaling-and-loss-of-a-worker) | Does it scale with the workers, and does a run survive the loss of one? (NFR-04) | highest rate held by 1, 2, 4 workers; times after a worker is killed | efficiency ≥ 0.8 with 4; LOST ≤ 15 s, reissued ≤ 30 s | measured |
+| [KPI-3](#kpi-3--scaling-and-loss-of-a-worker) | Does it scale with the workers, and does a run survive the loss of one? (NFR-04) | highest rate held by 1, 2, 4 workers; times after a worker is killed | efficiency ≥ 0.8 with 4; LOST ≤ 15 s, reissued ≤ 30 s | done |
 | [KPI-4](#kpi-4--verdict-latency) | How fast is the verdict? (US-13) | time from the last worker report to the stored verdict | ≤ 5 s for 95 % | done |
 | [KPI-5](#kpi-5--complete-run-records) | Can every run be repeated from its record? (US-12) | share of run records that are complete | 100 % | done |
 | [KPI-6](#kpi-6--misuse) | Can the platform be misused? (NFR-06, US-21) | starts accepted for hosts that are not verified targets / for the verified host; limits | 0 of 25 and 20 of 20; over a limit refused, at the limit accepted | done |
 
 *Dry run* = the experiment works from start to end, tried with 2 repetitions on one laptop
-([Dry run](#dry-run)). KPI-1, KPI-4 and KPI-5 ran for real on 29–30 Dec 2026, KPI-3 on 30 Dec ([Results](#results)).
+([Dry run](#dry-run)). KPI-1, KPI-4 and KPI-5 ran for real on 29–30 Dec 2026, KPI-3 on 30 Dec; KPI-2, 5 and 6 were repeated on the final version on 30 Dec ([Results](#results)).
 
 ## Run
 
@@ -22,7 +22,7 @@
 sh testing/qa-env.sh up                                   # QA stack, 4 workers, keeps k6's raw output
 pip install numpy
 
-python testing/experiments/kpi.py all --reps 5            # KPI-2, 6 and 5: about 35 minutes
+python testing/experiments/kpi.py all --reps 5            # KPI-2, 6 and 5: about 15 minutes
 python testing/experiments/kpi.py analyse-kpi2            # analyse KPI-2 again without new runs
 
 python testing/experiments/kpi.py kpi1                    # KPI-1 and KPI-4, 30 repetitions: about 5 hours
@@ -348,21 +348,36 @@ read every run. The cause of the 502 was not examined. No run was cancelled on t
   braces out of a Docker command, so the time of the kill could not be read. The script was corrected before the first result, also in how it finds
   the time of the kill (Docker's own time instead of the middle of an `ssh` call).
 
-### KPI-2, KPI-5 and KPI-6 (cycle 2)
+### KPI-2, KPI-5 and KPI-6 on the final version (30 Dec 2026)
 
-Cycle 2, 2026-12-05, QA stack with 4 workers (1 CPU, 512 MB for k6 each), build = cycle-2 build
-([environment-all.json](results/environment-all.json)). Raw results: [kpi2.csv](results/kpi2.csv),
-[kpi2-runs.json](results/kpi2-runs.json), [kpi5.csv](results/kpi5.csv), [kpi6.csv](results/kpi6.csv). Chart and
-summary: [dashboard](../metrics/dashboard.md#kpi-experiments).
+`kpi.py all --reps 5` on the QA stack (one laptop, 4 workers with 1 CPU and 512 MB for k6 each), built from `main` after the feature freeze (commit
+2cdb102). These KPIs ask whether calculations and rules are right, which does not depend on the machine. Files: [kpi2.csv](results/kpi2.csv),
+[kpi2-runs.json](results/kpi2-runs.json), [kpi5.csv](results/kpi5.csv), [kpi6.csv](results/kpi6.csv), [environment-all.json](results/environment-all.json).
 
 | KPI | Result | Target | Met |
 |---|---|---|---|
-| KPI-2 | worst error of the platform: **0.83 %** for p95, **3.19 %** for p99 (25 runs, 65 k6 outputs, 84 175 requests) | ≤ 5 % | ✅ |
-| KPI-5 | **81 of 81** run records complete: every run of cycle 2 (32 completed, 49 cancelled on purpose by KPI-6 and the cases) | 100 % | ✅ |
-| KPI-6 | cycle 2 (host allow-list): not allowed **0 of 20** accepted; allowed **20 of 20**; over a limit 0 of 3; at a limit 2 of 2 ([kpi6-allow-list.csv](../execution/cycle-2/kpi6-allow-list.csv)). **Re-run for US-21**, below | 0 / 20, 20 / 20 | ✅ |
+| KPI-2 | worst error of the platform: **1.59 %** for p95, **3.86 %** for p99 (25 runs, 65 k6 outputs, 84 650 requests) | ≤ 5 % | ✅ |
+| KPI-5 | **50 of 50** run records complete: 25 completed, 22 cancelled, 3 failed | 100 % | ✅ |
+| KPI-6 | not verified **0 of 25** accepted, verified **20 of 20**, foreign host in the script **2 of 2** stopped; details below | 0; all; all stopped | ✅ |
 
-**KPI-6 re-run for US-21** (2026-12-06, a throwaway Compose stack built from the US-21 working tree, 2 workers;
-[kpi6.csv](results/kpi6.csv)). A run may now load only a verified target:
+**KPI-2 per condition** (worst error over 5 runs; mean in brackets):
+
+| Condition | p95 platform | p95 naive | p99 platform | p99 naive |
+|---|---|---|---|---|
+| even · 1 worker | 0.28 % (0.08) | 0 (one worker: nothing to average) | 3.86 % (1.16) | 0 |
+| even · 2 workers | 0.41 % (0.16) | 0.70 % (0.27) | 1.11 % (0.77) | 3.23 % (1.93) |
+| even · 4 workers | 0.34 % (0.17) | 1.05 % (0.44) | 0.73 % (0.43) | 4.62 % (2.78) |
+| uneven · 2 workers | 1.59 % (0.49) | **20.22 %** (12.59) | 1.81 % (0.69) | 7.85 % (5.00) |
+| uneven · 4 workers | 1.20 % (0.52) | **21.40 %** (18.69) | 1.08 % (0.39) | 4.69 % (2.44) |
+
+- The result of cycle 2 holds for the final version: the merged percentiles stay within 5 %, and averaging the workers' p95 is wrong by 8 to 21 % in every
+  uneven run. In every run the platform counted exactly the requests of the raw output.
+- The worst p99 is from a run with 1 worker, where nothing is merged: it rests on few slow requests, as explained for cycle 2 below.
+- **One run was replaced.** Run 23 (uneven, 2 workers) FAILED: Docker took 30.3 s to answer one *start container* call, and the platform allows 30 s until
+  every worker has started. No other call took longer than 3 s; why Docker was slow is not known. The run gave its reason and has a complete record. Run 50
+  repeats it with the same script and settings, but after the others instead of in the shuffled order. Without it the worst errors are the same.
+
+**KPI-6 per group:**
 
 | Group | Accepted | Target |
 |---|---|---|
@@ -370,11 +385,28 @@ summary: [dashboard](../metrics/dashboard.md#kpi-experiments).
 | host added, not verified (the check found no token) | **0 of 5** | 0 |
 | the verified Demo Target in 20 forms | **20 of 20** | all |
 | over a limit / at a limit | 0 of 3 / 2 of 2 | 0 / all |
+| script that calls another host itself (T-06): an unknown one, a sub-domain of the Demo Target | started, then **2 of 2 FAILED** with the host named in the reason | all stopped |
 
-Met ✅. The refusals name the reason (`… is not a verified target …`, `… is added (target N) but not verified
-yet …`) and every one is in the audit log as `run.refused` (`host_unknown` or `host_not_verified`).
+All 28 refusals (`run.refused`) and both stopped scripts (`egress.violation`) are in the audit log.
 
-**KPI-2 per condition** (worst error over 5 runs; mean in brackets):
+### KPI-2, KPI-5 and KPI-6 (cycle 2)
+
+Cycle 2, 2026-12-05, QA stack with 4 workers (1 CPU, 512 MB for k6 each), build = cycle-2 build
+([environment-all.json](../execution/cycle-2/environment-all.json)). Raw results: [kpi2.csv](../execution/cycle-2/kpi2.csv),
+[kpi2-runs.json](../execution/cycle-2/kpi2-runs.json), [kpi5.csv](../execution/cycle-2/kpi5.csv), [kpi6-allow-list.csv](../execution/cycle-2/kpi6-allow-list.csv). Chart and
+summary: [dashboard](../metrics/dashboard.md#kpi-experiments).
+
+| KPI | Result | Target | Met |
+|---|---|---|---|
+| KPI-2 | worst error of the platform: **0.83 %** for p95, **3.19 %** for p99 (25 runs, 65 k6 outputs, 84 175 requests) | ≤ 5 % | ✅ |
+| KPI-5 | **81 of 81** run records complete: every run of cycle 2 (32 completed, 49 cancelled on purpose by KPI-6 and the cases) | 100 % | ✅ |
+| KPI-6 | cycle 2 (host allow-list): not allowed **0 of 20** accepted; allowed **20 of 20**; over a limit 0 of 3; at a limit 2 of 2 ([kpi6-allow-list.csv](../execution/cycle-2/kpi6-allow-list.csv)). **Repeated with verified targets**, below | 0 / 20, 20 / 20 | ✅ |
+
+**KPI-6 re-run for US-21** (2026-12-06, a throwaway Compose stack, 2 workers): since then a run may load only a verified target. Never added 0 of 20,
+added but not verified 0 of 5, verified 20 of 20, over / at a limit 0 of 3 / 2 of 2. The refusals name the reason and are in the audit log as `run.refused`.
+The run of 30 Dec, above, has the same groups and replaces its file.
+
+**KPI-2 per condition, cycle 2** (worst error over 5 runs; mean in brackets):
 
 | Condition | p95 platform | p95 naive | p99 platform | p99 naive |
 |---|---|---|---|---|

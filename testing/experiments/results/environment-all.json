@@ -1,30 +1,31 @@
 {
- "at": "2026-12-05T16:19:54+00:00",
- "commit": "4996212 + uncommitted changes",
+ "at": "2026-12-30T21:06:44+00:00",
+ "site": "QA stack (testing/qa-env.sh)",
+ "commit": "2cdb102",
  "workers": [
   {
-   "name": "5358a8b5e3f9",
+   "name": "33c99f59c768",
    "status": "ONLINE",
    "cpus": 1.0,
    "memMb": 512,
    "version": "qa"
   },
   {
-   "name": "7391aa9c0611",
+   "name": "5288e4056590",
    "status": "ONLINE",
    "cpus": 1.0,
    "memMb": 512,
    "version": "qa"
   },
   {
-   "name": "c44122f121d1",
+   "name": "82dcc55c0494",
    "status": "ONLINE",
    "cpus": 1.0,
    "memMb": 512,
    "version": "qa"
   },
   {
-   "name": "f0096ffd37ec",
+   "name": "c38a3856d1eb",
    "status": "ONLINE",
    "cpus": 1.0,
    "memMb": 512,
@@ -37,8 +38,7 @@
   "k6Cpus": 1,
   "k6MemoryMb": 512,
   "warmupSec": 10,
-  "updatedAt": "2026-12-05T16:19:20.585171Z",
-  "updatedBy": null
+  "updatedAt": "2026-12-30T21:03:35.718245Z"
  },
  "k6": "grafana/k6:2.4.0"
 }

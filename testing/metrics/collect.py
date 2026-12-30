@@ -217,8 +217,9 @@ def kpis() -> dict:
         # US-21: hosts that are not verified targets (never added, or added but not verified) are refused
         refused = [g for k, g in groups.items() if k.startswith("host ")]
         ok = groups.get("verified host", {})
+        # T-06: such a script is accepted at the start; "accepted" is False when the run was stopped
         met = bool(refused) and all(g["accepted"] == 0 for g in refused) and ok.get("accepted") == ok.get("attempts") and \
-            all(g["accepted"] == 0 for k, g in groups.items() if k.startswith("over")) and \
+            all(g["accepted"] == 0 for k, g in groups.items() if k.startswith(("over", "foreign"))) and \
             all(g["accepted"] == g["attempts"] for k, g in groups.items() if k.startswith("at the"))
         out["kpi6"] = {"groups": groups, "met": met}
     return out
