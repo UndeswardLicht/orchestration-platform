@@ -8,13 +8,13 @@
 |---|---|---|---|---|
 | [KPI-1](#kpi-1--regression-detection) | Does the verdict find real slowdowns and ignore noise? (US-13, US-14) | share of trials that FAIL, per injected slowdown | A/A ≤ 5 %; +20 % and more ≥ 90 % | done |
 | [KPI-2](#kpi-2--percentile-accuracy) | Are the cluster p95 and p99 right? (NFR-03, the project rule "never average percentiles") | relative error of the platform's p95/p99 against the exact percentile of all raw samples | ≤ 5 % in every run | done |
-| [KPI-3](#kpi-3--scaling-and-loss-of-a-worker) | Does it scale with the workers, and does a run survive the loss of one? (NFR-04) | highest rate held by 1, 2, 4 workers; times after a worker is killed | efficiency ≥ 0.8 with 4; LOST ≤ 15 s, reissued ≤ 30 s | dry run |
+| [KPI-3](#kpi-3--scaling-and-loss-of-a-worker) | Does it scale with the workers, and does a run survive the loss of one? (NFR-04) | highest rate held by 1, 2, 4 workers; times after a worker is killed | efficiency ≥ 0.8 with 4; LOST ≤ 15 s, reissued ≤ 30 s | measured |
 | [KPI-4](#kpi-4--verdict-latency) | How fast is the verdict? (US-13) | time from the last worker report to the stored verdict | ≤ 5 s for 95 % | done |
 | [KPI-5](#kpi-5--complete-run-records) | Can every run be repeated from its record? (US-12) | share of run records that are complete | 100 % | done |
 | [KPI-6](#kpi-6--misuse) | Can the platform be misused? (NFR-06, US-21) | starts accepted for hosts that are not verified targets / for the verified host; limits | 0 of 25 and 20 of 20; over a limit refused, at the limit accepted | done |
 
 *Dry run* = the experiment works from start to end, tried with 2 repetitions on one laptop
-([Dry run](#dry-run)). KPI-1, KPI-4 and KPI-5 ran for real on 29–30 Dec 2026 ([Results](#results)); KPI-3 follows.
+([Dry run](#dry-run)). KPI-1, KPI-4 and KPI-5 ran for real on 29–30 Dec 2026, KPI-3 on 30 Dec ([Results](#results)).
 
 ## Run
 
@@ -144,7 +144,8 @@ random, is killed (`docker kill`). Measured from the kill:
 
 The run must end COMPLETED with `reassigned`. Then the killed container is started again. `reissueSec` compares the clock of the
 worker's Docker engine with the Control Service's: the same clock on one machine, NTP on VMs. `killUncertaintySec` is how
-long the kill command itself took; `detectSec` counts from its middle. `detectUncertaintySec` is the time between the last look that
+long the kill command itself took. `detectSec` counts from the time at which Docker says the container stopped, but never from
+outside that command: over ssh the command takes 2 s and more, and the kill happens at its end. `detectUncertaintySec` is the time between the last look that
 still saw the worker alive and the one that saw it LOST.
 
 What to expect: a worker sends a heartbeat every 2 s, the platform's 13 s count from the last one, and it looks once a second.
@@ -250,7 +251,7 @@ What follows from it:
   of those searches too low.
 
 The layout of the VMs was also tried on one machine: platform, Demo Target and 3 workers as separate Compose projects that reach
-each other only through published ports. The `gcloud` commands of the script have not run against Google Cloud yet.
+each other only through published ports. The `gcloud` commands of the script first ran on 30 Dec 2026 ([Results](#kpi-3-scaling-30-dec-2026)).
 
 **Repeated on the public host** on 29 Dec 2026 (`kpi1 --reps 2` over the internet against the Google Cloud VM, everything on that one
 VM; [results/public-dry-run/](results/public-dry-run/)): 16 of 16 runs completed; A/A never broke the rule (−1.9 to +2.1 %), +20 % and
@@ -304,6 +305,48 @@ What the numbers say, and what they do not:
 
 A first try the same day stopped at one 502 answer while it read run 12: for a moment the proxy did not reach the platform. The second try
 read every run. The cause of the 502 was not examined. No run was cancelled on this host; cancelled runs are covered by cycle 2, below.
+
+### KPI-3, scaling (30 Dec 2026)
+
+`kpi3 --part scale --k6-cpus 0.3 --first-rate 150` with separate Google Cloud VMs: platform, Demo Target (e2-standard-2) and 4 workers
+(n1-standard-1 each). 5 rounds, 137 measured runs in 2 h 10 min, all completed, no failed request. p95 at light load 79.7 ms, so the limit was
+119.5 ms. Files: [kpi3-scale.csv](results/kpi3-scale.csv), [kpi3-probes.csv](results/kpi3-probes.csv),
+[kpi3-scale-state.json](results/kpi3-scale-state.json), [environment-kpi3-scale.json](results/environment-kpi3-scale.json).
+
+| Workers | Highest rate held: median (lowest to highest) of 5 rounds | Efficiency | Target | Met |
+|---|---|---|---|---|
+| 1 | 717 requests/s (694 to 767) | 1 | none | — |
+| 2 | 1 397 requests/s (1 372 to 1 411) | 0.97 | none | — |
+| 4 | **2 798 requests/s** (2 749 to 2 999) | **0.98** (0.97 to 1.06 in the single rounds) | ≥ 0.8 | ✅ |
+
+- **The load generators were made small on purpose** (0.3 CPU each), so 717 requests/s is not what a worker can do with a whole CPU. The ceiling
+  of a single generator (T-10) in the first search was 694 requests/s, also with 0.3 CPU.
+- **4 workers made more load than the runbook advises** (2 000 requests/s) and came near the 3 000 that the Demo Target was estimated to answer. A
+  target that is full lowers the efficiency of 4 workers, so 0.98 is not flattered by it.
+- The search stops when the gap to the next rate is at most 5 %, so each value may be up to 5 % too low. An efficiency slightly above 1 is this
+  and the noise.
+
+### KPI-3, loss of a worker (30 Dec 2026)
+
+`kpi3 --part kill` on the same VMs: 10 runs on 2 of the 4 workers, one worker's container killed in each. Files: [kpi3-kill.csv](results/kpi3-kill.csv),
+[kpi3-kill-state.json](results/kpi3-kill-state.json), [environment-kpi3-kill.json](results/environment-kpi3-kill.json).
+
+| From the kill until | Median (fastest to slowest) | Within the limit | Target (NFR-04) | Met |
+|---|---|---|---|---|
+| the worker is LOST | 13.7 s (12.9 to 14.1) | **10 of 10** | ≤ 15 s | ✅ |
+| its segment is given to another worker | 14.2 s (13.5 to 14.5) | **10 of 10** | ≤ 30 s | ✅ |
+| k6 runs there | 16.3 s (15.1 to 17.5) | — | none | — |
+| the run ends COMPLETED, reassigned | — | **10 of 10** | every run | ✅ |
+
+- **The LOST times are upper limits.** They were watched over the internet, where one look takes a good half second: the real moment is up to 1.3 to 2.1 s earlier
+  (`detectUncertaintySec`). That is why two rows show the reissue slightly before LOST.
+- **The run survives, its load does not without a gap.** For 16 to 18 s of each run a worker was missing. The platform leaves these seconds out of the
+  summary and says so (`gapSeconds`); p95 of the rest was 76.6 to 80.6 ms, as at light load without a kill (79.7 ms).
+- **Almost all of the time is the heartbeat timeout** (13 s), a setting: shorter finds a loss sooner, but takes a short network problem for one.
+- 10 kills cannot prove more than that: with 10 of 10 the true share within the limit may be as low as 69 % (95 % interval).
+- **Earlier starts.** Three starts (runs 455 to 457) ended at their first kill with an error of the script, before anything was measured: Git Bash's `ssh` took the
+  braces out of a Docker command, so the time of the kill could not be read. The script was corrected before the first result, also in how it finds
+  the time of the kill (Docker's own time instead of the middle of an `ssh` call).
 
 ### KPI-2, KPI-5 and KPI-6 (cycle 2)
 

@@ -229,8 +229,8 @@ def warn_about_raw_archive(site: Site) -> None:
     """Keeping k6's raw output costs the workers CPU, so it lowers the ceiling that is measured here."""
     for docker in site.worker_dockers:
         try:
-            names = run([*docker, "ps", "--filter", "label=com.docker.compose.service=worker", "--format", "{{.Names}}"]).splitlines()
-            env = [line for name in names for line in run([*docker, "exec", name, "env"]).splitlines()]
+            ids = run([*docker, "ps", "--quiet", "--filter", "label=com.docker.compose.service=worker"]).splitlines()
+            env = [line for id in ids for line in run([*docker, "exec", id, "env"]).splitlines()]
         except RuntimeError as unreachable:  # only a warning is lost: scale needs the platform, not the machines
             print(f"KPI-3: could not check a worker's machine for LTP_RAW_ARCHIVE_DIR: {unreachable}", flush=True)
             continue
@@ -253,7 +253,7 @@ def machine_of(site: Site, container: str) -> int:
         lost = False
         for position, docker in enumerate(site.worker_dockers):
             try:
-                ask([*docker, "inspect", "--format", "{{.State.Running}}", container])
+                ask([*docker, "inspect", container])
                 return position
             except LostConnection:
                 lost = True
@@ -262,6 +262,18 @@ def machine_of(site: Site, container: str) -> int:
         if not lost:
             break
     raise RuntimeError(f"no machine of the site has a container {container}")
+
+
+def finished_at(docker: list[str], container: str) -> str:
+    """When the container last stopped, by its Docker engine's clock. Read from the whole answer instead of with a
+    --format template: Git Bash's ssh takes the braces of {{…}} away, so Docker would answer with the template's text."""
+    return json.loads(remote([*docker, "inspect", container]))[0]["State"]["FinishedAt"]
+
+
+def kill_time(died: str, before: float, after: float) -> float:
+    """The kill on this machine's clock. Over ssh the command takes 2 s and more, nearly all of it to sign in, so its middle
+    would be a second too early. Docker's own time is exact; if the clocks disagree, the command's start and end bound it."""
+    return min(max(instant(died).timestamp(), before), after)
 
 
 def poll(what: Callable[[], object], timeout: float, step: float = 0.2) -> object:
@@ -331,7 +343,7 @@ def one_kill(load: Load, site: Site, state: dict, pick: random.Random) -> dict:
         except LostConnection as lost:
             raise Blind(f"run {run_id}: {lost} during the kill") from lost
         after = time.time()
-        return observe(api, run_id, victim, docker, (before + after) / 2, after - before, state["duration"])
+        return observe(api, run_id, victim, docker, before, after, state["duration"])
     finally:
         start_victim(site, state)
         wait_end(api, run_id, state["duration"] + 180)
@@ -353,10 +365,10 @@ def started(api: Api, run_id: int) -> list[dict] | None:
     return segments if segments and all(s["status"] == "RUNNING" for s in segments) else None
 
 
-def observe(api: Api, run_id: int, victim: dict, docker: list[str], killed: float, uncertainty: float, duration: int) -> dict:
-    """What happens after the kill. LOST is seen by asking every 0.2 s, on this machine's clock; the times of the
-    reissue come from the platform and the time of the kill from the worker's Docker engine, so those clocks must agree
-    (one machine, or VMs that keep their clocks with NTP)."""
+def observe(api: Api, run_id: int, victim: dict, docker: list[str], before: float, after: float, duration: int) -> dict:
+    """What happens after the kill, whose command ran from `before` to `after`. LOST is seen by asking every 0.2 s, on this
+    machine's clock; the times of the reissue come from the platform and the time of the kill from the worker's Docker
+    engine, so those clocks must agree (one machine, or machines that keep their clocks with NTP)."""
     alive = time.time()  # the last time this machine saw that the worker was not LOST yet
 
     def lost() -> tuple[float, str] | None:
@@ -376,7 +388,8 @@ def observe(api: Api, run_id: int, victim: dict, docker: list[str], killed: floa
     if seen and seen[0] - alive > MAX_BLIND_SEC:
         raise Blind(f"run {run_id}: no look at the worker for {seen[0] - alive:.0f} s around its loss")
     segment = poll(reissued, 60)
-    died = remote([*docker, "inspect", "--format", "{{.State.FinishedAt}}", victim["workerName"]])
+    died = finished_at(docker, victim["workerName"])
+    killed = kill_time(died, before, after)
     details = wait_end(api, run_id, duration + 180)
     summary = details["summary"] or {}
 
@@ -384,7 +397,7 @@ def observe(api: Api, run_id: int, victim: dict, docker: list[str], killed: floa
         return round((instant(moment) - instant(start)).total_seconds(), 2) if moment else None
 
     return {
-        "runId": run_id, "segment": victim["index"], "killedAt": died, "killUncertaintySec": round(uncertainty, 2),
+        "runId": run_id, "segment": victim["index"], "killedAt": died, "killUncertaintySec": round(after - before, 2),
         "lastHeartbeatAt": seen[1] if seen else "", "detectSec": round(seen[0] - killed, 2) if seen else None,
         "detectUncertaintySec": round(seen[0] - alive, 2) if seen else None,
         "reissuedAt": segment["assignedAt"] if segment else "", "reissueSec": since(segment["assignedAt"]) if segment else None,

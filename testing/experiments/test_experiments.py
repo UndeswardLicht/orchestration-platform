@@ -199,6 +199,32 @@ class KillTest(Results):
         self.assertIn("could not check", self.out.getvalue())
         self.assertIn("KPI-3 WARNING", self.out.getvalue())
 
+    def test_no_docker_command_has_braces_that_git_bash_would_take_away(self):
+        """Its ssh turns {{.State.FinishedAt}} into .State.FinishedAt, and Docker then answers with that text."""
+        asked = []
+
+        def ssh(command, stdin=None):
+            asked.append(command)
+            if "ps" in command:
+                return "w2"
+            return "PATH=/bin" if "exec" in command else json.dumps([{"State": {"Running": True, "FinishedAt": "2026-12-30T19:18:25.229006823Z"}}])
+
+        site = mock.Mock(worker_dockers=[["ssh", "deploy@10.10.0.7", "docker"]])
+        with mock.patch.object(kpi3, "run", ssh), mock.patch.object(kpi3, "remote", ssh):
+            kpi3.warn_about_raw_archive(site)
+            self.assertEqual(kpi3.machine_of(site, "w2"), 0)
+            self.assertEqual(kpi3.finished_at(site.worker_dockers[0], "w2"), "2026-12-30T19:18:25.229006823Z")
+        self.assertEqual(len(asked), 4)
+        self.assertFalse([c for c in asked if any(set("{}'\"* ") & set(part) for part in c)])
+
+
+    def test_the_kill_is_when_docker_says_but_never_outside_its_command(self):
+        died = "2026-12-30T10:00:02.300000000Z"
+        at = stage.instant(died).timestamp()
+        self.assertEqual(kpi3.kill_time(died, at - 2.3, at + 0.1), at)
+        self.assertEqual(kpi3.kill_time(died, at + 5, at + 7.4), at + 5)  # the worker's clock is behind
+        self.assertEqual(kpi3.kill_time(died, at - 9, at - 7), at - 7)  # and ahead
+
 
 class OutputTest(unittest.TestCase):
     def test_a_windows_log_file_takes_every_character(self):
@@ -507,13 +533,14 @@ class KillLoopTest(Results):
 
         api.get = get
         with mock.patch.object(kpi3.time, "time", lambda: clock[0]), mock.patch.object(kpi3.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s)), \
-                mock.patch.object(kpi3, "remote", return_value="2026-12-30T10:00:00Z"):
-            return kpi3.observe(api, 1, {"index": 0, "attempt": 1, "workerId": 9, "workerName": "w"}, ["docker"], 1000.0, 0.1, 90)
+                mock.patch.object(kpi3, "remote", return_value=json.dumps([{"State": {"FinishedAt": "2026-12-30T10:00:00.5Z"}}])):
+            return kpi3.observe(api, 1, {"index": 0, "attempt": 1, "workerId": 9, "workerName": "w"}, ["docker"], 999.9, 1000.0, 90)
 
     def test_a_loss_seen_after_a_blind_moment_does_not_count(self):
         row = self.observe(gap=0.3)
         self.assertAlmostEqual(row["detectSec"], 13.2, delta=0.6)
         self.assertLess(row["detectUncertaintySec"], 1)
+        self.assertEqual((row["killedAt"], row["reissueSec"], row["loadAgainSec"]), ("2026-12-30T10:00:00.5Z", 13.5, 15.5))
         with self.assertRaisesRegex(kpi3.Blind, "no look at the worker"):
             self.observe(gap=40)
 
