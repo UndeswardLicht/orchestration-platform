@@ -40,3 +40,6 @@ testing/.qa.env
 
 # Addresses of the experiment VMs (deploy/gcp/experiment-vms.sh connect)
 testing/experiments/site.toml
+# Results of an earlier start that a new one set aside
+testing/experiments/results/**/*.previous.*
+testing/experiments/results/**/*.part

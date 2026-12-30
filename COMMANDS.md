@@ -158,7 +158,7 @@ python testing/experiments/kpi.py analyse-kpi2       # re-analyse without new ru
 python testing/experiments/kpi.py kpi1               # KPI-1 + KPI-4, 30 repetitions, about 5 h; --resume goes on
 python testing/experiments/kpi.py kpi4               # KPI-4 again from the KPI-1 runs
 LTP_QA_RAW_ARCHIVE_DIR= sh testing/qa-env.sh up      # before KPI-3: k6's raw output off
-python testing/experiments/kpi.py kpi3 --part scale  # or: --part kill
+python testing/experiments/kpi.py kpi3 --part scale  # or: --part kill; --resume goes on
 python testing/experiments/kpi.py kpi1 --reps 2 --out <dir>   # try one without touching the results
 python -m unittest discover testing/experiments      # tests of the experiments' own logic
 

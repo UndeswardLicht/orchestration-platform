@@ -6,15 +6,15 @@
 
 | KPI | Question | Measure | Target | State |
 |---|---|---|---|---|
-| [KPI-1](#kpi-1--regression-detection) | Does the verdict find real slowdowns and ignore noise? (US-13, US-14) | share of trials that FAIL, per injected slowdown | A/A ≤ 5 %; +20 % and more ≥ 90 % | dry run |
+| [KPI-1](#kpi-1--regression-detection) | Does the verdict find real slowdowns and ignore noise? (US-13, US-14) | share of trials that FAIL, per injected slowdown | A/A ≤ 5 %; +20 % and more ≥ 90 % | done |
 | [KPI-2](#kpi-2--percentile-accuracy) | Are the cluster p95 and p99 right? (NFR-03, the project rule "never average percentiles") | relative error of the platform's p95/p99 against the exact percentile of all raw samples | ≤ 5 % in every run | done |
 | [KPI-3](#kpi-3--scaling-and-loss-of-a-worker) | Does it scale with the workers, and does a run survive the loss of one? (NFR-04) | highest rate held by 1, 2, 4 workers; times after a worker is killed | efficiency ≥ 0.8 with 4; LOST ≤ 15 s, reissued ≤ 30 s | dry run |
-| [KPI-4](#kpi-4--verdict-latency) | How fast is the verdict? (US-13) | time from the last worker report to the stored verdict | ≤ 5 s for 95 % | dry run |
+| [KPI-4](#kpi-4--verdict-latency) | How fast is the verdict? (US-13) | time from the last worker report to the stored verdict | ≤ 5 s for 95 % | done |
 | [KPI-5](#kpi-5--complete-run-records) | Can every run be repeated from its record? (US-12) | share of run records that are complete | 100 % | done |
 | [KPI-6](#kpi-6--misuse) | Can the platform be misused? (NFR-06, US-21) | starts accepted for hosts that are not verified targets / for the verified host; limits | 0 of 25 and 20 of 20; over a limit refused, at the limit accepted | done |
 
 *Dry run* = the experiment works from start to end, tried with 2 repetitions on one laptop
-([Dry run](#dry-run)). The real runs of KPI-1, 3 and 4 follow in Sprint 6.
+([Dry run](#dry-run)). KPI-1, KPI-4 and KPI-5 ran for real on 29–30 Dec 2026 ([Results](#results)); KPI-3 follows.
 
 ## Run
 
@@ -32,6 +32,7 @@ python testing/experiments/kpi.py kpi4                    # KPI-4 again from the
 LTP_QA_RAW_ARCHIVE_DIR= sh testing/qa-env.sh up           # for KPI-3: raw output off, it costs the workers CPU
 python testing/experiments/kpi.py kpi3 --part scale       # 1, 2 and 4 workers, 5 rounds
 python testing/experiments/kpi.py kpi3 --part kill        # 10 repetitions: about 25 minutes
+python testing/experiments/kpi.py kpi3 --part scale --resume   # goes on where it was stopped, also with --part kill
 
 python testing/metrics/collect.py                         # dashboard and charts (KPI-2, 5, 6)
 python -m unittest discover testing/experiments           # tests of the experiments' own logic, no stack needed
@@ -45,7 +46,7 @@ python -m unittest discover testing/experiments           # tests of the experim
 | [kpi1.py](kpi1.py) | KPI-1 and KPI-4 |
 | [kpi3.py](kpi3.py) | KPI-3 |
 | [stage.py](stage.py) | API client, access to the Demo Target and the workers' containers, result files |
-| [test_experiments.py](test_experiments.py) | unit tests: order of the trials, counting, resume, the search for the highest rate |
+| [test_experiments.py](test_experiments.py) | unit tests: order of the trials, counting, lost connections, resume, the search for the highest rate |
 | [site.example.toml](site.example.toml) | describes another stack than the QA one (`--site`, for KPI-1, 3 and 5) |
 | [runbook-vms.md](runbook-vms.md) | KPI-3 on separate Google Cloud VMs, step by step |
 
@@ -56,6 +57,22 @@ workers with their version, CPUs and memory, the limits (with the warm-up), the 
 experiment's own settings. Experiment mode: the QA stack sets `LTP_RAW_ARCHIVE_DIR`
 (`testing/docker-compose.qa.yml`), so every worker keeps k6's complete output of each segment as
 `run-<run>-seg-<segment>-a<attempt>.json.gz`; `qa-env.sh raw DIR` copies these files out.
+
+## Interruptions
+
+An experiment runs for hours, so a lost connection, a restart of the platform or a machine in standby must not end it or change a
+result. The load itself never passes through the machine that runs `kpi.py`.
+
+| What happens | What the scripts do |
+|---|---|
+| No connection, or the proxy answers 502, 503 or 504 because the platform behind it is away | wait and try again for up to 2 hours, and say so in the output |
+| The answer to a *start* is lost | look whether the run was started, and go on with that one: no run is lost, none starts twice |
+| `ssh` to a machine of the site is lost | wait and try again; a refused key ends the script at once |
+| The connection is lost for more than 3 s around the loss of a worker (KPI-3 kill) | the times would be wrong, so the repetition is discarded and repeated; the column `repeats` counts them |
+| The script or its machine stops | `--resume` (KPI-1, KPI-3) goes on with the settings of the start. KPI-3 also puts the platform's limits back and starts a killed worker again |
+| An experiment is started anew without `--resume` | the results of the earlier start are kept as `*.previous.*` (not committed; one generation) |
+
+An error of the platform itself (400, 409, 500 …) is never repeated: the script stops and shows it.
 
 ## KPI-1 · regression detection
 
@@ -111,7 +128,8 @@ the dry run showed that a single stall of about a second is enough to fall under
 5 rounds; from the second on the worker counts are shuffled. Efficiency = RPS(N) / (N × RPS(1)). The first search with 1
 worker is the ceiling of a single load generator (T-10).
 
-During the experiment the platform's rate limit (*Max RPS*) is raised, and put back at the end. `--k6-cpus` makes every load
+During the experiment the platform's rate limit (*Max RPS*) is raised, and put back at the end (or by `--resume`, if the script could
+not do it any more). `--k6-cpus` makes every load
 generator smaller for the experiment: 4 of them must together stay below what the Demo Target can answer, else its limit is
 measured ([runbook](runbook-vms.md#run)).
 
@@ -120,13 +138,14 @@ random, is killed (`docker kill`). Measured from the kill:
 
 | Column | Until | How | Target |
 |---|---|---|---|
-| `detectSec` | the worker is LOST | the Workers API, asked every 0.2 s; about ± 0.3 s | ≤ 15 s |
+| `detectSec` | the worker is LOST | the Workers API, asked every 0.2 s; up to 0.3 s late on one machine, more over the internet (`detectUncertaintySec`) | ≤ 15 s |
 | `reissueSec` | its segment is given to another worker | the attempt's `assignedAt` | ≤ 30 s |
 | `loadAgainSec` | k6 runs on that worker | the attempt's `startedAt` | — |
 
 The run must end COMPLETED with `reassigned`. Then the killed container is started again. `reissueSec` compares the clock of the
 worker's Docker engine with the Control Service's: the same clock on one machine, NTP on VMs. `killUncertaintySec` is how
-long the kill command itself took; `detectSec` counts from its middle.
+long the kill command itself took; `detectSec` counts from its middle. `detectUncertaintySec` is the time between the last look that
+still saw the worker alive and the one that saw it LOST.
 
 What to expect: a worker sends a heartbeat every 2 s, the platform's 13 s count from the last one, and it looks once a second.
 So LOST comes 11 to 14 s after the kill.
@@ -135,7 +154,8 @@ So LOST comes 11 to 14 s after the kill.
 the thesis come from separate VMs: [runbook-vms.md](runbook-vms.md).
 
 **Output.** `kpi3-probes.csv` (every step with the reason it was not held), `kpi3-scale.csv` (highest rate per round and
-worker count), `kpi3-kill.csv`.
+worker count), `kpi3-kill.csv`; for `--resume` also `kpi3-scale-state.json` and `kpi3-kill-state.json` (settings, the limits to put back,
+the killed worker). A resumed search repeats no step: it takes the answers from `kpi3-probes.csv` and goes on at the next rate.
 
 ## KPI-2 · percentile accuracy
 
@@ -199,8 +219,7 @@ The script also counts the refusals in the audit log. Output: `results/kpi6.csv`
 The URL check has a known, accepted gap: a request `name` tag that names the verified host, or the `hosts`
 option, hides where a request went ([DEF-07, residual risk](../execution/defects.md#def-07)).
 
-**Keep the computer awake that runs `kpi.py`:** in standby the experiment pauses, and a long one can lose its connection
-(then `--resume`). On Windows, plug it in and set *Settings → System → Power* → *sleep* to *Never* for that night.
+**Keep the computer awake that runs `kpi.py`:** in standby the experiment pauses and takes longer. On Windows, plug it in and set *Settings → System → Power* → *sleep* to *Never* for that night.
 
 ## Dry run
 
@@ -239,6 +258,54 @@ VM; [results/public-dry-run/](results/public-dry-run/)): 16 of 16 runs completed
 gap of almost 7 minutes in the times is the laptop that ran `kpi.py` in standby.
 
 ## Results
+
+### KPI-1 and KPI-4 (29–30 Dec 2026)
+
+`kpi1` with its default settings (30 trials per condition, 240 runs) against the platform on one Google Cloud VM (e2-standard-4: platform,
+Demo Target and 2 workers share its 4 vCPUs). Baseline p95 78.7 ms. All 240 runs completed without a failed request. Files:
+[kpi1.csv](results/kpi1.csv), [kpi4.csv](results/kpi4.csv), [kpi1-state.json](results/kpi1-state.json),
+[environment-kpi1.json](results/environment-kpi1.json).
+
+| Condition | p95 against the baseline: mean (lowest to highest) of 60 runs | FAIL without confirmation | FAIL with confirmation | Target | Met |
+|---|---|---|---|---|---|
+| A/A | −0.7 % (−4.0 to +3.7) | **0 of 30** | **0 of 30** (0 %, 95 % interval 0–11 %) | ≤ 5 % | ✅ |
+| +10 % | +8.9 % (+5.3 to +13.8) | 10 of 30 | 4 of 30 | none | — |
+| +20 % | +18.7 % (+14.0 to +22.5) | **30 of 30** | **30 of 30** (100 %, 95 % interval 89–100 %) | ≥ 90 % | ✅ |
+| +50 % | +47.9 % (+42.5 to +54.0) | **30 of 30** | **30 of 30** (100 %, 95 % interval 89–100 %) | ≥ 90 % | ✅ |
+
+**KPI-4:** 240 of 240 verdicts within 5 s of the last worker report (target 95 %) ✅; median 0.41 s, 95 % within 0.66 s, slowest 0.76 s.
+
+What the numbers say, and what they do not:
+
+- **The noise is much smaller than the tolerance.** Equal runs differed from the baseline by about 4 % at most; the rule allows 10 %.
+- **The targets are met by the measured shares.** 30 trials cannot prove more: with 0 of 30 the true rate of false alarms may still be up to
+  11 %, with 30 of 30 the true detection rate may be as low as 89 % (95 % intervals).
+- **The use of the confirmation rule is not shown here:** without it there was no false alarm either. Its price is visible at +10 %, where it
+  lowers the detection from 10 to 4 of 30; at +20 % and more it costs nothing except the second run.
+- **All trials share one baseline run**, which was 0.7 % slower than the average A/A run. This moves every difference down a little.
+- **Interruptions.** The experiment took 13.7 h instead of 4.4 h. It stood still seven times (3 minutes to almost 6 hours); one of these
+  includes 4.3 h of standby of the laptop that ran `kpi.py`. The laptop's internet connection was unstable, and the script was continued with
+  `--resume`; the runs 120, 131, 140 and 159 were cut off that way, belong to no trial and were repeated. The averages before and after
+  the pauses agree, so they did not change the result.
+- **Earlier attempts.** Several starts on the same day (29 Dec) also ended when the connection was lost. Each began again with a baseline of its own
+  and was discarded for that reason only, not because of its numbers. The results here are the last attempt, complete.
+- One VM and one simulated target: it says nothing about noisier systems or other response-time patterns.
+
+### KPI-5 on the public host (30 Dec 2026)
+
+`kpi5` over every run the public host had until then, the 240 runs of KPI-1 included. Files: [kpi5.csv](results/public/kpi5.csv),
+[environment-kpi5.json](results/public/environment-kpi5.json).
+
+| Runs | Complete records | Target | Met |
+|---|---|---|---|
+| all | **299 of 299** (run ids 1 to 299 without a gap) | 100 % | ✅ |
+| of them COMPLETED | 298 of 298, with metrics for 61 to 63 s of each 60 s run | 100 % | ✅ |
+| of them FAILED | 1 of 1: run 1, with its reason | 100 % | ✅ |
+
+A first try the same day stopped at one 502 answer while it read run 12: for a moment the proxy did not reach the platform. The second try
+read every run. The cause of the 502 was not examined. No run was cancelled on this host; cancelled runs are covered by cycle 2, below.
+
+### KPI-2, KPI-5 and KPI-6 (cycle 2)
 
 Cycle 2, 2026-12-05, QA stack with 4 workers (1 CPU, 512 MB for k6 each), build = cycle-2 build
 ([environment-all.json](results/environment-all.json)). Raw results: [kpi2.csv](results/kpi2.csv),

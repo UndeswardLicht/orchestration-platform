@@ -1,0 +1,14 @@
+{
+ "reps": 30,
+ "seed": 2026,
+ "rate": 100,
+ "duration": 60,
+ "workers": 2,
+ "tolerancePct": 10,
+ "confirmRuns": 2,
+ "target": "http://demo-target:8090",
+ "scenarioId": 5,
+ "baselineRunId": 55,
+ "baselineP95": 78.68972995433562,
+ "rule": "p95 <= baseline + 10 %"
+}

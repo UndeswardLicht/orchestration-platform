@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import getpass
+import http.client
 import http.cookiejar
 import json
 import os
@@ -20,6 +21,7 @@ import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,14 +41,37 @@ def use_results(folder: Path) -> None:
     RESULTS.mkdir(parents=True, exist_ok=True)
 
 
+def put_in_place(part: Path, path: Path, patience: float = 60) -> None:
+    """Replaces `path` as a whole. Windows refuses that while another program (a virus scanner, Excel) has the file open."""
+    until = time.monotonic() + patience
+    while True:
+        try:
+            return os.replace(part, path)
+        except PermissionError:
+            if time.monotonic() > until:
+                raise
+            time.sleep(0.05)
+
+
 def write_csv(name: str, rows: list[dict]) -> Path:
     RESULTS.mkdir(parents=True, exist_ok=True)
     path = RESULTS / name
-    with path.open("w", newline="", encoding="utf-8") as out:
+    part = path.with_suffix(".part")  # replaced as a whole: a machine that goes off leaves the file before or after, never half
+    with part.open("w", newline="", encoding="utf-8") as out:
         writer = csv.DictWriter(out, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
+    put_in_place(part, path)
     return path
+
+
+def set_aside(*names: str) -> None:
+    """For a new start: results of an earlier one become *.previous.*, so --resume can never mix the two."""
+    for name in names:
+        path = RESULTS / name
+        if path.exists():
+            put_in_place(path, path.with_suffix(".previous" + path.suffix))
+            print(f"The earlier {name} is now {path.stem}.previous{path.suffix}", flush=True)
 
 
 def read_csv(name: str) -> list[dict]:
@@ -60,7 +85,9 @@ def read_csv(name: str) -> list[dict]:
 def write_json(name: str, value: object) -> Path:
     RESULTS.mkdir(parents=True, exist_ok=True)
     path = RESULTS / name
-    path.write_text(json.dumps(value, indent=1), encoding="utf-8")
+    part = path.with_suffix(".part")
+    part.write_text(json.dumps(value, indent=1), encoding="utf-8")
+    put_in_place(part, path)
     return path
 
 
@@ -74,6 +101,52 @@ def instant(text: str) -> datetime:
 
 def seconds_between(start: str, end: str) -> float:
     return round((instant(end) - instant(start)).total_seconds(), 3)
+
+
+# ---- lost connections ----------------------------------------------------------------------------------------
+
+PATIENCE_SEC = 2 * 3600  # an experiment runs for hours; the load runs without this machine, so waiting harms nothing
+GATEWAY = (502, 503, 504)  # the proxy answers, the platform behind it does not (yet)
+
+
+class LostConnection(RuntimeError):
+    """No answer: the network, the machine or the platform behind its proxy is away. Whether a command arrived is unknown."""
+
+
+def wait_out(what: str, action: Callable[[], object], patience: float | None = None) -> object:
+    """The result of `action`, which is repeated while the connection is lost. Only for what may safely happen twice."""
+    limit = PATIENCE_SEC if patience is None else patience
+    waited, pause = 0, 2
+    while True:
+        try:
+            result = action()
+        except LostConnection as lost:
+            if waited >= limit:
+                raise RuntimeError(f"{what}: {lost}; gave up after {waited} s of waiting") from lost
+            if not waited:
+                print(f"  {datetime.now():%H:%M:%S} {what}: {lost}. Trying again for up to {limit / 60:.0f} minutes", flush=True)
+            time.sleep(pause)
+            waited, pause = waited + pause, min(5, 2 * pause)
+        else:
+            if waited:
+                print(f"  {datetime.now():%H:%M:%S} {what}: connected again", flush=True)
+            return result
+
+
+class Deadline:
+    """A time limit in which standby of this machine and a lost connection hardly count: one step is at most STEP_SEC."""
+
+    STEP_SEC = 10
+
+    def __init__(self, seconds: float):
+        self.left = seconds
+        self.last = time.monotonic()
+
+    def passed(self) -> bool:
+        now = time.monotonic()
+        self.left -= min(now - self.last, self.STEP_SEC)
+        self.last = now
+        return self.left <= 0
 
 
 # ---- the stack ----------------------------------------------------------------------------------------------
@@ -116,17 +189,32 @@ class Site:
         if os.environ.get("LTP_ADMIN_PASSWORD"):
             return os.environ["LTP_ADMIN_PASSWORD"]
         if self.password_command:
-            return run(self.password_command)
+            return remote(self.password_command)
         return getpass.getpass(f"Password of {self.login} at {self.base_url}: ")
 
 
 def run(command: list[str], stdin: str | None = None, timeout: float = 60) -> str:
     """The command's output. Its error output is shown when it fails."""
+    ssh = Path(command[0]).stem == "ssh"
     # bytes: text mode would send "\r\n" to a container's shell on Windows
-    done = subprocess.run(command, input=None if stdin is None else stdin.encode(), capture_output=True, timeout=timeout)
+    try:
+        done = subprocess.run(command, input=None if stdin is None else stdin.encode(), capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        if ssh:
+            raise LostConnection(f"ssh gave no answer within {timeout:.0f} s") from None
+        raise
     if done.returncode != 0:
-        raise RuntimeError(f"{' '.join(command[:4])} … ended with {done.returncode}: {done.stderr.decode(errors='replace').strip()[-400:]}")
+        error = done.stderr.decode(errors="replace").strip()[-400:]
+        # 255 is ssh's own error, not the command's; a key that is refused is refused again
+        if ssh and done.returncode == 255 and not any(text in error for text in ("Permission denied", "verification failed", "Too many auth")):
+            raise LostConnection(f"ssh: {error.splitlines()[-1] if error else 'connection closed'}")
+        raise RuntimeError(f"{' '.join(command[:4])} … ended with {done.returncode}: {error}")
     return done.stdout.decode(errors="replace").strip()
+
+
+def remote(command: list[str], stdin: str | None = None) -> str:
+    """`run` for a command that may run twice (inspect, start, set a value): waits while its machine is unreachable."""
+    return wait_out("ssh", lambda: run(command, stdin))
 
 
 class DemoTarget:
@@ -140,7 +228,7 @@ class DemoTarget:
         script = (f'wget -qO- {body}--header "X-Admin-Token: $(cat /run/secrets/DEMO_ADMIN_TOKEN)" '
                   f'"http://127.0.0.1:8090/admin/{path}"\n')
         # the script goes in on stdin: no quoting through ssh, and Git Bash rewrites no paths
-        return json.loads(run([*self.site.target_docker, "exec", "-i", self.site.target_container, "sh", "-s"], stdin=script))
+        return json.loads(remote([*self.site.target_docker, "exec", "-i", self.site.target_container, "sh", "-s"], stdin=script))
 
     def latency(self, factor: float) -> None:
         now = self.admin("POST", f"latency?factor={factor}")["latencyFactor"]
@@ -179,11 +267,14 @@ class Api:
         self.opener = urllib.request.build_opener(
             urllib.request.HTTPCookieProcessor(self.jar), urllib.request.HTTPSHandler(context=context)
         )
-        self.sign_in()
+        self.sign_in(patience=120)  # a restart of the platform takes a minute; longer, a wrong address is likelier
 
-    def sign_in(self) -> None:
-        self._send("GET", "/api/v1/auth/csrf")
-        status, _ = self._send("POST", "/api/v1/auth/login", self.credentials)
+    def sign_in(self, patience: float | None = None) -> None:
+        def attempt() -> int:
+            self._connected("GET", "/api/v1/auth/csrf")
+            return self._connected("POST", "/api/v1/auth/login", self.credentials)[0]
+
+        status = wait_out("sign-in", attempt, patience)
         if status != 200:
             raise SystemExit(f"sign-in failed: {status}")
 
@@ -201,26 +292,45 @@ class Api:
                 raw = response.read()
                 status = response.status
         except urllib.error.HTTPError as error:
-            raw, status = error.read(), error.code
+            with error:
+                raw, status = error.read(), error.code
         try:
             return status, json.loads(raw) if raw else None
         except json.JSONDecodeError:
             return status, raw.decode(errors="replace")
 
     def call(self, method: str, path: str, body: object | None = None) -> tuple[int, object]:
-        """One call. An experiment runs for hours: an ended session signs in again, and a read that found no
-        connection is repeated. A write is not repeated, because it may have arrived (a second run would start)."""
-        for attempt in range(1, 6):
-            try:
-                status, answer = self._send(method, path, body)
-                break
-            except (urllib.error.URLError, TimeoutError, ConnectionError):
-                if method != "GET" or attempt == 5:
-                    raise
-                time.sleep(2 * attempt)
+        """One call. An experiment runs for hours: an ended session signs in again, and while the connection is lost,
+        whatever may happen twice is repeated. A POST is not, because it may have arrived: LostConnection (see start_run)."""
+        sent = 0
+
+        def attempt() -> tuple[int, object]:
+            nonlocal sent
+            sent += 1
+            return self._connected(method, path, body)
+
+        def patient() -> tuple[int, object]:
+            return attempt() if method == "POST" else wait_out(method, attempt)
+
+        status, answer = patient()
         if status == 401:
             self.sign_in()
+            status, answer = patient()
+        if method == "DELETE" and status == 404 and sent > 1:
+            return 204, None  # an earlier attempt arrived, only its answer did not
+        return status, answer
+
+    def _connected(self, method: str, path: str, body: object | None = None) -> tuple[int, object]:
+        """The platform's own answer, or LostConnection."""
+        try:
             status, answer = self._send(method, path, body)
+        except (OSError, http.client.HTTPException) as error:  # URLError, timeouts and resets are OSErrors
+            reason = getattr(error, "reason", error)
+            if isinstance(reason, ssl.SSLCertVerificationError):
+                raise
+            raise LostConnection(f"no connection ({reason})") from error
+        if status in GATEWAY:
+            raise LostConnection(f"the platform does not answer ({status})")
         return status, answer
 
     def get(self, path: str) -> object:
@@ -238,7 +348,11 @@ class Api:
 
 
 def connect(site: Site) -> Api:
-    return Api(site.base_url, site.login, site.password(), site.verify_tls)
+    password = site.password()
+    try:
+        return Api(site.base_url, site.login, password, site.verify_tls)
+    except RuntimeError as error:
+        raise SystemExit(f"{site.name}: {error}") from None
 
 
 # ---- steps the experiments share ----------------------------------------------------------------------------
@@ -263,22 +377,42 @@ def ensure_target(api: Api, site: Site, demo: DemoTarget) -> None:
     print(f"{host} is now a verified target")
 
 
+def start_run(api: Api, body: dict) -> int:
+    """Starts a run and gives its id. If the answer is lost, the scenario's newest run tells whether the start arrived,
+    so no start is lost and none happens twice. The scenario must be used by this experiment only."""
+
+    def newest() -> int:
+        return max((r["id"] for r in api.get(f"/api/v1/runs?scenarioId={body['scenarioId']}&size=1")["items"]), default=0)
+
+    before = newest()
+    for _ in range(20):
+        try:
+            return api.expect(202, "POST", "/api/v1/runs", body)["runId"]
+        except LostConnection as lost:
+            print(f"  start of a run: {lost}", flush=True)
+            time.sleep(3)  # a request that is still on its way
+            found = newest()
+            if found > before:
+                return found
+    raise RuntimeError("20 starts of a run got no answer")
+
+
 def wait_end(api: Api, run_id: int, timeout: float) -> dict:
     """The run's details once it ended (a COMPLETED run: with its final summary), or as they are after timeout."""
-    until = time.time() + timeout
+    deadline = Deadline(timeout)
     while True:
         details = api.get(f"/api/v1/runs/{run_id}")
         run = details["run"]
         if run["status"] in ENDED and (run["status"] != "COMPLETED" or (details["summary"] or {}).get("done")):
             return details
-        if time.time() > until:
+        if deadline.passed():
             return details
         time.sleep(1)
 
 
 def wait_free(api: Api, workers: int, timeout: float = 60) -> None:
-    until = time.time() + timeout
-    while time.time() < until:
+    deadline = Deadline(timeout)
+    while not deadline.passed():
         online = [w for w in api.get("/api/v1/workers") if w["status"] == "ONLINE"]
         busy = {s["workerId"] for r in api.get("/api/v1/runs?size=20")["items"] if r["status"] in ("QUEUED", "RUNNING", "CANCELLING")
                 for s in api.get(f"/api/v1/runs/{r['id']}")["segments"]}

@@ -4,13 +4,17 @@ from __future__ import annotations
 
 import contextlib
 import io
+import itertools
+import json
 import os
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from collections import Counter
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
@@ -203,6 +207,315 @@ class OutputTest(unittest.TestCase):
         done = subprocess.run([sys.executable, "-c", code], cwd=Path(kpi1.__file__).parent, capture_output=True,
                               env={**os.environ, "PYTHONIOENCODING": "cp1252"})
         self.assertEqual("LOST \u2192 COMPLETED", done.stdout.decode("utf-8").strip(), done.stderr.decode("utf-8", "replace"))
+
+
+class Platform(ThreadingHTTPServer):
+    """A platform for the API client. `trouble` holds what happens to the next calls: a status, "drop" (no answer, the call
+    did not arrive) or "lose" (the call arrived, its answer did not)."""
+
+    daemon_threads = True
+
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), Handler)
+        self.trouble: list = []
+        self.runs: list[int] = [7]
+        self.logins = self.calls = 0
+        self.deleted = False
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+
+    def handle_error(self, request, client_address):
+        pass
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def answer(self):
+        platform = self.server
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        login = "/auth/" in self.path
+        platform.calls += not login
+        trouble = platform.trouble.pop(0) if platform.trouble and not login else None
+        if trouble == "drop":
+            return self.connection.close()
+        if isinstance(trouble, int):
+            return self.reply(trouble)
+        status, value = 200, {"body": body.decode()}
+        if login:
+            platform.logins += self.command == "POST"
+        elif self.command == "POST":
+            platform.runs.insert(0, platform.runs[0] + 1)
+            status, value = 202, {"runId": platform.runs[0]}
+        elif self.command == "DELETE":
+            status, value = (404 if platform.deleted else 204), None
+            platform.deleted = True
+        elif "scenarioId=" in self.path:
+            value = {"items": [{"id": platform.runs[0]}]}
+        if trouble == "lose":
+            return self.connection.close()
+        self.reply(status, value)
+
+    do_GET = do_POST = do_PUT = do_DELETE = answer
+
+    def reply(self, status, value=None):
+        data = b"" if value is None else json.dumps(value).encode()
+        self.send_response(status)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+class LostConnectionTest(Results):
+    def setUp(self):
+        super().setUp()
+        self.platform = Platform()
+        self.addCleanup(self.platform.server_close)
+        self.addCleanup(self.platform.shutdown)
+        self.api = stage.Api(f"http://127.0.0.1:{self.platform.server_port}", "admin", "x")
+        self.pauses: list[float] = []
+        patched = mock.patch.object(stage.time, "sleep", self.pauses.append)
+        patched.start()
+        self.addCleanup(patched.stop)
+
+    def test_a_read_and_a_put_wait_until_the_platform_is_back(self):
+        """30 Dec 2026: a single 502 ended KPI-5."""
+        self.platform.trouble = [502, "drop", 503, 504]
+        self.assertEqual(self.api.get("/api/v1/runs/12"), {"body": ""})
+        self.assertEqual(self.pauses, [2, 4, 5, 5])
+        self.assertIn("connected again", self.out.getvalue())
+        self.platform.trouble = ["lose"]
+        self.assertEqual(self.api.expect(200, "PUT", "/api/v1/settings/limits", {"maxRps": 1}), {"body": '{"maxRps": 1}'})
+
+    def test_gives_up_after_its_patience(self):
+        self.platform.trouble = [502] * 100
+        with mock.patch.object(stage, "PATIENCE_SEC", 60), self.assertRaisesRegex(RuntimeError, "502.*gave up after 61 s"):
+            self.api.get("/api/v1/runs")
+
+    def test_an_error_of_the_platform_itself_is_not_repeated(self):
+        self.platform.trouble = [500]
+        with self.assertRaisesRegex(RuntimeError, "500"):
+            self.api.get("/api/v1/runs")
+        self.assertEqual((self.platform.calls, self.pauses), (1, []))
+
+    def test_an_ended_session_signs_in_again(self):
+        self.platform.trouble = [401]
+        self.api.get("/api/v1/runs")
+        self.assertEqual(self.platform.logins, 2)
+
+    def test_a_delete_whose_answer_was_lost_counts_as_done(self):
+        self.platform.trouble = ["lose"]
+        self.assertIsNone(self.api.expect(204, "DELETE", "/api/v1/scenarios/1/rules/2"))
+        with self.assertRaisesRegex(RuntimeError, "404"):
+            self.api.expect(204, "DELETE", "/api/v1/scenarios/1/rules/2")
+
+    def test_a_start_is_neither_lost_nor_made_twice(self):
+        cases = {"the start did not arrive": [None, "drop"], "its answer was lost": [None, "lose"], "502": [None, 502],
+                 "lost, and the connection stays away": [None, "lose", "drop", 502], "did not arrive, twice": [None, "drop", None, "drop"]}
+        for name, trouble in cases.items():
+            with self.subTest(name):
+                self.platform.runs = [7]
+                self.platform.trouble = list(trouble)
+                self.assertEqual(stage.start_run(self.api, {"scenarioId": 1}), 8)
+                self.assertEqual(self.platform.runs, [8, 7])
+
+    def test_a_refused_start_is_an_error(self):
+        self.platform.trouble = [None, 409]
+        with self.assertRaisesRegex(RuntimeError, "409"):
+            stage.start_run(self.api, {"scenarioId": 1})
+
+
+class SshTest(Results):
+    def ssh(self, *results):
+        done = [r if isinstance(r, Exception) else mock.Mock(returncode=r[0], stdout=r[1], stderr=r[2]) for r in results]
+        return mock.patch.object(stage.subprocess, "run", side_effect=done)
+
+    def test_waits_for_a_machine_that_is_away(self):
+        away = (255, b"", b"ssh: connect to host 203.0.113.7 port 22: Connection timed out")
+        with self.ssh(away, subprocess.TimeoutExpired("ssh", 60), (0, b"ok\n", b"")), mock.patch.object(stage.time, "sleep"):
+            self.assertEqual(stage.remote(["ssh", "deploy@203.0.113.7", "docker", "start", "w"]), "ok")
+
+    def test_a_refused_key_and_a_failed_command_end_at_once(self):
+        for answer in ((255, b"", b"deploy@203.0.113.7: Permission denied (publickey)."), (1, b"", b"No such container: w")):
+            with self.ssh(answer), self.assertRaisesRegex(RuntimeError, "Permission denied|No such container"):
+                stage.remote(["ssh", "deploy@203.0.113.7", "docker", "start", "w"])
+
+    def test_a_local_command_is_not_taken_for_a_lost_connection(self):
+        with self.ssh((255, b"", b"boom")), self.assertRaisesRegex(RuntimeError, "ended with 255"):
+            stage.remote(["docker", "start", "w"])
+
+
+class DeadlineTest(unittest.TestCase):
+    def test_standby_hardly_counts(self):
+        with mock.patch.object(stage.time, "monotonic", side_effect=[0, 1, 15000, 15001, 15049]):
+            deadline = stage.Deadline(60)
+            self.assertEqual([deadline.passed() for _ in range(4)], [False, False, False, False])
+            self.assertAlmostEqual(deadline.left, 60 - 1 - 10 - 1 - 10)
+
+
+class NewStartTest(Results):
+    def test_results_of_an_earlier_start_are_set_aside(self):
+        stage.write_csv("kpi1.csv", [{"trial": 1}])
+        stage.set_aside("kpi1.csv", "kpi3-kill.csv")
+        self.assertEqual(stage.read_csv("kpi1.csv"), [])
+        self.assertEqual(stage.read_csv("kpi1.previous.csv"), [{"trial": "1"}])
+
+
+class LockedFileTest(Results):
+    def test_waits_while_another_program_has_the_file_open(self):
+        real, refused = os.replace, [PermissionError(5, "Access is denied")] * 3
+
+        def replace(source, target):
+            if refused:
+                raise refused.pop()
+            real(source, target)
+
+        with mock.patch.object(stage.os, "replace", replace):
+            stage.write_csv("a.csv", [{"x": 1}])
+        self.assertEqual(stage.read_csv("a.csv"), [{"x": "1"}])
+
+
+class PlatformLimits:
+    """The API as `scale` uses it, for a platform whose workers hold 500 requests/s each."""
+
+    normal = {"maxRps": 1000, "maxDurationSec": 1800, "k6Cpus": 1, "k6MemoryMb": 512, "warmupSec": 10}
+
+    def __init__(self):
+        self.limits = dict(self.normal)
+
+    def get(self, path):
+        return self.limits | {"updatedBy": "admin"}
+
+    def expect(self, wanted, method, path, body):
+        if method == "PUT":
+            self.limits = body
+        return {"id": 5}
+
+
+class ScaleTest(Results):
+    site = mock.Mock(target_url="http://demo-target:8090", worker_dockers=[])
+    settings = {"reps": 3, "seed": 2026, "workers": [1, 2, 4], "duration": 40, "lightRate": 50, "firstRate": 400, "maxRate": 20_000, "k6Cpus": 0.3}
+
+    def scale(self, api, stop_after=10_000, resume=False, **changed):
+        runs = itertools.count(1)
+        self.measured = []
+
+        def measure(load, workers, rate):
+            if next(runs) > stop_after:
+                raise KeyboardInterrupt
+            self.measured.append((workers, rate))
+            assert api.limits["maxRps"] == kpi3.MAX_RATE and api.limits["k6Cpus"] == 0.3
+            rps = min(rate, 500 * workers)
+            return {"runId": 1, "status": "COMPLETED", "failureReason": "", "rps": rps, "errorRate": 0.0, "p95": 80.0, "p99": 90.0, "requests": 1}
+
+        with mock.patch.object(kpi3.Load, "measure", measure):
+            kpi3.scale(api, self.site, resume, **(self.settings | changed))
+
+    def files(self):
+        return [[{k: v for k, v in r.items()} for r in stage.read_csv(name)] for name in ("kpi3-probes.csv", "kpi3-scale.csv")]
+
+    def test_stopped_anywhere_and_resumed_it_measures_the_same_once(self):
+        self.scale(PlatformLimits())
+        whole, all_runs = self.files(), list(self.measured)
+        for stop in range(0, len(all_runs) + 1):
+            with self.subTest(stopped_after=stop):
+                api = PlatformLimits()
+                if stop < len(all_runs):
+                    with self.assertRaises(KeyboardInterrupt):
+                        self.scale(api, stop)
+                    self.assertEqual(api.limits, api.normal)
+                    first = self.measured
+                    self.scale(api, resume=True, reps=99, k6Cpus=None)  # the settings of the start count
+                    self.assertEqual(self.files(), whole)
+                    repeated = 0 if stop >= 2 else stop  # the light-load runs are one step
+                    self.assertEqual(first[repeated:] + self.measured, all_runs)
+                self.assertEqual(api.limits, api.normal)
+
+    def test_limits_left_raised_by_a_machine_that_went_off_are_put_back(self):
+        api = PlatformLimits()
+        with self.assertRaises(KeyboardInterrupt):
+            self.scale(api, 5)
+        for how in ("resumed", "started again"):
+            with self.subTest(how):
+                stage.write_json(kpi3.SCALE_STATE, kpi3.saved(kpi3.SCALE_STATE) | {"raised": True})
+                api.limits = api.normal | {"maxRps": kpi3.MAX_RATE, "k6Cpus": 0.3}
+                self.scale(api, resume=how == "resumed")
+                self.assertEqual(api.limits, api.normal)
+                self.assertFalse(kpi3.saved(kpi3.SCALE_STATE)["raised"])
+
+    def test_raised_limits_of_an_unknown_experiment_are_not_taken_for_normal(self):
+        api = PlatformLimits()
+        api.limits["maxRps"] = kpi3.MAX_RATE
+        with self.assertRaisesRegex(SystemExit, "Settings"):
+            self.scale(api)
+
+    def test_nothing_or_another_stack_to_resume(self):
+        with self.assertRaisesRegex(SystemExit, "nothing to resume"):
+            self.scale(PlatformLimits(), resume=True)
+        stage.write_json(kpi3.SCALE_STATE, {"target": "http://10.10.0.20:8090"})
+        with self.assertRaisesRegex(SystemExit, "another stack"):
+            self.scale(PlatformLimits(), resume=True)
+
+
+class KillLoopTest(Results):
+    site = mock.Mock(target_url="http://demo-target:8090", worker_dockers=[["docker"]])
+
+    def kill(self, outcomes, resume=False):
+        api = mock.Mock()
+        api.expect.return_value = {"id": 5}
+
+        def one_kill(load, site, state, pick):
+            outcome = next(answers)
+            if isinstance(outcome, BaseException):
+                raise outcome
+            return {"runId": outcome, "segment": 0, "detectSec": 13.1, "reissueSec": 14.2, "loadAgainSec": 16.0, "status": "COMPLETED", "reassigned": True}
+
+        answers = iter(outcomes)
+        with mock.patch.object(kpi3, "one_kill", one_kill), mock.patch.object(kpi3, "remote") as remote:
+            kpi3.kill(api, self.site, resume, reps=3, seed=1, duration=90, rate=100, workers=2)
+        return remote
+
+    def test_a_repetition_it_could_not_watch_is_repeated_and_noted(self):
+        self.kill([1, kpi3.Blind("no look"), 3, 4])
+        self.assertEqual([(r["rep"], r["runId"], r["repeats"]) for r in stage.read_csv("kpi3-kill.csv")], [("1", "1", "0"), ("2", "3", "1"), ("3", "4", "0")])
+
+    def test_resume_starts_the_killed_worker_again_and_does_the_rest(self):
+        with self.assertRaises(KeyboardInterrupt):
+            self.kill([1, KeyboardInterrupt()])
+        stage.write_json(kpi3.KILL_STATE, kpi3.saved(kpi3.KILL_STATE) | {"victim": {"machine": 0, "container": "w2"}})
+        remote = self.kill([2, 3], resume=True)
+        remote.assert_called_once_with(["docker", "start", "w2"])
+        self.assertIsNone(kpi3.saved(kpi3.KILL_STATE)["victim"])
+        self.assertEqual([r["rep"] for r in stage.read_csv("kpi3-kill.csv")], ["1", "2", "3"])
+        self.assertIn("3 of 3 within 15 s", self.out.getvalue())
+
+    def test_a_new_start_starts_a_worker_that_was_left_stopped(self):
+        stage.write_json(kpi3.KILL_STATE, {"target": self.site.target_url, "victim": {"machine": 0, "container": "w2"}})
+        self.kill([1, 2, 3]).assert_called_once_with(["docker", "start", "w2"])
+
+    def observe(self, gap):
+        """A worker that is LOST 13 s after the kill; one answer of the API takes `gap` seconds."""
+        clock = [1000.0]
+        api = mock.Mock()
+
+        def get(path):
+            clock[0] += gap if 1012 < clock[0] < 1012 + 1 else 0.3
+            if path.endswith("/workers"):
+                return [{"id": 9, "status": "LOST" if clock[0] >= 1013 else "ONLINE", "lastHeartbeatAt": "2026-12-30T10:00:00Z"}]
+            return {"run": {"status": "COMPLETED", "reassigned": True}, "summary": {"done": True},
+                    "segments": [{"index": 0, "attempt": 2, "startedAt": "2026-12-30T10:00:16Z", "assignedAt": "2026-12-30T10:00:14Z"}]}
+
+        api.get = get
+        with mock.patch.object(kpi3.time, "time", lambda: clock[0]), mock.patch.object(kpi3.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s)), \
+                mock.patch.object(kpi3, "remote", return_value="2026-12-30T10:00:00Z"):
+            return kpi3.observe(api, 1, {"index": 0, "attempt": 1, "workerId": 9, "workerName": "w"}, ["docker"], 1000.0, 0.1, 90)
+
+    def test_a_loss_seen_after_a_blind_moment_does_not_count(self):
+        row = self.observe(gap=0.3)
+        self.assertAlmostEqual(row["detectSec"], 13.2, delta=0.6)
+        self.assertLess(row["detectUncertaintySec"], 1)
+        with self.assertRaisesRegex(kpi3.Blind, "no look at the worker"):
+            self.observe(gap=40)
 
 
 class StageTest(unittest.TestCase):
