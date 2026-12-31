@@ -19,10 +19,10 @@ worker host needs one free CPU per worker that runs at the same time.
 
 ## Limits set in Compose
 
-| Container | CPU limit | Memory limit | Heap (75 %) |
+| Container | CPU limit | Memory limit | Heap (75 %; control 50 %) |
 |---|---|---|---|
 | postgres | 1 | 512 MB | — |
-| control | 2 | 1 GB | 768 MB |
+| control | 2 | 1 GB | 512 MB |
 | caddy | 1 | 256 MB | — |
 | socket-proxy | 0.5 | 64 MB | — |
 | worker (each) | 1 | 512 MB | 384 MB |

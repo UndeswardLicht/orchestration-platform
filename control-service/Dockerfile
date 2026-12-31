@@ -38,4 +38,7 @@ COPY --from=build /layers/spring-boot-loader/ ./
 COPY --from=build /layers/snapshot-dependencies/ ./
 COPY --from=build /layers/application/ ./
 EXPOSE 8080
-# User, working directory /app, JAVA_OPTS and the start command (exec java ... JarLauncher) come from the base
+# User, working directory /app and the start command (exec java ... JarLauncher) come from the base.
+# Half of the memory limit for the heap, not the base's 75 %: under load the JVM needs about 290 MB besides the heap, so 75 %
+# could reach the 1 GB limit (NFR-02, testing/experiments/README.md). About 80 MB of the heap are in lasting use
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=50"

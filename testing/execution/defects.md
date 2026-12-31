@@ -197,7 +197,7 @@ DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt
   "aTargetUrlThatCannotBeUsedIsRefusedAndWrittenToTheAuditLog" (the 4 URLs above).
 - **Retest:** KPI-6 repeated on the rebuilt Control Service: 23 refused, 23 audited. PASS.
 - **Evidence:** [kpi6-before-def-09-fix.csv](cycle-2/kpi6-before-def-09-fix.csv) and the script's output "22 of 45
-  accepted; 19 refusals in the audit log"; after the fix [kpi6.csv](../experiments/results/kpi6.csv), "42 refusals"
+  accepted; 19 refusals in the audit log"; after the fix [kpi6-allow-list.csv](cycle-2/kpi6-allow-list.csv), "42 refusals"
   (19 earlier + 23 new).
 
 ## DEF-10

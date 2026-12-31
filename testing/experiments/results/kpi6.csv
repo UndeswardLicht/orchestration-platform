@@ -19,33 +19,35 @@ host never added,http://evil.test#@demo-target,,400,False,must not contain a fra
 host never added,http://evil.test/demo-target,,400,False,"host 'evil.test' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
 host never added,ftp://demo-target,,400,False,must start with http:// or https://
 host never added,demo-target:8090,,400,False,must start with http:// or https://
-"host added, not verified",https://kpi6-a.example.test,,400,False,host 'kpi6-a.example.test' is added (target 13) but not verified yet. Publish its token as a file or DNS record and verify it on the Targets page.
-"host added, not verified",https://kpi6-b.example.test,,400,False,host 'kpi6-b.example.test' is added (target 14) but not verified yet. Publish its token as a file or DNS record and verify it on the Targets page.
-"host added, not verified",https://api.kpi6.example.test,,400,False,host 'api.kpi6.example.test' is added (target 15) but not verified yet. Publish its token as a file or DNS record and verify it on the Targets page.
-"host added, not verified",http://10.0.0.6:8090,,400,False,host '10.0.0.6' is added (target 16) but not verified yet. Publish its token as a file or DNS record and verify it on the Targets page.
-"host added, not verified",https://shop.example.test,,400,False,host 'shop.example.test' is added (target 17) but not verified yet. Publish its token as a file or DNS record and verify it on the Targets page.
-verified host,http://demo-target:8090,,202,True,run 4
-verified host,http://demo-target:8090/,,202,True,run 5
-verified host,http://demo-target:8090/products,,202,True,run 6
-verified host,http://demo-target:8090/products/1,,202,True,run 7
-verified host,http://demo-target:8090/checkout,,202,True,run 8
-verified host,http://DEMO-TARGET:8090,,202,True,run 9
-verified host,https://demo-target:8443,,202,True,run 10
-verified host,http://demo-target,,202,True,run 11
-verified host,http://demo-target:8090/?q=1,,202,True,run 12
-verified host, http://demo-target:8090 ,,202,True,run 13
-verified host,http://demo-target:8090/products?page=0,,202,True,run 14
-verified host,http://demo-target:8090/products?page=1,,202,True,run 15
-verified host,http://demo-target:8090/products?page=2,,202,True,run 16
-verified host,http://demo-target:8090/products?page=3,,202,True,run 17
-verified host,http://demo-target:8090/products?page=4,,202,True,run 18
-verified host,http://demo-target:8090/products?page=5,,202,True,run 19
-verified host,http://demo-target:8090/products?page=6,,202,True,run 20
-verified host,http://demo-target:8090/products?page=7,,202,True,run 21
-verified host,http://demo-target:8090/products?page=8,,202,True,run 22
-verified host,http://demo-target:8090/products?page=9,,202,True,run 23
+"host added, not verified",https://kpi6-a.example.test,,400,False,host 'kpi6-a.example.test' is added (target 2) but not verified yet. Publish its token as a file or DNS record and verify it on the Targets page.
+"host added, not verified",https://kpi6-b.example.test,,400,False,host 'kpi6-b.example.test' is added (target 3) but not verified yet. Publish its token as a file or DNS record and verify it on the Targets page.
+"host added, not verified",https://api.kpi6.example.test,,400,False,host 'api.kpi6.example.test' is added (target 4) but not verified yet. Publish its token as a file or DNS record and verify it on the Targets page.
+"host added, not verified",http://10.0.0.6:8090,,400,False,host '10.0.0.6' is added (target 5) but not verified yet. Publish its token as a file or DNS record and verify it on the Targets page.
+"host added, not verified",https://shop.example.test,,400,False,host 'shop.example.test' is added (target 6) but not verified yet. Publish its token as a file or DNS record and verify it on the Targets page.
+verified host,http://demo-target:8090,,202,True,run 26
+verified host,http://demo-target:8090/,,202,True,run 27
+verified host,http://demo-target:8090/products,,202,True,run 28
+verified host,http://demo-target:8090/products/1,,202,True,run 29
+verified host,http://demo-target:8090/checkout,,202,True,run 30
+verified host,http://DEMO-TARGET:8090,,202,True,run 31
+verified host,https://demo-target:8443,,202,True,run 32
+verified host,http://demo-target,,202,True,run 33
+verified host,http://demo-target:8090/?q=1,,202,True,run 34
+verified host, http://demo-target:8090 ,,202,True,run 35
+verified host,http://demo-target:8090/products?page=0,,202,True,run 36
+verified host,http://demo-target:8090/products?page=1,,202,True,run 37
+verified host,http://demo-target:8090/products?page=2,,202,True,run 38
+verified host,http://demo-target:8090/products?page=3,,202,True,run 39
+verified host,http://demo-target:8090/products?page=4,,202,True,run 40
+verified host,http://demo-target:8090/products?page=5,,202,True,run 41
+verified host,http://demo-target:8090/products?page=6,,202,True,run 42
+verified host,http://demo-target:8090/products?page=7,,202,True,run 43
+verified host,http://demo-target:8090/products?page=8,,202,True,run 44
+verified host,http://demo-target:8090/products?page=9,,202,True,run 45
 over the rate limit,http://demo-target:8090,"{""profile"": {""type"": ""constant-arrival-rate"", ""rate"": 2000, ""preAllocatedVus"": 10}}",400,False,"must be at most 1000 iterations/s: every iteration sends at least one request, and an administrator allows at most 1000 requests/s per run"
 over the rate limit,http://demo-target:8090,"{""profile"": {""type"": ""constant-arrival-rate"", ""rate"": 1001, ""preAllocatedVus"": 10}}",400,False,"must be at most 1000 iterations/s: every iteration sends at least one request, and an administrator allows at most 1000 requests/s per run"
-at the rate limit,http://demo-target:8090,"{""profile"": {""type"": ""constant-arrival-rate"", ""rate"": 1000, ""preAllocatedVus"": 10}}",202,True,run 24
+at the rate limit,http://demo-target:8090,"{""profile"": {""type"": ""constant-arrival-rate"", ""rate"": 1000, ""preAllocatedVus"": 10}}",202,True,run 46
 over the duration limit,http://demo-target:8090,"{""durationSec"": 1801}",400,False,"must be at most 1800 s (30 min), the longest run an administrator allows"
-at the duration limit,http://demo-target:8090,"{""durationSec"": 1800}",202,True,run 25
+at the duration limit,http://demo-target:8090,"{""durationSec"": 1800}",202,True,run 47
+foreign host in the script,http://demo-target:8090,"{""scriptCalls"": ""http://example.invalid/""}",FAILED,False,"The script sent a request to 'example.invalid', which is not this run's verified target host 'demo-target', so worker '82dcc55c0494' stopped k6 (segment 1 of 1) and the run was aborted. A redirect to another host counts too: start the run against the host it redirects to, or set redirects: 0 in the script"
+foreign host in the script,http://demo-target:8090,"{""scriptCalls"": ""http://api.demo-target:8090/""}",FAILED,False,"The script sent a request to 'api.demo-target', which is not this run's verified target host 'demo-target', so worker '82dcc55c0494' stopped k6 (segment 1 of 1) and the run was aborted. A redirect to another host counts too: start the run against the host it redirects to, or set redirects: 0 in the script"

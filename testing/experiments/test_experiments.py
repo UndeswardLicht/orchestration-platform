@@ -20,7 +20,9 @@ from unittest import mock
 
 import kpi1
 import kpi3
+import nfr02
 import stage
+import uptime
 
 
 class Results(unittest.TestCase):
@@ -543,6 +545,64 @@ class KillLoopTest(Results):
         self.assertEqual((row["killedAt"], row["reissueSec"], row["loadAgainSec"]), ("2026-12-30T10:00:00.5Z", 13.5, 15.5))
         with self.assertRaisesRegex(kpi3.Blind, "no look at the worker"):
             self.observe(gap=40)
+
+
+class UptimeTest(unittest.TestCase):
+    def calls(self, *minutes):
+        """Each minute as (minute, results of its regions)."""
+        start = stage.instant("2026-12-31T10:00:07Z")
+        return [(start + minute * uptime.MINUTE, f"region-{i}", passed) for minute, results in minutes for i, passed in enumerate(results)]
+
+    def test_one_region_that_fails_lowers_the_share_but_is_no_outage(self):
+        got = uptime.availability(self.calls((0, [True] * 3), (1, [True, True, False]), (2, [True] * 3)))
+        self.assertEqual((got["calls"], got["passed"], got["availabilityPct"]), (9, 8, 88.889))
+        self.assertEqual((got["minutesDown"], got["outages"], got["met"]), (0, [], False))
+
+    def test_minutes_down_in_a_row_are_one_outage_and_gaps_are_named(self):
+        down, up = [False, False, True], [True] * 3
+        got = uptime.availability(self.calls((0, up), (1, down), (2, down), (3, up), (6, down)))
+        self.assertEqual(got["outages"], [{"from": "2026-12-31T10:01:00+00:00", "minutes": 2}, {"from": "2026-12-31T10:06:00+00:00", "minutes": 1}])
+        self.assertEqual((got["minutesObserved"], got["minutesNotObserved"], got["minutesDown"]), (5, 2, 3))
+
+    def test_a_result_that_google_repeats_is_one_call(self):
+        start = stage.instant("2026-12-31T10:00:30Z")
+        points = [(start + i * uptime.MINUTE / 6, region, not (region == "a" and 6 <= i < 12)) for i in range(18) for region in "ab"]
+        calls = uptime.once_a_minute(points)
+        self.assertEqual(len(calls), 8)  # 3 calls a region, seen in 4 minutes
+        self.assertEqual([(at.minute, region) for at, region, passed in calls if not passed], [(1, "a")])
+
+    def test_99_percent_is_enough(self):
+        self.assertTrue(uptime.availability(self.calls(*[(m, [m != 5]) for m in range(100)]))["met"])
+        self.assertFalse(uptime.availability(self.calls(*[(m, [m not in (5, 9)]) for m in range(100)]))["met"])
+
+
+class CapacityTest(unittest.TestCase):
+    def look(self, clock, used, quota="200000 100000"):
+        text = f"{quota}\n{clock} 99.0\n{300 * 2**20}\nusage_usec {int(used * 1e6)}\nuser_usec 1\nthrottled_usec 500000"
+        with mock.patch.object(nfr02, "remote", return_value=text):
+            return nfr02.look(["docker"], "control")
+
+    def test_100_percent_is_both_cpus_busy(self):
+        before = self.look(100.0, 10.0)
+        self.assertEqual(before["cpus"], 2)
+        self.assertEqual(nfr02.between(before, self.look(105.0, 20.0)), {"seconds": 5.0, "cpuPct": 100.0, "throttledSec": 0.0, "memoryMb": 300})
+        self.assertEqual(nfr02.between(before, self.look(105.0, 12.5))["cpuPct"], 25.0)
+        self.assertIsNone(self.look(1.0, 1.0, quota="max 100000")["cpus"])
+
+    def test_the_rule(self):
+        def judged(run, workers=(8,) * 200, status="COMPLETED"):
+            rows = [{"phase": "idle", "cpuPct": 1.0, "throttledSec": 0, "memoryMb": 300}]
+            rows += [{"phase": "run", "cpuPct": c, "throttledSec": 0, "memoryMb": 310} for c in run]
+            got = nfr02.summary(rows, list(workers), 8, 200, status)
+            return got["met"], got["valid"]
+
+        self.assertEqual(judged([20.0] * 99 + [90.0]), (True, True))  # one peak is not the 95th percentile
+        self.assertEqual(judged([20.0] * 90 + [70.0] * 10), (False, True))
+        self.assertEqual(judged([20.0], workers=[3] * 4 + [8] * 196 + [5] * 4), (True, True))  # they start and stop one after another
+        self.assertEqual(judged([20.0], workers=[8] * 98 + [7] * 4 + [8] * 98), (True, False))
+        self.assertEqual(judged([20.0], workers=[7] * 20 + [8] * 180), (True, False))
+        self.assertEqual(judged([20.0], workers=[7] * 200), (True, False))
+        self.assertEqual(judged([20.0], status="FAILED"), (True, False))
 
 
 class StageTest(unittest.TestCase):

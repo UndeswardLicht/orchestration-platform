@@ -65,7 +65,7 @@ run the init script again ([roles and access](../database/roles-and-access.md)).
 | `LTP_VERSION` | `dev` | | Version shown in the UI |
 | `LOGGING_STRUCTURED_FORMAT_CONSOLE` | `ecs` | | Log format on stdout: JSON lines in Elastic Common Schema, with the request's `correlationId` (and `runId`, `segmentId`, `workerId` where known) as fields ([backend/logging.md](../backend/logging.md)). Remove for plain text when debugging |
 | `LTP_ENVIRONMENT` | `local`; `test` in the test override, `production` in the production override | | Name of the environment in every JSON log line (`service.environment`), so logs of several stacks can be told apart in one log store |
-| `JAVA_OPTS` | `-XX:MaxRAMPercentage=75` (image) | | JVM options; the heap is 75 % of the container memory limit |
+| `JAVA_OPTS` | `-XX:MaxRAMPercentage=50` (image) | | JVM options; the heap is at most half of the container memory limit, because the JVM needs about 290 MB besides it |
 
 ## caddy
 
