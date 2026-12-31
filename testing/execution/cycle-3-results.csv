@@ -1,0 +1,49 @@
+id,priority,suite,first_attempt,verdict,defects,evidence,note
+TC-01,P1,Smoke,PASS,PASS,,TC-01-signed-in.png,"menu with Live, Targets and API tokens"
+TC-02,P1,Regression,PASS,PASS,,TC-02-no-session.png;TC-02-wrong-password.png,same message for both
+TC-03,P1,Regression,PASS,PASS,DEF-11 retest,TC-03-viewer-launch.png;TC-03-viewer-run.png;TC-03-viewer-runs.png;TC-03-viewer-scenario.png;TC-03-viewer-scenarios.png,"no buttons that change data, also on a running run; every login shown as q***"
+TC-04,P2,Regression,PASS,PASS,,TC-04-developer-settings.png,limits as text; no Audit log in the menu
+TC-05,P2,Regression,PASS,PASS,,TC-05-after-sign-in.png,/runs/1 -> sign-in -> /runs/1
+TC-06,P2,Regression,PASS,PASS,,TC-06-after-back.png,"Back leads to the sign-in page, no data shown"
+TC-07,P1,Smoke,PASS,PASS,,TC-07-list.png;TC-07-opened.png,new scenario V1 in the list; script unchanged
+TC-08,P2,Regression,PASS,PASS,,TC-08-blank-name.png;TC-08-duplicate.png,"""Enter a name.""; a name in capitals is a duplicate too"
+TC-09,P1,Regression,PASS,PASS,,TC-09-version-1.png;TC-09-version-2.png,"""Save as version 2""; version 1 unchanged and read-only"
+TC-10,P3,Regression,PASS,PASS,,TC-10-unchanged.png,Save disabled without changes
+TC-11,P3,Regression,PASS,PASS,,TC-11-guard.png,"""Discard your changes?""; Keep editing keeps the text"
+TC-12,P1,Smoke,PASS,PASS,,TC-12-workers.png,"4 ONLINE; second look ""2 s ago"" / ""3 s ago""; the case demanded ""just now"" both times and was corrected"
+TC-13,P2,Regression,PASS,PASS,,TC-13-back.png;TC-13-stopped.png,"OFFLINE right after the stop, ONLINE again after 11.0 s, same entry"
+TC-14,P1,Regression,PASS,PASS,,TC-14-3-vus.png;TC-14-400-vus.png,3 VUs refused with the reason; 400 VUs -> 100 per worker
+TC-15,P1,Smoke,PASS,PASS,,TC-15-completed.png;TC-15-list.png;TC-15-running.png,"QUEUED 0.6 s, RUNNING 3.3 s, COMPLETED 34.4 s, then No baseline, without a reload; captured again because the first screenshot was taken before the verdict"
+TC-16,P1,Regression,PASS,PASS,,TC-16-results.png,"median 16.2 <= p95 26.8 <= p99 39.9 ms, 0 % errors; 4 segments FINISHED exit 0"
+TC-17,P1,Regression,PASS,PASS,,TC-17-0.png;TC-17-1800.png;TC-17-1801.png,1 801 and 0 refused at the field; 1 800 started run #23
+TC-18,P1,Regression,PASS,PASS,,TC-18-1000.png;TC-18-1001.png;TC-18-2000.png,2 000 and 1 001 refused naming the limit; 1 000 started run #24
+TC-19,P1,Regression,PASS,PASS,,TC-19-1.png;TC-19-2.png;TC-19-3.png;TC-19-4.png,"example.com, ftp:// and no scheme refused; DEMO-TARGET accepted"
+TC-20,P2,Regression,PASS,PASS,,TC-20-5-workers.png,5 workers refused: only 4 are free
+TC-21,P1,Regression,PASS,PASS,,TC-21-cancelled.png;TC-21-running.png,run #26 CANCELLED 4.5 s after the click; workers ONLINE
+TC-22,P1,Regression,PASS,PASS,,TC-22-completed.png;TC-22-reassigned.png,"LOST after 12.6 s, attempt 2 after 13.7 s, run #27 COMPLETED"
+TC-23,P3,Regression,PASS,PASS,,TC-23-cancelled.png,"19 COMPLETED, 15 CANCELLED; no other status in either list"
+TC-24,P2,Regression,PASS,PASS,,TC-24-600.png;TC-24-saved.png,500 saved; 600 refused naming 500; older run keeps 1 000; restored
+TC-25,P3,Regression,PASS,PASS,,TC-25-duration-9.png;TC-25-rps-0.png;TC-25-rps-1.png;TC-25-rps-100000.png;TC-25-rps-100001.png,"0, 100 001 and 9 s refused; 1 and 100 000 saved"
+TC-26,P3,Regression,PASS,PASS,,TC-26-limits.changed.png;TC-26-run.refused.png,7 refusals with reason and host; 5 limit changes with old and new value
+TC-27,P3,Regression,PASS,PASS,,TC-27-launch.png;TC-27-menu.png;TC-27-run.png,360 px: no horizontal overflow
+TC-28,P4,Regression,PASS,PASS,,TC-28-run.png;TC-28-unknown.png,"""Page not found""; ""Run not found"""
+TC-29,P1,Smoke,PASS,PASS,,TC-29-accepted.png;TC-29-pending.png;TC-29-refused.png;TC-29-run-refused.png;TC-29-run-started.png;TC-29-target-created.png;TC-29-target-deleted.png;TC-29-target-verified.png;TC-29-verified.png,"refused, then verified by its file, then run #3 started; 5 audit entries"
+TC-30,P1,Regression,PASS,PASS,,TC-30-dns-only.png;TC-30-other-token.png;TC-30-run-1.png;TC-30-run-2.png;TC-30-verify.png,reason per method; only the exact host counts
+TC-31,P2,Regression,PASS,PASS,,TC-31-admin-delete.png;TC-31-developer.png;TC-31-run.png;TC-31-viewer.png,no token and no buttons for others; admin may delete
+TC-32,P1,Regression,PASS,PASS,DEF-07 retest,TC-32-aborted.png;TC-32-completed.png;TC-32-egress-violation.png,"run #28 aborted 0.4 s after its start, no k6 container left; run #29 to the target only COMPLETED"
+TC-33,P1,Smoke,PASS,PASS,,TC-33-created.png;TC-33-revoked.png;TC-33-token-created.png;TC-33-token-revoked.png,token shown once; 401 after it was revoked
+TC-34,P1,Regression,PASS,PASS,,TC-34-target-created.png;TC-34-token-revoked.png;TC-34-viewer.png,"403 for limits, users, audit log and tokens; demotion revokes the token"
+TC-35,P1,Smoke,PASS,PASS,,TC-35-baseline-set.png;TC-35-dialog-first.png;TC-35-dialog-replace.png;TC-35-live.png;TC-35-run-a.png;TC-35-run-b.png;TC-35-runs.png;TC-35-scenario.png,replaced baseline on the open page after 0.2 s
+TC-36,P1,Regression,PASS,PASS,,TC-36-CANCELLED.png;TC-36-FAILED.png;TC-36-RUNNING.png;TC-36-baseline-set.png;TC-36-viewer-run.png,"409 for FAILED, CANCELLED and RUNNING; 403 for the viewer"
+TC-37,P1,Smoke,PASS,PASS,,TC-37-changed.png;TC-37-defaults.png;TC-37-dialog.png;TC-37-form.png;TC-37-no-rules.png;TC-37-rule-created.png;TC-37-rule-updated.png,"2 default rules; one added, one changed; all in the audit log"
+TC-38,P1,Regression,PASS,PASS,,TC-38-duplicate.png;TC-38-last.png;TC-38-percent-above.png;TC-38-percent-below.png;TC-38-percent-max.png;TC-38-points-above.png;TC-38-points-max.png;TC-38-viewer.png,limits refused at the field; the last rule stays (409)
+TC-39,P1,Smoke,PASS,PASS,,TC-39-after-rule-change.png;TC-39-running.png;TC-39-verdict.png,"PASS shown 0.6 s after COMPLETED, without a reload; stays after a rule change"
+TC-40,P1,Regression,FAIL,PASS,,TC-40-after-delete.png;TC-40-cancelled.png;TC-40-fail.png;TC-40-failed.png;TC-40-no-baseline.png;TC-40-viewer-360.png;TC-40-viewer.png,"first attempt: precondition not met, TC-42 had replaced the baseline (test, not product); then rps -50 % -> 1 of 3 rules broken"
+TC-41,P1,Smoke,PASS,PASS,,TC-41-api-run.png;TC-41-run-started.png;TC-41-web-run.png,"""(API token)"" and ""(web app)""; revoked token starts nothing"
+TC-42,P1,Smoke,PASS,PASS,,TC-42-fail.png;TC-42-pass.png;TC-42-running.png,p95 -1.5 %: exit 0; p95 +29.7 % on the slowed target: exit 1; cancelled run: exit 1
+TC-43,P1,Regression,PASS,PASS,DEF-15,TC-43-confirmation-0.png;TC-43-confirmation-6.png;TC-43-dialog-360.png;TC-43-fail-dark.png;TC-43-fail.png;TC-43-rule-updated.png;TC-43-scenario-360.png;TC-43-scenario-dark.png;TC-43-warn-again.png;TC-43-warn-dark.png;TC-43-warn.png,"WARN, FAIL on the second, WARN after the rule changed; dark theme: DEF-15 (chart shading), badges readable"
+TC-44,P1,Regression,PASS,PASS,,TC-44-fail-360.png;TC-44-fail.png;TC-44-history.png;TC-44-none.png;TC-44-runs-fail.png;TC-44-viewer-360.png;TC-44-viewer.png;TC-44-wrong-order.png,6 failed runs of 20 in 0.25 s; the filters survive a reload; a new run appears by itself
+TC-45,P1,Regression,PASS,PASS,,TC-45-bar.png;TC-45-compare-360.png;TC-45-compare-dark.png;TC-45-compare.png;TC-45-from-run.png;TC-45-history-360.png;TC-45-noResults.png;TC-45-other-setup.png;TC-45-otherScenario.png;TC-45-partial.png;TC-45-sameRun.png;TC-45-swapped.png;TC-45-viewer-360.png;TC-45-viewer.png,p95 78.2 -> 123 ms (+57.4 %) Worse; warnings and refusals as expected
+TC-46,P2,Regression,PASS,PASS,,TC-46-catalogue-360.png;TC-46-catalogue-dark.png;TC-46-catalogue.png;TC-46-live.png;TC-46-search-10.png;TC-46-search-20.png;TC-46-smoke.png;TC-46-tooltip.png;TC-46-viewer-360.png;TC-46-viewer.png,+18.8 % from the baseline; the new point appears 1.0 s after the end
+TC-47,P2,Regression,PASS,PASS,,TC-47-demo-aborted.png;TC-47-demo-threw.png;TC-47-host.png;TC-47-load-error-360.png;TC-47-load-error-dark.png;TC-47-load-error.png;TC-47-thrown-360.png;TC-47-thrown-dark.png;TC-47-thrown.png;TC-47-viewer-loadError-360.png;TC-47-viewer-loadError.png;TC-47-viewer-thrown-360.png;TC-47-viewer-thrown.png,k6's message with its line; no word of the script's console output
+TC-48,P1,Regression,PASS,PASS,DEF-14 retest,TC-48-cancelled.png;TC-48-confirm-360.png;TC-48-confirm.png;TC-48-refused.png;TC-48-run-cancelled.png;TC-48-target-deleted.png;TC-48-viewer.png,"run #37 CANCELLED 2.4 s after the delete, reason on the page; no k6 container left"

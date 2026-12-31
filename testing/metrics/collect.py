@@ -101,8 +101,22 @@ def automated(reports: Path | None) -> dict:
 # ---- cycles -------------------------------------------------------------------------------------------------
 
 
-def cycle_metrics(name: str, defects: list[dict]) -> dict:
+def found_position(defect: dict, cycles: list[str]) -> float:
+    """When a defect was found, on the scale of the cycles: "cycle-2" is 1, "after cycle-2" (by a review or a
+    session before the next cycle) is 1.5. An unknown value stops the script: the defect would be missing in the
+    counts of open defects without anyone noticing."""
+    found = defect["found_cycle"]
+    name = found.removeprefix("after ")
+    if name not in cycles:
+        raise SystemExit(f"defects.csv: found_cycle of {defect['id']} is '{found}'; "
+                         f"expected one of {', '.join(cycles)}, or 'after' and one of them")
+    return cycles.index(name) + (0.5 if found != name else 0)
+
+
+def cycle_metrics(name: str, cycles: list[str], defects: list[dict]) -> dict:
     results = read_csv(TESTING / "execution" / f"{name}-results.csv")
+    index = cycles.index(name)
+    earlier = {r["id"] for c in cycles[:index] for r in read_csv(TESTING / "execution" / f"{c}-results.csv")}
     obs_file = TESTING / "manual" / "evidence" / name / "observations.json"
     observations = json.loads(obs_file.read_text(encoding="utf-8")) if obs_file.exists() else {}
     manual = {}
@@ -114,8 +128,12 @@ def cycle_metrics(name: str, defects: list[dict]) -> dict:
             if rows:
                 by_priority[p] = {"cases": len(rows), "passed": sum(r["verdict"] == "PASS" for r in rows),
                                   "passRate": pct(sum(r["verdict"] == "PASS" for r in rows), len(rows))}
+        known = [r for r in results if r["id"] in earlier]
         manual = {
             "cases": n,
+            "newCases": n - len(known),
+            # The regression part: the only pass rate that compares two cycles case by case
+            "knownPassRate": pct(sum(r["verdict"] == "PASS" for r in known), len(known)),
             "executed": sum(r["verdict"] in ("PASS", "FAIL") for r in results),
             "passed": sum(r["verdict"] == "PASS" for r in results),
             "passRate": pct(sum(r["verdict"] == "PASS" for r in results), n),
@@ -128,12 +146,15 @@ def cycle_metrics(name: str, defects: list[dict]) -> dict:
         root = ET.parse(TESTING / "execution" / name / "newman-junit.xml").getroot()
         newman["requests"] = sum(1 for _ in root.iter("testsuite"))
     found = [d for d in defects if d["found_cycle"] == name]
+    before = [d for d in defects if found_position(d, cycles) == index - 0.5]
     retested = [d for d in defects if d["retest_cycle"] == name and d["retest_result"]]
     return {
         "manual": manual,
         "api": newman,
         "defectsFound": len(found),
         "defectsFoundBySeverity": dict(Counter(d["severity"] for d in found)),
+        "defectsFoundBefore": len(before),
+        "defectsFoundBeforeBySeverity": dict(Counter(d["severity"] for d in before)),
         "retested": len(retested),
         "retestPassed": sum(d["retest_result"] == "PASS" for d in retested),
     }
@@ -142,7 +163,7 @@ def cycle_metrics(name: str, defects: list[dict]) -> dict:
 def open_after(cycle_index: int, cycles: list[str], defects: list[dict]) -> dict:
     """Defects open at the end of a cycle: found up to it and not retested as passed up to it."""
     upto = set(cycles[: cycle_index + 1])
-    still = [d for d in defects if d["found_cycle"] in upto and not (d["retest_cycle"] in upto and d["retest_result"] == "PASS")]
+    still = [d for d in defects if found_position(d, cycles) <= cycle_index and not (d["retest_cycle"] in upto and d["retest_result"] == "PASS")]
     return {"all": len(still), "highOrCritical": sum(d["severity"] in ("High", "Critical") for d in still),
             "deferred": sum(d["status"] == "Deferred" for d in still)}
 
@@ -289,7 +310,8 @@ def charts(m: dict, out: Path) -> dict:
         bars(ax, labels, series, "{:.0f} %")
         ax.set_ylim(0, 115)
         style(ax, "Test cycles compared (share passed, %)")
-        ax.legend(frameon=False, fontsize=9, loc="lower right")
+        # Next to the title: with three cycles there is no room between the bars
+        ax.legend(frameon=False, fontsize=9, loc="lower right", bbox_to_anchor=(1, 1), ncols=len(cycles))
         made["cycles"] = save(fig, out / "cycles.png")
 
     k2 = m["kpis"].get("kpi2")
@@ -378,12 +400,21 @@ def dashboard(m: dict, made: dict) -> str:
         L.append(f"| {label} | " + " | ".join(str(f(m["cycles"][c], i)) for i, c in enumerate(cycles)) + f" | {target} |")
 
     row("Manual cases executed", lambda c, i: f"{c['manual'].get('executed', '–')} of {c['manual'].get('cases', '–')}" if c["manual"] else "–", "100 %")
+    row("… of them new in the cycle", lambda c, i: c["manual"]["newCases"] if c["manual"] else "–", "")
     row("Manual cases passed", lambda c, i: f"{c['manual']['passRate']} %" if c["manual"] else "–", "")
     row("… passed at the first attempt", lambda c, i: f"{c['manual']['firstAttemptPassRate']} %" if c["manual"] else "–", "")
+    row("Cases of earlier cycles passed (regression)",
+        lambda c, i: f"{c['manual']['knownPassRate']} %" if c["manual"] and c["manual"]["knownPassRate"] is not None else "–", "100 %")
     row("P1 cases passed", lambda c, i: f"{c['manual']['byPriority'].get('P1', {}).get('passRate', '–')} %" if c["manual"] else "–", "100 %")
     row("API tests (Newman): assertions passed (JUnit; a polled request counts once)",
         lambda c, i: f"{c['api']['passed']} of {c['api']['tests']}" if c["api"] else "–", "100 %")
-    row("Defects found in the cycle", lambda c, i: f"{c['defectsFound']} ({', '.join(f'{v} {k}' for k, v in c['defectsFoundBySeverity'].items())})" if c["defectsFound"] else "0", "")
+
+    def by_severity(count: int, severities: dict) -> str:
+        return f"{count} ({', '.join(f'{v} {k}' for k, v in severities.items())})" if count else "0"
+
+    row("Defects found since the cycle before (reviews, sessions)",
+        lambda c, i: by_severity(c["defectsFoundBefore"], c["defectsFoundBeforeBySeverity"]) if i else "–", "")
+    row("Defects found in the cycle", lambda c, i: by_severity(c["defectsFound"], c["defectsFoundBySeverity"]), "")
     row("Defects retested / passed", lambda c, i: f"{c['retested']} / {c['retestPassed']}" if c["retested"] else "–", "all")
     row("Open defects at the end (High)", lambda c, i: f"{m['openAfter'][cycles[i]]['all']} ({m['openAfter'][cycles[i]]['highOrCritical']})", "0 High*")
     row("Time of the assisted manual execution", lambda c, i: f"{c['manual']['helperMinutes']} min" if c["manual"] else "–", "")
@@ -469,7 +500,7 @@ def main() -> None:
     cycles = sorted({p.name.removesuffix("-results.csv") for p in (TESTING / "execution").glob("cycle-*-results.csv")})
     m = {
         "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-        "cycles": {c: cycle_metrics(c, defects) for c in cycles},
+        "cycles": {c: cycle_metrics(c, cycles, defects) for c in cycles},
         "openAfter": {c: open_after(i, cycles, defects) for i, c in enumerate(cycles)},
         "riskEffect": risk_effect(cycles[0], defects) if cycles else None,
         "defects": {"total": len(defects), "bySeverity": dict(Counter(d["severity"] for d in defects)),

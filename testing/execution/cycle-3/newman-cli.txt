@@ -1,0 +1,2136 @@
+(node:23996) [DEP0176] DeprecationWarning: fs.F_OK is deprecated, use fs.constants.F_OK instead
+(Use `node --trace-deprecation ...` to show where the warning was created)
+newman
+
+LTP API tests
+
+□ 1 · Security without sign-in (NFR-05)
+└ Health check is public
+  GET https://localhost:18543/actuator/health [200 OK, 623B, 87ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  UP
+
+└ OpenAPI document lists the API (US-17)
+  GET https://localhost:18543/v3/api-docs [200 OK, 239.43kB, 52ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  OpenAPI 3
+  √  Documents runs and scenarios
+
+└ API refuses anonymous calls
+  GET https://localhost:18543/api/v1/scenarios [401 Unauthorized, 650B, 7ms]
+  √  Answers within 2 s
+  √  Status 401
+  √  Problem details with the status
+  √  The answer names its request in X-Correlation-Id, the body repeats it
+
+└ A caller's correlation ID is kept
+  GET https://localhost:18543/api/v1/scenarios [401 Unauthorized, 626B, 5ms]
+  √  Answers within 2 s
+  √  Status 401
+  √  Header and body carry the caller's ID
+
+└ Worker protocol is not reachable from outside
+  GET https://localhost:18543/internal/v1/workers [404 Not Found, 129B, 7ms]
+  √  Answers within 2 s
+  √  Status 404
+
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 403B, 9ms]
+  √  Answers within 2 s
+  √  Status 204
+  √  XSRF-TOKEN cookie set
+
+└ Sign-in without the CSRF header is refused
+  POST https://localhost:18543/api/v1/auth/login [403 Forbidden, 722B, 10ms]
+  √  Answers within 2 s
+  √  Status 403
+
+└ Wrong password is refused
+  POST https://localhost:18543/api/v1/auth/login [401 Unauthorized, 655B, 77ms]
+  √  Answers within 2 s
+  √  Status 401
+  √  Problem details with the status
+  √  Does not say which part was wrong
+
+□ 2 · Admin signs in (US-23)
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 403B, 6ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Admin signs in
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 769B, 70ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role ADMIN
+
+└ Current user
+  GET https://localhost:18543/api/v1/auth/me [200 OK, 486B, 6ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Is the admin
+
+□ 3 · Users (US-23): boundaries of the password and the login
+└ Create a developer
+  POST https://localhost:18543/api/v1/users [201 Created, 595B, 74ms]
+  √  Answers within 2 s
+  √  Status 201
+  √  Role DEVELOPER
+
+└ Create a viewer
+  POST https://localhost:18543/api/v1/users [201 Created, 595B, 76ms]
+  √  Answers within 2 s
+  √  Status 201
+
+└ Password of 11 characters is refused (below the minimum)
+  POST https://localhost:18543/api/v1/users [400 Bad Request, 714B, 49ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field password
+
+└ Password of 12 characters is accepted (the minimum)
+  POST https://localhost:18543/api/v1/users [201 Created, 592B, 87ms]
+  √  Answers within 2 s
+  √  Status 201
+
+└ Password of 72 characters is accepted (the maximum)
+  POST https://localhost:18543/api/v1/users [201 Created, 594B, 94ms]
+  √  Answers within 2 s
+  √  Status 201
+
+└ Password of 73 characters is refused (above the maximum)
+  POST https://localhost:18543/api/v1/users [400 Bad Request, 714B, 7ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field password
+
+└ Login with a space and ! is refused
+  POST https://localhost:18543/api/v1/users [400 Bad Request, 726B, 9ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field login
+
+└ Same login in other letter case is refused
+  POST https://localhost:18543/api/v1/users [409 Conflict, 668B, 11ms]
+  √  Answers within 2 s
+  √  Status 409
+  √  Problem details with the status
+
+□ 4 · Scenarios and immutable versions (US-01, US-02)
+└ Create a scenario
+  POST https://localhost:18543/api/v1/scenarios [201 Created, 701B, 15ms]
+  √  Answers within 2 s
+  √  Status 201
+  √  Version 1
+  √  Location header
+
+└ Same name in capitals is refused
+  POST https://localhost:18543/api/v1/scenarios [409 Conflict, 672B, 11ms]
+  √  Answers within 2 s
+  √  Status 409
+  √  Problem details with the status
+
+└ Empty name is refused
+  POST https://localhost:18543/api/v1/scenarios [400 Bad Request, 702B, 10ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field name
+
+└ Script of 1 MB + 1 byte is refused
+  POST https://localhost:18543/api/v1/scenarios [400 Bad Request, 732B, 58ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field script
+
+└ Script of exactly 1 MB is accepted
+  POST https://localhost:18543/api/v1/scenarios [201 Created, 679B, 42ms]
+  √  Answers within 2 s
+  √  Status 201
+
+└ Open the scenario
+  GET https://localhost:18543/api/v1/scenarios/17 [200 OK, 884B, 10ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Latest version is 1
+  √  Script stored exactly as sent
+
+└ Save a changed script: version 2
+  POST https://localhost:18543/api/v1/scenarios/17/versions [201 Created, 811B, 20ms]
+  √  Answers within 2 s
+  √  Status 201
+  √  A new version 2 was created
+
+└ Save the same script again: no new version
+  POST https://localhost:18543/api/v1/scenarios/17/versions [200 OK, 761B, 14ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Nothing created, still version 2 (same SHA-256)
+
+└ Save based on an old version is refused (409)
+  POST https://localhost:18543/api/v1/scenarios/17/versions [409 Conflict, 736B, 13ms]
+  √  Answers within 2 s
+  √  Status 409
+  √  Problem details with the status
+
+└ Both versions are listed
+  GET https://localhost:18543/api/v1/scenarios/17/versions [200 OK, 769B, 14ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Versions 2 and 1
+
+└ Version 1 is unchanged
+  GET https://localhost:18543/api/v1/scenarios/17/versions/1 [200 OK, 724B, 15ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Still the first script
+
+□ 5 · Run limits (US-22): boundary values of max requests/s
+└ Read the limits
+  GET https://localhost:18543/api/v1/settings/limits [200 OK, 590B, 48ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Defaults of NFR-06 or set by an admin
+
+└ max RPS 0 is refused
+  PUT https://localhost:18543/api/v1/settings/limits [400 Bad Request, 711B, 11ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field maxRps
+
+└ max RPS 1 is accepted
+  PUT https://localhost:18543/api/v1/settings/limits [200 OK, 587B, 32ms]
+  √  Answers within 2 s
+  √  Status 200
+
+└ max RPS 100 000 is accepted
+  PUT https://localhost:18543/api/v1/settings/limits [200 OK, 592B, 25ms]
+  √  Answers within 2 s
+  √  Status 200
+
+└ max RPS 100 001 is refused
+  PUT https://localhost:18543/api/v1/settings/limits [400 Bad Request, 715B, 9ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field maxRps
+
+└ Restore the limits
+  PUT https://localhost:18543/api/v1/settings/limits [200 OK, 590B, 19ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Restored
+
+□ 6 · Targets (US-21): ownership verification
+└ The Demo Target is a verified target
+  GET https://localhost:18543/api/v1/targets [200 OK, 2.61kB, 9ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  demo-target is listed
+  √  VERIFIED (by the QA stack at start, through its file on port 80)
+
+└ Add a host: PENDING, with its token and where to publish it
+  POST https://localhost:18543/api/v1/targets [201 Created, 984B, 11ms]
+  √  Answers within 2 s
+  √  Status 201
+  √  Only the host is kept, in lower case
+  √  PENDING, never checked
+  √  Token of 43 URL-safe characters
+  √  File path and DNS record name the token
+  √  Location header
+
+└ The same host again is refused (409)
+  POST https://localhost:18543/api/v1/targets [409 Conflict, 752B, 8ms]
+  √  Answers within 2 s
+  √  Status 409
+  √  Names the existing target
+
+└ A host with a user name is refused
+  POST https://localhost:18543/api/v1/targets [400 Bad Request, 765B, 12ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Names the field host
+
+└ A run against the added host is refused: not verified yet
+  POST https://localhost:18543/api/v1/runs [400 Bad Request, 841B, 18ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Names the field targetUrl
+  √  Says the host is added but not verified
+
+└ Verify: the token is not found, the reason per method
+  POST https://localhost:18543/api/v1/targets/15/verify [200 OK, 1.14kB, 538ms]
+  √  Answers within 2 s
+  √  Status 200 (a failed check is an answer, not an error)
+  √  FAILED, checked
+  √  Says what HTTPS, HTTP and DNS found
+
+└ Verify by DNS only
+  POST https://localhost:18543/api/v1/targets/15/verify?method=DNS [200 OK, 1.08kB, 14ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Still FAILED
+  √  Only DNS was asked
+
+└ A sub-domain of the verified Demo Target is not verified
+  POST https://localhost:18543/api/v1/runs [400 Bad Request, 865B, 13ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Exact host: api.demo-target is not a verified target
+
+□ 7 · Runs (US-03, US-04, US-05, US-10, US-22)
+└ Host that is not a verified target is refused (US-21)
+  POST https://localhost:18543/api/v1/runs [400 Bad Request, 861B, 13ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field targetUrl
+  √  Says the host is not a verified target
+
+└ Scheme other than http/https is refused
+  POST https://localhost:18543/api/v1/runs [400 Bad Request, 720B, 9ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field targetUrl
+
+└ Duration 0 s is refused
+  POST https://localhost:18543/api/v1/runs [400 Bad Request, 705B, 9ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field durationSec
+
+└ Duration one second over the limit is refused naming the limit
+  POST https://localhost:18543/api/v1/runs [400 Bad Request, 883B, 14ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field durationSec
+  √  limit max_duration_sec
+
+└ Rate one above max RPS is refused naming the limit (NFR-06)
+  POST https://localhost:18543/api/v1/runs [400 Bad Request, 971B, 11ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field profile.rate
+  √  limit max_rps with the requested value
+
+└ Fewer VUs than workers is refused
+  POST https://localhost:18543/api/v1/runs [400 Bad Request, 756B, 8ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details with the status
+  √  Names the field profile.vus
+
+└ More workers than are free is refused (409)
+  POST https://localhost:18543/api/v1/runs [409 Conflict, 739B, 14ms]
+  √  Answers within 2 s
+  √  Status 409
+  √  Problem details with the status
+  √  Says how many are free
+
+└ Start a run: 40 VUs on 4 workers for 10 s
+  POST https://localhost:18543/api/v1/runs [202 Accepted, 518B, 23ms]
+  √  Answers within 2 s
+  √  Status 202
+  √  Run id returned
+
+└ Each worker got 10 VUs and its own segment (US-05)
+  GET https://localhost:18543/api/v1/runs/93 [200 OK, 2.55kB, 22ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Four segments
+  √  10 VUs each
+  √  Adjacent segments 0:1/4 … 3/4:1
+  √  RPS limit split exactly
+  √  Not finished yet
+
+└ Wait until the run is COMPLETED
+  GET https://localhost:18543/api/v1/runs/93 [200 OK, 2.55kB, 38ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until the run is COMPLETED
+
+└ Wait until the run is COMPLETED
+  GET https://localhost:18543/api/v1/runs/93 [200 OK, 2.69kB, 31ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until the run is COMPLETED
+
+└ Wait until the run is COMPLETED
+  GET https://localhost:18543/api/v1/runs/93 [200 OK, 3.08kB, 21ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until the run is COMPLETED
+
+└ Wait until the run is COMPLETED
+  GET https://localhost:18543/api/v1/runs/93 [200 OK, 3.08kB, 18ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until the run is COMPLETED
+
+└ Wait until the run is COMPLETED
+  GET https://localhost:18543/api/v1/runs/93 [200 OK, 3.1kB, 27ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until the run is COMPLETED
+
+└ Wait until the run is COMPLETED
+  GET https://localhost:18543/api/v1/runs/93 [200 OK, 3.09kB, 18ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until the run is COMPLETED
+
+└ Wait until the run is COMPLETED
+  GET https://localhost:18543/api/v1/runs/93 [200 OK, 3.17kB, 19ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until the run is COMPLETED
+
+└ Wait until the run is COMPLETED
+  GET https://localhost:18543/api/v1/runs/93 [200 OK, 3.54kB, 11ms]
+  √  Answers within 2 s
+  √  Run reaches COMPLETED|FAILED|CANCELLED
+  √  COMPLETED
+
+└ Cluster results are consistent (US-10)
+  GET https://localhost:18543/api/v1/runs/93 [200 OK, 3.54kB, 11ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Requests counted
+  √  Sum of the workers equals the cluster
+  √  p50 ≤ p95 ≤ p99 ≤ max
+  √  No errors against the Demo Target
+
+└ Per-second cluster metrics
+  GET https://localhost:18543/api/v1/runs/93/metrics [200 OK, 2.83kB, 10ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  About one entry per second of the run
+  √  Every second has p95 ≥ p50
+
+└ Start a 60 s run to cancel
+  POST https://localhost:18543/api/v1/runs [202 Accepted, 518B, 16ms]
+  √  Answers within 2 s
+  √  Status 202
+
+└ Wait until it is RUNNING
+  GET https://localhost:18543/api/v1/runs/94 [200 OK, 1.84kB, 11ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until it is RUNNING
+
+└ Wait until it is RUNNING
+  GET https://localhost:18543/api/v1/runs/94 [200 OK, 1.91kB, 10ms]
+  √  Answers within 2 s
+  √  Run reaches RUNNING|FAILED|COMPLETED
+
+└ Cancel the run (US-04)
+  POST https://localhost:18543/api/v1/runs/94/cancel [202 Accepted, 1.09kB, 13ms]
+  √  Answers within 2 s
+  √  Status 202
+  √  CANCELLING or CANCELLED
+
+└ Cancelled within 10 s
+  GET https://localhost:18543/api/v1/runs/94 [200 OK, 1.96kB, 12ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Cancelled within 10 s
+
+└ Cancelled within 10 s
+  GET https://localhost:18543/api/v1/runs/94 [200 OK, 2.65kB, 18ms]
+  √  Answers within 2 s
+  √  Run reaches CANCELLED|FAILED|COMPLETED
+  √  CANCELLED
+  √  Containers stopped within 10 s (took 1776 ms)
+  √  Not marked as cancelled with its target (DEF-14)
+
+└ Cancelling an ended run is refused (409)
+  POST https://localhost:18543/api/v1/runs/94/cancel [409 Conflict, 710B, 9ms]
+  √  Answers within 2 s
+  √  Status 409
+  √  Problem details with the status
+
+□ 8 · Roles (US-23): decision table who may do what
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 592B, 11ms]
+  √  Answers within 2 s
+  √  Signed out
+
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 494B, 9ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the viewer
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 780B, 67ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role VIEWER
+
+└ Viewer reads scenarios, authors masked (T-18)
+  GET https://localhost:18543/api/v1/scenarios [200 OK, 3.75kB, 6ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Author masked
+
+└ Viewer opens a scenario, authors masked (T-18)
+  GET https://localhost:18543/api/v1/scenarios/17 [200 OK, 884B, 9ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Scenario author masked
+  √  Version author masked
+  √  Script still shown
+
+└ Viewer lists the versions, authors masked (T-18)
+  GET https://localhost:18543/api/v1/scenarios/17/versions [200 OK, 767B, 7ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Both versions
+  √  Authors masked
+
+└ Viewer opens version 1, author masked (T-18)
+  GET https://localhost:18543/api/v1/scenarios/17/versions/1 [200 OK, 723B, 11ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Author masked
+
+└ Viewer cannot create a scenario
+  POST https://localhost:18543/api/v1/scenarios [403 Forbidden, 667B, 10ms]
+  √  Answers within 2 s
+  √  Status 403
+  √  Problem details with the status
+
+└ Viewer cannot start a run, and no run is created
+  POST https://localhost:18543/api/v1/runs [403 Forbidden, 662B, 4ms]
+  √  Answers within 2 s
+  √  Status 403
+  √  Problem details with the status
+
+└ Viewer cannot cancel a run
+  POST https://localhost:18543/api/v1/runs/93/cancel [403 Forbidden, 672B, 10ms]
+  √  Answers within 2 s
+  √  Status 403
+  √  Problem details with the status
+
+└ Viewer reads the targets without tokens, creators masked
+  GET https://localhost:18543/api/v1/targets [200 OK, 1.9kB, 6ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  No token for a viewer
+  √  Creator masked
+
+└ Viewer cannot add a target
+  POST https://localhost:18543/api/v1/targets [403 Forbidden, 665B, 5ms]
+  √  Answers within 2 s
+  √  Status 403
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 592B, 8ms]
+  √  Answers within 2 s
+  √  Signed out
+
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 494B, 9ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the developer
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 780B, 60ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role DEVELOPER
+
+└ Developer reads the limits
+  GET https://localhost:18543/api/v1/settings/limits [200 OK, 590B, 15ms]
+  √  Answers within 2 s
+  √  Status 200
+
+└ Developer cannot change the limits
+  PUT https://localhost:18543/api/v1/settings/limits [403 Forbidden, 673B, 12ms]
+  √  Answers within 2 s
+  √  Status 403
+  √  Problem details with the status
+
+└ Developer cannot read the audit log
+  GET https://localhost:18543/api/v1/admin/audit [403 Forbidden, 669B, 7ms]
+  √  Answers within 2 s
+  √  Status 403
+  √  Problem details with the status
+
+└ Developer cannot create users
+  POST https://localhost:18543/api/v1/users [403 Forbidden, 663B, 7ms]
+  √  Answers within 2 s
+  √  Status 403
+  √  Problem details with the status
+
+└ Developer cannot verify a host the admin added
+  POST https://localhost:18543/api/v1/targets/15/verify [403 Forbidden, 728B, 6ms]
+  √  Answers within 2 s
+  √  Status 403
+  √  Says who may
+
+└ Developer cannot delete a host the admin added
+  DELETE https://localhost:18543/api/v1/targets/15 [403 Forbidden, 721B, 6ms]
+  √  Answers within 2 s
+  √  Status 403
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 592B, 9ms]
+  √  Answers within 2 s
+  √  Signed out
+
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 494B, 5ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the admin
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 769B, 67ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role ADMIN
+
+□ 9 · Audit log (NFR-06)
+└ Refused starts are in the audit log
+  GET https://localhost:18543/api/v1/admin/audit?action=run.refused&size=50 [200 OK, 8.51kB, 8ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  At least the two limit refusals of this run of the suite
+  √  Each names a reason
+
+└ Started runs are in the audit log with their parameters
+  GET https://localhost:18543/api/v1/admin/audit?action=run.started&size=50 [200 OK, 17.12kB, 10ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Entry for the run of this suite
+  √  With workers and profile
+
+└ Target changes are in the audit log
+  GET https://localhost:18543/api/v1/admin/audit?action=target.verification_failed&size=50 [200 OK, 3.58kB, 13ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  The failed check of this run of the suite, with its reason
+
+└ Admin deletes the added host
+  DELETE https://localhost:18543/api/v1/targets/15 [204 No Content, 403B, 10ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ The deleted host is gone
+  GET https://localhost:18543/api/v1/targets/15 [404 Not Found, 644B, 10ms]
+  √  Answers within 2 s
+  √  Status 404
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 592B, 6ms]
+  √  Answers within 2 s
+  √  Signed out
+
+□ 10 · API tokens (US-24): create, use, revoke
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 494B, 9ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the admin
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 769B, 65ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role ADMIN
+
+└ Admin creates a token for CI (shown once, 90 days by default)
+  POST https://localhost:18543/api/v1/tokens [201 Created, 723B, 60ms]
+  √  Answers within 2 s
+  √  Status 201
+  √  ltp_ and 43 letters and digits
+  √  The prefix is the first 12 characters
+  √  ACTIVE, never used
+  √  Expires after 90 days
+
+└ Name of 101 characters is refused (BVA)
+  POST https://localhost:18543/api/v1/tokens [400 Bad Request, 714B, 9ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  The field is name
+
+└ A blank name is refused
+  POST https://localhost:18543/api/v1/tokens [400 Bad Request, 699B, 13ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  The field is name
+
+└ The token signs in as its owner with DEVELOPER rights
+  GET https://localhost:18543/api/v1/auth/me [200 OK, 490B, 7ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  The owner
+  √  DEVELOPER, not ADMIN: the token, not the session cookie, signed in
+
+└ A change with the token needs no CSRF header
+  POST https://localhost:18543/api/v1/targets [201 Created, 986B, 17ms]
+  √  Answers within 2 s
+  √  Status 201
+  √  Added as the owner
+
+└ The token has no admin rights
+  GET https://localhost:18543/api/v1/users [403 Forbidden, 711B, 9ms]
+  √  Answers within 2 s
+  √  Status 403
+  √  Says why
+
+└ A token cannot manage tokens
+  GET https://localhost:18543/api/v1/tokens [403 Forbidden, 682B, 8ms]
+  √  Answers within 2 s
+  √  Status 403
+  √  Says why
+
+└ The list shows the token by its prefix, never the token
+  GET https://localhost:18543/api/v1/tokens [200 OK, 895B, 8ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Listed with its prefix
+  √  Its use is recorded
+  √  The token itself is nowhere in the answer
+
+└ What the token did is audited as TOKEN with its prefix
+  GET https://localhost:18543/api/v1/admin/audit?action=target.created&size=50 [200 OK, 3.45kB, 11ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Actor kind TOKEN, the owner as actor
+  √  The prefix, not the token
+
+└ Admin deletes the host added with the token
+  DELETE https://localhost:18543/api/v1/targets/16 [204 No Content, 403B, 13ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Revoke the token
+  DELETE https://localhost:18543/api/v1/tokens/9 [204 No Content, 403B, 9ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ A revoked token gets 401 (US-24 acceptance criterion)
+  GET https://localhost:18543/api/v1/auth/me [401 Unauthorized, 702B, 10ms]
+  √  Answers within 2 s
+  √  Status 401, although the session cookie is still sent
+  √  Says why
+
+└ Revoking again changes nothing
+  DELETE https://localhost:18543/api/v1/tokens/9 [204 No Content, 403B, 13ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ An unknown token gets 401
+  GET https://localhost:18543/api/v1/scenarios [401 Unauthorized, 654B, 9ms]
+  √  Answers within 2 s
+  √  Status 401
+  √  Says why
+
+└ Something that is not a token gets 401
+  GET https://localhost:18543/api/v1/scenarios [401 Unauthorized, 708B, 8ms]
+  √  Answers within 2 s
+  √  Status 401
+  √  Says what a token looks like
+
+└ Creating and revoking are audited with the prefix only
+  GET https://localhost:18543/api/v1/admin/audit?action=token.revoked&size=50 [200 OK, 1.39kB, 15ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Revoked once (the second revoke changed nothing)
+  √  With the prefix
+  √  The token itself is nowhere in the audit
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 592B, 5ms]
+  √  Answers within 2 s
+  √  Signed out
+
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 494B, 5ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the viewer
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 780B, 67ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role VIEWER
+
+└ Viewer cannot create a token
+  POST https://localhost:18543/api/v1/tokens [403 Forbidden, 664B, 9ms]
+  √  Answers within 2 s
+  √  Status 403
+
+└ Viewer has no token list
+  GET https://localhost:18543/api/v1/tokens [403 Forbidden, 664B, 5ms]
+  √  Answers within 2 s
+  √  Status 403
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 592B, 7ms]
+  √  Answers within 2 s
+  √  Signed out
+
+□ 11 · Baselines (US-11): set, replace rules, read
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 494B, 7ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the admin
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 769B, 64ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role ADMIN
+
+└ A cancelled run cannot be the baseline (409)
+  POST https://localhost:18543/api/v1/runs/94/baseline [409 Conflict, 690B, 9ms]
+  √  Answers within 2 s
+  √  Status 409
+  √  Says why
+
+└ An unknown run is 404
+  POST https://localhost:18543/api/v1/runs/999999999/baseline [404 Not Found, 661B, 9ms]
+  √  Answers within 2 s
+  √  Status 404
+  √  Names the run
+
+└ Admin makes the completed run the baseline (US-11 acceptance criterion)
+  POST https://localhost:18543/api/v1/runs/93/baseline [200 OK, 677B, 19ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  The run, active, set by the admin
+  √  With the run results to compare with
+
+└ Setting it again changes nothing
+  POST https://localhost:18543/api/v1/runs/93/baseline [200 OK, 677B, 5ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Same baseline entry
+
+└ The run shows that it is the baseline
+  GET https://localhost:18543/api/v1/runs/93 [200 OK, 3.77kB, 11ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  run.baseline is true
+  √  The scenario baseline is this run
+
+└ The run list flags the baseline
+  GET https://localhost:18543/api/v1/runs?size=100 [200 OK, 57.98kB, 9ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Flagged
+  √  The cancelled run is not
+
+└ The scenario has one baseline, active
+  GET https://localhost:18543/api/v1/scenarios/17/baselines [200 OK, 679B, 13ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  One entry, the run, active
+
+└ A scenario that does not exist is 404
+  GET https://localhost:18543/api/v1/scenarios/999999999/baselines [404 Not Found, 672B, 6ms]
+  √  Answers within 2 s
+  √  Status 404
+
+└ Setting the baseline is audited once
+  GET https://localhost:18543/api/v1/admin/audit?action=baseline.set&size=50 [200 OK, 2.28kB, 10ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Once, with scenario and version
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 592B, 7ms]
+  √  Answers within 2 s
+  √  Signed out
+
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 494B, 9ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the viewer
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 780B, 62ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role VIEWER
+
+└ Viewer cannot set a baseline
+  POST https://localhost:18543/api/v1/runs/93/baseline [403 Forbidden, 674B, 7ms]
+  √  Answers within 2 s
+  √  Status 403
+
+└ Viewer reads the baselines, who set it masked
+  GET https://localhost:18543/api/v1/scenarios/17/baselines [200 OK, 678B, 13ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Masked login
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 592B, 6ms]
+  √  Answers within 2 s
+  √  Signed out
+
+□ 12 · Rules (US-12): defaults, add, change, delete, roles
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 494B, 11ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the admin
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 769B, 62ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role ADMIN
+
+└ The first baseline brought the default rules (D-1)
+  GET https://localhost:18543/api/v1/scenarios/17/rules [200 OK, 1.02kB, 9ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  p95 + 10 % and error rate + 1 pp
+  √  Created by who set the baseline
+
+└ An unknown metric and a negative tolerance are refused, naming both fields
+  POST https://localhost:18543/api/v1/scenarios/17/rules [400 Bad Request, 863B, 9ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Names metric and tolerance
+  √  In plain words
+
+└ Tolerance 1000.001 % is refused (BVA: max + 0.001)
+  POST https://localhost:18543/api/v1/scenarios/17/rules [400 Bad Request, 760B, 11ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Says the maximum
+
+└ Tolerance 1000 % is accepted (BVA: max)
+  POST https://localhost:18543/api/v1/scenarios/17/rules [201 Created, 754B, 12ms]
+  √  Answers within 2 s
+  √  Status 201
+  √  avg <= baseline + 1000 %
+
+└ The error rate with a percentage is refused
+  POST https://localhost:18543/api/v1/scenarios/17/rules [400 Bad Request, 869B, 15ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Names toleranceType
+
+└ Admin adds a throughput rule (US-12 acceptance criterion)
+  POST https://localhost:18543/api/v1/scenarios/17/rules [201 Created, 748B, 11ms]
+  √  Answers within 2 s
+  √  Status 201
+  √  Attached to the scenario
+  √  rps >= baseline - 5 %
+  √  Location is the rule
+
+└ A second p95 <= rule is refused (409)
+  POST https://localhost:18543/api/v1/scenarios/17/rules [409 Conflict, 732B, 9ms]
+  √  Answers within 2 s
+  √  Status 409
+  √  Names the existing rule
+
+└ Admin widens the p95 rule to 15 %
+  PUT https://localhost:18543/api/v1/scenarios/17/rules/12 [200 OK, 725B, 12ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  p95 <= baseline + 15 %
+  √  Says who changed it
+
+└ The list shows all four rules
+  GET https://localhost:18543/api/v1/scenarios/17/rules [200 OK, 1.55kB, 13ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Four rules
+
+└ Delete the avg rule
+  DELETE https://localhost:18543/api/v1/scenarios/17/rules/14 [204 No Content, 403B, 13ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Delete the throughput rule
+  DELETE https://localhost:18543/api/v1/scenarios/17/rules/15 [204 No Content, 403B, 9ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Delete the error-rate rule
+  DELETE https://localhost:18543/api/v1/scenarios/17/rules/13 [204 No Content, 403B, 10ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ The last rule of a scenario with a baseline stays (409)
+  DELETE https://localhost:18543/api/v1/scenarios/17/rules/12 [409 Conflict, 848B, 9ms]
+  √  Answers within 2 s
+  √  Status 409
+  √  Says why and what to do
+
+└ A deleted rule is gone (404)
+  GET https://localhost:18543/api/v1/scenarios/17/rules/15 [404 Not Found, 669B, 9ms]
+  √  Answers within 2 s
+  √  Status 404
+
+└ Restore the error-rate default
+  POST https://localhost:18543/api/v1/scenarios/17/rules [201 Created, 764B, 9ms]
+  √  Answers within 2 s
+  √  Status 201
+
+└ Restore the p95 default (10 %)
+  PUT https://localhost:18543/api/v1/scenarios/17/rules/12 [200 OK, 725B, 11ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  p95 <= baseline + 10 %
+
+└ A scenario that does not exist is 404
+  GET https://localhost:18543/api/v1/scenarios/999999999/rules [404 Not Found, 668B, 10ms]
+  √  Answers within 2 s
+  √  Status 404
+  √  Names the scenario
+
+└ Rule changes are audited
+  GET https://localhost:18543/api/v1/admin/audit?size=100 [200 OK, 24.41kB, 11ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Two defaults, two added, one restored
+  √  Two changes with what the rule was
+  √  Three deletes
+  √  The defaults are marked
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 592B, 7ms]
+  √  Answers within 2 s
+  √  Signed out
+
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 494B, 7ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the viewer
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 780B, 61ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role VIEWER
+
+└ Viewer cannot add a rule
+  POST https://localhost:18543/api/v1/scenarios/17/rules [403 Forbidden, 676B, 7ms]
+  √  Answers within 2 s
+  √  Status 403
+
+└ Viewer cannot change a rule
+  PUT https://localhost:18543/api/v1/scenarios/17/rules/12 [403 Forbidden, 679B, 7ms]
+  √  Answers within 2 s
+  √  Status 403
+
+└ Viewer cannot delete a rule
+  DELETE https://localhost:18543/api/v1/scenarios/17/rules/12 [403 Forbidden, 679B, 6ms]
+  √  Answers within 2 s
+  √  Status 403
+
+└ Viewer reads the rules, logins masked
+  GET https://localhost:18543/api/v1/scenarios/17/rules [200 OK, 1.04kB, 13ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Unchanged by the viewer
+  √  Masked logins
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 592B, 7ms]
+  √  Answers within 2 s
+  √  Signed out
+
+□ 13 · Verdicts (US-13): automatic verdict after each run
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 494B, 6ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the admin
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 769B, 67ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role ADMIN
+
+└ The first run ended before its scenario had a baseline: NO_BASELINE
+  GET https://localhost:18543/api/v1/runs/93 [200 OK, 3.77kB, 17ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  run.verdict NO_BASELINE
+  √  Says why, no rule results, no baseline
+  √  KPI-4: verdict within 5 s of the last worker report
+
+└ A cancelled run is ERROR
+  GET https://localhost:18543/api/v1/runs/94 [200 OK, 2.87kB, 8ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  run.verdict ERROR
+  √  Says it was CANCELLED, no rule results
+
+└ Start a run against the baseline: 40 VUs on 4 workers for 10 s
+  POST https://localhost:18543/api/v1/runs [202 Accepted, 518B, 22ms]
+  √  Answers within 2 s
+  √  Status 202
+  √  Run id returned
+
+└ Wait until its verdict is stored (US-13 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/95 [200 OK, 2.78kB, 13ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until its verdict is stored (US-13 acceptance criterion)
+
+└ Wait until its verdict is stored (US-13 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/95 [200 OK, 2.85kB, 23ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until its verdict is stored (US-13 acceptance criterion)
+
+└ Wait until its verdict is stored (US-13 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/95 [200 OK, 3.3kB, 14ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until its verdict is stored (US-13 acceptance criterion)
+
+└ Wait until its verdict is stored (US-13 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/95 [200 OK, 3.31kB, 20ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until its verdict is stored (US-13 acceptance criterion)
+
+└ Wait until its verdict is stored (US-13 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/95 [200 OK, 3.31kB, 17ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until its verdict is stored (US-13 acceptance criterion)
+
+└ Wait until its verdict is stored (US-13 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/95 [200 OK, 3.31kB, 16ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until its verdict is stored (US-13 acceptance criterion)
+
+└ Wait until its verdict is stored (US-13 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/95 [200 OK, 3.36kB, 19ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until its verdict is stored (US-13 acceptance criterion)
+
+└ Wait until its verdict is stored (US-13 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/95 [200 OK, 4.15kB, 19ms]
+  √  Answers within 2 s
+  √  COMPLETED with a verdict
+  √  Compared with the scenario's baseline
+  √  Each rule shows baseline value, actual value and status
+  √  Values come from the two summaries
+  √  Status agrees with the limit; FAIL exactly when a rule fails
+  √  KPI-4: verdict within 5 s of the last worker report
+
+└ The run list shows the verdict
+  GET https://localhost:18543/api/v1/runs?size=100 [200 OK, 58.56kB, 14ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  PASS or FAIL in the list
+  √  The first run NO_BASELINE in the list
+
+└ Widen the p95 rule after the verdict
+  PUT https://localhost:18543/api/v1/scenarios/17/rules/12 [200 OK, 729B, 12ms]
+  √  Answers within 2 s
+  √  Status 200
+
+└ The stored verdict keeps the rule as it was (computed once, D-2)
+  GET https://localhost:18543/api/v1/runs/95 [200 OK, 4.15kB, 14ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Still p95 <= baseline + 10 %
+
+└ Restore the p95 default (10 %)
+  PUT https://localhost:18543/api/v1/scenarios/17/rules/12 [200 OK, 725B, 11ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  p95 <= baseline + 10 %
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 592B, 4ms]
+  √  Answers within 2 s
+  √  Signed out
+
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 494B, 6ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the viewer
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 780B, 61ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role VIEWER
+
+└ Viewer reads the same verdict, logins masked (RT-2)
+  GET https://localhost:18543/api/v1/runs/95 [200 OK, 4.15kB, 17ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Verdict with its rule results
+  √  Who started it is masked
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 592B, 9ms]
+  √  Answers within 2 s
+  √  Signed out
+
+□ 14 · Start from CI (US-15): a run started with an API token
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 494B, 4ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the admin
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 769B, 68ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role ADMIN
+
+└ Admin creates a token for the pipeline
+  POST https://localhost:18543/api/v1/tokens [201 Created, 727B, 8ms]
+  √  Answers within 2 s
+  √  Status 201
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 592B, 6ms]
+  √  Answers within 2 s
+  √  Signed out
+
+└ The pipeline starts a run with only the token (US-15 acceptance criterion)
+  POST https://localhost:18543/api/v1/runs [202 Accepted, 518B, 19ms]
+  √  Answers within 2 s
+  √  Status 202
+  √  A run id
+  √  QUEUED
+  √  Location points at the run
+
+└ Following Location shows source API
+  GET https://localhost:18543/api/v1/runs/96 [200 OK, 2.07kB, 18ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  The run of the Location
+  √  source API: started with a token
+  √  Started by the token's owner
+
+└ The run list shows it as API
+  GET https://localhost:18543/api/v1/runs?size=20 [200 OK, 13.04kB, 9ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Listed
+  √  source API
+  √  The web app's runs stay UI
+
+└ The pipeline cancels its run with the same token
+  POST https://localhost:18543/api/v1/runs/96/cancel [202 Accepted, 1.07kB, 14ms]
+  √  Answers within 2 s
+  √  Status 202
+  √  CANCELLING or CANCELLED
+
+└ Wait until it is CANCELLED
+  GET https://localhost:18543/api/v1/runs/96 [200 OK, 2.1kB, 14ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until it is CANCELLED
+
+└ Wait until it is CANCELLED
+  GET https://localhost:18543/api/v1/runs/96 [200 OK, 2.44kB, 11ms]
+  √  Answers within 2 s
+  √  CANCELLED
+  √  Still source API
+
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 494B, 5ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the admin
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 769B, 67ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role ADMIN
+
+└ The start is audited as TOKEN, source API, with the token's prefix
+  GET https://localhost:18543/api/v1/admin/audit?action=run.started&size=50 [200 OK, 17.14kB, 12ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Audited
+  √  Actor kind TOKEN, the owner as actor
+  √  source API
+  √  The prefix, not the token
+
+└ Revoke the pipeline's token
+  DELETE https://localhost:18543/api/v1/tokens/10 [204 No Content, 403B, 9ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ A revoked token starts no run
+  POST https://localhost:18543/api/v1/runs [401 Unauthorized, 699B, 7ms]
+  √  Answers within 2 s
+  √  Status 401
+  √  Says it was revoked
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 592B, 5ms]
+  √  Answers within 2 s
+  √  Signed out
+
+□ 15 · Quality gate (US-16): the verdict for a pipeline
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 494B, 10ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the admin
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 769B, 66ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role ADMIN
+
+└ Admin creates a token for the pipeline
+  POST https://localhost:18543/api/v1/tokens [201 Created, 729B, 13ms]
+  √  Answers within 2 s
+  √  Status 201
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 592B, 5ms]
+  √  Answers within 2 s
+  √  Signed out
+
+└ The pipeline reads the gate of a compared run (US-16 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/95/gate [200 OK, 666B, 15ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  The run asked for
+  √  The verdict: PASS or FAIL
+  √  Both default rules were checked
+  √  Only broken rules are listed
+  √  FAIL lists a broken rule, PASS none
+  √  Each broken rule has baseline, actual, limit
+  √  A reason in words
+  √  runUrl is the run page on the called address
+
+└ The gate is the run's stored verdict
+  GET https://localhost:18543/api/v1/runs/95 [200 OK, 4.15kB, 14ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Same verdict
+  √  Same baseline run
+  √  Decided when the verdict was computed
+  √  The broken rules of the verdict
+
+└ A run from before the baseline: NO_BASELINE
+  GET https://localhost:18543/api/v1/runs/93/gate [200 OK, 806B, 15ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  NO_BASELINE
+  √  The reason says so
+  √  Nothing checked, nothing broken
+  √  runUrl is the run page on the called address
+
+└ A cancelled run: ERROR
+  GET https://localhost:18543/api/v1/runs/94/gate [200 OK, 756B, 13ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  ERROR
+  √  Run status CANCELLED
+  √  The reason says why
+
+└ The pipeline starts a run
+  POST https://localhost:18543/api/v1/runs [202 Accepted, 518B, 14ms]
+  √  Answers within 2 s
+  √  Status 202
+
+└ While it goes the gate is PENDING
+  GET https://localhost:18543/api/v1/runs/97/gate [200 OK, 673B, 7ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  PENDING
+  √  The run is QUEUED or RUNNING
+  √  Ask again
+  √  Not decided yet
+
+└ The pipeline cancels it
+  POST https://localhost:18543/api/v1/runs/97/cancel [202 Accepted, 1.07kB, 14ms]
+  √  Answers within 2 s
+  √  Status 202
+
+└ Wait until the gate leaves PENDING: ERROR
+  GET https://localhost:18543/api/v1/runs/97/gate [200 OK, 681B, 6ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait until the gate leaves PENDING: ERROR
+
+└ Wait until the gate leaves PENDING: ERROR
+  GET https://localhost:18543/api/v1/runs/97/gate [200 OK, 756B, 14ms]
+  √  Answers within 2 s
+  √  PENDING → ERROR
+  √  Run status CANCELLED
+  √  Decided
+
+└ An unknown run is 404
+  GET https://localhost:18543/api/v1/runs/999999999/gate [404 Not Found, 657B, 12ms]
+  √  Answers within 2 s
+  √  Status 404
+  √  Names the run
+
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 494B, 5ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the admin
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 769B, 65ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role ADMIN
+
+└ Admin revokes the pipeline token
+  DELETE https://localhost:18543/api/v1/tokens/11 [204 No Content, 403B, 6ms]
+  √  Answers within 2 s
+  √  Revoked
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 592B, 7ms]
+  √  Answers within 2 s
+  √  Signed out
+
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 494B, 7ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the viewer
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 780B, 65ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role VIEWER
+
+└ Viewer reads the same gate, which holds no login (RT-2)
+  GET https://localhost:18543/api/v1/runs/95/gate [200 OK, 666B, 6ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  The same answer as the pipeline got
+  √  No login in it
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 592B, 10ms]
+  √  Answers within 2 s
+  √  Signed out
+
+□ 16 · Confirmation before FAIL (US-14): WARN, then FAIL
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 494B, 5ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the admin
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 769B, 64ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role ADMIN
+
+└ Widen the p95 rule, so only throughput decides
+  PUT https://localhost:18543/api/v1/scenarios/17/rules/12 [200 OK, 729B, 12ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Confirmation left out stays 1
+
+└ Admin adds a throughput rule that fails on 2 runs in a row
+  POST https://localhost:18543/api/v1/scenarios/17/rules [201 Created, 748B, 10ms]
+  √  Answers within 2 s
+  √  Status 201
+  √  Confirmation 2
+  √  The condition stays what is checked
+
+└ Confirmation 6 is refused (BVA: max + 1)
+  PUT https://localhost:18543/api/v1/scenarios/17/rules/17 [400 Bad Request, 785B, 12ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Names confirmRuns
+
+└ Confirmation 0 is refused (BVA: min - 1)
+  PUT https://localhost:18543/api/v1/scenarios/17/rules/17 [400 Bad Request, 785B, 8ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Names confirmRuns
+
+└ Start run 1: 4 VUs on 1 worker for 10 s, a tenth of the baseline's load
+  POST https://localhost:18543/api/v1/runs [202 Accepted, 518B, 12ms]
+  √  Answers within 2 s
+  √  Status 202
+
+└ Wait: the first violating run is WARN (US-14 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/98 [200 OK, 1.71kB, 10ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait: the first violating run is WARN (US-14 acceptance criterion)
+
+└ Wait: the first violating run is WARN (US-14 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/98 [200 OK, 1.76kB, 9ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait: the first violating run is WARN (US-14 acceptance criterion)
+
+└ Wait: the first violating run is WARN (US-14 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/98 [200 OK, 2.1kB, 8ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait: the first violating run is WARN (US-14 acceptance criterion)
+
+└ Wait: the first violating run is WARN (US-14 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/98 [200 OK, 2.11kB, 28ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait: the first violating run is WARN (US-14 acceptance criterion)
+
+└ Wait: the first violating run is WARN (US-14 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/98 [200 OK, 2.11kB, 15ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait: the first violating run is WARN (US-14 acceptance criterion)
+
+└ Wait: the first violating run is WARN (US-14 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/98 [200 OK, 2.11kB, 12ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait: the first violating run is WARN (US-14 acceptance criterion)
+
+└ Wait: the first violating run is WARN (US-14 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/98 [200 OK, 2.17kB, 12ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait: the first violating run is WARN (US-14 acceptance criterion)
+
+└ Wait: the first violating run is WARN (US-14 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/98 [200 OK, 3.19kB, 13ms]
+  √  Answers within 2 s
+  √  COMPLETED, verdict WARN
+  √  Throughput broken on 1 of 2 runs in a row: WARN
+  √  The other rules were kept and fail at once
+
+└ Its gate is WARN, not confirmed yet
+  GET https://localhost:18543/api/v1/runs/98/gate [200 OK, 952B, 11ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Gate WARN
+  √  The reason gives the count
+  √  Only the throughput rule is listed, with its count
+
+└ Start run 2: 4 VUs on 1 worker for 10 s, a tenth of the baseline's load
+  POST https://localhost:18543/api/v1/runs [202 Accepted, 518B, 11ms]
+  √  Answers within 2 s
+  √  Status 202
+
+└ Wait: the second consecutive violation is FAIL (US-14 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/99 [200 OK, 1.71kB, 12ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait: the second consecutive violation is FAIL (US-14 acceptance criterion)
+
+└ Wait: the second consecutive violation is FAIL (US-14 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/99 [200 OK, 1.76kB, 12ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait: the second consecutive violation is FAIL (US-14 acceptance criterion)
+
+└ Wait: the second consecutive violation is FAIL (US-14 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/99 [200 OK, 2.1kB, 12ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait: the second consecutive violation is FAIL (US-14 acceptance criterion)
+
+└ Wait: the second consecutive violation is FAIL (US-14 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/99 [200 OK, 2.12kB, 15ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait: the second consecutive violation is FAIL (US-14 acceptance criterion)
+
+└ Wait: the second consecutive violation is FAIL (US-14 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/99 [200 OK, 2.12kB, 9ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait: the second consecutive violation is FAIL (US-14 acceptance criterion)
+
+└ Wait: the second consecutive violation is FAIL (US-14 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/99 [200 OK, 2.11kB, 11ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait: the second consecutive violation is FAIL (US-14 acceptance criterion)
+
+└ Wait: the second consecutive violation is FAIL (US-14 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/99 [200 OK, 3.19kB, 18ms]
+  √  Answers within 2 s
+  √  COMPLETED, verdict FAIL
+  √  Throughput broken on 2 of 2 runs in a row: FAIL
+  √  The other rules were kept and fail at once
+
+└ Its gate is FAIL
+  GET https://localhost:18543/api/v1/runs/99/gate [200 OK, 933B, 8ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Gate FAIL
+  √  The reason gives the count
+  √  Only the throughput rule is listed, with its count
+
+└ Change what the rule checks: tolerance 6 %
+  PUT https://localhost:18543/api/v1/scenarios/17/rules/17 [200 OK, 723B, 11ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Confirmation left out stays 2
+
+└ Start run 3: 4 VUs on 1 worker for 10 s, a tenth of the baseline's load
+  POST https://localhost:18543/api/v1/runs [202 Accepted, 520B, 17ms]
+  √  Answers within 2 s
+  √  Status 202
+
+└ Wait: after the change the count starts again: WARN
+  GET https://localhost:18543/api/v1/runs/100 [200 OK, 1.71kB, 8ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait: after the change the count starts again: WARN
+
+└ Wait: after the change the count starts again: WARN
+  GET https://localhost:18543/api/v1/runs/100 [200 OK, 2.11kB, 15ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait: after the change the count starts again: WARN
+
+└ Wait: after the change the count starts again: WARN
+  GET https://localhost:18543/api/v1/runs/100 [200 OK, 2.11kB, 12ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait: after the change the count starts again: WARN
+
+└ Wait: after the change the count starts again: WARN
+  GET https://localhost:18543/api/v1/runs/100 [200 OK, 2.11kB, 18ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait: after the change the count starts again: WARN
+
+└ Wait: after the change the count starts again: WARN
+  GET https://localhost:18543/api/v1/runs/100 [200 OK, 2.12kB, 12ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait: after the change the count starts again: WARN
+
+└ Wait: after the change the count starts again: WARN
+  GET https://localhost:18543/api/v1/runs/100 [200 OK, 2.12kB, 10ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Wait: after the change the count starts again: WARN
+
+└ Wait: after the change the count starts again: WARN
+  GET https://localhost:18543/api/v1/runs/100 [200 OK, 3.19kB, 14ms]
+  √  Answers within 2 s
+  √  COMPLETED, verdict WARN
+  √  Throughput broken on 1 of 2 runs in a row: WARN
+  √  The other rules were kept and fail at once
+
+└ The rule change is audited with the confirmation
+  GET https://localhost:18543/api/v1/admin/audit?size=100 [200 OK, 24.51kB, 9ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Condition and what it was, both with the confirmation
+
+└ Delete the throughput rule
+  DELETE https://localhost:18543/api/v1/scenarios/17/rules/17 [204 No Content, 403B, 11ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Restore the p95 default (10 %)
+  PUT https://localhost:18543/api/v1/scenarios/17/rules/12 [200 OK, 725B, 9ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Back to the default
+
+└ Sign out
+  POST https://localhost:18543/api/v1/auth/logout [204 No Content, 592B, 5ms]
+  √  Answers within 2 s
+  √  Signed out
+
+□ 17 · Run history (US-18): a scenario's runs with filters
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 494B, 4ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the admin
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 769B, 83ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role ADMIN
+
+└ The scenario's history: only its runs, newest first
+  GET https://localhost:18543/api/v1/runs?scenarioId=17&size=100 [200 OK, 5.19kB, 15ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Only runs of the scenario
+  √  Newest first
+  √  The total counts them
+  √  The confirmed regression of folder 16 is in it
+
+└ Filtered by verdict FAIL: only failed runs, within 1 s (US-18 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs?scenarioId=17&verdict=FAIL [200 OK, 1.12kB, 17ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Only FAIL runs, all of them
+  √  The run of folder 16 is one of them
+  √  Newest first
+  √  Within 1 s
+
+└ Status and verdict combine: cancelled runs with ERROR
+  GET https://localhost:18543/api/v1/runs?scenarioId=17&status=CANCELLED&verdict=ERROR [200 OK, 2.31kB, 21ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Both filters hold
+
+└ A cancelled run never passes: an empty page
+  GET https://localhost:18543/api/v1/runs?scenarioId=17&status=CANCELLED&verdict=PASS [200 OK, 488B, 14ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  No run
+
+└ From the run's own time: it is included (BVA)
+  GET https://localhost:18543/api/v1/runs?scenarioId=17&from=2026-12-31T17:49:45.791164Z&size=100 [200 OK, 1.69kB, 34ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  The run is in
+  √  Nothing older
+
+└ To the run's own time: it is left out (BVA)
+  GET https://localhost:18543/api/v1/runs?scenarioId=17&to=2026-12-31T17:49:45.791164Z&size=100 [200 OK, 4.04kB, 44ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  The run is out
+
+└ From that time to 1 ms later: exactly this run (BVA)
+  GET https://localhost:18543/api/v1/runs?scenarioId=17&from=2026-12-31T17:49:45.791164Z&to=2026-12-31T17:49:45.792Z [200 OK, 1.12kB, 35ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  One run
+
+└ One run per page: the total stays
+  GET https://localhost:18543/api/v1/runs?scenarioId=17&size=1&page=1 [200 OK, 1.12kB, 19ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  The second run, of all
+
+└ An unknown scenario has no runs
+  GET https://localhost:18543/api/v1/runs?scenarioId=999999999 [200 OK, 488B, 17ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Empty page
+
+└ An unknown verdict is refused
+  GET https://localhost:18543/api/v1/runs?scenarioId=17&verdict=BROKEN [400 Bad Request, 743B, 23ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Names verdict in plain words
+
+└ A time that is not ISO-8601 is refused
+  GET https://localhost:18543/api/v1/runs?scenarioId=17&from=yesterday [400 Bad Request, 748B, 13ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Names from in plain words
+
+└ 'to' equal to 'from' is refused (BVA)
+  GET https://localhost:18543/api/v1/runs?scenarioId=17&from=2026-12-31T17:49:45.791164Z&to=2026-12-31T17:49:45.791164Z [400 Bad Request, 698B, 11ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Names to in plain words
+
+└ Page size 0 is refused (BVA: min - 1)
+  GET https://localhost:18543/api/v1/runs?scenarioId=17&size=0 [400 Bad Request, 705B, 12ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Names size in plain words
+
+└ Page size 101 is refused (BVA: max + 1)
+  GET https://localhost:18543/api/v1/runs?scenarioId=17&size=101 [400 Bad Request, 705B, 16ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Names size in plain words
+
+└ Page -1 is refused (BVA: min - 1)
+  GET https://localhost:18543/api/v1/runs?scenarioId=17&page=-1 [400 Bad Request, 698B, 10ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Names page in plain words
+
+└ Sign in as the viewer
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 780B, 130ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role VIEWER
+
+└ A viewer reads the same history, logins masked (RT-2)
+  GET https://localhost:18543/api/v1/runs?scenarioId=17&verdict=FAIL [200 OK, 1.12kB, 25ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  The same runs
+  √  Who started them is masked
+
+□ 18 · Compare two runs (US-19): differences, warnings, refusals
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 403B, 9ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the admin
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 769B, 140ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role ADMIN
+
+└ Two completed runs: values and differences in % (US-19 acceptance criterion)
+  GET https://localhost:18543/api/v1/runs/compare?a=93&b=98 [200 OK, 4.08kB, 42ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  The two runs, as asked
+  √  p95, p99, error rate, RPS and average, in this order
+  √  The values are those of the two summaries
+  √  The differences follow from them
+  √  A tenth of the throughput is WORSE
+
+└ Other load and workers are named as warnings
+  GET https://localhost:18543/api/v1/runs/compare?a=93&b=98 [200 OK, 4.08kB, 43ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  LOAD and WORKERS
+  √  In plain words, with both runs
+
+└ The other way round the direction turns
+  GET https://localhost:18543/api/v1/runs/compare?a=98&b=93 [200 OK, 4.07kB, 54ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  BETTER, the same distance
+
+└ The p95 of both runs by elapsed second
+  GET https://localhost:18543/api/v1/runs/compare?a=98&b=99 [200 OK, 3.85kB, 24ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Seconds from 0 on, ascending, each once
+  √  Both runs share seconds
+  √  Set up the same way: no warning about it
+
+└ The same run twice is refused
+  GET https://localhost:18543/api/v1/runs/compare?a=93&b=93 [400 Bad Request, 713B, 13ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Names b in plain words
+
+└ Without the second run it is refused
+  GET https://localhost:18543/api/v1/runs/compare?a=93 [400 Bad Request, 696B, 12ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Problem details
+
+└ An id that is no number is refused
+  GET https://localhost:18543/api/v1/runs/compare?a=first&b=93 [400 Bad Request, 707B, 10ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Names a in plain words
+
+└ An unknown run is 404
+  GET https://localhost:18543/api/v1/runs/compare?a=93&b=999999999 [404 Not Found, 650B, 21ms]
+  √  Answers within 2 s
+  √  Status 404
+  √  Says which
+
+└ Another scenario
+  POST https://localhost:18543/api/v1/scenarios [201 Created, 672B, 11ms]
+  √  Answers within 2 s
+  √  Status 201
+
+└ Start a run of it
+  POST https://localhost:18543/api/v1/runs [202 Accepted, 520B, 22ms]
+  √  Answers within 2 s
+  √  Status 202
+
+└ Runs of two scenarios are refused, naming both
+  GET https://localhost:18543/api/v1/runs/compare?a=93&b=101 [400 Bad Request, 789B, 21ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Says why
+
+└ Cancel it
+  POST https://localhost:18543/api/v1/runs/101/cancel [202 Accepted, 1.06kB, 10ms]
+  √  Answers within 2 s
+  √  Status 202
+
+└ Start a run of the suite's scenario
+  POST https://localhost:18543/api/v1/runs [202 Accepted, 520B, 19ms]
+  √  Answers within 2 s
+  √  Status 202
+
+└ A run that is still going is refused (409)
+  GET https://localhost:18543/api/v1/runs/compare?a=93&b=102 [409 Conflict, 686B, 11ms]
+  √  Answers within 2 s
+  √  Status 409
+  √  Says when it can be compared
+
+└ Cancel that one
+  POST https://localhost:18543/api/v1/runs/102/cancel [202 Accepted, 1.07kB, 13ms]
+  √  Answers within 2 s
+  √  Status 202
+
+└ Sign in as the viewer
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 780B, 62ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role VIEWER
+
+└ A viewer reads the same numbers, logins masked (RT-2)
+  GET https://localhost:18543/api/v1/runs/compare?a=93&b=98 [200 OK, 4.07kB, 18ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  The same difference
+  √  Who started them is masked
+
+□ 19 · p95 trend (US-20): points, baseline, limits
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 403B, 7ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the admin
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 769B, 63ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role ADMIN
+
+└ A run's own p95
+  GET https://localhost:18543/api/v1/runs/93 [200 OK, 3.77kB, 10ms]
+  √  Answers within 2 s
+  √  Status 200
+
+└ The active baseline
+  GET https://localhost:18543/api/v1/scenarios/17/baselines [200 OK, 679B, 7ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  The scenario has one
+
+└ p95 per run with the baseline marked (US-20 acceptance criterion)
+  GET https://localhost:18543/api/v1/scenarios/17/trend?last=100 [200 OK, 1.69kB, 8ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  At least 5 runs
+  √  Oldest first
+  √  Each p95 is the summary of its run
+  √  The baseline and its p95
+  √  Only ended runs; those that did not complete are partial
+
+└ Another load is named
+  GET https://localhost:18543/api/v1/scenarios/17/trend?last=100 [200 OK, 1.69kB, 12ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Measured against the baseline
+  √  LOAD and WORKERS
+
+└ Only the newest run; the baseline stays
+  GET https://localhost:18543/api/v1/scenarios/17/trend?last=1 [200 OK, 729B, 9ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  One point, the newest
+  √  The baseline is still there
+
+└ Without last: at most 20
+  GET https://localhost:18543/api/v1/scenarios/17/trend [200 OK, 1.69kB, 8ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  At most 20 points
+
+└ last=0 is refused
+  GET https://localhost:18543/api/v1/scenarios/17/trend?last=0 [400 Bad Request, 719B, 9ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Names last in plain words
+
+└ last=101 is refused
+  GET https://localhost:18543/api/v1/scenarios/17/trend?last=101 [400 Bad Request, 719B, 7ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Names last in plain words
+
+└ last that is no number is refused
+  GET https://localhost:18543/api/v1/scenarios/17/trend?last=many [400 Bad Request, 716B, 8ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Names last in plain words
+
+└ An unknown scenario is 404
+  GET https://localhost:18543/api/v1/scenarios/999999999/trend [404 Not Found, 668B, 14ms]
+  √  Answers within 2 s
+  √  Status 404
+  √  Says which
+
+└ A scenario without runs
+  POST https://localhost:18543/api/v1/scenarios [201 Created, 672B, 10ms]
+  √  Answers within 2 s
+  √  Status 201
+
+└ Its trend is empty
+  GET https://localhost:18543/api/v1/scenarios/20/trend [200 OK, 514B, 8ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  No points, no baseline
+
+└ Sign in as the viewer
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 780B, 93ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role VIEWER
+
+└ A viewer reads the same trend, without logins or URLs (RT-2)
+  GET https://localhost:18543/api/v1/scenarios/17/trend?last=100 [200 OK, 1.69kB, 17ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  The same answer
+  √  No login, no URL
+
+□ 20 · Errors in plain words (T-15): what k6 reported, messages of wrong input
+└ Get the CSRF cookie
+  GET https://localhost:18543/api/v1/auth/csrf [204 No Content, 403B, 8ms]
+  √  Answers within 2 s
+  √  Status 204
+
+└ Sign in as the admin
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 769B, 118ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role ADMIN
+
+└ A script that cannot be loaded
+  POST https://localhost:18543/api/v1/scenarios [201 Created, 697B, 16ms]
+  √  Answers within 2 s
+  √  Status 201
+
+└ Start it
+  POST https://localhost:18543/api/v1/runs [202 Accepted, 520B, 20ms]
+  √  Answers within 2 s
+  √  Status 202
+
+└ Its run fails with the script line and message (R-2)
+  GET https://localhost:18543/api/v1/runs/103 [200 OK, 1.51kB, 12ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Its run fails with the script line and message (R-2)
+
+└ Its run fails with the script line and message (R-2)
+  GET https://localhost:18543/api/v1/runs/103 [200 OK, 2.02kB, 17ms]
+  √  Answers within 2 s
+  √  FAILED, exit code 107
+  √  What k6 reported: the message and the line
+  √  No path of the container
+
+└ A script that throws in every iteration
+  POST https://localhost:18543/api/v1/scenarios [201 Created, 706B, 14ms]
+  √  Answers within 2 s
+  √  Status 201
+
+└ Start that one
+  POST https://localhost:18543/api/v1/runs [202 Accepted, 520B, 21ms]
+  √  Answers within 2 s
+  √  Status 202
+
+└ Its run completes and still shows the error (R-2)
+  GET https://localhost:18543/api/v1/runs/104 [200 OK, 1.52kB, 12ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Its run completes and still shows the error (R-2)
+
+└ Its run completes and still shows the error (R-2)
+  GET https://localhost:18543/api/v1/runs/104 [200 OK, 1.57kB, 9ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Its run completes and still shows the error (R-2)
+
+└ Its run completes and still shows the error (R-2)
+  GET https://localhost:18543/api/v1/runs/104 [200 OK, 1.9kB, 11ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Its run completes and still shows the error (R-2)
+
+└ Its run completes and still shows the error (R-2)
+  GET https://localhost:18543/api/v1/runs/104 [200 OK, 1.9kB, 15ms]
+  √  Answers within 2 s
+
+Attempting to set next request to Its run completes and still shows the error (R-2)
+
+└ Its run completes and still shows the error (R-2)
+  GET https://localhost:18543/api/v1/runs/104 [200 OK, 2.38kB, 10ms]
+  √  Answers within 2 s
+  √  COMPLETED, without a failure reason
+  √  The message once, with its line
+  √  An admin reads the whole URL
+  √  Nothing that the script printed itself
+
+└ A run without errors has none
+  GET https://localhost:18543/api/v1/runs/98 [200 OK, 3.19kB, 15ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  k6Errors is null
+
+└ Wrong fields are named in plain words (R-3)
+  POST https://localhost:18543/api/v1/runs [400 Bad Request, 800B, 7ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Too small
+  √  Empty
+  √  Missing
+
+└ A body that is not JSON
+  POST https://localhost:18543/api/v1/runs [400 Bad Request, 723B, 8ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Says what to send, no class name
+
+└ An id that is no number
+  GET https://localhost:18543/api/v1/runs/abc [400 Bad Request, 682B, 8ms]
+  √  Answers within 2 s
+  √  Status 400
+  √  Names the part of the address
+
+└ Sign in as the viewer
+  POST https://localhost:18543/api/v1/auth/login [200 OK, 780B, 62ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  Role VIEWER
+
+└ A viewer sees the error with the URL cut to its host (RT-2)
+  GET https://localhost:18543/api/v1/runs/104 [200 OK, 2.36kB, 11ms]
+  √  Answers within 2 s
+  √  Status 200
+  √  The message and the line stay
+  √  Only the host of the URL
+
+┌─────────────────────────┬───────────────────┬──────────────────┐
+│                         │          executed │           failed │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              iterations │                 1 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│                requests │               340 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│            test-scripts │               680 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│      prerequest-scripts │               346 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              assertions │               986 │                0 │
+├─────────────────────────┴───────────────────┴──────────────────┤
+│ total run duration: 2m 24.4s                                   │
+├────────────────────────────────────────────────────────────────┤
+│ total data received: 685.41kB (approx)                         │
+├────────────────────────────────────────────────────────────────┤
+│ average response time: 20ms [min: 4ms, max: 538ms, s.d.: 35ms] │
+└────────────────────────────────────────────────────────────────┘
+newman exit 0

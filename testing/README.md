@@ -24,7 +24,7 @@ not show: whether a result is understood correctly. Why: [strategy.md §1](strat
 | [test-design.md](test-design.md) | Design techniques: equivalence partitioning, boundary values, decision tables, state transitions (diagram), cause–effect, error guessing; what each found or saved |
 | [manual/test-cases.md](manual/test-cases.md) | **28 manual test cases** with priority, suite (Smoke / Regression), preconditions, steps, expected results |
 | [api/](api/README.md) | **Postman collection** run with Newman: 115 requests, ~375 assertions; configuration and purpose |
-| [exploratory/session-01.md](exploratory/session-01.md) | Exploratory session ES-01: charter, timeline, probes, findings |
+| [exploratory/](exploratory/) | Exploratory sessions [ES-01](exploratory/session-01.md) (starting runs), [ES-02](exploratory/session-02.md) (getting round the target check) and [ES-03](exploratory/session-03.md) (restarts): charter, timeline, probes, findings |
 | [heuristic-evaluation.md](heuristic-evaluation.md) | Heuristic evaluation of the UI against Nielsen's 10 heuristics, with screenshots and severity |
 | [execution/cycle-1.md](execution/cycle-1.md), [cycle-2.md](execution/cycle-2.md) | **Execution reports**: environment, verdict per case, defects, retest, artifacts |
 | [execution/defects.md](execution/defects.md) | Defects DEF-01…10: steps, expected / actual, root cause, fix, retest; GitHub issue texts |
@@ -79,10 +79,14 @@ Prerequisites: Docker with Compose 5.6 or newer, Node 24, Python 3.11+, Git Bash
 sh testing/qa-env.sh up
 
 # 2. Manual cases: follow manual/test-cases.md in a browser at https://localhost:18543.
-#    Assisted capture of the evidence (screenshots + observations, no verdicts):
+#    Assisted capture of the evidence (screenshots + observations, no verdicts); needs sh, curl and jq.
+#    Without case ids it runs all 48; TC-44 to TC-47 need the demo data, so they run last, on a new stack (step 7, step 1).
 cd web && npm ci && npx playwright install chromium
-node ../testing/manual/capture.mjs cycle-2          # Git Bash: prefix MSYS_NO_PATHCONV=1
+node ../testing/manual/capture.mjs cycle-3 TC-01 TC-02          # … the cases in the order given
 cd ..
+sh testing/qa-env.sh compose exec -T postgres sh -c \
+  'psql -q -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < database/seed/demo-data.sql
+cd web && node ../testing/manual/capture.mjs cycle-3 TC-44 TC-45 TC-46 TC-47 && cd ..
 
 # 3. API tests (Postman collection with Newman)
 cd testing/api && npm ci && npm test --silent -- --env-var "adminPassword=$(sh ../qa-env.sh password)" && cd ../..

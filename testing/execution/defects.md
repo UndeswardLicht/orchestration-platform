@@ -23,16 +23,20 @@ failing case passes) → Closed. If the retest fails, the defect goes back to Op
 | [DEF-04](#def-04) | "Must not be null." under *Scenario* after a broken link | Low | P3 | TC-21 (first try), exploratory ES-01 | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
 | [DEF-05](#def-05) | "1 VUs" in the split preview | Low | P4 | TC-20 | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
 | [DEF-06](#def-06) | Smoke test always prints "2 workers" | Low | P4 | Code review of test tooling | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
-| [DEF-07](#def-07) | A script can send load to any host; only *Target URL* is checked | High | P2 | Exploratory ES-01 (P3) | cycle 1 | **Fixed** (US-21 + T-06); ES-02 done (10 of 10 stopped); TC-32 in cycle 3 | — | _#_ |
+| [DEF-07](#def-07) | A script can send load to any host; only *Target URL* is checked | High | P2 | Exploratory ES-01 (P3) | cycle 1 | **Closed** (US-21 + T-06) | cycle 3 (TC-32, ES-02 repeated): PASS | _#_ |
 | [DEF-08](#def-08) | A run in which every request failed looks like a good run | Medium | P2 | Exploratory ES-01 (P3) | cycle 1 | **Closed** | cycle 2: PASS | _#_ |
 | [DEF-09](#def-09) | A start refused for an unusable target URL is not in the audit log | Medium | P2 | KPI-6 experiment (EP) | cycle 2 | **Closed** | cycle 2 (KPI-6 repeated): PASS | _#_ |
 | [DEF-10](#def-10) | A status or version badge is cut ("CANCE…") when a long cell squeezes its column | Low | P3 | TC-23 (evidence compared with cycle 1) | cycle 2 | **Closed** | cycle 2 (TC-23 repeated): PASS | _#_ |
-| [DEF-11](#def-11) | A viewer sees the login of every scenario's and version's author | Medium | P1 | API documentation review (known gaps) | after cycle 2 | **Fixed** (T-18); retest in cycle 3 (TC-03, Postman folder 8) | — | _#_ |
-| [DEF-12](#def-12) | A script importing a `k6/x/…` extension makes k6 download and try to run a custom k6 binary | Medium | P1 | Exploratory ES-02 (E10) | after cycle 2 | **Fixed**; retest in cycle 3 (ES-02 probe E10) | — | _#_ |
+| [DEF-11](#def-11) | A viewer sees the login of every scenario's and version's author | Medium | P1 | API documentation review (known gaps) | after cycle 2 | **Closed** (T-18) | cycle 3 (TC-03, Postman folder 8): PASS | _#_ |
+| [DEF-12](#def-12) | A script importing a `k6/x/…` extension makes k6 download and try to run a custom k6 binary | Medium | P1 | Exploratory ES-02 (E10) | after cycle 2 | **Closed** | cycle 3 (ES-02 probe E10): PASS | _#_ |
 | [DEF-13](#def-13) | A gRPC `connect` without a call reaches any host and is not detected | Medium | P3 | Exploratory ES-02 (E11) | after cycle 2 | **Open**, risk accepted (26 Dec 2026) | — | _#_ |
-| [DEF-14](#def-14) | Deleting a verified target does not stop the runs that load it | Low | P3 | Exploratory ES-02 (V3) | after cycle 2 | **Fixed**; retest in cycle 3 (ES-02 probe V3, TC-48) | — | _#_ |
+| [DEF-14](#def-14) | Deleting a verified target does not stop the runs that load it | Low | P3 | Exploratory ES-02 (V3) | after cycle 2 | **Closed** | cycle 3 (ES-02 probe V3, TC-48): PASS | _#_ |
+| [DEF-15](#def-15) | The warm-up shading hides chart lines in the dark theme | Low | P3 | TC-43 (dark theme) | cycle 3 | **Open** | — | _#_ |
+| [DEF-16](#def-16) | Signing out while a page is open logs two errors with a stack trace | Low | P3 | Log review after TC-06 | cycle 3 | **Open** | — | _#_ |
+| [DEF-17](#def-17) | The last seconds of a run are lost without a message when the Control Service is away at its end | Medium | P1 | Exploratory ES-03 (R3, R10) | cycle 3 | **Open** | — | _#_ |
+| [DEF-18](#def-18) | The run page throws away its results when one read fails | Low | P3 | Exploratory ES-03 (R1) | cycle 3 | **Open** | — | _#_ |
 
-Write the issue number in the *Issue* column once the issue exists. Retest results: [cycle 2](cycle-2.md).
+Write the issue number in the *Issue* column once the issue exists. Retest results: [cycle 2](cycle-2.md); cycle 3: in each defect below.
 DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt service.
 
 ---
@@ -159,7 +163,11 @@ DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt
   user-info tricks, script options that try to drop or overwrite the `url` tag, 500 iterations/s, a metrics
   flood): median 0.73 s from the first foreign request to FAILED, at most 1.24 s, 1 to 194 requests reached
   the other host ([session-02.md](../exploratory/session-02.md)). The session found DEF-12 to DEF-14. TC-32
-  is still to be run in cycle 3.
+  was run in cycle 3.
+- **Retest, cycle 3 (31 Dec): PASS.** TC-32: the run was FAILED 0.4 s after its start, the reason names both hosts, no k6
+  container was left, and the audit log has `egress.violation`. The ES-02 probes repeated
+  ([probes.json](cycle-3/es-02/probes.json)): again 10 of 10 stopped, median 1.0 s, at most 2.8 s, 1 to 123 requests reached
+  the other host.
 - **Residual risk (accepted, T-06 decision "URL only"):** detection, not prevention: about a second of
   requests reaches the other host before k6 stops. A request `name` tag that is not the real URL, or the
   `hosts` option, hides where a request went (both confirmed by ES-02); a gRPC connect without a call is
@@ -236,7 +244,8 @@ DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt
   in the scenario list, a scenario (its author and its newest version's author), the version list and one
   version. Tests: `ScenarioMaskingApiTests` (all four endpoints as viewer, developer and admin),
   `ScenarioMaskingTest`; Postman folder 8 has a masking check per endpoint. The API-docs known gap is closed
-  (API 1.2.0). Retest: TC-03 and Postman folder 8 in cycle 3.
+  (API 1.2.0).
+- **Retest, cycle 3 (31 Dec): PASS.** TC-03: every login a viewer sees is `q***`, on the scenario, the runs and a run; Postman folder 8 passes.
 
 ---
 
@@ -304,8 +313,70 @@ DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt
   (`cancelledWithTarget`), the audit entry `run.cancelled` has `"reason": "target_deleted"` and the target, and the
   confirmation on *Targets* names the runs before the delete. Tests: `TargetDeletionApiTests` (running and queued
   runs, other runs untouched, a refused delete cancels nothing, viewer), `TargetDeletionConcurrencyTests` (the race);
-  both fail with the old behaviour. Web: `TargetsPage.test.tsx`, `RunPage.test.tsx`, `targets.spec.ts`. Retest: probe
-  V3 of ES-02 and TC-48 in cycle 3.
+  both fail with the old behaviour. Web: `TargetsPage.test.tsx`, `RunPage.test.tsx`, `targets.spec.ts`.
+- **Retest, cycle 3 (31 Dec): PASS.** TC-48: the run was CANCELLED 2.4 s after the delete and its page says why; probe V3: CANCELLED.
+
+---
+
+## DEF-15
+**The warm-up shading hides chart lines in the dark theme** · Low · P3
+
+- **Found by:** TC-43, screenshot in the dark theme ([shot](../manual/evidence/cycle-3/TC-43-warn-dark.png)).
+- **Steps:** set the system to the dark theme; open a run longer than its warm-up; look at *Second by second*.
+- **Expected:** a light tint behind the lines, as in the light theme.
+- **Actual:** the first 10 s and the seconds after the planned end are a bright grey block. Lines, grid and the label
+  "Baseline p95 …" are hard to see on it.
+- **Cause:** the shading has a fixed light colour (`--mantine-color-gray-3`, `web/src/runs/PerSecond.tsx`). The automated
+  contrast check covers text, not chart areas.
+- **Why it matters:** cosmetic; the results above the chart and the table of every second are not affected.
+
+---
+
+## DEF-16
+**Signing out while a page is open logs two errors with a stack trace** · Low · P3
+
+- **Found by:** reading the Control Service's log after cycle 3: two ERROR lines at the time of TC-06.
+- **Steps:** sign in, open any page, *Sign out*; read the log of the Control Service. Repeated 25 times: 34 ERROR lines.
+- **Expected:** no error: signing out is normal use.
+- **Actual:** `AuthorizationDeniedException: Access Denied` twice, "the response is already committed". The user sees nothing;
+  the sign-out itself works.
+- **Cause:** every page keeps a live stream open. Signing out ends it, and the server's last internal step for the stream
+  (an asynchronous dispatch) is checked again, now without a user (`SecurityConfig` has no rule for this kind of dispatch).
+- **Why it matters:** false alarms hide real errors in the log.
+
+---
+
+## DEF-17
+**The last seconds of a run are lost without a message when the Control Service is away at its end** · Medium · P1
+
+- **Found by:** exploratory session ES-03, probes R3 and R10 ([session-03.md](../exploratory/session-03.md)).
+- **Steps:** start a 20 s run on 2 workers for a scenario with a baseline; 4 s before its end run
+  `docker restart ltp-qa-control-1`.
+- **Expected:** the workers deliver the last seconds when the service is back; or the run says that seconds are missing, and gets
+  no PASS or FAIL from the rest.
+- **Actual:** 3 of 3 ordinary restarts (away 14 to 15 s): the run is COMPLETED with the verdict PASS, but its results cover 4 to 5 s
+  instead of 9. Only the workers' logs say "6 second(s) of metrics could not be delivered and are lost". With an outage of 35 s
+  the results covered 2 s, still PASS, and the page said that both workers "were lost", although both had run to the end
+  ([shot](../exploratory/evidence/session-03/R3-run-page.png)).
+- **Cause:** while k6 runs, a worker keeps up to 10 min of seconds and sends them later. After k6 has ended it tries for only 7 s
+  (`MetricsReporter.FLUSH_RETRIES`) and then drops them; the end of the segment is reported for 15 s
+  (`SegmentExecutor.FINISH_RETRIES`). Neither the summary nor the verdict checks how many seconds are there.
+- **Why it matters:** a quality gate can pass, or fail, on a part of the data, and nobody notices. It needs an outage at the very
+  end of a run; runs that go on after the restart lose nothing (ES-03, R1, R2, R8, R9).
+- **Severity:** Medium, like DEF-08 (a bad run that looks good). Workaround: start the run again after a restart.
+
+---
+
+## DEF-18
+**The run page throws away its results when one read fails** · Low · P3
+
+- **Found by:** exploratory session ES-03, probe R1.
+- **Steps:** open the page of a running run; restart the Control Service.
+- **Expected:** the page keeps the last values with the warning "Live data is unavailable", as the live overview does.
+- **Actual:** after about 3 s everything is replaced with "Could not load the run (HTTP 502)."
+  ([shot](../exploratory/evidence/session-03/R1-run-page-while-down.png)).
+- **Cause:** `RunPage.tsx` shows the error whenever the latest read failed, also when it still has the data of the read before.
+- **Why it matters:** the user loses sight of a run that goes on. Nothing is lost on the server.
 
 ---
 
@@ -498,5 +569,49 @@ Title: DEF-14 Deleting a verified target does not stop the runs that load it
 Delete the target while a run loads it: 204, and the run goes on to COMPLETED.
 Expected: the load stops (or the delete is refused while a run loads the host).
 Details: testing/execution/defects.md#def-14
+```
+</details>
+
+<details><summary>DEF-15 · labels: defect, severity:low</summary>
+
+```
+Title: DEF-15 The warm-up shading hides chart lines in the dark theme
+
+In the dark theme the warm-up part of the run charts is a bright grey block; lines and labels on it are hard to see.
+Expected: a light tint, as in the light theme.
+Details: testing/execution/defects.md#def-15
+```
+</details>
+
+<details><summary>DEF-16 · labels: defect, severity:low</summary>
+
+```
+Title: DEF-16 Signing out while a page is open logs two errors with a stack trace
+
+Sign in, open any page, sign out: the Control Service logs AuthorizationDeniedException twice. The user sees nothing.
+Expected: no error in the log.
+Details: testing/execution/defects.md#def-16
+```
+</details>
+
+<details><summary>DEF-17 · labels: defect, severity:medium</summary>
+
+```
+Title: DEF-17 The last seconds of a run are lost without a message when the Control Service is away at its end
+
+Restart the Control Service 4 s before the end of a run: 3 of 3 runs lost 5 to 7 s per worker, and still got the verdict PASS.
+Expected: the workers deliver the seconds later, or the run says that seconds are missing and gets no PASS or FAIL.
+Details: testing/execution/defects.md#def-17
+```
+</details>
+
+<details><summary>DEF-18 · labels: defect, severity:low</summary>
+
+```
+Title: DEF-18 The run page throws away its results when one read fails
+
+Restart the Control Service while the page of a running run is open: the page shows only "Could not load the run (HTTP 502)."
+Expected: the last values stay, with a warning, as on the live overview.
+Details: testing/execution/defects.md#def-18
 ```
 </details>

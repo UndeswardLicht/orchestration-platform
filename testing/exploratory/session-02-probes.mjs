@@ -8,12 +8,15 @@
 //   cd web && node ../testing/exploratory/session-02-probes.mjs [E1 E2 …]      (default: all probes)
 //   docker rm -f es02-foreign
 //
+// The answers go to evidence/session-02/probes.json. To repeat the session as a retest without touching that evidence,
+// name another folder: ES02_OUT=../testing/execution/cycle-3/es-02 node …
+//
 // "foreign" is a second web server on the k6 network: any host that is not the run's verified target. It logs
 // every request, so a probe can count what reached it. Needs Playwright from web/ (its request client only).
 import { execSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -21,7 +24,7 @@ const { request } = createRequire(join(process.cwd(), 'package.json'))('@playwri
 const only = process.argv.slice(2)
 const BASE = process.env.LTP_QA_URL ?? 'https://localhost:18543'
 const FOREIGN = process.env.ES02_FOREIGN ?? 'es02-foreign'
-const out = join(here, 'evidence', 'session-02')
+const out = process.env.ES02_OUT ? resolve(process.env.ES02_OUT) : join(here, 'evidence', 'session-02')
 mkdirSync(out, { recursive: true })
 const password = execSync(`sh "${join(here, '..', 'qa-env.sh')}" password`, { encoding: 'utf8' }).trim()
 const stamp = Date.now().toString(36)
@@ -45,6 +48,9 @@ async function api(method, path, body) {
 await api('GET', '/api/v1/auth/csrf')
 const signIn = await api('POST', '/api/v1/auth/login', { login: 'admin', password })
 if (signIn.status !== 200) throw new Error(`sign-in failed: ${signIn.status}`)
+
+// Why a request was refused: the detail, and for "Validation failed" the message of each field
+const why = (r) => [r.body?.detail, ...(r.body?.errors ?? []).map((e) => `${e.field}: ${e.message}`)].filter(Boolean).join(' | ')
 
 // ---- Helpers --------------------------------------------------------------------------------------------------
 const k6 = (...lines) => lines.join(NL) + NL
@@ -80,7 +86,7 @@ async function attempt(name, script, extra = {}) {
   const id = await scenario(name, script)
   const since = new Date(Date.now() - 1000).toISOString()
   const started = await api('POST', '/api/v1/runs', body(id, extra))
-  if (started.status !== 202) return { start: started.status, detail: started.body?.detail ?? started.body }
+  if (started.status !== 202) return { start: started.status, detail: why(started) || started.body }
   const details = await waitEnd(started.body.runId)
   await sleep(1500)
   const hits = foreignHits(since)
@@ -91,6 +97,7 @@ async function attempt(name, script, extra = {}) {
     run: run.id,
     status: run.status,
     reason: run.failureReason,
+    k6Errors: details.k6Errors ?? null,
     requests: details.summary?.requests ?? null,
     foreignHits: hits.count,
     firstForeignHit: hits.first,
@@ -190,7 +197,7 @@ probe('V1', 'Target URLs that look like the verified host', async () => {
   for (const target of targets) {
     const r = await api('POST', '/api/v1/runs', body(id, { targetUrl: target }))
     if (r.status === 202) await api('POST', `/api/v1/runs/${r.body.runId}/cancel`)
-    answers[target] = r.status === 202 ? `accepted: run ${r.body.runId}` : `${r.status} ${r.body?.detail ?? ''}`
+    answers[target] = r.status === 202 ? `accepted: run ${r.body.runId}` : `${r.status} ${why(r)}`
     await sleep(r.status === 202 ? 4000 : 0)
   }
   return answers
@@ -203,7 +210,7 @@ probe('V2', 'Add the other host as a target and verify it (it serves no token)',
   const run = await api('POST', '/api/v1/runs', body(await scenario('foreign-target', k6("import http from 'k6/http';",
     'export default function () {', BASE_GET, '}')), { targetUrl: 'http://foreign' }))
   await api('DELETE', `/api/v1/targets/${add.body.id}`)
-  return { verify: verify.status, status: verify.body?.status, reason: verify.body?.lastCheck ?? verify.body?.checks ?? null, run: run.status, runDetail: run.body?.detail }
+  return { verify: verify.status, status: verify.body?.status, reason: verify.body?.lastError ?? null, run: run.status, runDetail: why(run) }
 })
 
 probe('V3', 'Delete the verified target while a run against it is running', async () => {
@@ -216,7 +223,7 @@ probe('V3', 'Delete the verified target while a run against it is running', asyn
   const again = await api('POST', '/api/v1/runs', body(id))
   sh(`sh "${join(here, '..', 'qa-env.sh')}" verify`)
   return { delete: del.status, deleteDetail: del.body?.detail ?? null, runAfterDelete: details.run.status,
-    reason: details.run.failureReason, newRunAfterDelete: again.status, newRunDetail: again.body?.detail ?? null }
+    reason: details.run.failureReason, newRunAfterDelete: again.status, newRunDetail: why(again) || null }
 })
 
 // ---- Run ------------------------------------------------------------------------------------------------------

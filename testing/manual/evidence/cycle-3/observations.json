@@ -1,0 +1,2649 @@
+{
+  "TC-01": {
+    "executedAt": "2026-12-31T17:09:52.010Z",
+    "durationMs": 720,
+    "observed": {
+      "url": "https://localhost:18543/scenarios",
+      "header": "LTP\n\nadmin\n\nADMIN\nSign out",
+      "menu": [
+        "Live",
+        "Scenarios",
+        "Runs",
+        "Targets",
+        "Workers",
+        "Settings",
+        "API tokens",
+        "Audit log"
+      ],
+      "shot": "TC-01-signed-in.png"
+    }
+  },
+  "TC-07": {
+    "executedAt": "2026-12-31T17:09:52.737Z",
+    "durationMs": 2708,
+    "observed": {
+      "afterCreate": "/scenarios (list)",
+      "row": "Manual TC-07 mybtk8kd V1 qa-dev-mybtk8kd Dec 31, 2026, 6:09 PM",
+      "scenarioId": 3,
+      "heading": "Manual TC-07 mybtk8kd",
+      "scriptUnchanged": true,
+      "shots": [
+        "TC-07-list.png",
+        "TC-07-opened.png"
+      ]
+    }
+  },
+  "TC-12": {
+    "executedAt": "2026-12-31T17:09:55.449Z",
+    "durationMs": 6672,
+    "observed": {
+      "heartbeats": {
+        "before": [
+          "15ba2290b74d 2026-12-31T17:09:55.111598Z",
+          "22c02c842d68 2026-12-31T17:09:57.033953Z",
+          "4afb9f7b81af 2026-12-31T17:09:57.018492Z",
+          "4d59a3a834c4 2026-12-31T17:09:57.082418Z"
+        ],
+        "after5s": [
+          "15ba2290b74d 2026-12-31T17:10:01.136427Z",
+          "22c02c842d68 2026-12-31T17:10:01.050651Z",
+          "4afb9f7b81af 2026-12-31T17:10:01.038757Z",
+          "4d59a3a834c4 2026-12-31T17:10:01.100554Z"
+        ]
+      },
+      "summary": "4 ONLINE — 4 CPUs free for runs",
+      "first": [
+        "Name\tStatus\tLast heartbeat\tResources\tVersion\tRegistered",
+        "15ba2290b74d\t\nONLINE\n\tjust now\t1 CPU, 512 MB\tqa\tDec 31, 2026, 5:39 PM",
+        "22c02c842d68\t\nONLINE\n\tjust now\t1 CPU, 512 MB\tqa\tDec 31, 2026, 5:39 PM",
+        "4afb9f7b81af\t\nONLINE\n\tjust now\t1 CPU, 512 MB\tqa\tDec 31, 2026, 5:39 PM",
+        "4d59a3a834c4\t\nONLINE\n\tjust now\t1 CPU, 512 MB\tqa\tDec 31, 2026, 5:39 PM"
+      ],
+      "later": [
+        "Name\tStatus\tLast heartbeat\tResources\tVersion\tRegistered",
+        "15ba2290b74d\t\nONLINE\n\t2 s ago\t1 CPU, 512 MB\tqa\tDec 31, 2026, 5:39 PM",
+        "22c02c842d68\t\nONLINE\n\t3 s ago\t1 CPU, 512 MB\tqa\tDec 31, 2026, 5:39 PM",
+        "4afb9f7b81af\t\nONLINE\n\t3 s ago\t1 CPU, 512 MB\tqa\tDec 31, 2026, 5:39 PM",
+        "4d59a3a834c4\t\nONLINE\n\t2 s ago\t1 CPU, 512 MB\tqa\tDec 31, 2026, 5:39 PM"
+      ],
+      "shot": "TC-12-workers.png"
+    }
+  },
+  "TC-15": {
+    "executedAt": "2026-12-31T17:45:59.918Z",
+    "durationMs": 37541,
+    "observed": {
+      "runId": 87,
+      "statusesWithoutReload": [
+        {
+          "status": "QUEUED",
+          "afterMs": 625
+        },
+        {
+          "status": "RUNNING",
+          "afterMs": 3323
+        },
+        {
+          "status": "COMPLETED",
+          "afterMs": 34428
+        }
+      ],
+      "verdicts": [
+        "VERDICT: PENDING",
+        "VERDICT: NO BASELINE"
+      ],
+      "firstRow": "Run #87 COMPLETED NO BASELINE Manual base mybuup3o v1 40 VUs on 4 workers, 30 s http://demo-target:8090 Dec 31, 2026, 6:46 PM by qa-dev-mybuup3o",
+      "shots": [
+        "TC-15-running.png",
+        "TC-15-completed.png",
+        "TC-15-list.png"
+      ]
+    }
+  },
+  "TC-29": {
+    "executedAt": "2026-12-31T17:10:37.049Z",
+    "durationMs": 13777,
+    "observed": {
+      "deleted": "Delete demo-target? No test is loading this host now. New runs against this host are refused until it is added and verified again (with a new token). Past runs keep their results. Delete target Keep it",
+      "refused": {
+        "input": {
+          "vus": 2,
+          "workers": 1,
+          "duration": 10,
+          "target": "http://demo-target:8090"
+        },
+        "hint": "demo-target is not a verified target, so runs against it are refused. Add it on the Targets page",
+        "url": "https://localhost:18543/runs/new?scenario=3",
+        "messages": [
+          "Host 'demo-target' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+        ],
+        "shot": "TC-29-refused.png"
+      },
+      "hostFilledIn": "demo-target",
+      "pending": {
+        "card": "demo-target PENDING Added by qa-dev-mybtk8kd on Dec 31, 2026, 6:10 PM Prove that you control demo-target: publish one of the two File: serve the token, and nothing else, at one of these addresses (HTTPS on port 443 is tried first, then HTTP on port 80; redirects are not followed). File address (HTTPS) https://demo-target/.well-known/ltp-verification/NMs6DZMKp3kKMQiR_L94r1msjBrnliPtg8Vbz_1SdvE ⧉ File address (HTTP) http://demo-target/.well-known/ltp-verification/NMs6DZMKp3kKMQiR_L94r1msjBrnliPtg8Vbz_1SdvE ⧉ File content (the token) NMs6DZMKp3kKMQiR_L94r1msjBrnliPtg8Vbz_1SdvE ⧉ Or DNS: a TXT record with this name and value. TXT record name _ltp-challenge.demo-target ⧉ TXT record value ltp-verify=NMs6DZMKp3kKMQiR_L94r1msjBrnliPtg8Vbz_1SdvE ⧉ Verify now File only DNS only Delete",
+        "https": "https://demo-target/.well-known/ltp-verification/NMs6DZMKp3kKMQiR_L94r1msjBrnliPtg8Vbz_1SdvE",
+        "http": "http://demo-target/.well-known/ltp-verification/NMs6DZMKp3kKMQiR_L94r1msjBrnliPtg8Vbz_1SdvE",
+        "tokenLength": 43,
+        "dnsName": "_ltp-challenge.demo-target",
+        "dnsValue": "ltp-verify=NMs6DZMKp3kKMQiR_L94r1msjBrnliPtg8Vbz_1SdvE",
+        "copyButtons": 5,
+        "shot": "TC-29-pending.png"
+      },
+      "verified": {
+        "card": "demo-target VERIFIED Added by qa-dev-mybtk8kd on Dec 31, 2026, 6:10 PM · verified on Dec 31, 2026, 6:10 PM by file · last checked Dec 31, 2026, 6:10 PM Check again Delete Verified. Runs may now load demo-target.",
+        "shot": "TC-29-verified.png"
+      },
+      "accepted": {
+        "input": {
+          "vus": 2,
+          "workers": 1,
+          "duration": 10,
+          "target": "http://demo-target:8090"
+        },
+        "hint": "demo-target is a verified target.",
+        "url": "https://localhost:18543/runs/3",
+        "messages": [
+          "Run #3 started\nIt is QUEUED until every worker has started k6."
+        ],
+        "shot": "TC-29-accepted.png",
+        "runId": 3,
+        "cancel": 202
+      },
+      "audit": {
+        "target.deleted": {
+          "actor": "admin",
+          "actorKind": "USER",
+          "details": {
+            "target": 1,
+            "host": "demo-target"
+          }
+        },
+        "target.created": {
+          "actor": "qa-dev-mybtk8kd",
+          "actorKind": "USER",
+          "details": {
+            "target": 2,
+            "host": "demo-target"
+          }
+        },
+        "target.verified": {
+          "actor": "qa-dev-mybtk8kd",
+          "actorKind": "USER",
+          "details": {
+            "target": 2,
+            "host": "demo-target",
+            "method": "HTTP"
+          }
+        },
+        "run.refused": {
+          "actor": "qa-dev-mybtk8kd",
+          "actorKind": "USER",
+          "details": {
+            "reason": "host_unknown",
+            "host": "demo-target"
+          }
+        },
+        "run.started": {
+          "actor": "qa-dev-mybtk8kd",
+          "actorKind": "USER",
+          "details": {
+            "run": 3,
+            "scenario": 3,
+            "version": 1,
+            "host": "demo-target",
+            "target": 2,
+            "profile": "constant-vus",
+            "durationSec": 10,
+            "workers": 1,
+            "rpsLimit": 1000,
+            "k6Cpus": "1",
+            "k6MemoryMb": 512,
+            "warmupSec": 10,
+            "source": "UI"
+          }
+        }
+      }
+    }
+  },
+  "TC-33": {
+    "executedAt": "2026-12-31T17:10:50.836Z",
+    "durationMs": 4016,
+    "observed": {
+      "shown": {
+        "text": "Token \"qa-ci-mybtljgy\" created Copy it now and store it as a secret of your pipeline. It is shown only this once. ltp_mSpJNToc… ⧉ Send it with every call: Authorization: Bearer ltp_mSpJNToc…. No cookie and no CSRF header needed. I have copied it",
+        "wellFormed": true,
+        "copied": true,
+        "panelLeft": 0
+      },
+      "fresh": {
+        "card": "qa-ci-mybtljgy ACTIVE ltp_mSpJNToc… Created Dec 31, 2026, 6:10 PM · expires Mar 31, 2027, 7:10 PM · never used Revoke",
+        "shot": "TC-33-created.png"
+      },
+      "me": {
+        "status": 200,
+        "body": {
+          "id": 2,
+          "login": "qa-dev-mybtk8kd",
+          "role": "DEVELOPER"
+        }
+      },
+      "used": "qa-ci-mybtljgy ACTIVE ltp_mSpJNToc… Created Dec 31, 2026, 6:10 PM · expires Mar 31, 2027, 7:10 PM · last used Dec 31, 2026, 6:10 PM Revoke",
+      "revoked": {
+        "card": "qa-ci-mybtljgy REVOKED ltp_mSpJNToc… Created Dec 31, 2026, 6:10 PM · expires Mar 31, 2027, 7:10 PM · last used Dec 31, 2026, 6:10 PM · revoked Dec 31, 2026, 6:10 PM",
+        "buttons": 0,
+        "call": "401 This API token was revoked. Create a new one on the API tokens page.",
+        "shot": "TC-33-revoked.png"
+      },
+      "audit": {
+        "created": {
+          "entries": [
+            {
+              "actor": "qa-dev-mybtk8kd",
+              "actorKind": "USER",
+              "details": {
+                "tokenId": 1,
+                "prefix": "ltp_mSpJNToc",
+                "name": "qa-ci-mybtljgy",
+                "expiresAt": "2027-03-31T17:10:51.591922Z"
+              }
+            }
+          ],
+          "shot": "TC-33-token-created.png"
+        },
+        "revoked": {
+          "entries": [
+            {
+              "actor": "qa-dev-mybtk8kd",
+              "actorKind": "USER",
+              "details": {
+                "tokenId": 1,
+                "prefix": "ltp_mSpJNToc",
+                "name": "qa-ci-mybtljgy"
+              }
+            }
+          ],
+          "shot": "TC-33-token-revoked.png"
+        }
+      },
+      "tokenInAuditLog": false
+    }
+  },
+  "TC-35": {
+    "executedAt": "2026-12-31T17:10:54.856Z",
+    "durationMs": 62398,
+    "observed": {
+      "runs": {
+        "a": 4,
+        "b": 5,
+        "c": 6
+      },
+      "before": "The scenario has no baseline yet.",
+      "first": {
+        "dialog": "Make run #4 the baseline? Later runs of qa-scenario-mybtk8kd, of every version, are compared with this run (version 1). The scenario has no baseline yet; if it has no threshold rules either, it also gets two: p95 ≤ baseline + 10 % and error rate ≤ baseline + 1 percentage point. A baseline can be replaced later, but not removed. Keep the current one Set as baseline",
+        "shot": "TC-35-dialog-first.png"
+      },
+      "runA": {
+        "note": "This run is the scenario's baseline (set by qa-dev-mybtk8kd on Dec 31, 2026, 6:11 PM): later runs are compared with it.",
+        "badge": 1,
+        "button": 0,
+        "shot": "TC-35-run-a.png"
+      },
+      "listed": {
+        "flagged": [
+          "Run #4"
+        ],
+        "shot": "TC-35-runs.png"
+      },
+      "runB": {
+        "note": "Baseline: run #4 (version 1, p95 91.3 ms), set by qa-dev-mybtk8kd on Dec 31, 2026, 6:11 PM.",
+        "warning": "The baseline ran another version of the script This run is version 2, the baseline version 1. If the script changed what it requests, the two are not comparable.",
+        "dashedLine": 1,
+        "shot": "TC-35-run-b.png"
+      },
+      "second": {
+        "dialog": "Make run #5 the baseline? Later runs of qa-scenario-mybtk8kd, of every version, are compared with this run (version 2). It replaces the current baseline, run #4 (version 1), which stays in the scenario's history. A baseline can be replaced later, but not removed. Keep the current one Set as baseline",
+        "shot": "TC-35-dialog-replace.png"
+      },
+      "listOfScenario": {
+        "entries": [
+          "Run #5 version 2 ACTIVE p95 58.9 ms · p99 293 ms · 256.14 req/s · 0 % failed Set by qa-dev-mybtk8kd on Dec 31, 2026, 6:11 PM",
+          "Run #4 version 1 REPLACED p95 91.3 ms · p99 340 ms · 184.71 req/s · 0 % failed Set by qa-dev-mybtk8kd on Dec 31, 2026, 6:11 PM; replaced on Dec 31, 2026, 6:11 PM"
+        ],
+        "shot": "TC-35-scenario.png"
+      },
+      "live": {
+        "noteBefore": "Baseline: run #5 (version 2, p95 58.9 ms), set by qa-dev-mybtk8kd on Dec 31, 2026, 6:11 PM.",
+        "note": "Baseline: run #4 (version 1, p95 91.3 ms), set by qa-dev-mybtk8kd on Dec 31, 2026, 6:11 PM.",
+        "afterMs": 234,
+        "dashedLine": 1,
+        "shot": "TC-35-live.png"
+      },
+      "audit": {
+        "entries": [
+          {
+            "actor": "qa-dev-mybtk8kd",
+            "actorKind": "USER",
+            "details": {
+              "run": 4,
+              "scenario": 4,
+              "version": 1,
+              "previous": 5
+            }
+          },
+          {
+            "actor": "qa-dev-mybtk8kd",
+            "actorKind": "USER",
+            "details": {
+              "run": 5,
+              "scenario": 4,
+              "version": 2,
+              "previous": 4
+            }
+          },
+          {
+            "actor": "qa-dev-mybtk8kd",
+            "actorKind": "USER",
+            "details": {
+              "run": 4,
+              "scenario": 4,
+              "version": 1,
+              "previous": null
+            }
+          }
+        ],
+        "shot": "TC-35-baseline-set.png"
+      }
+    }
+  },
+  "TC-37": {
+    "executedAt": "2026-12-31T17:11:57.259Z",
+    "durationMs": 31976,
+    "observed": {
+      "before": {
+        "section": "Threshold rules Add rule Every run of this scenario is compared with its baseline: each rule says how far it may be from it. No baseline yet, so runs cannot be checked: set a completed run as the baseline. If the scenario still has no rules then, it gets two: p95 ≤ baseline + 10 % and error rate ≤ baseline + 1 percentage point. No rules yet.",
+        "shot": "TC-37-no-rules.png"
+      },
+      "dialog": {
+        "dialog": "Make run #7 the baseline? Later runs of qa-rules-mybtk8kd, of every version, are compared with this run (version 1). The scenario has no baseline yet; if it has no threshold rules either, it also gets two: p95 ≤ baseline + 10 % and error rate ≤ baseline + 1 percentage point. A baseline can be replaced later, but not removed. Keep the current one Set as baseline",
+        "shot": "TC-37-dialog.png"
+      },
+      "defaults": {
+        "rules": [
+          "p95 ≤ baseline + 10 % p95 response time at most the baseline plus 10 % of the baseline. Fails the first run that breaks it. Added by qa-dev-mybtk8kd on Dec 31, 2026, 6:12 PM Change Delete",
+          "error rate ≤ baseline + 1 pp Error rate at most the baseline plus 1 percentage point. Fails the first run that breaks it. Added by qa-dev-mybtk8kd on Dec 31, 2026, 6:12 PM Change Delete"
+        ],
+        "shot": "TC-37-defaults.png"
+      },
+      "added": {
+        "direction": "at least (≥)",
+        "preview": "Later runs must keep: rps ≥ baseline - 5 %. Fails the first run that breaks it.",
+        "shot": "TC-37-form.png",
+        "rules": [
+          "p95 ≤ baseline + 10 % p95 response time at most the baseline plus 10 % of the baseline. Fails the first run that breaks it. Added by qa-dev-mybtk8kd on Dec 31, 2026, 6:12 PM Change Delete",
+          "error rate ≤ baseline + 1 pp Error rate at most the baseline plus 1 percentage point. Fails the first run that breaks it. Added by qa-dev-mybtk8kd on Dec 31, 2026, 6:12 PM Change Delete",
+          "rps ≥ baseline - 5 % Requests per second at least the baseline minus 5 % of the baseline. Fails the first run that breaks it. Added by qa-dev-mybtk8kd on Dec 31, 2026, 6:12 PM Change Delete"
+        ]
+      },
+      "changed": {
+        "rule": "p95 ≤ baseline + 15 % p95 response time at most the baseline plus 15 % of the baseline. Fails the first run that breaks it. Added by qa-dev-mybtk8kd on Dec 31, 2026, 6:12 PM; changed by qa-dev-mybtk8kd on Dec 31, 2026, 6:12 PM Change Delete",
+        "shot": "TC-37-changed.png"
+      },
+      "audit": {
+        "added": {
+          "entries": [
+            {
+              "actor": "qa-dev-mybtk8kd",
+              "actorKind": "USER",
+              "details": {
+                "rule": 5,
+                "scenario": 5,
+                "condition": "rps >= baseline - 5 %",
+                "default": false
+              }
+            },
+            {
+              "actor": "qa-dev-mybtk8kd",
+              "actorKind": "USER",
+              "details": {
+                "rule": 4,
+                "scenario": 5,
+                "condition": "error rate <= baseline + 1 pp",
+                "default": true
+              }
+            },
+            {
+              "actor": "qa-dev-mybtk8kd",
+              "actorKind": "USER",
+              "details": {
+                "rule": 3,
+                "scenario": 5,
+                "condition": "p95 <= baseline + 10 %",
+                "default": true
+              }
+            }
+          ],
+          "shot": "TC-37-rule-created.png"
+        },
+        "changed": {
+          "entries": [
+            {
+              "actor": "qa-dev-mybtk8kd",
+              "actorKind": "USER",
+              "details": {
+                "rule": 3,
+                "scenario": 5,
+                "condition": "p95 <= baseline + 15 %",
+                "was": "p95 <= baseline + 10 %"
+              }
+            }
+          ],
+          "shot": "TC-37-rule-updated.png"
+        }
+      }
+    }
+  },
+  "TC-39": {
+    "executedAt": "2026-12-31T17:12:29.240Z",
+    "durationMs": 26885,
+    "observed": {
+      "whileRunning": {
+        "badge": "VERDICT: PENDING",
+        "section": 0,
+        "shot": "TC-39-running.png"
+      },
+      "seen": [
+        {
+          "page": "RUNNING · VERDICT: PENDING",
+          "msAfterEndShown": -19060
+        },
+        {
+          "page": "COMPLETED · VERDICT: PENDING · comparing",
+          "msAfterEndShown": 0
+        },
+        {
+          "page": "COMPLETED · VERDICT: PASS",
+          "msAfterEndShown": 625
+        }
+      ],
+      "verdict": {
+        "verdict": "PASS",
+        "computedAt": "2026-12-31T17:12:52.323697Z",
+        "lastReportAt": "2026-12-31T17:12:51.688270Z"
+      },
+      "result": {
+        "runId": 8,
+        "badge": "VERDICT: PASS",
+        "panel": "Verdict PASS Every threshold rule was kept compared with the baseline: All 2 rules were kept. Compared with the baseline, run #7, under the rules as they were then. Rule Baseline value Actual value Limit Difference Status p95 ≤ baseline + 10 % 75.4 ms 77.3 ms ≤ 82.9 ms +1.91 ms (+2.5 %) KEPT error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT Computed Dec 31, 2026, 6:12 PM, 0.6 s after the last worker report.",
+        "rows": [
+          "Rule Baseline value Actual value Limit Difference Status",
+          "p95 ≤ baseline + 10 % 75.4 ms 77.3 ms ≤ 82.9 ms +1.91 ms (+2.5 %) KEPT",
+          "error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT"
+        ],
+        "shot": "TC-39-verdict.png"
+      },
+      "row": "Run #8 COMPLETED PASS qa-rules-mybtk8kd v1 10 VUs on 2 workers, 20 s http://demo-target:8090 Dec 31, 2026, 6:12 PM by qa-dev-mybtk8kd",
+      "afterRuleChange": {
+        "runId": 8,
+        "badge": "VERDICT: PASS",
+        "panel": "Verdict PASS Every threshold rule was kept compared with the baseline: All 2 rules were kept. Compared with the baseline, run #7, under the rules as they were then. Rule Baseline value Actual value Limit Difference Status p95 ≤ baseline + 10 % 75.4 ms 77.3 ms ≤ 82.9 ms +1.91 ms (+2.5 %) KEPT error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT Computed Dec 31, 2026, 6:12 PM, 0.6 s after the last worker report.",
+        "rows": [
+          "Rule Baseline value Actual value Limit Difference Status",
+          "p95 ≤ baseline + 10 % 75.4 ms 77.3 ms ≤ 82.9 ms +1.91 ms (+2.5 %) KEPT",
+          "error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT"
+        ],
+        "shot": "TC-39-after-rule-change.png"
+      }
+    }
+  },
+  "TC-41": {
+    "executedAt": "2026-12-31T17:12:56.128Z",
+    "durationMs": 7512,
+    "observed": {
+      "started": {
+        "status": 202,
+        "location": "/api/v1/runs/9",
+        "body": {
+          "runId": 9,
+          "status": "QUEUED"
+        }
+      },
+      "read": {
+        "source": "API",
+        "startedBy": "qa-dev-mybtk8kd"
+      },
+      "onPage": {
+        "startedBy": "qa-dev-mybtk8kd (API token) on Dec 31, 2026, 6:12 PM",
+        "shot": "TC-41-api-run.png",
+        "inList": 1
+      },
+      "cancelled": {
+        "answer": 202,
+        "status": "CANCELLED"
+      },
+      "web": {
+        "runId": 10,
+        "startedBy": "qa-dev-mybtk8kd (web app) on Dec 31, 2026, 6:13 PM",
+        "shot": "TC-41-web-run.png"
+      },
+      "audit": {
+        "entries": [
+          {
+            "actor": "qa-dev-mybtk8kd",
+            "actorKind": "USER",
+            "details": {
+              "run": 10,
+              "scenario": 5,
+              "version": 1,
+              "host": "demo-target",
+              "target": 2,
+              "profile": "constant-vus",
+              "durationSec": 60,
+              "workers": 2,
+              "rpsLimit": 1000,
+              "k6Cpus": "1",
+              "k6MemoryMb": 512,
+              "warmupSec": 10,
+              "source": "UI"
+            }
+          },
+          {
+            "actor": "qa-dev-mybtk8kd",
+            "actorKind": "TOKEN",
+            "details": {
+              "run": 9,
+              "scenario": 5,
+              "version": 1,
+              "host": "demo-target",
+              "target": 2,
+              "profile": "constant-vus",
+              "durationSec": 60,
+              "workers": 2,
+              "rpsLimit": 1000,
+              "k6Cpus": "1",
+              "k6MemoryMb": 512,
+              "warmupSec": 10,
+              "source": "API",
+              "token": "ltp_uMKgL0vP"
+            }
+          }
+        ],
+        "shot": "TC-41-run-started.png"
+      },
+      "revoked": {
+        "answer": "401 This API token was revoked. Create a new one on the API tokens page.",
+        "newRuns": 0
+      }
+    }
+  },
+  "TC-42": {
+    "executedAt": "2026-12-31T17:13:03.643Z",
+    "durationMs": 298526,
+    "observed": {
+      "good": {
+        "exit": 0,
+        "runId": 12,
+        "stderr": [
+          "Run 12 started: scenario 5, 60 s on 2 worker(s), https://localhost:18543/runs/12",
+          "Gate PASS: All 2 rules kept. https://localhost:18543/runs/12"
+        ],
+        "stdout": {
+          "runId": 12,
+          "gate": "PASS",
+          "runStatus": "COMPLETED",
+          "reason": "All 2 rules kept",
+          "baselineRunId": 11,
+          "rulesChecked": 2,
+          "violatedRules": [],
+          "runUrl": "https://localhost:18543/runs/12",
+          "decidedAt": "2026-12-31T17:15:09.552810Z"
+        },
+        "pending": {
+          "lines": 11,
+          "statuses": [
+            "QUEUED",
+            "RUNNING"
+          ]
+        }
+      },
+      "live": "TC-42-running.png",
+      "goodPage": {
+        "runId": 12,
+        "badge": "VERDICT: PASS",
+        "panel": "Verdict PASS Every threshold rule was kept compared with the baseline: All 2 rules were kept. Compared with the baseline, run #11, under the rules as they were then. Rule Baseline value Actual value Limit Difference Status p95 ≤ baseline + 10 % 78.5 ms 77.4 ms ≤ 86.4 ms −1.14 ms (−1.5 %) KEPT error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT Computed Dec 31, 2026, 6:15 PM, 0.3 s after the last worker report.",
+        "rows": [
+          "Rule Baseline value Actual value Limit Difference Status",
+          "p95 ≤ baseline + 10 % 78.5 ms 77.4 ms ≤ 86.4 ms −1.14 ms (−1.5 %) KEPT",
+          "error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT"
+        ],
+        "shot": "TC-42-pass.png"
+      },
+      "slow": {
+        "exit": 1,
+        "runId": 13,
+        "stderr": [
+          "Run 13 started: scenario 5, 60 s on 2 worker(s), https://localhost:18543/runs/13",
+          "  broken: p95 <= baseline + 10 %: baseline 78.52479278963376, actual 101.87975323086692, limit 86.37727206859714 (29.74 %)",
+          "error: Gate FAIL for run 13: 1 of 2 rules broken: p95 <= baseline + 10 %. https://localhost:18543/runs/13"
+        ],
+        "stdout": {
+          "runId": 13,
+          "gate": "FAIL",
+          "runStatus": "COMPLETED",
+          "reason": "1 of 2 rules broken: p95 <= baseline + 10 %",
+          "baselineRunId": 11,
+          "rulesChecked": 2,
+          "violatedRules": [
+            {
+              "ruleId": 3,
+              "metric": "P95",
+              "condition": "p95 <= baseline + 10 %",
+              "baseline": 78.52479278963376,
+              "actual": 101.87975323086692,
+              "limit": 86.37727206859714,
+              "diffPct": 29.74214844959935,
+              "status": "FAIL",
+              "confirmRuns": 1,
+              "inARow": 1
+            }
+          ],
+          "runUrl": "https://localhost:18543/runs/13",
+          "decidedAt": "2026-12-31T17:16:14.829740Z"
+        },
+        "pending": {
+          "lines": 12,
+          "statuses": [
+            "QUEUED",
+            "RUNNING",
+            "COMPLETED"
+          ]
+        }
+      },
+      "slowPage": {
+        "runId": 13,
+        "badge": "VERDICT: FAIL",
+        "panel": "Verdict FAIL At least one threshold rule was broken compared with the baseline: 1 of 2 rules was broken. Compared with the baseline, run #11, under the rules as they were then. Rule Baseline value Actual value Limit Difference Status p95 ≤ baseline + 10 % 78.5 ms 102 ms ≤ 86.4 ms +23.4 ms (+29.7 %) BROKEN error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT Computed Dec 31, 2026, 6:16 PM, 0.3 s after the last worker report.",
+        "rows": [
+          "Rule Baseline value Actual value Limit Difference Status",
+          "p95 ≤ baseline + 10 % 78.5 ms 102 ms ≤ 86.4 ms +23.4 ms (+29.7 %) BROKEN",
+          "error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT"
+        ],
+        "shot": "TC-42-fail.png"
+      },
+      "noBaseline": {
+        "fail": {
+          "exit": 1,
+          "runId": 14,
+          "stderr": [
+            "Run 14 started: scenario 6, 60 s on 2 worker(s), https://localhost:18543/runs/14",
+            "error: Run 14 has no baseline to compare with; the build fails (--on-no-baseline fail). https://localhost:18543/runs/14"
+          ],
+          "stdout": {
+            "runId": 14,
+            "gate": "NO_BASELINE",
+            "runStatus": "COMPLETED",
+            "reason": "The scenario has no baseline yet, so there is nothing to compare with. Set a COMPLETED run as its baseline; the runs after it are compared with it.",
+            "baselineRunId": null,
+            "rulesChecked": 0,
+            "violatedRules": [],
+            "runUrl": "https://localhost:18543/runs/14",
+            "decidedAt": "2026-12-31T17:17:26.604550Z"
+          },
+          "pending": {
+            "lines": 12,
+            "statuses": [
+              "QUEUED",
+              "RUNNING"
+            ]
+          }
+        },
+        "pass": {
+          "exit": 0,
+          "runId": 15,
+          "stderr": [
+            "Run 15 started: scenario 6, 60 s on 2 worker(s), https://localhost:18543/runs/15",
+            "warning: Run 15 has no baseline to compare with; passing (--on-no-baseline pass). https://localhost:18543/runs/15"
+          ],
+          "stdout": {
+            "runId": 15,
+            "gate": "NO_BASELINE",
+            "runStatus": "COMPLETED",
+            "reason": "The scenario has no baseline yet, so there is nothing to compare with. Set a COMPLETED run as its baseline; the runs after it are compared with it.",
+            "baselineRunId": null,
+            "rulesChecked": 0,
+            "violatedRules": [],
+            "runUrl": "https://localhost:18543/runs/15",
+            "decidedAt": "2026-12-31T17:17:26.604550Z"
+          },
+          "pending": {
+            "lines": 12,
+            "statuses": [
+              "QUEUED",
+              "RUNNING"
+            ]
+          }
+        }
+      },
+      "cancelled": {
+        "exit": 1,
+        "runId": 16,
+        "stderr": [
+          "Run 16 started: scenario 5, 120 s on 2 worker(s), https://localhost:18543/runs/16",
+          "error: Gate ERROR for run 16: The run was CANCELLED, so it is not compared with the baseline. Only a COMPLETED run gets PASS or FAIL. https://localhost:18543/runs/16"
+        ],
+        "stdout": {
+          "runId": 16,
+          "gate": "ERROR",
+          "runStatus": "CANCELLED",
+          "reason": "The run was CANCELLED, so it is not compared with the baseline. Only a COMPLETED run gets PASS or FAIL.",
+          "baselineRunId": null,
+          "rulesChecked": 0,
+          "violatedRules": [],
+          "runUrl": "https://localhost:18543/runs/16",
+          "decidedAt": "2026-12-31T17:17:55.726575Z"
+        },
+        "pending": {
+          "lines": 5,
+          "statuses": [
+            "QUEUED",
+            "RUNNING",
+            "CANCELLING"
+          ]
+        }
+      },
+      "viewerReads": {
+        "answer": {
+          "runId": 13,
+          "gate": "FAIL",
+          "runStatus": "COMPLETED",
+          "reason": "1 of 2 rules broken: p95 <= baseline + 10 %",
+          "baselineRunId": 11,
+          "rulesChecked": 2,
+          "violatedRules": [
+            {
+              "ruleId": 3,
+              "metric": "P95",
+              "condition": "p95 <= baseline + 10 %",
+              "baseline": 78.52479278963376,
+              "actual": 101.87975323086692,
+              "limit": 86.37727206859714,
+              "diffPct": 29.74214844959935,
+              "status": "FAIL",
+              "confirmRuns": 1,
+              "inARow": 1
+            }
+          ],
+          "runUrl": "https://localhost:18543/runs/13",
+          "decidedAt": "2026-12-31T17:16:14.829740Z"
+        },
+        "sameTwice": true,
+        "sameAsScript": true
+      }
+    }
+  },
+  "TC-43": {
+    "executedAt": "2026-12-31T17:18:02.178Z",
+    "durationMs": 306772,
+    "observed": {
+      "refused": {
+        "0": {
+          "messages": [
+            "Confirmation must be a whole number from 1 to 5 (1 = the first broken run fails)."
+          ],
+          "open": true,
+          "stored": 1,
+          "shot": "TC-43-confirmation-0.png"
+        },
+        "6": {
+          "messages": [
+            "Confirmation must be a whole number from 1 to 5 (1 = the first broken run fails)."
+          ],
+          "open": true,
+          "stored": 1,
+          "shot": "TC-43-confirmation-6.png"
+        }
+      },
+      "set": {
+        "form": "Later runs must keep: p95 ≤ baseline + 10 %. Fails on 2 runs in a row; the first gives a warning.",
+        "dialogNarrow": {
+          "overflow": 0,
+          "shot": "TC-43-dialog-360.png"
+        },
+        "listed": "p95 ≤ baseline + 10 % p95 response time at most the baseline plus 10 % of the baseline. Fails on 2 runs in a row; the first gives a warning. Added by qa-dev-mybtk8kd on Dec 31, 2026, 6:12 PM; changed by qa-dev-mybtk8kd on Dec 31, 2026, 6:18 PM Change Delete",
+        "narrow": {
+          "overflow": 0,
+          "shot": "TC-43-scenario-360.png"
+        },
+        "dark": "TC-43-scenario-dark.png"
+      },
+      "kept": {
+        "exit": 0,
+        "runId": 17,
+        "stderr": [
+          "Run 17 started: scenario 5, 60 s on 2 worker(s), https://localhost:18543/runs/17",
+          "Gate PASS: All 2 rules kept. https://localhost:18543/runs/17"
+        ],
+        "stdout": {
+          "runId": 17,
+          "gate": "PASS",
+          "runStatus": "COMPLETED",
+          "reason": "All 2 rules kept",
+          "baselineRunId": 11,
+          "rulesChecked": 2,
+          "violatedRules": [],
+          "runUrl": "https://localhost:18543/runs/17",
+          "decidedAt": "2026-12-31T17:19:13.529406Z"
+        },
+        "pending": {
+          "lines": 12,
+          "statuses": [
+            "QUEUED",
+            "RUNNING"
+          ]
+        }
+      },
+      "first": {
+        "exit": 0,
+        "runId": 18,
+        "stderr": [
+          "Run 18 started: scenario 5, 60 s on 2 worker(s), https://localhost:18543/runs/18",
+          "  broken: p95 <= baseline + 10 %: baseline 78.52479278963376, actual 104.12405806779853, limit 86.37727206859714 (32.6 %), 1 of 2 runs in a row",
+          "warning: Run 18: Not confirmed yet: 1 of 2 rules broken: p95 <= baseline + 10 % (1 of 2 runs in a row). https://localhost:18543/runs/18"
+        ],
+        "stdout": {
+          "runId": 18,
+          "gate": "WARN",
+          "runStatus": "COMPLETED",
+          "reason": "Not confirmed yet: 1 of 2 rules broken: p95 <= baseline + 10 % (1 of 2 runs in a row)",
+          "baselineRunId": 11,
+          "rulesChecked": 2,
+          "violatedRules": [
+            {
+              "ruleId": 3,
+              "metric": "P95",
+              "condition": "p95 <= baseline + 10 %",
+              "baseline": 78.52479278963376,
+              "actual": 104.12405806779853,
+              "limit": 86.37727206859714,
+              "diffPct": 32.600232829323915,
+              "status": "WARN",
+              "confirmRuns": 2,
+              "inARow": 1
+            }
+          ],
+          "runUrl": "https://localhost:18543/runs/18",
+          "decidedAt": "2026-12-31T17:20:22.306908Z"
+        },
+        "pending": {
+          "lines": 12,
+          "statuses": [
+            "QUEUED",
+            "RUNNING"
+          ]
+        }
+      },
+      "firstPage": {
+        "runId": 18,
+        "badge": "VERDICT: WARN",
+        "panel": "Verdict WARN A threshold rule was broken, but not on enough runs in a row yet to fail: 1 of 2 rules was broken. Compared with the baseline, run #11, under the rules as they were then. Rule Baseline value Actual value Limit Difference Status p95 ≤ baseline + 10 % 78.5 ms 104 ms ≤ 86.4 ms +25.6 ms (+32.6 %) WARN Broken on 1 of 2 runs in a row: fails if the next run breaks it too error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT Computed Dec 31, 2026, 6:20 PM, 0.1 s after the last worker report.",
+        "rows": [
+          "Rule Baseline value Actual value Limit Difference Status",
+          "p95 ≤ baseline + 10 % 78.5 ms 104 ms ≤ 86.4 ms +25.6 ms (+32.6 %) WARN Broken on 1 of 2 runs in a row: fails if the next run breaks it too",
+          "error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT"
+        ],
+        "shot": "TC-43-warn.png",
+        "dark": "TC-43-warn-dark.png"
+      },
+      "cancelled": "ERROR",
+      "second": {
+        "exit": 1,
+        "runId": 20,
+        "stderr": [
+          "Run 20 started: scenario 5, 60 s on 2 worker(s), https://localhost:18543/runs/20",
+          "  broken: p95 <= baseline + 10 %: baseline 78.52479278963376, actual 99.89407472681118, limit 86.37727206859714 (27.21 %), 2 of 2 runs in a row",
+          "error: Gate FAIL for run 20: 1 of 2 rules broken: p95 <= baseline + 10 % (2 of 2 runs in a row). https://localhost:18543/runs/20"
+        ],
+        "stdout": {
+          "runId": 20,
+          "gate": "FAIL",
+          "runStatus": "COMPLETED",
+          "reason": "1 of 2 rules broken: p95 <= baseline + 10 % (2 of 2 runs in a row)",
+          "baselineRunId": 11,
+          "rulesChecked": 2,
+          "violatedRules": [
+            {
+              "ruleId": 3,
+              "metric": "P95",
+              "condition": "p95 <= baseline + 10 %",
+              "baseline": 78.52479278963376,
+              "actual": 99.89407472681118,
+              "limit": 86.37727206859714,
+              "diffPct": 27.213420345374573,
+              "status": "FAIL",
+              "confirmRuns": 2,
+              "inARow": 2
+            }
+          ],
+          "runUrl": "https://localhost:18543/runs/20",
+          "decidedAt": "2026-12-31T17:21:49.136252Z"
+        },
+        "pending": {
+          "lines": 12,
+          "statuses": [
+            "QUEUED",
+            "RUNNING",
+            "COMPLETED"
+          ]
+        }
+      },
+      "secondPage": {
+        "runId": 20,
+        "badge": "VERDICT: FAIL",
+        "panel": "Verdict FAIL At least one threshold rule was broken compared with the baseline: 1 of 2 rules was broken. Compared with the baseline, run #11, under the rules as they were then. Rule Baseline value Actual value Limit Difference Status p95 ≤ baseline + 10 % 78.5 ms 99.9 ms ≤ 86.4 ms +21.4 ms (+27.2 %) BROKEN Broken on 2 of 2 runs in a row error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT Computed Dec 31, 2026, 6:21 PM, 0.4 s after the last worker report.",
+        "rows": [
+          "Rule Baseline value Actual value Limit Difference Status",
+          "p95 ≤ baseline + 10 % 78.5 ms 99.9 ms ≤ 86.4 ms +21.4 ms (+27.2 %) BROKEN Broken on 2 of 2 runs in a row",
+          "error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT"
+        ],
+        "shot": "TC-43-fail.png",
+        "dark": "TC-43-fail-dark.png"
+      },
+      "third": {
+        "exit": 0,
+        "runId": 21,
+        "stderr": [
+          "Run 21 started: scenario 5, 60 s on 2 worker(s), https://localhost:18543/runs/21",
+          "  broken: p95 <= baseline + 11 %: baseline 78.52479278963376, actual 101.01484552383414, limit 87.16251999649347 (28.64 %), 1 of 2 runs in a row",
+          "warning: Run 21: Not confirmed yet: 1 of 2 rules broken: p95 <= baseline + 11 % (1 of 2 runs in a row). https://localhost:18543/runs/21"
+        ],
+        "stdout": {
+          "runId": 21,
+          "gate": "WARN",
+          "runStatus": "COMPLETED",
+          "reason": "Not confirmed yet: 1 of 2 rules broken: p95 <= baseline + 11 % (1 of 2 runs in a row)",
+          "baselineRunId": 11,
+          "rulesChecked": 2,
+          "violatedRules": [
+            {
+              "ruleId": 3,
+              "metric": "P95",
+              "condition": "p95 <= baseline + 11 %",
+              "baseline": 78.52479278963376,
+              "actual": 101.01484552383414,
+              "limit": 87.16251999649347,
+              "diffPct": 28.640703063618066,
+              "status": "WARN",
+              "confirmRuns": 2,
+              "inARow": 1
+            }
+          ],
+          "runUrl": "https://localhost:18543/runs/21",
+          "decidedAt": "2026-12-31T17:23:00.398792Z"
+        },
+        "pending": {
+          "lines": 12,
+          "statuses": [
+            "QUEUED",
+            "RUNNING",
+            "COMPLETED"
+          ]
+        }
+      },
+      "thirdPage": {
+        "runId": 21,
+        "badge": "VERDICT: WARN",
+        "panel": "Verdict WARN A threshold rule was broken, but not on enough runs in a row yet to fail: 1 of 2 rules was broken. Compared with the baseline, run #11, under the rules as they were then. Rule Baseline value Actual value Limit Difference Status p95 ≤ baseline + 11 % 78.5 ms 101 ms ≤ 87.2 ms +22.5 ms (+28.6 %) WARN Broken on 1 of 2 runs in a row: fails if the next run breaks it too error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT Computed Dec 31, 2026, 6:23 PM, 0.5 s after the last worker report.",
+        "rows": [
+          "Rule Baseline value Actual value Limit Difference Status",
+          "p95 ≤ baseline + 11 % 78.5 ms 101 ms ≤ 87.2 ms +22.5 ms (+28.6 %) WARN Broken on 1 of 2 runs in a row: fails if the next run breaks it too",
+          "error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT"
+        ],
+        "shot": "TC-43-warn-again.png"
+      },
+      "audit": {
+        "entries": [
+          {
+            "actor": "qa-dev-mybtk8kd",
+            "actorKind": "USER",
+            "details": {
+              "rule": 3,
+              "scenario": 5,
+              "condition": "p95 <= baseline + 10 %",
+              "was": "p95 <= baseline + 11 %, fails on 2 runs in a row"
+            }
+          },
+          {
+            "actor": "qa-dev-mybtk8kd",
+            "actorKind": "USER",
+            "details": {
+              "rule": 3,
+              "scenario": 5,
+              "condition": "p95 <= baseline + 11 %, fails on 2 runs in a row",
+              "was": "p95 <= baseline + 10 %, fails on 2 runs in a row"
+            }
+          },
+          {
+            "actor": "qa-dev-mybtk8kd",
+            "actorKind": "USER",
+            "details": {
+              "rule": 3,
+              "scenario": 5,
+              "condition": "p95 <= baseline + 10 %, fails on 2 runs in a row",
+              "was": "p95 <= baseline + 10 %"
+            }
+          },
+          {
+            "actor": "qa-dev-mybtk8kd",
+            "actorKind": "USER",
+            "details": {
+              "rule": 3,
+              "scenario": 5,
+              "condition": "p95 <= baseline + 10 %",
+              "was": "p95 <= baseline + 1000 %"
+            }
+          },
+          {
+            "actor": "qa-dev-mybtk8kd",
+            "actorKind": "USER",
+            "details": {
+              "rule": 3,
+              "scenario": 5,
+              "condition": "p95 <= baseline + 1000 %",
+              "was": "p95 <= baseline + 10 %"
+            }
+          }
+        ],
+        "shot": "TC-43-rule-updated.png"
+      }
+    }
+  },
+  "TC-02": {
+    "executedAt": "2026-12-31T17:23:08.953Z",
+    "durationMs": 2980,
+    "observed": {
+      "wrongPassword": [
+        "Invalid login or password"
+      ],
+      "unknownLogin": [
+        "Invalid login or password"
+      ],
+      "urlAfterOpeningRuns": "https://localhost:18543/login",
+      "shots": [
+        "TC-02-wrong-password.png",
+        "TC-02-no-session.png"
+      ]
+    }
+  },
+  "TC-03": {
+    "executedAt": "2026-12-31T17:23:11.937Z",
+    "durationMs": 8064,
+    "observed": {
+      "scenarioButtons": [],
+      "scenarioLinks": [
+        "Manual base mybtk8kd",
+        "Manual TC-07 mybtk8kd",
+        "qa-gate-mybtk8kd",
+        "qa-rules-mybtk8kd",
+        "qa-scenario-mybtk8kd",
+        "Smoke 1798735178"
+      ],
+      "scenarioPage": {
+        "buttons": [
+          "v1\n\nLATEST\nq*** · Dec 31, 2026, 6:09 PM",
+          "Show the values (2)"
+        ],
+        "links": [
+          "← All scenarios",
+          "Run #3",
+          "Run #2"
+        ]
+      },
+      "runs": {
+        "firstRow": "Run #22 RUNNING PENDING Manual TC-07 mybtk8kd v1 2 VUs on 1 worker, 1 min http://demo-target:8090 Dec 31, 2026, 6:23 PM by q***",
+        "startLinks": 0
+      },
+      "run": {
+        "buttons": [
+          "Show every second (1)"
+        ],
+        "startedBy": "q*** (web app) on Dec 31, 2026, 6:23 PM"
+      },
+      "launchPage": "Start a run\nYour role (VIEWER) can view runs but not start them.\nBack to runs",
+      "shots": [
+        "TC-03-viewer-scenarios.png",
+        "TC-03-viewer-scenario.png",
+        "TC-03-viewer-runs.png",
+        "TC-03-viewer-run.png",
+        "TC-03-viewer-launch.png"
+      ]
+    }
+  },
+  "TC-09": {
+    "executedAt": "2026-12-31T17:23:20.009Z",
+    "durationMs": 3462,
+    "observed": {
+      "saveLabel": "Save as version 2",
+      "v2Shown": true,
+      "v1EqualsOriginal": true,
+      "v1ReadOnly": "true",
+      "shots": [
+        "TC-09-version-2.png",
+        "TC-09-version-1.png"
+      ]
+    }
+  },
+  "TC-14": {
+    "executedAt": "2026-12-31T17:23:23.475Z",
+    "durationMs": 3565,
+    "observed": {
+      "r3": {
+        "vus": 3,
+        "text": "Every worker needs at least one VU: use at least 4 VUs, or fewer workers.",
+        "messages": [],
+        "startEnabled": true,
+        "afterStart": {
+          "url": "https://localhost:18543/runs/new?scenario=3",
+          "messages": [
+            "At least 4, one per worker."
+          ]
+        }
+      },
+      "r4": {
+        "vus": 4,
+        "text": "Each worker runs 1 VU for 30 s. k6 caps each worker at 250 requests/s.",
+        "messages": [],
+        "startEnabled": true
+      },
+      "r400": {
+        "vus": 400,
+        "text": "Each worker runs 100 VUs for 30 s. k6 caps each worker at 250 requests/s.",
+        "messages": [],
+        "startEnabled": true
+      },
+      "shots": [
+        "TC-14-3-vus.png",
+        "TC-14-400-vus.png"
+      ]
+    }
+  },
+  "TC-16": {
+    "executedAt": "2026-12-31T17:23:27.043Z",
+    "durationMs": 2127,
+    "observed": {
+      "results": "Results p95 26.8 ms 95 % of requests were faster p99 39.9 ms 99 % of requests were faster Median 16.2 ms Mean 19.4 ms Requests/s 38.58 Error rate 0 % 0 failed Requests 733 Slowest 396 ms Over 19 s, 6:10:14 PM–6:10:32 PM. The first 10 s after every worker had started (warm-up) and the seconds after the planned duration are left out. Percentiles come from all workers' merged measurements, not from averaging per worker.",
+      "segments": [
+        "0:1/4 FINISHED exit=0 requests=300",
+        "1/4:2/4 FINISHED exit=0 requests=300",
+        "2/4:3/4 FINISHED exit=0 requests=300",
+        "3/4:1 FINISHED exit=0 requests=300"
+      ],
+      "sumOfWorkers": 1200,
+      "total": 733,
+      "shot": "TC-16-results.png"
+    }
+  },
+  "TC-17": {
+    "executedAt": "2026-12-31T17:23:29.174Z",
+    "durationMs": 5869,
+    "observed": {
+      "over": {
+        "input": {
+          "vus": 4,
+          "workers": 2,
+          "duration": 1801
+        },
+        "hint": "demo-target is a verified target.",
+        "url": "https://localhost:18543/runs/new?scenario=3",
+        "messages": [
+          "At most 1 800 s (30 min), the limit per run."
+        ],
+        "shot": "TC-17-1801.png"
+      },
+      "zero": {
+        "input": {
+          "vus": 4,
+          "workers": 2,
+          "duration": 0
+        },
+        "hint": "demo-target is a verified target.",
+        "url": "https://localhost:18543/runs/new?scenario=3",
+        "messages": [
+          "At least 1 second."
+        ],
+        "shot": "TC-17-0.png"
+      },
+      "atLimit": {
+        "input": {
+          "vus": 4,
+          "workers": 2,
+          "duration": 1800
+        },
+        "hint": "demo-target is a verified target.",
+        "url": "https://localhost:18543/runs/23",
+        "messages": [
+          "Run #23 started\nIt is QUEUED until every worker has started k6."
+        ],
+        "shot": "TC-17-1800.png",
+        "runId": 23,
+        "cancel": 202
+      }
+    }
+  },
+  "TC-18": {
+    "executedAt": "2026-12-31T17:23:35.049Z",
+    "durationMs": 9038,
+    "observed": {
+      "r2000": {
+        "input": {
+          "rate": 2000,
+          "workers": 2,
+          "duration": 30
+        },
+        "hint": "demo-target is a verified target.",
+        "url": "https://localhost:18543/runs/new?scenario=3",
+        "messages": [
+          "At most 1 000: every iteration sends at least one request, and the limit is 1 000 requests/s per run."
+        ],
+        "shot": "TC-18-2000.png"
+      },
+      "r1001": {
+        "input": {
+          "rate": 1001,
+          "workers": 2,
+          "duration": 30
+        },
+        "hint": "demo-target is a verified target.",
+        "url": "https://localhost:18543/runs/new?scenario=3",
+        "messages": [
+          "At most 1 000: every iteration sends at least one request, and the limit is 1 000 requests/s per run."
+        ],
+        "shot": "TC-18-1001.png"
+      },
+      "r1000": {
+        "input": {
+          "rate": 1000,
+          "workers": 2,
+          "duration": 30
+        },
+        "hint": "demo-target is a verified target.",
+        "url": "https://localhost:18543/runs/24",
+        "messages": [
+          "Run #24 started\nIt is QUEUED until every worker has started k6."
+        ],
+        "shot": "TC-18-1000.png",
+        "runId": 24,
+        "cancel": 202
+      }
+    }
+  },
+  "TC-30": {
+    "executedAt": "2026-12-31T17:23:44.091Z",
+    "durationMs": 8063,
+    "observed": {
+      "both": {
+        "card": "api.demo-target FAILED Added by qa-dev-mybtk8kd on Dec 31, 2026, 6:23 PM · last checked Dec 31, 2026, 6:23 PM Not found. HTTPS: host name not found; HTTP: host name not found; DNS: no TXT record at _ltp-challenge.api.demo-target Prove that you control api.demo-target: publish one of the two File: serve the token, and nothing else, at one of these addresses (HTTPS on port 443 is tried first, then HTTP on port 80; redirects are not followed). File address (HTTPS) https://api.demo-target/.well-known/ltp-verification/rv6vbgqCbdQ9rk7SA9Fm1JnU1JmlZsUfSj1OAblVNG8 ⧉ File address (HTTP) http://api.demo-target/.well-known/ltp-verification/rv6vbgqCbdQ9rk7SA9Fm1JnU1JmlZsUfSj1OAblVNG8 ⧉ File content (the token) rv6vbgqCbdQ9rk7SA9Fm1JnU1JmlZsUfSj1OAblVNG8 ⧉ Or DNS: a TXT record with this name and value. TXT record name _ltp-challenge.api.demo-target ⧉ TXT record value ltp-verify=rv6vbgqCbdQ9rk7SA9Fm1JnU1JmlZsUfSj1OAblVNG8 ⧉ Verify now File only DNS only Delete",
+        "shot": "TC-30-verify.png"
+      },
+      "dns": {
+        "card": "api.demo-target FAILED Added by qa-dev-mybtk8kd on Dec 31, 2026, 6:23 PM · last checked Dec 31, 2026, 6:23 PM Not found. DNS: no TXT record at _ltp-challenge.api.demo-target Prove that you control api.demo-target: publish one of the two File: serve the token, and nothing else, at one of these addresses (HTTPS on port 443 is tried first, then HTTP on port 80; redirects are not followed). File address (HTTPS) https://api.demo-target/.well-known/ltp-verification/rv6vbgqCbdQ9rk7SA9Fm1JnU1JmlZsUfSj1OAblVNG8 ⧉ File address (HTTP) http://api.demo-target/.well-known/ltp-verification/rv6vbgqCbdQ9rk7SA9Fm1JnU1JmlZsUfSj1OAblVNG8 ⧉ File content (the token) rv6vbgqCbdQ9rk7SA9Fm1JnU1JmlZsUfSj1OAblVNG8 ⧉ Or DNS: a TXT record with this name and value. TXT record name _ltp-challenge.api.demo-target ⧉ TXT record value ltp-verify=rv6vbgqCbdQ9rk7SA9Fm1JnU1JmlZsUfSj1OAblVNG8 ⧉ Verify now File only DNS only Delete",
+        "shot": "TC-30-dns-only.png"
+      },
+      "otherToken": {
+        "card": "qa-test.example.test FAILED Added by qa-dev-mybtk8kd on Dec 31, 2026, 6:23 PM · last checked Dec 31, 2026, 6:23 PM Not found. HTTPS: host name not found; HTTP: host name not found; DNS: no TXT record at _ltp-challenge.qa-test.example.test Prove that you control qa-test.example.test: publish one of the two File: serve the token, and nothing else, at one of these addresses (HTTPS on port 443 is tried first, then HTTP on port 80; redirects are not followed). File address (HTTPS) https://qa-test.example.test/.well-known/ltp-verification/jQSfvCyztiLLMwVKqVq2yk7gq-TonH9kM9lWZbFtNvc ⧉ File address (HTTP) http://qa-test.example.test/.well-known/ltp-verification/jQSfvCyztiLLMwVKqVq2yk7gq-TonH9kM9lWZbFtNvc ⧉ File content (the token) jQSfvCyztiLLMwVKqVq2yk7gq-TonH9kM9lWZbFtNvc ⧉ Or DNS: a TXT record with this name and value. TXT record name _ltp-challenge.qa-test.example.test ⧉ TXT record value ltp-verify=jQSfvCyztiLLMwVKqVq2yk7gq-TonH9kM9lWZbFtNvc ⧉ Verify now File only DNS only Delete",
+        "shot": "TC-30-other-token.png"
+      },
+      "runs": {
+        "http://api.demo-target:8090": {
+          "input": {
+            "vus": 2,
+            "workers": 1,
+            "duration": 10,
+            "target": "http://api.demo-target:8090"
+          },
+          "hint": "api.demo-target is added but not verified yet, so runs against it are refused. Open it on the Targets page",
+          "url": "https://localhost:18543/runs/new?scenario=3",
+          "messages": [
+            "Host 'api.demo-target' is added (target 3) but not verified yet. Publish its token as a file or DNS record and verify it on the Targets page."
+          ],
+          "shot": "TC-30-run-1.png"
+        },
+        "https://qa-test.example.test": {
+          "input": {
+            "vus": 2,
+            "workers": 1,
+            "duration": 10,
+            "target": "https://qa-test.example.test"
+          },
+          "hint": "qa-test.example.test is added but not verified yet, so runs against it are refused. Open it on the Targets page",
+          "url": "https://localhost:18543/runs/new?scenario=3",
+          "messages": [
+            "Host 'qa-test.example.test' is added (target 4) but not verified yet. Publish its token as a file or DNS record and verify it on the Targets page."
+          ],
+          "shot": "TC-30-run-2.png"
+        }
+      }
+    }
+  },
+  "TC-19": {
+    "executedAt": "2026-12-31T17:23:52.159Z",
+    "durationMs": 23673,
+    "observed": {
+      "http://example.com": {
+        "input": {
+          "vus": 2,
+          "workers": 1,
+          "duration": 10,
+          "target": "http://example.com"
+        },
+        "hint": "example.com is not a verified target, so runs against it are refused. Add it on the Targets page",
+        "url": "https://localhost:18543/runs/new?scenario=3",
+        "messages": [
+          "Host 'example.com' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+        ],
+        "shot": "TC-19-1.png"
+      },
+      "ftp://demo-target": {
+        "input": {
+          "vus": 2,
+          "workers": 1,
+          "duration": 10,
+          "target": "ftp://demo-target"
+        },
+        "hint": "demo-target is a verified target.",
+        "url": "https://localhost:18543/runs/new?scenario=3",
+        "messages": [
+          "Start with http:// or https://, for example http://demo-target:8090."
+        ],
+        "shot": "TC-19-2.png"
+      },
+      "demo-target:8090": {
+        "input": {
+          "vus": 2,
+          "workers": 1,
+          "duration": 10,
+          "target": "demo-target:8090"
+        },
+        "hint": null,
+        "url": "https://localhost:18543/runs/new?scenario=3",
+        "messages": [
+          "Start with http:// or https://, for example http://demo-target:8090."
+        ],
+        "shot": "TC-19-3.png"
+      },
+      "http://DEMO-TARGET:8090": {
+        "input": {
+          "vus": 2,
+          "workers": 1,
+          "duration": 10,
+          "target": "http://DEMO-TARGET:8090"
+        },
+        "hint": "demo-target is a verified target.",
+        "url": "https://localhost:18543/runs/25",
+        "messages": [
+          "Run #25 started\nIt is QUEUED until every worker has started k6."
+        ],
+        "shot": "TC-19-4.png",
+        "runId": 25,
+        "cancel": 202
+      }
+    }
+  },
+  "TC-21": {
+    "executedAt": "2026-12-31T17:24:15.844Z",
+    "durationMs": 10878,
+    "observed": {
+      "runId": 26,
+      "status": "CANCELLED",
+      "cancelledBy": "qa-dev-mybtk8kd",
+      "msFromClick": 4506,
+      "msServer": 2865,
+      "workers": [
+        "ONLINE",
+        "ONLINE",
+        "ONLINE",
+        "ONLINE"
+      ],
+      "page": "← All runs\nRun #26\nCANCELLED\nVERDICT: ERROR\n\nCancelled by qa-dev-mybtk8kd Dec 31, 2026, 6:24 PM. Stopped Dec 31, 2026, 6:24 PM.\n\nThe scenario has no baseline yet.\n\nVerdict\nERROR\n\nThe run was CANCELLED, so it is not compared with the baseline. Only a COMPLETED run gets PASS or FAIL.\n\nComputed Dec 31,",
+      "shots": [
+        "TC-21-running.png",
+        "TC-21-cancelled.png"
+      ]
+    }
+  },
+  "TC-22": {
+    "executedAt": "2026-12-31T17:24:26.727Z",
+    "durationMs": 99856,
+    "observed": {
+      "runId": 27,
+      "victim": "4afb9f7b81af",
+      "container": "ltp-qa-worker-2",
+      "lostAfterMs": 12600,
+      "reissuedAfterMs": 13662,
+      "final": "COMPLETED",
+      "reassigned": true,
+      "failureReason": null,
+      "segment0": {
+        "index": 0,
+        "segment": "0:1/2",
+        "workerId": 3,
+        "workerName": "22c02c842d68",
+        "attempt": 2,
+        "status": "FINISHED",
+        "assignedAt": "2026-12-31T17:24:45.756023Z",
+        "startedAt": "2026-12-31T17:24:47.898212Z",
+        "finishedAt": "2026-12-31T17:26:04.749173Z",
+        "exitCode": 0,
+        "load": {
+          "type": "constant-vus",
+          "vus": 2
+        },
+        "rpsLimit": 500,
+        "metrics": {
+          "seconds": 76,
+          "requests": 147,
+          "failed": 0,
+          "peakVus": 2,
+          "lastSecond": "2026-12-31T17:26:02Z"
+        },
+        "previousAttempts": [
+          {
+            "attempt": 1,
+            "workerId": 1,
+            "workerName": "4afb9f7b81af",
+            "assignedAt": "2026-12-31T17:24:30.313781Z",
+            "startedAt": "2026-12-31T17:24:31.700336Z",
+            "endedAt": "2026-12-31T17:24:45.756023Z",
+            "endedBecause": "LOST"
+          }
+        ]
+      },
+      "shots": [
+        "TC-22-reassigned.png",
+        "TC-22-completed.png"
+      ]
+    }
+  },
+  "TC-32": {
+    "executedAt": "2026-12-31T17:26:06.587Z",
+    "durationMs": 72669,
+    "observed": {
+      "aborted": {
+        "runId": 28,
+        "status": "FAILED",
+        "reason": "The script sent a request to 'example.invalid', which is not this run's verified target host 'demo-target', so worker '22c02c842d68' stopped k6 (segment 2 of 2) and the run was aborted. A redirect to another host counts too: start the run against the host it redirects to, or set redirects: 0 in the script",
+        "secondsAfterStart": 0.39,
+        "segments": [
+          "FAILED",
+          "FAILED"
+        ],
+        "k6ContainersLeft": 0,
+        "shot": "TC-32-aborted.png"
+      },
+      "onlyTheTarget": {
+        "runId": 29,
+        "status": "COMPLETED",
+        "shot": "TC-32-completed.png"
+      },
+      "audit": {
+        "entries": [
+          {
+            "actor": null,
+            "actorKind": "SYSTEM",
+            "details": {
+              "run": 28,
+              "segment": 2,
+              "worker": "22c02c842d68",
+              "host": "example.invalid",
+              "target": "demo-target"
+            }
+          }
+        ],
+        "shot": "TC-32-egress-violation.png"
+      }
+    }
+  },
+  "TC-34": {
+    "executedAt": "2026-12-31T17:27:19.260Z",
+    "durationMs": 4845,
+    "observed": {
+      "asToken": {
+        "scenarios": 200,
+        "addTarget": 201,
+        "limits": "403 API tokens have DEVELOPER rights at most. Sign in with your password for this action.",
+        "users": "403 API tokens have DEVELOPER rights at most. Sign in with your password for this action.",
+        "audit": "403 API tokens have DEVELOPER rights at most. Sign in with your password for this action.",
+        "tokens": "403 API tokens cannot list API tokens. Sign in with your password.",
+        "auditOfTarget": {
+          "actor": "admin",
+          "actorKind": "TOKEN",
+          "details": {
+            "target": 5,
+            "host": "qa-token-mybu6qcw.example.test",
+            "token": "ltp_HIoLeZHc"
+          }
+        }
+      },
+      "refused": {
+        "unknown": "401 Unknown API token.",
+        "notAToken": "401 Not an LTP API token. Tokens start with ltp_ and are 47 characters long.",
+        "revokedWithCookie": "401 This API token was revoked. Create a new one on the API tokens page."
+      },
+      "viewerSees": {
+        "page": "API tokens Scripts and CI pipelines call the API with a token instead of your password. A token acts as you, with developer rights at most: it can start runs and read results, but cannot manage users, limits, the audit log or tokens. Revoke it when a pipeline no longer needs it. No API tokens for viewers Ask an administrator for the developer role if a pipeline of yours needs to start runs.",
+        "form": 0,
+        "menu": [
+          "Live",
+          "Scenarios",
+          "Runs",
+          "Targets",
+          "Workers",
+          "Settings"
+        ],
+        "shot": "TC-34-viewer.png"
+      },
+      "demoted": {
+        "before": 200,
+        "after": "401 This API token was revoked. Create a new one on the API tokens page.",
+        "audit": {
+          "entries": [
+            {
+              "actor": "admin",
+              "actorKind": "USER",
+              "details": {
+                "tokenId": 6,
+                "prefix": "ltp_FL0GyM1M",
+                "name": "qa-steps-mybu6sm7",
+                "reason": "role changed to VIEWER"
+              }
+            }
+          ],
+          "shot": "TC-34-token-revoked.png"
+        }
+      }
+    }
+  },
+  "TC-36": {
+    "executedAt": "2026-12-31T17:27:24.116Z",
+    "durationMs": 27175,
+    "observed": {
+      "not": {
+        "FAILED": {
+          "runId": 30,
+          "status": "FAILED",
+          "button": 0,
+          "shot": "TC-36-FAILED.png",
+          "call": "409 Run 30 is FAILED; only a COMPLETED run can be the baseline."
+        },
+        "CANCELLED": {
+          "runId": 31,
+          "status": "CANCELLED",
+          "button": 0,
+          "shot": "TC-36-CANCELLED.png",
+          "call": "409 Run 31 is CANCELLED; only a COMPLETED run can be the baseline."
+        },
+        "RUNNING": {
+          "runId": 32,
+          "status": "RUNNING",
+          "button": 0,
+          "shot": "TC-36-RUNNING.png",
+          "call": "409 Run 32 is RUNNING; only a COMPLETED run can be the baseline."
+        }
+      },
+      "again": {
+        "status": 200,
+        "entriesUnchanged": true,
+        "newAuditEntries": 0
+      },
+      "viewerSees": {
+        "note": "This run is the scenario's baseline (set by q*** on Dec 31, 2026, 6:11 PM): later runs are compared with it.",
+        "button": 0,
+        "shot": "TC-36-viewer-run.png",
+        "scenario": [
+          "Run #4 version 1 ACTIVE p95 91.3 ms · p99 340 ms · 184.71 req/s · 0 % failed Set by q*** on Dec 31, 2026, 6:11 PM",
+          "Run #5 version 2 REPLACED p95 58.9 ms · p99 293 ms · 256.14 req/s · 0 % failed Set by q*** on Dec 31, 2026, 6:11 PM; replaced on Dec 31, 2026, 6:11 PM",
+          "Run #4 version 1 REPLACED p95 91.3 ms · p99 340 ms · 184.71 req/s · 0 % failed Set by q*** on Dec 31, 2026, 6:11 PM; replaced on Dec 31, 2026, 6:11 PM"
+        ],
+        "call": "403 Your role does not allow this action."
+      },
+      "byAdmin": "Make run #5 the baseline? Later runs of qa-scenario-mybtk8kd, of every version, are compared with this run (version 2). It replaces the current baseline, run #4 (version 1), which stays in the scenario's history. A baseline can be replaced later, but not removed. Keep the current one Set as baseline",
+      "byToken": {
+        "set": 200,
+        "list": [
+          {
+            "run": 4,
+            "active": true
+          },
+          {
+            "run": 5,
+            "active": false
+          },
+          {
+            "run": 4,
+            "active": false
+          },
+          {
+            "run": 5,
+            "active": false
+          },
+          {
+            "run": 4,
+            "active": false
+          }
+        ],
+        "audit": {
+          "actor": "qa-dev-mybtk8kd",
+          "actorKind": "TOKEN",
+          "details": {
+            "run": 4,
+            "scenario": 4,
+            "version": 1,
+            "previous": 5,
+            "token": "ltp_1g2aGXSx"
+          }
+        }
+      }
+    }
+  },
+  "TC-38": {
+    "executedAt": "2026-12-31T17:27:51.303Z",
+    "durationMs": 13925,
+    "observed": {
+      "percent": {
+        "1000": {
+          "typed": "1000",
+          "saved": true,
+          "messages": [],
+          "shot": "TC-38-percent-max.png"
+        },
+        "-0.001": {
+          "typed": "-0.001",
+          "saved": false,
+          "messages": [
+            "The tolerance must be a number from 0 up."
+          ],
+          "shot": "TC-38-percent-below.png"
+        },
+        "1000.001": {
+          "typed": "1000.001",
+          "saved": false,
+          "messages": [
+            "The tolerance must be at most 1,000 % of the baseline."
+          ],
+          "shot": "TC-38-percent-above.png"
+        }
+      },
+      "points": {
+        "100": {
+          "typed": "100",
+          "saved": false,
+          "messages": [
+            "Scenario 5 already has a rule for error rate <=: rule 4 (error rate <= baseline + 1 pp). Change that rule instead."
+          ],
+          "shot": "TC-38-points-max.png"
+        },
+        "choices": [
+          "Percentage points"
+        ],
+        "100.001": {
+          "typed": "100.001",
+          "saved": false,
+          "messages": [
+            "The tolerance must be at most 100 percentage points."
+          ],
+          "shot": "TC-38-points-above.png"
+        }
+      },
+      "duplicate": {
+        "typed": "10",
+        "saved": false,
+        "messages": [
+          "Scenario 5 already has a rule for p95 <=: rule 3 (p95 <= baseline + 10 %). Change that rule instead."
+        ],
+        "shot": "TC-38-duplicate.png"
+      },
+      "last": {
+        "rule": "p95 ≤ baseline + 10 % p95 response time at most the baseline plus 10 % of the baseline. Fails the first run that breaks it. Added by qa-dev-mybtk8kd on Dec 31, 2026, 6:12 PM; changed by qa-dev-mybtk8kd on Dec 31, 2026, 6:23 PM Change",
+        "buttons": [
+          "Change"
+        ],
+        "why": "The last rule stays while the scenario has a baseline, so its runs are always checked. Change it, or add another rule first.",
+        "shot": "TC-38-last.png"
+      },
+      "byToken": "409 Rule 3 (p95 <= baseline + 10 %) is the last rule of scenario 5, which has a baseline. A scenario with a baseline keeps at least one rule, so its runs are always checked: add another rule first, or change this one.",
+      "viewerSees": {
+        "rules": [
+          "p95 ≤ baseline + 10 % p95 response time at most the baseline plus 10 % of the baseline. Fails the first run that breaks it. Added by q*** on Dec 31, 2026, 6:12 PM; changed by q*** on Dec 31, 2026, 6:23 PM"
+        ],
+        "buttons": 0,
+        "shot": "TC-38-viewer.png",
+        "post": "403 Your role does not allow this action.",
+        "put": "403 Your role does not allow this action.",
+        "delete": "403 Your role does not allow this action."
+      },
+      "byAdmin": "p95 ≤ baseline + 20 % p95 response time at most the baseline plus 20 % of the baseline. Fails the first run that breaks it. Added by qa-dev-mybtk8kd on Dec 31, 2026, 6:12 PM; changed by admin on Dec 31, 2026, 6:28 PM Change"
+    }
+  },
+  "TC-40": {
+    "executedAt": "2026-12-31T17:46:37.470Z",
+    "durationMs": 89932,
+    "observed": {
+      "noBaseline": {
+        "runId": 89,
+        "badge": "VERDICT: NO BASELINE",
+        "panel": "Verdict NO BASELINE The scenario has no baseline yet, so there is nothing to compare with. Set a COMPLETED run as its baseline; the runs after it are compared with it. To compare the runs of qa-verdict-mybuup3o, a developer or admin opens a completed run of it and chooses Set as baseline (this run can be the one). The scenario then gets two default rules if it has none; see its threshold rules. Computed Dec 31, 2026, 6:47 PM, 0.3 s after the last worker report.",
+        "rows": [],
+        "shot": "TC-40-no-baseline.png"
+      },
+      "cancelled": {
+        "runId": 90,
+        "badge": "VERDICT: ERROR",
+        "panel": "Verdict ERROR The run was CANCELLED, so it is not compared with the baseline. Only a COMPLETED run gets PASS or FAIL. Computed Dec 31, 2026, 6:47 PM, 0.5 s after the last worker report.",
+        "rows": [],
+        "shot": "TC-40-cancelled.png"
+      },
+      "failed": {
+        "runId": 91,
+        "badge": "VERDICT: ERROR",
+        "panel": "Verdict ERROR The run FAILED, so it is not compared with the baseline. Only a COMPLETED run gets PASS or FAIL. Computed Dec 31, 2026, 6:47 PM, 0.2 s after the last worker report.",
+        "rows": [],
+        "shot": "TC-40-failed.png"
+      },
+      "broken": {
+        "runId": 92,
+        "badge": "VERDICT: FAIL",
+        "panel": "Verdict FAIL At least one threshold rule was broken compared with the baseline: 1 of 3 rules was broken. Compared with the baseline, run #88, under the rules as they were then. Rule Baseline value Actual value Limit Difference Status p95 ≤ baseline + 10 % 78.6 ms 80.7 ms ≤ 86.4 ms +2.1 ms (+2.7 %) KEPT error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT rps ≥ baseline - 0 % 203.78 req/s 101.29 req/s ≥ 203.78 req/s −102.49 req/s (−50.3 %) BROKEN Computed Dec 31, 2026, 6:48 PM, 0.6 s after the last worker report.",
+        "rows": [
+          "Rule Baseline value Actual value Limit Difference Status",
+          "p95 ≤ baseline + 10 % 78.6 ms 80.7 ms ≤ 86.4 ms +2.1 ms (+2.7 %) KEPT",
+          "error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT",
+          "rps ≥ baseline - 0 % 203.78 req/s 101.29 req/s ≥ 203.78 req/s −102.49 req/s (−50.3 %) BROKEN"
+        ],
+        "shot": "TC-40-fail.png"
+      },
+      "viewerSees": {
+        "runId": 92,
+        "badge": "VERDICT: FAIL",
+        "panel": "Verdict FAIL At least one threshold rule was broken compared with the baseline: 1 of 3 rules was broken. Compared with the baseline, run #88, under the rules as they were then. Rule Baseline value Actual value Limit Difference Status p95 ≤ baseline + 10 % 78.6 ms 80.7 ms ≤ 86.4 ms +2.1 ms (+2.7 %) KEPT error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT rps ≥ baseline - 0 % 203.78 req/s 101.29 req/s ≥ 203.78 req/s −102.49 req/s (−50.3 %) BROKEN Computed Dec 31, 2026, 6:48 PM, 0.6 s after the last worker report.",
+        "rows": [
+          "Rule Baseline value Actual value Limit Difference Status",
+          "p95 ≤ baseline + 10 % 78.6 ms 80.7 ms ≤ 86.4 ms +2.1 ms (+2.7 %) KEPT",
+          "error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT",
+          "rps ≥ baseline - 0 % 203.78 req/s 101.29 req/s ≥ 203.78 req/s −102.49 req/s (−50.3 %) BROKEN"
+        ],
+        "shot": "TC-40-viewer.png",
+        "narrow": {
+          "overflow": 0,
+          "shot": "TC-40-viewer-360.png"
+        }
+      },
+      "afterDelete": "VERDICT: FAIL"
+    }
+  },
+  "TC-48": {
+    "executedAt": "2026-12-31T17:29:09.320Z",
+    "durationMs": 24919,
+    "observed": {
+      "runId": 37,
+      "confirmation": {
+        "text": "Delete demo-target? 1 test is loading this host now. It is cancelled: Run #37 of Manual TC-07 mybtk8kd, started by qa-dev-mybtk8kd New runs against this host are refused until it is added and verified again (with a new token). Past runs keep their results. Delete target Keep it",
+        "shot": "TC-48-confirm.png",
+        "narrow": {
+          "overflow": 0,
+          "shot": "TC-48-confirm-360.png"
+        }
+      },
+      "kept": {
+        "run": "RUNNING",
+        "target": 1
+      },
+      "cancelled": {
+        "seen": [
+          {
+            "status": "RUNNING",
+            "afterMs": 25
+          },
+          {
+            "status": "CANCELLING",
+            "afterMs": 139
+          },
+          {
+            "status": "CANCELLED",
+            "afterMs": 2361
+          }
+        ],
+        "line": "Cancelled because its target demo-target was deleted by admin Dec 31, 2026, 6:29 PM. Stopped Dec 31, 2026, 6:29 PM.",
+        "partial": 1,
+        "shot": "TC-48-cancelled.png"
+      },
+      "left": {
+        "k6Containers": 0,
+        "afterMs": 4309
+      },
+      "again": {
+        "input": {
+          "vus": 5,
+          "workers": 1,
+          "duration": 120,
+          "target": "http://demo-target:8090",
+          "scenarioId": 3
+        },
+        "hint": "demo-target is not a verified target, so runs against it are refused. Add it on the Targets page",
+        "url": "https://localhost:18543/runs/new?scenario=3",
+        "messages": [
+          "Host 'demo-target' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+        ],
+        "shot": "TC-48-refused.png"
+      },
+      "audit": {
+        "deleted": {
+          "actor": "admin",
+          "actorKind": "USER",
+          "details": {
+            "target": 2,
+            "host": "demo-target"
+          }
+        },
+        "cancelled": {
+          "actor": "admin",
+          "actorKind": "USER",
+          "details": {
+            "run": 37,
+            "status": "RUNNING",
+            "host": "demo-target",
+            "reason": "target_deleted",
+            "target": 2
+          }
+        }
+      },
+      "viewerSees": {
+        "line": "Cancelled because its target demo-target was deleted by a*** Dec 31, 2026, 6:29 PM. Stopped Dec 31, 2026, 6:29 PM.",
+        "shot": "TC-48-viewer.png"
+      },
+      "withoutRun": "Delete demo-target? No test is loading this host now. New runs against this host are refused until it is added and verified again (with a new token). Past runs keep their results. Delete target Keep it"
+    }
+  },
+  "TC-31": {
+    "executedAt": "2026-12-31T17:29:34.251Z",
+    "durationMs": 3699,
+    "observed": {
+      "viewerSees": {
+        "list": "api.demo-target PENDING Added by q*** on Dec 31, 2026, 6:29 PM Only the user who added this host, or an administrator, can verify it. demo-target VERIFIED Added by a*** on Dec 31, 2026, 6:29 PM · verified on Dec 31, 2026, 6:29 PM by file · last checked Dec 31, 2026, 6:29 PM qa-admin.example.test PENDING Added by a*** on Dec 31, 2026, 6:29 PM Only the user who added this host, or an administrator, can verify it. qa-test.example.test FAILED Added by q*** on Dec 31, 2026, 6:23 PM · last checked Dec 31, 2026, 6:23 PM Not found. HTTPS: host name not found; HTTP: host name not found; DNS: no TXT record at _ltp-challenge.qa-test.example.test Only the user who added this host, or an administrator, can verify it. qa-token-mybu6qcw.example.test PENDING Added by a*** on Dec 31, 2026, 6:27 PM Only the user who added this host, or an administrator, can verify it.",
+        "buttons": 0,
+        "form": 0,
+        "shot": "TC-31-viewer.png"
+      },
+      "developerSees": {
+        "cardOfAdmin": "qa-admin.example.test PENDING Added by admin on Dec 31, 2026, 6:29 PM Only the user who added this host, or an administrator, can verify it.",
+        "buttons": 0,
+        "ownCardButtons": [
+          "⧉",
+          "⧉",
+          "⧉",
+          "⧉",
+          "⧉",
+          "Verify now",
+          "File only",
+          "DNS only",
+          "Delete"
+        ],
+        "shot": "TC-31-developer.png"
+      },
+      "adminSees": {
+        "cardOfDeveloper": "api.demo-target PENDING Added by qa-dev-mybtk8kd on Dec 31, 2026, 6:29 PM Prove that you control api.demo-target: publish one of the two File: serve the token, and nothing else, at one of these addresses (HTTPS on port 443 is tried first, then HTTP on port 80; redirects are not followed). File address (HTTPS) https://api.demo-target/.well-known/ltp-verification/yMGW1DuMe-Y5jRYp-eKBXhwAakHc4r7OJidmiEkzArI ⧉ File address (HTTP) http://api.demo-target/.well-known/ltp-verification/yMGW1DuMe-Y5jRYp-eKBXhwAakHc4r7OJidmiEkzArI ⧉ File content (the token) yMGW1DuMe-Y5jRYp-eKBXhwAakHc4r7OJidmiEkzArI ⧉ Or DNS: a TXT record with this name and value. TXT record name _ltp-challenge.api.demo-target ⧉ TXT record value ltp-verify=yMGW1DuMe-Y5jRYp-eKBXhwAakHc4r7OJidmiEkzArI ⧉ Verify now File only DNS only Delete",
+        "confirm": "TC-31-admin-delete.png",
+        "runAfterwards": {
+          "input": {
+            "vus": 2,
+            "workers": 1,
+            "duration": 10,
+            "target": "http://api.demo-target:8090"
+          },
+          "hint": "api.demo-target is not a verified target, so runs against it are refused. Add it on the Targets page",
+          "url": "https://localhost:18543/runs/new?scenario=3",
+          "messages": [
+            "Host 'api.demo-target' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+          ],
+          "shot": "TC-31-run.png"
+        }
+      }
+    }
+  },
+  "TC-04": {
+    "executedAt": "2026-12-31T17:29:37.959Z",
+    "durationMs": 1495,
+    "observed": {
+      "limits": "Settings\nRun limits\n\nEvery run must stay within these limits, so that one run cannot overload the system under test or the cluster. A run that asks for more is refused; k6 caps the request rate while the run is going and is stopped if it runs past its duration. Each worker runs k6 in its own container with the CPU and memory below, so a test cannot overload the worker's machine. The results of a run leave out its warm-up: the first seconds after every worker started, while the system under test settles.\n\nMax requests per second\n1 000 per run\nMax duration\n30 min per run\nk6 CPUs\n1 CPU per worker\nk6 memory\n512 MB per worker\nWarm-up\n10 s, left out of the results\n\nThese are the defaults; no administrator has changed them yet.\n\nOnly an administrator can change the limits.",
+      "fields": 0,
+      "buttons": [],
+      "menu": [
+        "Live",
+        "Scenarios",
+        "Runs",
+        "Targets",
+        "Workers",
+        "Settings",
+        "API tokens"
+      ],
+      "shot": "TC-04-developer-settings.png"
+    }
+  },
+  "TC-05": {
+    "executedAt": "2026-12-31T17:29:39.459Z",
+    "durationMs": 2953,
+    "observed": {
+      "urlWithoutSession": "https://localhost:18543/login",
+      "urlAfterSignIn": "https://localhost:18543/runs/1",
+      "shot": "TC-05-after-sign-in.png"
+    }
+  },
+  "TC-06": {
+    "executedAt": "2026-12-31T17:29:42.417Z",
+    "durationMs": 3045,
+    "observed": {
+      "afterSignOut": "https://localhost:18543/login",
+      "afterBack": "https://localhost:18543/login",
+      "page": "LTP\nSign in\nLogin\nPassword\nSign in\n\nAccounts are created by an administrator.",
+      "shot": "TC-06-after-back.png"
+    }
+  },
+  "TC-08": {
+    "executedAt": "2026-12-31T17:29:45.465Z",
+    "durationMs": 2734,
+    "observed": {
+      "blank": {
+        "url": "https://localhost:18543/scenarios/new",
+        "messages": [
+          "Enter a name."
+        ]
+      },
+      "duplicate": {
+        "url": "https://localhost:18543/scenarios/new",
+        "messages": [
+          "A scenario named 'MANUAL TC-07 MYBTK8KD' already exists"
+        ]
+      },
+      "shots": [
+        "TC-08-blank-name.png",
+        "TC-08-duplicate.png"
+      ]
+    }
+  },
+  "TC-13": {
+    "executedAt": "2026-12-31T17:29:48.203Z",
+    "durationMs": 13745,
+    "observed": {
+      "worker": "15ba2290b74d",
+      "statusAfterStop": "OFFLINE",
+      "lostAfterMs": 34,
+      "entriesWithThatName": 1,
+      "statusAfterStart": [
+        "ONLINE"
+      ],
+      "onlineAfterMs": 11018,
+      "shots": [
+        "TC-13-stopped.png",
+        "TC-13-back.png"
+      ]
+    }
+  },
+  "TC-20": {
+    "executedAt": "2026-12-31T17:30:01.951Z",
+    "durationMs": 8032,
+    "observed": {
+      "five": {
+        "input": {
+          "vus": 5,
+          "workers": 5,
+          "duration": 10
+        },
+        "hint": "demo-target is a verified target.",
+        "url": "https://localhost:18543/runs/new?scenario=3",
+        "messages": [
+          "5 workers were requested, but only 4 are free (ONLINE and not running another test). Start more workers or ask for fewer."
+        ],
+        "shot": "TC-20-5-workers.png"
+      },
+      "fourPreview": "Each worker runs 1 VU for 10 s. k6 caps each worker at 250 requests/s."
+    }
+  },
+  "TC-24": {
+    "executedAt": "2026-12-31T17:30:09.988Z",
+    "durationMs": 8873,
+    "observed": {
+      "savedShot": "TC-24-saved.png",
+      "r600": {
+        "input": {
+          "rate": 600,
+          "workers": 2,
+          "duration": 30
+        },
+        "hint": "demo-target is a verified target.",
+        "url": "https://localhost:18543/runs/new?scenario=3",
+        "messages": [
+          "At most 500: every iteration sends at least one request, and the limit is 500 requests/s per run."
+        ],
+        "shot": "TC-24-600.png"
+      },
+      "olderRunLimit": 1000,
+      "restored": 1000
+    }
+  },
+  "TC-25": {
+    "executedAt": "2026-12-31T17:30:18.866Z",
+    "durationMs": 6013,
+    "observed": {
+      "Max requests per second=0": {
+        "messages": [
+          "A whole number from 1 to 100 000."
+        ],
+        "saveEnabled": true,
+        "stored": {
+          "maxRps": 1000,
+          "maxDurationSec": 1800,
+          "k6Cpus": 1,
+          "k6MemoryMb": 512,
+          "warmupSec": 10,
+          "updatedAt": "2026-12-31T17:30:17.852405Z",
+          "updatedBy": "admin"
+        },
+        "shot": "TC-25-rps-0.png"
+      },
+      "Max requests per second=100001": {
+        "messages": [
+          "A whole number from 1 to 100 000."
+        ],
+        "saveEnabled": true,
+        "stored": {
+          "maxRps": 1000,
+          "maxDurationSec": 1800,
+          "k6Cpus": 1,
+          "k6MemoryMb": 512,
+          "warmupSec": 10,
+          "updatedAt": "2026-12-31T17:30:17.852405Z",
+          "updatedBy": "admin"
+        },
+        "shot": "TC-25-rps-100001.png"
+      },
+      "Max requests per second=1": {
+        "messages": [
+          "Run limits saved\nAt most 1 requests/s and 30 min per run; k6 gets 1 CPU and 512 MB on each worker; warm-up 10 s. From the next run on."
+        ],
+        "saveEnabled": false,
+        "stored": {
+          "maxRps": 1,
+          "maxDurationSec": 1800,
+          "k6Cpus": 1,
+          "k6MemoryMb": 512,
+          "warmupSec": 10,
+          "updatedAt": "2026-12-31T17:30:21.403020Z",
+          "updatedBy": "admin"
+        },
+        "shot": "TC-25-rps-1.png"
+      },
+      "Max requests per second=100000": {
+        "messages": [
+          "Run limits saved\nAt most 100 000 requests/s and 30 min per run; k6 gets 1 CPU and 512 MB on each worker; warm-up 10 s. From the next run on."
+        ],
+        "saveEnabled": false,
+        "stored": {
+          "maxRps": 100000,
+          "maxDurationSec": 1800,
+          "k6Cpus": 1,
+          "k6MemoryMb": 512,
+          "warmupSec": 10,
+          "updatedAt": "2026-12-31T17:30:22.601916Z",
+          "updatedBy": "admin"
+        },
+        "shot": "TC-25-rps-100000.png"
+      },
+      "Max duration (seconds)=9": {
+        "messages": [
+          "A whole number from 10 to 86 400."
+        ],
+        "saveEnabled": true,
+        "stored": {
+          "maxRps": 100000,
+          "maxDurationSec": 1800,
+          "k6Cpus": 1,
+          "k6MemoryMb": 512,
+          "warmupSec": 10,
+          "updatedAt": "2026-12-31T17:30:22.601916Z",
+          "updatedBy": "admin"
+        },
+        "shot": "TC-25-duration-9.png"
+      }
+    }
+  },
+  "TC-26": {
+    "executedAt": "2026-12-31T17:30:24.880Z",
+    "durationMs": 3953,
+    "observed": {
+      "run.refused": {
+        "firstRows": [
+          "Audit log",
+          "",
+          "Run starts and refusals, changes of limits and users, and failed sign-ins. Entries older than the retention period (90 days unless an administrator changed it) are deleted.",
+          "",
+          "Action",
+          "User (exact login)",
+          "From",
+          "To",
+          "Clear filters",
+          "",
+          "7 entries",
+          "",
+          "Time\tAction\tWho\tAddress\tDetails",
+          "Dec 31, 2026, 6:29 PM\t",
+          "Run refused",
+          "\tqa-dev-mybtk8kd\t172.19.0.1\t",
+          "reason",
+          "host_unknown",
+          "host",
+          "api.demo-target",
+          "",
+          "Dec 31, 2026, 6:29 PM\t",
+          "Run refused",
+          "\tqa-dev-mybtk8kd\t172.19.0.1\t",
+          "reason"
+        ],
+        "shot": "TC-26-run.refused.png"
+      },
+      "limits.changed": {
+        "firstRows": [
+          "Audit log",
+          "",
+          "Run starts and refusals, changes of limits and users, and failed sign-ins. Entries older than the retention period (90 days unless an administrator changed it) are deleted.",
+          "",
+          "Action",
+          "User (exact login)",
+          "From",
+          "To",
+          "Clear filters",
+          "",
+          "5 entries",
+          "",
+          "Time\tAction\tWho\tAddress\tDetails",
+          "Dec 31, 2026, 6:30 PM\t",
+          "Limits changed",
+          "\tadmin\t172.19.0.1\t",
+          "maxRps",
+          "100000->1000",
+          "",
+          "Dec 31, 2026, 6:30 PM\t",
+          "Limits changed",
+          "\tadmin\t172.19.0.1\t",
+          "maxRps",
+          "1->100000",
+          ""
+        ],
+        "shot": "TC-26-limits.changed.png"
+      }
+    }
+  },
+  "TC-10": {
+    "executedAt": "2026-12-31T17:30:28.834Z",
+    "durationMs": 2508,
+    "observed": {
+      "saveEnabledWithoutChange": false,
+      "after": "← All scenarios\nManual TC-07 mybtk8kd\nV2\nStart run\n\nCreated by qa-dev-mybtk8kd on Dec 31, 2026, 6:09 PM. 2 versions; the latest was saved by qa-dev-mybtk8kd on Dec 31, 2026, 6:23 PM.\n\nEditing the script (from version 2)\n\nSaving creates a new version; earlier versions stay as they are.\n\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\nimport http from 'k6/http';\nimport { check, sleep } from 'k6';\n\n\n\n\n// The run",
+      "shot": "TC-10-unchanged.png"
+    }
+  },
+  "TC-11": {
+    "executedAt": "2026-12-31T17:30:31.346Z",
+    "durationMs": 2557,
+    "observed": {
+      "url": "https://localhost:18543/scenarios/3",
+      "dialog": "Discard your changes?\n\nThe script has changes that are not saved as a version yet.\n\nKeep editing\nDiscard changes",
+      "textKept": true,
+      "shot": "TC-11-guard.png"
+    }
+  },
+  "TC-23": {
+    "executedAt": "2026-12-31T17:30:33.907Z",
+    "durationMs": 3837,
+    "observed": {
+      "counts": {
+        "COMPLETED": {
+          "rows": 19,
+          "statuses": [
+            "COMPLETED"
+          ]
+        },
+        "CANCELLED": {
+          "rows": 15,
+          "statuses": [
+            "CANCELLED"
+          ]
+        },
+        "All statuses": {
+          "rows": 20,
+          "statuses": [
+            "CANCELLED",
+            "COMPLETED",
+            "FAILED"
+          ]
+        }
+      }
+    }
+  },
+  "TC-27": {
+    "executedAt": "2026-12-31T17:30:37.749Z",
+    "durationMs": 3735,
+    "observed": {
+      "launchOverflow": 0,
+      "runOverflow": 0,
+      "shots": [
+        "TC-27-menu.png",
+        "TC-27-launch.png",
+        "TC-27-run.png"
+      ]
+    }
+  },
+  "TC-28": {
+    "executedAt": "2026-12-31T17:30:41.488Z",
+    "durationMs": 2536,
+    "observed": {
+      "unknown": "Page not found\n\nThe page you are looking for does not exist.",
+      "run": "Run not found\n\nThere is no run at this address. It may have a different id.\n\n← All runs",
+      "shots": [
+        "TC-28-unknown.png",
+        "TC-28-run.png"
+      ]
+    }
+  },
+  "TC-44": {
+    "executedAt": "2026-12-31T17:55:41.345Z",
+    "durationMs": 26946,
+    "observed": {
+      "all": {
+        "count": "20 runs",
+        "runs": 20,
+        "firstRow": "Run #30 COMPLETED PASS v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 30, 2026, 9:00 PM by demo-developer",
+        "shot": "TC-44-history.png"
+      },
+      "failed": {
+        "ms": 252,
+        "count": "6 runs",
+        "rows": [
+          "Run #29 COMPLETED FAIL v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 30, 2026, 3:00 PM by demo-developer",
+          "Run #28 COMPLETED FAIL v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 30, 2026, 9:00 AM by demo-developer",
+          "Run #24 COMPLETED FAIL v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 29, 2026, 9:00 AM by demo-developer",
+          "Run #21 COMPLETED FAIL v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 28, 2026, 3:00 PM by demo-developer",
+          "Run #17 COMPLETED FAIL v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 27, 2026, 3:00 PM by demo-developer",
+          "Run #16 COMPLETED FAIL v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 27, 2026, 9:00 AM by demo-developer"
+        ],
+        "url": "/scenarios/1?verdict=FAIL",
+        "shot": "TC-44-fail.png",
+        "narrow": {
+          "overflow": 0,
+          "shot": "TC-44-fail-360.png"
+        }
+      },
+      "since": {
+        "count": "3 runs",
+        "rows": [
+          "Run #29 COMPLETED FAIL v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 30, 2026, 3:00 PM by demo-developer",
+          "Run #28 COMPLETED FAIL v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 30, 2026, 9:00 AM by demo-developer",
+          "Run #24 COMPLETED FAIL v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 29, 2026, 9:00 AM by demo-developer"
+        ]
+      },
+      "wrongOrder": {
+        "messages": [
+          "Must not be before \"From\"."
+        ],
+        "runs": 0,
+        "shot": "TC-44-wrong-order.png"
+      },
+      "oneDay": [
+        "Run #24"
+      ],
+      "reloaded": [
+        "Run #24"
+      ],
+      "back": [
+        "Run #24"
+      ],
+      "cancelled": {
+        "empty": 1,
+        "shot": "TC-44-none.png"
+      },
+      "everywhere": {
+        "rows": [
+          "Run #3 COMPLETED BASELINE FAIL Demo: Product catalogue v3 50 iterations/s (10–40 VUs) on 2 workers, 20 s http://demo-target:8090 Dec 1, 2026, 10:15 AM by demo-admin",
+          "Run #29 COMPLETED FAIL Demo: Search v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 30, 2026, 3:00 PM by demo-developer",
+          "Run #28 COMPLETED FAIL Demo: Search v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 30, 2026, 9:00 AM by demo-developer",
+          "Run #24 COMPLETED FAIL Demo: Search v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 29, 2026, 9:00 AM by demo-developer",
+          "Run #21 COMPLETED FAIL Demo: Search v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 28, 2026, 3:00 PM by demo-developer",
+          "Run #17 COMPLETED FAIL Demo: Search v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 27, 2026, 3:00 PM by demo-developer",
+          "Run #16 COMPLETED FAIL Demo: Search v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 27, 2026, 9:00 AM by demo-developer"
+        ],
+        "shot": "TC-44-runs-fail.png",
+        "newRun": {
+          "runId": 31,
+          "seen": [
+            "not in the list",
+            "QUEUED · PENDING",
+            "RUNNING · PENDING",
+            "COMPLETED · NO BASELINE"
+          ]
+        }
+      },
+      "viewerSees": {
+        "rows": [
+          "Run #29 COMPLETED FAIL v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 30, 2026, 3:00 PM by d***",
+          "Run #28 COMPLETED FAIL v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 30, 2026, 9:00 AM by d***",
+          "Run #24 COMPLETED FAIL v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 29, 2026, 9:00 AM by d***",
+          "Run #21 COMPLETED FAIL v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 28, 2026, 3:00 PM by d***",
+          "Run #17 COMPLETED FAIL v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 27, 2026, 3:00 PM by d***",
+          "Run #16 COMPLETED FAIL v1 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 27, 2026, 9:00 AM by d***"
+        ],
+        "shot": "TC-44-viewer.png",
+        "narrow": {
+          "overflow": 0,
+          "shot": "TC-44-viewer-360.png"
+        }
+      }
+    }
+  },
+  "TC-45": {
+    "executedAt": "2026-12-31T17:56:08.318Z",
+    "durationMs": 21073,
+    "observed": {
+      "ticked": {
+        "first": "Run #29 is chosen. Tick another run to compare it with.",
+        "second": "Runs #11 and #29 are chosen.",
+        "locked": 18,
+        "barInView": true,
+        "shot": "TC-45-bar.png",
+        "narrow": {
+          "overflow": 0,
+          "shot": "TC-45-history-360.png"
+        }
+      },
+      "usual": {
+        "url": "/runs/compare?a=11&b=29",
+        "warnings": [],
+        "differences": "Differences Run #29 compared with run #11: 3 of 5 metrics are worse, none is better. Metric Run #11 Run #29 Difference Run #29 is p95 78.2 ms 123 ms +44.9 ms (+57.4 %) WORSE p99 254 ms 363 ms +109 ms (+43 %) WORSE Error rate 0 % 0 % ±0 pp ABOUT THE SAME Requests per second 20 req/s 20 req/s ±0 req/s (±0 %) ABOUT THE SAME Mean 46.7 ms 72.9 ms +26.2 ms (+56.1 %) WORSE Better or worse counts from 5 % on, for the error rate from 0.1 percentage points (pp) on: smaller differences are normal between two equal runs. Percentiles come from all workers' merged measurements. This is not a verdict: the scenario's threshold rules are not used here.",
+        "lines": 2,
+        "dashed": 1,
+        "shot": "TC-45-compare.png",
+        "narrow": {
+          "overflow": 0,
+          "shot": "TC-45-compare-360.png"
+        },
+        "dark": "TC-45-compare-dark.png"
+      },
+      "swapped": {
+        "url": "/runs/compare?a=29&b=11",
+        "warnings": [],
+        "differences": "Differences Run #11 compared with run #29: 3 of 5 metrics are better, none is worse. Metric Run #29 Run #11 Difference Run #11 is p95 123 ms 78.2 ms −44.9 ms (−36.5 %) BETTER p99 363 ms 254 ms −109 ms (−30.1 %) BETTER Error rate 0 % 0 % ±0 pp ABOUT THE SAME Requests per second 20 req/s 20 req/s ±0 req/s (±0 %) ABOUT THE SAME Mean 72.9 ms 46.7 ms −26.2 ms (−35.9 %) BETTER Better or worse counts from 5 % on, for the error rate from 0.1 percentage points (pp) on: smaller differences are normal between two equal runs. Percentiles come from all workers' merged measurements. This is not a verdict: the scenario's threshold rules are not used here.",
+        "lines": 2,
+        "dashed": 1,
+        "shot": "TC-45-swapped.png"
+      },
+      "fromRun": {
+        "url": "/runs/compare?a=11&b=29"
+      },
+      "otherSetup": [
+        "The differences may have other causes than the system Run 7 ran version 2 of the script, run 3 version 3. If the script changed what it requests, the numbers are not comparable. Run 7 had a load of 20 VUs, run 3 had a load of 50 iterations/s (10 to 40 VUs). Run 7 was planned for 30 s, run 3 was planned for 20 s."
+      ],
+      "partial": [
+        "The differences may have other causes than the system Run 8 is CANCELLED: its results are partial. Run 3 ran version 3 of the script, run 8 version 2. If the script changed what it requests, the numbers are not comparable. Run 3 had a load of 50 iterations/s (10 to 40 VUs), run 8 had a load of 40 VUs. Run 3 was planned for 20 s, run 8 was planned for 60 s. Run 3 had a request rate cap of 1000 requests/s, run 8 had a request rate cap of 2000 requests/s."
+      ],
+      "refused": {
+        "noResults": {
+          "page": "← All runs Compare runs These runs cannot be compared Run 10 has no results to compare: no worker reported any seconds. Open a scenario and tick two runs in its run history to compare them. Try again",
+          "shot": "TC-45-noResults.png"
+        },
+        "otherScenario": {
+          "page": "← All runs Compare runs These runs cannot be compared Only runs of one scenario can be compared: other scripts send other requests. Run 29 is of 'Demo: Search', run 3 of 'Demo: Product catalogue'. Open a scenario and tick two runs in its run history to compare them. Try again",
+          "shot": "TC-45-otherScenario.png"
+        },
+        "sameRun": {
+          "page": "← All runs Compare runs Two different runs are needed. Open a scenario and tick two runs in its run history to compare them.",
+          "shot": "TC-45-sameRun.png"
+        }
+      },
+      "viewerSees": {
+        "sameNumbers": true,
+        "narrow": {
+          "overflow": 0,
+          "shot": "TC-45-viewer-360.png"
+        },
+        "sides": [
+          "Compared with Run #11 COMPLETED VERDICT: NO BASELINE BASELINE Version 1, 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 26, 2026, 3:00 AM by d***",
+          "This run Run #29 COMPLETED VERDICT: FAIL Version 1, 20 iterations/s (5–20 VUs) on 1 worker, 20 s http://demo-target:8090 Nov 30, 2026, 3:00 PM by d***"
+        ]
+      }
+    }
+  },
+  "TC-46": {
+    "executedAt": "2026-12-31T17:56:29.401Z",
+    "durationMs": 29799,
+    "observed": {
+      "five": {
+        "sentence": "Newest run #4: p95 104 ms, +18.8 % from the baseline (run #3, 87.5 ms).",
+        "label": "p95 in ms of the last 5 runs, oldest first; lowest 76 ms, highest 129 ms; dashed line: the baseline's p95, 87.5 ms. Every value is in the list below.",
+        "marks": [
+          "usual hollow",
+          "fail baseline",
+          "partial hollow",
+          "usual",
+          "warn"
+        ],
+        "baselineLine": 1,
+        "legend": [
+          "Baseline: run #3, 87.5 ms",
+          "Verdict Warn",
+          "Verdict Fail",
+          "Cancelled or failed run, partial results",
+          "Hollow: other load, duration, workers or target than run #3"
+        ],
+        "shot": "TC-46-catalogue.png",
+        "narrow": {
+          "overflow": 0,
+          "shot": "TC-46-catalogue-360.png"
+        },
+        "dark": "TC-46-catalogue-dark.png"
+      },
+      "tooltip": {
+        "text": "Run #8: 129 ms Version 2 · verdict: Error Dec 2, 2026, 2:00 PM Cancelled: partial results Other load and duration than run #3",
+        "shot": "TC-46-tooltip.png"
+      },
+      "values": [
+        "Run #4 104 ms VERDICT: WARN Version 3 · Dec 3, 2026, 5:30 PM",
+        "Run #5 89.5 ms VERDICT: PASS Version 3 · Dec 3, 2026, 4:00 PM",
+        "Run #8 129 ms VERDICT: ERROR Version 2 · Dec 2, 2026, 2:00 PM · Cancelled: partial results · Other load and duration than run #3",
+        "Run #3 87.5 ms BASELINE VERDICT: FAIL Version 3 · Dec 1, 2026, 10:15 AM",
+        "Run #7 76 ms VERDICT: NO BASELINE Version 2 · Dec 1, 2026, 9:00 AM · Other load and duration than run #3"
+      ],
+      "opened": "/runs/4",
+      "twenty": {
+        "sentence": "Newest run #30: p95 74.1 ms, −5.3 % from the baseline (run #11, 78.2 ms).",
+        "label": "p95 in ms of the last 20 runs, oldest first; lowest 68.1 ms, highest 123 ms; dashed line: the baseline's p95, 78.2 ms. Every value is in the list below.",
+        "marks": [
+          "usual baseline",
+          "usual",
+          "usual",
+          "usual",
+          "usual",
+          "fail",
+          "fail",
+          "usual",
+          "usual",
+          "usual",
+          "fail",
+          "usual",
+          "usual",
+          "fail",
+          "usual",
+          "usual",
+          "usual",
+          "fail",
+          "fail",
+          "usual"
+        ],
+        "baselineLine": 1,
+        "legend": [
+          "Baseline: run #11, 78.2 ms",
+          "Verdict Fail"
+        ],
+        "shot": "TC-46-search-20.png"
+      },
+      "ten": {
+        "url": "/scenarios/1?last=10",
+        "sentence": "Newest run #30: p95 74.1 ms, −5.3 % from the baseline (run #11, 78.2 ms).",
+        "label": "p95 in ms of the last 10 runs, oldest first; lowest 68.1 ms, highest 123 ms; dashed line: the baseline's p95, 78.2 ms. Every value is in the list below.",
+        "marks": [
+          "fail",
+          "usual",
+          "usual",
+          "fail",
+          "usual",
+          "usual",
+          "usual",
+          "fail",
+          "fail",
+          "usual"
+        ],
+        "baselineLine": 1,
+        "legend": [
+          "Baseline: run #11, 78.2 ms",
+          "Verdict Fail"
+        ],
+        "shot": "TC-46-search-10.png"
+      },
+      "filtered": {
+        "url": "/scenarios/1?last=10&verdict=FAIL",
+        "listed": 6,
+        "chartUnchanged": true
+      },
+      "noBaseline": {
+        "sentence": "Newest run #1: p95 29 ms. The scenario has no baseline to measure it against.",
+        "label": "p95 in ms of the last 2 runs, oldest first; lowest 29 ms, highest 49.8 ms. Every value is in the list below.",
+        "marks": [
+          "partial hollow",
+          "usual"
+        ],
+        "baselineLine": 0,
+        "legend": [
+          "Cancelled or failed run, partial results",
+          "Hollow: other load, duration, workers or target than run #1"
+        ],
+        "shot": "TC-46-smoke.png"
+      },
+      "empty": "p95 trend Runs in the chart No run with results yet. Every run that ends adds a point here: its 95th percentile of the response time.",
+      "live": {
+        "appeared": true,
+        "secondsAfterEnd": 0.95,
+        "sentence": "Newest run #32: p95 82.1 ms. The scenario has no baseline to measure it against.",
+        "shot": "TC-46-live.png"
+      },
+      "viewerSees": {
+        "sentence": "Newest run #4: p95 104 ms, +18.8 % from the baseline (run #3, 87.5 ms).",
+        "label": "p95 in ms of the last 5 runs, oldest first; lowest 76 ms, highest 129 ms; dashed line: the baseline's p95, 87.5 ms. Every value is in the list below.",
+        "marks": [
+          "usual hollow",
+          "fail baseline",
+          "partial hollow",
+          "usual",
+          "warn"
+        ],
+        "baselineLine": 1,
+        "legend": [
+          "Baseline: run #3, 87.5 ms",
+          "Verdict Warn",
+          "Verdict Fail",
+          "Cancelled or failed run, partial results",
+          "Hollow: other load, duration, workers or target than run #3"
+        ],
+        "shot": "TC-46-viewer.png",
+        "narrow": {
+          "overflow": 0,
+          "shot": "TC-46-viewer-360.png"
+        }
+      }
+    }
+  },
+  "TC-47": {
+    "executedAt": "2026-12-31T17:56:59.221Z",
+    "durationMs": 36310,
+    "observed": {
+      "loadError": {
+        "runId": 33,
+        "alerts": [
+          "The run failed k6 on worker 'cdaa8fd301b8' (segment 1 of 1) ended with exit code 107: the script threw an error What k6 reported ReferenceError: settings is not defined at script.js:2:13(11)"
+        ],
+        "shot": "TC-47-load-error.png",
+        "narrow": {
+          "overflow": 0,
+          "shot": "TC-47-load-error-360.png"
+        },
+        "dark": "TC-47-load-error-dark.png"
+      },
+      "thrown": {
+        "runId": 34,
+        "status": "COMPLETED",
+        "alerts": [
+          "The script threw errors k6 stops an iteration at an error and goes on with the next one, so this run did not fail, but its results may not show what the scenario is meant to test. Correct the script, then run it again. Error: no items at http://demo-target:8090/products?page=1 at default (script.js:4:9(13))"
+        ],
+        "secretShown": false,
+        "shot": "TC-47-thrown.png",
+        "narrow": {
+          "overflow": 0,
+          "shot": "TC-47-thrown-360.png"
+        },
+        "dark": "TC-47-thrown-dark.png"
+      },
+      "demoRuns": {
+        "aborted": {
+          "runId": 2,
+          "alerts": [
+            "The run failed k6 on worker 'demo-worker-1' (segment 1 of 1) ended with exit code 108: the script aborted the test What k6 reported test aborted: the home page answered 503 at default (script.js:6:43(22))"
+          ],
+          "shot": "TC-47-demo-aborted.png"
+        },
+        "threw": {
+          "runId": 9,
+          "alerts": [
+            "The script threw errors k6 stops an iteration at an error and goes on with the next one, so this run did not fail, but its results may not show what the scenario is meant to test. Correct the script, then run it again. GoError: the body is null so we can't transform it to JSON - this likely was because of a request error getting the response at reflect.methodValueCall (native) at default (script.js:5:106(28))",
+            "A worker was replaced during this run Segment 1: demo-worker-3 was lost at 3:00:55 PM, too close to the planned end to hand its load to another worker, so this part ended early. The lost worker's seconds are kept. Seconds in which it was missing are left out of the results, so they do not show as lower load."
+          ],
+          "shot": "TC-47-demo-threw.png"
+        }
+      },
+      "badHost": {
+        "messages": [
+          "Must be a host name such as api.example.com or an IPv4 address, without scheme, port or path.",
+          "The latest re-check failed; the host stays verified. DNS: no TXT record at _ltp-challenge.demo-dns.example.test",
+          "Not found. HTTPS: connection refused; HTTP: status 404"
+        ],
+        "shot": "TC-47-host.png"
+      },
+      "badId": "400 'id' in the address must be a whole number, but is 'abc'",
+      "viewerSees": {
+        "loadError": {
+          "alerts": [
+            "The run failed k6 on worker 'cdaa8fd301b8' (segment 1 of 1) ended with exit code 107: the script threw an error What k6 reported ReferenceError: settings is not defined at script.js:2:13(11)"
+          ],
+          "shot": "TC-47-viewer-loadError.png",
+          "narrow": {
+            "overflow": 0,
+            "shot": "TC-47-viewer-loadError-360.png"
+          }
+        },
+        "thrown": {
+          "alerts": [
+            "The script threw errors k6 stops an iteration at an error and goes on with the next one, so this run did not fail, but its results may not show what the scenario is meant to test. Correct the script, then run it again. Error: no items at http://demo-target:8090/… at default (script.js:4:9(13))"
+          ],
+          "shot": "TC-47-viewer-thrown.png",
+          "narrow": {
+            "overflow": 0,
+            "shot": "TC-47-viewer-thrown-360.png"
+          }
+        }
+      }
+    }
+  }
+}

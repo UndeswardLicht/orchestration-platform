@@ -11,7 +11,9 @@ execution are in [execution/](../execution/); screenshots in [evidence/](evidenc
 **Common preconditions (all cases):** QA environment running (`sh testing/qa-env.sh up`, 4 workers
 ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local CA accepted), users from
 [set-up](#set-up): `admin` (ADMIN), `qa-dev` (DEVELOPER), `qa-viewer` (VIEWER). Limits at their defaults:
-1 000 requests/s, 1 800 s.
+1 000 requests/s, 1 800 s. The Demo Target is a verified target (`qa-env.sh up` and `verify` do that).
+
+Texts that later stories changed were corrected before cycle 3: [what changed](#changes-before-cycle-3).
 
 ## Overview
 
@@ -72,6 +74,10 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 2. As admin, create the two users through the API (there is no user page yet): `POST /api/v1/users`
    `{"login": "qa-dev", "password": "<12+ characters>", "role": "DEVELOPER"}` and the same for
    `qa-viewer` with role `VIEWER`. [capture.mjs](capture.mjs) does this with a random password.
+3. TC-44 to TC-47 only: load the demo data into the QA database
+   ([test-data.md](../../database/test-data.md#load-the-demo-data)):
+   `sh testing/qa-env.sh compose exec -T postgres sh -c 'psql -q -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < database/seed/demo-data.sql`.
+   Use a stack of its own for them: some demo runs are incomplete on purpose, which KPI-5 would count.
 
 ## Cases
 
@@ -79,8 +85,8 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 **Admin signs in** · P1 · Smoke · US-23
 - **Preconditions:** signed out.
 - **Steps:** 1. Open https://localhost:18543. 2. Enter login `admin` and the admin password. 3. Press *Sign in*.
-- **Expected:** the scenario list opens; the header shows `admin` and the role ADMIN; the menu has Scenarios,
-  Runs, Workers, Settings, Audit.
+- **Expected:** the scenario list opens; the header shows `admin` and the role ADMIN; the menu has Live,
+  Scenarios, Runs, Targets, Workers, Settings, API tokens, Audit log.
 
 ### TC-02
 **Wrong password is refused** · P1 · Regression · US-23, NFR-05 · EP: valid login + invalid password; unknown login
@@ -92,8 +98,8 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 **Viewer sees no actions that change data, and no logins** · P1 · Regression · US-23, T-18 · decision table rules R1–R3
 - **Preconditions:** signed in as `qa-viewer`; at least one scenario and one run exist.
 - **Steps:** 1. Open Scenarios. 2. Open a scenario. 3. Open Runs, then a run. 4. Open `/runs/new` directly.
-- **Expected:** no *New scenario*, *Save* or *Start a run* buttons; the script is read-only; no *Cancel*
-  on a running run; `/runs/new` explains that the role does not allow starting runs. (The API refuses with
+- **Expected:** no *New scenario*, *Edit script*, *Add rule* or *Start run* buttons; the script is read-only; no
+  *Cancel run* or *Set as baseline* on a run (look at a running one too); `/runs/new` explains that the role does not allow starting runs. (The API refuses with
   403 anyway: Postman folder 7.) Every login is masked (`q***`): the scenario's author in the list, the
   version's author under the script and in the version picker, and who started a run (T-18, US-09).
 
@@ -101,7 +107,8 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 **Developer sees the limits read-only** · P2 · Regression · US-22, US-23
 - **Preconditions:** signed in as `qa-dev`.
 - **Steps:** 1. Open Settings.
-- **Expected:** the limits are shown; the fields are disabled and there is no *Save*; the Audit menu entry is missing.
+- **Expected:** the limits are shown as text, with "Only an administrator can change the limits."; no input fields and no
+  *Save limits*; the menu has no *Audit log*.
 
 ### TC-05
 **Deep link without a session** · P2 · Regression · US-23
@@ -111,7 +118,7 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 
 ### TC-06
 **Sign-out ends the session** · P2 · Regression · US-23
-- **Steps:** 1. Sign in as `admin`. 2. Choose *Sign out*. 3. Press the browser's Back button.
+- **Steps:** 1. Sign in as `admin` and open *Runs*. 2. Choose *Sign out*. 3. Press the browser's Back button.
 - **Expected:** sign-in page after step 2; after step 3 no data is shown, the sign-in page appears again.
 
 ### TC-07
@@ -140,12 +147,13 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 ### TC-11
 **Unsaved changes guard** · P3 · Regression · US-02
 - **Steps:** 1. Open a scenario, type in the script. 2. Click *Runs* in the menu.
-- **Expected:** a dialog asks whether to leave and lose the changes; *Stay* keeps the text.
+- **Expected:** a dialog asks "Discard your changes?"; *Keep editing* stays on the page with the text as typed.
 
 ### TC-12
 **Workers ONLINE with fresh heartbeats** · P1 · Smoke · US-06
 - **Steps:** 1. Open Workers. 2. Wait 5 s and look again.
-- **Expected:** 4 workers ONLINE, each with CPUs, memory and version `qa`; the heartbeat time is at most a few seconds old and changes.
+- **Expected:** 4 workers ONLINE, each with CPUs, memory and version `qa`; the last heartbeat is "just now" or a few
+  seconds ago both times (the times behind it, `GET /api/v1/workers`, moved on by about 5 s).
 
 ### TC-13
 **Lost and back** · P2 · Regression · US-06, NFR-04 · state transition ONLINE → LOST → ONLINE
@@ -156,21 +164,22 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 ### TC-14
 **Split preview** · P1 · Regression · US-05 · BVA: VUs = workers − 1, = workers, = 400 on 4
 - **Steps:** on *Start a run*, scenario of TC-07, workers 4: 1. VUs 3. 2. VUs 4. 3. VUs 400.
-- **Expected:** 1. a message that every worker needs at least one VU; start disabled or refused. 2. 1 VU per
+- **Expected:** 1. a message that every worker needs at least one VU; *Start run* is refused with a message under *Virtual users*. 2. 1 VU per
   worker. 3. 100 VUs per worker.
 
 ### TC-15
 **Start a run** · P1 · Smoke · US-03 · run states QUEUED → RUNNING → COMPLETED
 - **Steps:** 1. *Start a run*: scenario of TC-07, target `http://demo-target:8090`, constant VUs 40, 30 s, 4 workers. 2. *Start*. 3. Watch the run page. 4. Open Runs.
 - **Expected:** the run page opens with QUEUED, turns RUNNING within a few seconds and COMPLETED after about 30 s
-  without reloading; the run is first in the run list with status COMPLETED.
+  without reloading; beside it "Verdict: Pending", then the verdict (*No baseline*: the scenario has none); the
+  run is first in the run list with status COMPLETED and the same verdict.
 
 ### TC-16
 **Results of a run** · P1 · Regression · US-10, T-05
 - **Preconditions:** the run of TC-15.
 - **Steps:** 1. Open its page.
-- **Expected:** summary with requests, requests/s, error rate 0 %, p50 ≤ p95 ≤ p99; a per-second chart or
-  table; 4 segments, each FINISHED with exit code 0 and its own requests. The workers together sent at least as
+- **Expected:** summary with requests, requests/s, error rate 0 %, median ≤ p95 ≤ p99; the charts and the
+  table of every second; 4 segments, each FINISHED with exit code 0 and its own requests. The workers together sent at least as
   many requests as the summary counts: the summary leaves out the warm-up and the seconds after the planned
   duration, and says so under the numbers. *(Corrected after cycle 1: the first version expected equal
   numbers, which contradicts the warm-up rule of US-10.)*
@@ -183,7 +192,9 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 ### TC-18
 **Rate at and above max requests/s** · P1 · Regression · US-22, NFR-06 · BVA on 1 000: 1 000 / 1 001; 2 000 (the AC)
 - **Steps:** *Start a run*, profile *constant arrival rate*, 2 workers: 1. 2 000 iterations/s. 2. 1 001. 3. 1 000, start, cancel at once.
-- **Expected:** 1 and 2 refused with a message naming the limit of 1 000 requests/s; 3 accepted. Each refusal is in the audit log (TC-26).
+- **Expected:** 1 and 2 refused with a message naming the limit of 1 000 requests/s; 3 accepted. The form refuses 1 and
+  2 before it sends anything, so they leave no audit entry; the API's own refusal and its entry are checked by
+  Postman (folders 7 and 9).
 
 ### TC-19
 **Target host not a verified target** · P1 · Regression · US-03, US-21, NFR-06 · EP: verified host / host never added / other scheme / malformed
@@ -227,7 +238,9 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 ### TC-26
 **Audit log** · P3 · Regression · NFR-06
 - **Steps:** as admin open Audit; filter by action `run.refused`, then `limits.changed`.
-- **Expected:** the refusals of TC-17/18/24 with their reason and who; the limit changes of TC-24/25 with old and new value.
+- **Expected:** the refused start of TC-19 (reason `host_unknown`, host `example.com`) and who tried it; the limit
+  changes of TC-24/25 with old and new value. Values that the form refuses itself (TC-17, 18, 24) and a shortage of
+  free workers (TC-20, no misuse) leave no entry.
 
 ### TC-27
 **360 px** · P3 · Regression · US-25, NFR-08
@@ -266,11 +279,11 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 
 ### TC-31
 **Rights on targets** · P2 · Regression · US-21, US-23 · decision table: role × (read, add, verify, delete, token)
-- **Steps:** with the targets of TC-29/30: 1. as `qa-viewer` open *Targets*. 2. as `qa-dev` open the card of
-  `demo-target` (added by admin in the stack start, or by `qa-dev` in TC-29). 3. as `admin` open a card of `qa-dev`
+- **Steps:** with the targets of TC-29/30: 1. as `qa-viewer` open *Targets*. 2. as `admin` add
+  `qa-admin.example.test`; as `qa-dev` look at its card. 3. as `admin` open a card of `qa-dev`
   and delete `api.demo-target` (confirm).
 - **Expected:** 1 the list, creators masked (`q***`), no token, no form, no buttons. 2 a card added by someone
-  else: no token and "Only the user who added this host, or an administrator, can verify it". 3 the admin sees
+  else that is not verified yet: no token, no buttons and "Only the user who added this host, or an administrator, can verify it". 3 the admin sees
   tokens and buttons on every card; after *Delete target* the card is gone and a run against the host is
   refused again; past runs keep their results.
 
@@ -302,13 +315,14 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 ### TC-34
 **What an API token may do, and which tokens are refused** · P1 · Regression · US-24, US-23, NFR-05 · decision table: (admin's token, developer's token) × (start a run, change limits, list users, read the audit log, manage tokens); EP: well-formed active / revoked / unknown / not a token
 - **Steps:** 1. as `admin` create a token `qa-admin-ci` on *API tokens*. 2. with it: `GET /api/v1/scenarios`,
-  `POST /api/v1/targets` `{"host":"qa-token.example.test"}` (no CSRF header), `GET /api/v1/users`,
+  `POST /api/v1/targets` `{"host":"qa-token.example.test"}` (no CSRF header), `PUT /api/v1/settings/limits`, `GET /api/v1/users`,
   `GET /api/v1/admin/audit`, `GET /api/v1/tokens`. 3. call `GET /api/v1/auth/me` with `Bearer ltp_` + 43 `x`,
   then with `Bearer hello`, then with the revoked token of TC-33 and a valid session cookie as well.
-  4. as `qa-viewer` open `/tokens`. 5. as `admin` change the role of `qa-dev` to VIEWER (`PATCH /api/v1/users/{id}`)
-  after `qa-dev` created a new token, and call the API with that token.
+  4. as `qa-viewer` open `/tokens`. 5. as `admin` create a second developer `qa-demoted`; sign in
+  as that user and create a token; as `admin` change the user's role to VIEWER (`PATCH /api/v1/users/{id}`), then call the
+  API with the token. (Not `qa-dev`: the later cases need that role.)
 - **Expected:** 2 the scenarios load, the target is added (201) and is audited as actor kind TOKEN with the
-  prefix; users, audit and tokens answer `403` ("API tokens have DEVELOPER rights at most …" / "API tokens
+  prefix; limits, users, audit and tokens answer `403` ("API tokens have DEVELOPER rights at most …" / "API tokens
   cannot list API tokens …"). 3 `401` each: "Unknown API token.", "Not an LTP API token. …", "This API token was
   revoked. …"; the cookie does not help. 4 "No API tokens for viewers", no form; the menu has no *API tokens*.
   5 `401` revoked; the audit log has `token.revoked` by `admin` with reason "role changed to VIEWER".
@@ -332,7 +346,8 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 
 ### TC-36
 **Which runs can be the baseline, and who may set it** · P1 · Regression · US-11, US-23 · EP: run COMPLETED with complete results / COMPLETED that measured nothing / FAILED / CANCELLED (partial) / RUNNING; decision table: (viewer, developer, admin, developer's API token) × (set, read)
-- **Preconditions:** the runs of TC-35; a FAILED run (a script that throws) and a CANCELLED run of `qa-scenario`.
+- **Preconditions:** the runs of TC-35; a FAILED run (a script that throws outside its default
+  function; inside, only the iteration ends) and a CANCELLED run of `qa-scenario`.
 - **Steps:** 1. as `qa-dev` open the FAILED, the CANCELLED and the RUNNING run. 2. with a session or a token of
   `qa-dev`: `POST /api/v1/runs/{id}/baseline` for each of them. 3. repeat the call for the active baseline.
   4. as `qa-viewer` open run B and the scenario; then `POST /api/v1/runs/{B}/baseline` with the viewer's session.
@@ -393,10 +408,11 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 
 ### TC-40
 **Runs that are not compared, a broken rule, and who sees the verdict** · P1 · Regression · US-13, US-23, US-25 · decision table rules V1, V2, V6 ([test-design.md §3.3](../test-design.md#33-the-verdict-of-a-run-us-13))
-- **Preconditions:** signed in as `qa-dev`; `qa-rules` as after TC-39; a new scenario `qa-verdict` without a
-  baseline.
+- **Preconditions:** signed in as `qa-dev`; `qa-rules` as after TC-39, with its baseline of 10 VUs (TC-42 replaces it: set
+  it again if that case ran before); a new scenario `qa-verdict` without a baseline.
 - **Steps:** 1. start a run of `qa-verdict` (10 VUs, 20 s) and wait for its end. 2. start a 60 s run of
-  `qa-rules` and cancel it. 3. save a version of `qa-verdict` whose script throws, start it and wait for FAILED.
+  `qa-rules` and cancel it. 3. save a version of `qa-verdict` whose script throws outside its default function, start it and
+  wait for FAILED.
   4. on `qa-rules` add the rule *Requests per second* at least, 0 %; start a run with 5 VUs (half the
   baseline's load) and wait for the verdict. 5. as `qa-viewer` open the run of step 4, at 360 px width too.
   6. remove the rule of step 4.
@@ -424,8 +440,9 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 
 ### TC-42
 **The quality gate passes a good build and fails a 30 % slower one** · P1 · Smoke · US-16, T-07, KPI-1
-- **Preconditions:** `LTP_TOKEN` of TC-41 (a new one if it was revoked); the scenario `qa-rules` with its
-  baseline and the two default rules (id in `SCENARIO`); a new scenario `qa-gate` without a baseline (id in
+- **Preconditions:** `LTP_TOKEN` of TC-41 (a new one if it was revoked); the scenario `qa-rules` with the
+  two default rules (id in `SCENARIO`) and a baseline of the same load as step 1: run step 1 once and make that run
+  the baseline (a run of another load is not comparable); a new scenario `qa-gate` without a baseline (id in
   `NEW`); the Demo Target at normal speed; in a shell at the repository root:
   `export LTP_URL=https://localhost:18543 LTP_INSECURE=1 LTP_TOKEN`.
 - **Steps:** 1. `sh scripts/ltp-gate.sh --scenario $SCENARIO --target http://demo-target:8090 --rate 50
@@ -447,15 +464,16 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 ### TC-43
 **A rule that asks for 2 runs in a row warns first and fails on the second slow run** · P1 · Regression · US-14
 - **Preconditions:** TC-42 done: the scenario `qa-rules` with its baseline and the two default rules (id in
-  `SCENARIO`), `LTP_URL`, `LTP_INSECURE` and `LTP_TOKEN` exported; signed in as `qa-developer` in the browser.
+  `SCENARIO`), `LTP_URL`, `LTP_INSECURE` and `LTP_TOKEN` exported; signed in as `qa-dev` in the browser.
 - **Steps:** 1. on the scenario page, *Change* the p95 rule: type 0, then 6 in *Confirmation (runs in a row)* and
-  save each time; then 2 and save. Check the page at 360 px and in the dark theme. 2. slow the Demo Target down
+  save each time; then 2 and save. Check the page at 360 px and in the dark theme. 2. run the gate once at normal
+  speed (the slow run of TC-42 broke the same rule and would count as the first of the two); then slow the Demo Target down
   by 30 % as in TC-42 step 2. 3. run the gate as in TC-42 step 1; open the run page. 4. start a run on the run
   page and cancel it after 10 s. 5. repeat step 3. 6. change the p95 tolerance to 11 % (confirmation stays 2) and
   repeat step 3. 7. reset the Demo Target as in TC-42 step 3, set the p95 rule back to 10 % and 1.
 - **Expected:** 1 0 and 6: "Confirmation must be a whole number from 1 to 5 (1 = the first broken run fails)."
   and nothing is saved; with 2 the form says "Fails on 2 runs in a row; the first gives a warning." and so does
-  the list; nothing is cut off at 360 px, and both badges are readable in the dark theme. 3 "Gate WARN", the
+  the list; nothing is cut off at 360 px, and both badges are readable in the dark theme. 2 "Gate PASS". 3 "Gate WARN", the
   warning "Not confirmed yet: 1 of 2 rules broken: p95 <= baseline + 10 % (1 of 2 runs in a row)", `exit 0`;
   the run page shows the verdict *Warn* and under the p95 rule "Broken on 1 of 2 runs in a row: fails if the next
   run breaks it too". 4 the cancelled run is ERROR and does not reset the count. 5 "Gate FAIL … (2 of 2 runs in a
@@ -466,7 +484,7 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 ### TC-44
 **Find the failed runs of a scenario in its history** · P1 · Regression · US-18, US-23, US-25
 - **Preconditions:** the demo data loaded ([test-data.md](../../database/test-data.md)): the scenario "Demo: Search"
-  has 20 runs, 6 of them FAIL; signed in as `qa-developer`.
+  has 20 runs, 6 of them FAIL; signed in as `qa-dev`.
 - **Steps:** 1. Open "Demo: Search" and scroll to *Run history*. 2. Choose the verdict *Fail*. 3. Add *From*
   29 November 2026. 4. Set *To* to 28 November, then to 29 November. 5. Reload the page; open the first run and go
   back. 6. *Clear filters*, then choose the status *Cancelled*. 7. Open **Runs**, choose the verdict *Fail*, then
@@ -481,7 +499,7 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 
 ### TC-45
 **Compare two runs of a scenario** · P1 · Regression · US-19, US-23, US-25
-- **Preconditions:** the demo data loaded ([test-data.md](../../database/test-data.md)); signed in as `qa-developer`.
+- **Preconditions:** the demo data loaded ([test-data.md](../../database/test-data.md)); signed in as `qa-dev`.
   Times are UTC.
 - **Steps:** 1. Open "Demo: Search"; in *Run history* tick the newest run with the verdict *Fail* (30 November 15:00), then
   go to the last run (26 November 03:00, the baseline) and tick it. 2. Press *Compare*. 3. Press *Swap the runs*. 4. Open
@@ -502,7 +520,7 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 ### TC-46
 **p95 trend of a scenario** · P2 · Regression · US-20, US-23, US-25
 - **Preconditions:** the demo data loaded ([test-data.md](../../database/test-data.md)) and no run started since; signed in as
-  `qa-developer`. Times are UTC.
+  `qa-dev`. Times are UTC.
 - **Steps:** 1. Open "Demo: Product catalogue" and go to *p95 trend*. 2. Point at (or tap) the square mark. 3. Press *Show the
   values*, then open the run of the first row and go back. 4. Open "Demo: Search"; choose *Last 10*, then reload the page.
   5. In its *Run history* choose the verdict *Fail*. 6. Open "Demo: Smoke test". 7. Create a scenario and open it. 8. Start a
@@ -520,7 +538,7 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 ### TC-47
 **Errors in plain words: failed runs, script errors, wrong input** · P2 · Regression · T-15, US-23, US-25
 - **Preconditions:** the stack runs with a free worker and a verified target; the demo data loaded
-  ([test-data.md](../../database/test-data.md)); signed in as `qa-developer`.
+  ([test-data.md](../../database/test-data.md)); signed in as `qa-dev`.
 - **Steps:** 1. Create a scenario whose second line is `const url = settings.url;` and start it with 1 VU for 10 s. 2. Save a new
   version whose default function is `throw new Error('no items at ' + __ENV.BASE_URL + '/products?page=1')` after a
   `console.error('secret')`, and start it the same way. 3. Open the run of "Demo: Smoke test" of 2 December 09:30 and that of
@@ -536,10 +554,10 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
 ### TC-48
 **Delete a target while tests load it** · P1 · Regression · US-21, US-04 (DEF-14)
 - **Preconditions:** the stack runs with at least two free workers; the Demo Target is verified. Two browsers: `admin` in one,
-  `qa-developer` in the other.
-- **Steps:** 1. As `qa-developer` start a run of 1 worker, 5 VUs, 120 s against `http://demo-target:8090` and keep its page
+  `qa-dev` in the other.
+- **Steps:** 1. As `qa-dev` start a run of 1 worker, 5 VUs, 120 s against `http://demo-target:8090` and keep its page
   open. 2. As `admin` open *Targets*, press *Delete* on `demo-target`, then *Keep it*. 3. *Delete* again, then *Delete target*;
-  watch the page of step 1. 4. Look for k6 containers (`docker ps --filter label=ltp.managed=true`). 5. As `qa-developer`
+  watch the page of step 1. 4. Look for k6 containers (`docker ps --filter label=ltp.managed=true`). 5. As `qa-dev`
   start the same run again. 6. As `admin` open *Audit log*. 7. As `qa-viewer` open the run. 8. `sh testing/qa-env.sh verify`,
   then delete the target again without a run. Do steps 2 and 3 at 360 px too.
 - **Expected:** 2 the confirmation says "1 test is loading this host now. It is cancelled:" and names the run, its scenario and
@@ -548,3 +566,27 @@ ONLINE), browser at https://localhost:18543 (Chromium, certificate of the local 
   5 refused: the host is not a verified target. 6 `target.deleted`, and `run.cancelled` with `"reason": "target_deleted"` and
   the target's id. 7 the same sentence with `a***`. 8 "No test is loading this host now."
 - **Afterwards:** `sh testing/qa-env.sh verify`; without it every later run is refused.
+
+## Changes before cycle 3
+
+The cases of cycles 1 and 2 were written before targets, tokens, baselines and verdicts existed. Before cycle 3 every
+expected result was compared with the build under test. A text was corrected only where a later story changed the
+product on purpose, or where the step could not show what it was meant to show; what each case checks stayed the same.
+
+| Case | Change | Why |
+|---|---|---|
+| TC-01, 04 | Names of the menu entries; the limits are text for a developer, not disabled fields | Targets (US-21), Live (US-09) and API tokens (US-24) added entries; cycle 2 already noted that the limits are text |
+| TC-03 | Buttons named as they are today, *Set as baseline* and *Add rule* added; a running run is looked at | US-11, US-12 |
+| TC-06 | Opens *Runs* before the sign-out | Without a page to go back to, the Back button left the application and showed nothing |
+| TC-11 | *Keep editing* instead of *Stay* | Name of the button |
+| TC-12 | "just now" or a few seconds ago instead of a time that changes | The page rounds; the API has the exact times |
+| TC-14, 16 | How the form refuses 3 VUs; *median* instead of p50 | Wording |
+| TC-15 | The verdict beside the status | US-13 |
+| TC-18, 26 | Which refusals are in the audit log | The form checks the limits itself and sends nothing; the API's refusal is in Postman folders 7 and 9 |
+| TC-31 | A host added by the admin instead of `demo-target` | The text for "someone else's card" is only on cards that are not verified |
+| TC-34 | A second developer is demoted; the token also tries to change the limits | `qa-dev` could not do the later cases; the decision table had the rule, the steps did not |
+| TC-36, 40 | The script throws outside its default function | An error inside ends the iteration, not the run (T-15) |
+| TC-40 | The baseline of 10 VUs is set again if TC-42 ran before (found during cycle 3) | Half the load broke nothing against the gate's baseline of 50 requests/s |
+| TC-42 | The baseline has the load of the gate's runs | 10 VUs and 50 requests/s are not comparable |
+| TC-43 | A run at normal speed before the slow ones | A new confirmation number does not start the count again, so the slow run of TC-42 was already the first of two |
+| TC-43 to 48 | `qa-dev` instead of `qa-developer` | One name for one user |

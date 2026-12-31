@@ -1,0 +1,23 @@
+ Container ltp-qa-smoke-run-46f6d20995ea Creating 
+ Container ltp-qa-smoke-run-46f6d20995ea Created 
+== Public entry point (Caddy)
+PASS  HTTP redirects to HTTPS (308)
+PASS  UI over HTTPS (200)
+PASS  UI page is the React app
+PASS  Health through the proxy (200)
+PASS  OpenAPI document (200)
+PASS  API refuses anonymous calls (401)
+PASS  Worker protocol hidden from outside (404)
+== Sign-in
+PASS  Admin signs in (200)
+PASS  Signed-in API call (200)
+== Workers
+PASS  4 workers ONLINE
+== Target ownership (US-21)
+PASS  demo-target is a verified target (1)
+== Load test (10 s, 4 workers, Demo Target)
+PASS  Scenario 1 created
+PASS  Run against a host that is not a verified target refused (400)
+PASS  Run 1 started
+PASS  Run finished (COMPLETED)
+All smoke checks passed
