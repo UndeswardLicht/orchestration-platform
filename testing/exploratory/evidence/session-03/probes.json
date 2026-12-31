@@ -1,0 +1,790 @@
+{
+ "R0": {
+  "title": "How long is the Control Service away, with nothing running and no page open; do sign-ins survive?",
+  "at": "2026-12-31T18:20:08.508Z",
+  "tookSec": 15.6,
+  "signedInAgain": 1,
+  "result": {
+   "restart": {
+    "at": "2026-12-31T18:20:08.516Z",
+    "stopSec": 1,
+    "downSec": 10.5
+   },
+   "me": {
+    "before": 200,
+    "after": 401
+   },
+   "workers": [
+    "ONLINE",
+    "ONLINE",
+    "ONLINE",
+    "ONLINE",
+    "OFFLINE",
+    "OFFLINE",
+    "LOST",
+    "OFFLINE"
+   ],
+   "log": {
+    "control": [
+     "18:20:08 WARN HikariPool-1 - Connection org.postgresql.jdbc.PgConnection@4542af89 marked as broken because of SQLSTATE(08003), ErrorCode(0)"
+    ],
+    "workers": []
+   }
+  }
+ },
+ "R1": {
+  "title": "Restart in the middle of a 60 s run on 2 of 4 workers, with the run page and the live overview open",
+  "at": "2026-12-31T18:24:32.737Z",
+  "tookSec": 67.9,
+  "signedInAgain": 1,
+  "result": {
+   "restart": {
+    "at": "2026-12-31T18:24:50.591Z",
+    "stopSec": 1.1,
+    "downSec": 20
+   },
+   "seen": [
+    {
+     "state": "RUNNING/PENDING",
+     "after": 0.7
+    },
+    {
+     "state": "COMPLETED/PENDING",
+     "after": 25.8
+    }
+   ],
+   "outcome": {
+    "run": 54,
+    "status": "COMPLETED",
+    "verdict": "NO_BASELINE",
+    "reason": null,
+    "note": null,
+    "reassigned": false,
+    "plannedSec": 60,
+    "lastedSec": 60.7,
+    "segments": [
+     "FINISHED attempt 1 9e8e4cd0855d",
+     "FINISHED attempt 1 04c5c86c3632"
+    ],
+    "summary": {
+     "rps": 20,
+     "p95": 81.47375445895725,
+     "seconds": 49
+    },
+    "metricsKeys": null
+   },
+   "pages": [
+    {
+     "page": "run",
+     "after": 1.7,
+     "state": "/runs/54 | Live data is unavailable The connection to the server was lost. Reconnecting… Until then the page reads the run every 2 s; values may be a few seconds old. / / "
+    },
+    {
+     "page": "live",
+     "after": 1.7,
+     "state": "/live | Live data is unavailable The connection to the server was lost. Reconnecting… Until then the page reads the overview every 5 s. / / "
+    },
+    {
+     "page": "run",
+     "after": 2.3,
+     "state": "/runs/54 | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the run every 2 s; values may be a few seconds old. / / "
+    },
+    {
+     "page": "live",
+     "after": 2.3,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / "
+    },
+    {
+     "page": "run",
+     "after": 3.3,
+     "state": "/runs/54 | Could not load the run Could not load the run (HTTP 502). / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "live",
+     "after": 6.4,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "run",
+     "after": 13.8,
+     "state": "/runs/54 | Could not load the run Could not load the run (HTTP 502)."
+    },
+    {
+     "page": "run",
+     "after": 15.4,
+     "state": "/runs/54 | Could not load the run Could not load the run (HTTP 502). / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "live",
+     "after": 16.6,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / "
+    },
+    {
+     "page": "live",
+     "after": 18.5,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "run",
+     "after": 20.6,
+     "state": "/login | Your session has ended. Sign in again. / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "live",
+     "after": 23.4,
+     "state": "/login | Your session has ended. Sign in again. / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "run",
+     "after": 25.6,
+     "state": "/login | Your session has ended. Sign in again."
+    },
+    {
+     "page": "live",
+     "after": 28.8,
+     "state": "/login | Your session has ended. Sign in again."
+    }
+   ],
+   "log": {
+    "control": [
+     "18:24:50 WARN HikariPool-1 - Connection org.postgresql.jdbc.PgConnection@394b9e22 marked as broken because of SQLSTATE(08003), ErrorCode(0)"
+    ],
+    "workers": [
+     "w1 18:24:52 WARN Segment 63: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/63/metrics\": Connection refused (connect failed)); keeping up to 600 s and trying again",
+     "w2 18:24:53 WARN Segment 62: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/62/metrics\": Connection refused (connect failed)); keeping up to 600 s and trying again"
+    ]
+   }
+  }
+ },
+ "R2": {
+  "title": "The Control Service is away for 25 s more (a slow deployment) in the middle of a 90 s run",
+  "at": "2026-12-31T18:25:40.638Z",
+  "tookSec": 94.8,
+  "signedInAgain": 1,
+  "result": {
+   "restart": {
+    "at": "2026-12-31T18:25:55.294Z",
+    "stopSec": 1.1,
+    "downSec": 38.9
+   },
+   "seen": [
+    {
+     "state": "RUNNING/PENDING",
+     "after": 0.8
+    },
+    {
+     "state": "COMPLETED/PENDING",
+     "after": 39.8
+    }
+   ],
+   "outcome": {
+    "run": 55,
+    "status": "COMPLETED",
+    "verdict": "NO_BASELINE",
+    "reason": null,
+    "note": null,
+    "reassigned": false,
+    "plannedSec": 90,
+    "lastedSec": 90.7,
+    "segments": [
+     "FINISHED attempt 1 9e8e4cd0855d",
+     "FINISHED attempt 1 04c5c86c3632"
+    ],
+    "summary": {
+     "rps": 19.9873417721519,
+     "p95": 77.6760594177246,
+     "seconds": 79
+    },
+    "metricsKeys": null
+   },
+   "log": {
+    "control": [
+     "18:25:55 WARN HikariPool-1 - Connection org.postgresql.jdbc.PgConnection@517d9cd5 marked as broken because of SQLSTATE(08003), ErrorCode(0)",
+     "18:26:34 WARN Worker 'a1dd473711b5' (id 3) is LOST: no heartbeat since 2026-12-31T18:25:54.958173Z",
+     "18:26:34 WARN Worker '51b95186cf7f' (id 4) is LOST: no heartbeat since 2026-12-31T18:25:54.962822Z"
+    ],
+    "workers": [
+     "w1 18:25:55 WARN Segment 65: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/65/metrics\": Connection refused (connect failed)); keeping up to 600 s and trying again",
+     "w2 18:26:00 WARN Segment 64: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/64/metrics\": control); keeping up to 600 s and trying again"
+    ]
+   }
+  }
+ },
+ "R3-first-try": {
+  "title": "First try of R3 (no baseline yet), copied from the console because the repeat replaced it",
+  "at": "2026-12-31T18:20:24Z",
+  "result": {
+   "restart": {
+    "at": "2026-12-31T18:20:40.503Z",
+    "stopSec": 1.1,
+    "downSec": 36.2
+   },
+   "outcome": {
+    "run": 31,
+    "status": "COMPLETED",
+    "verdict": "NO_BASELINE",
+    "reason": null,
+    "reassigned": false,
+    "plannedSec": 20,
+    "lastedSec": 54.9,
+    "segments": [
+     "FINISHED attempt 1 9e8e4cd0855d",
+     "FINISHED attempt 1 04c5c86c3632"
+    ],
+    "summary": {
+     "rps": 20,
+     "p95": 75.52581024169922,
+     "seconds": 2
+    }
+   },
+   "log": {
+    "control": [
+     "18:21:17 WARN Worker a1dd473711b5 (id 3) is LOST: no heartbeat since 2026-12-31T18:20:39.451350Z",
+     "18:21:17 WARN Worker 04c5c86c3632 (id 2) is LOST: no heartbeat since 2026-12-31T18:20:40.479787Z",
+     "18:21:17 WARN Worker 9e8e4cd0855d (id 1) is LOST: no heartbeat since 2026-12-31T18:20:40.480915Z"
+    ],
+    "workers": [
+     "w1 18:21:01 ERROR Segment 39: 8 second(s) of metrics could not be delivered and are lost",
+     "w2 18:21:01 ERROR Segment 38: 8 second(s) of metrics could not be delivered and are lost"
+    ]
+   }
+  }
+ },
+ "R3": {
+  "title": "k6 ends while the Control Service is away: a 20 s run with a baseline and a rule, stopped at second 14, back 25 s later",
+  "at": "2026-12-31T18:27:15.391Z",
+  "tookSec": 80.1,
+  "signedInAgain": 1,
+  "result": {
+   "restart": {
+    "at": "2026-12-31T18:27:53.790Z",
+    "stopSec": 1,
+    "downSec": 35.3
+   },
+   "seen": [
+    {
+     "state": "COMPLETED/PENDING",
+     "after": 0.6
+    }
+   ],
+   "outcome": {
+    "run": 57,
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "reason": null,
+    "note": null,
+    "reassigned": true,
+    "plannedSec": 20,
+    "lastedSec": 49.4,
+    "segments": [
+     "LOST attempt 1 9e8e4cd0855d",
+     "LOST attempt 1 04c5c86c3632"
+    ],
+    "summary": {
+     "rps": 20,
+     "p95": 71.81160736083984,
+     "seconds": 2
+    },
+    "metricsKeys": null
+   },
+   "normalRun": {
+    "rps": 19.88888888888889,
+    "p95": 78.3093032836914,
+    "seconds": 9
+   },
+   "gate": "200 PASS (COMPLETED): All 2 rules kept",
+   "alerts": [
+    "A worker was replaced during this run Segment 1: 9e8e4cd0855d was lost at 7:28:29 PM, too close to the planned end to hand its load to another worker, so this part ended early. Segment 2: 04c5c86c3632 was lost at 7:28:29 PM, too close to the planned end to hand its load to another worker, so this part ended early. The lost worker's seconds are kept. Seconds in which it was missing are left out of the results, so they do not show as lower load."
+   ],
+   "log": {
+    "control": [
+     "18:27:53 WARN HikariPool-1 - Connection org.postgresql.jdbc.PgConnection@394b9e22 marked as broken because of SQLSTATE(08003), ErrorCode(0)",
+     "18:28:29 WARN Run 57 segment 1 of 2 LOST: Worker '9e8e4cd0855d' stopped running segment 1 of 2 without reporting its end (was it restarted?); only 0 s were left, so it is not reissued",
+     "18:28:29 WARN Run 57 segment 2 of 2 LOST: Worker '04c5c86c3632' stopped running segment 2 of 2 without reporting its end (was it restarted?); only 0 s were left, so it is not reissued"
+    ],
+    "workers": [
+     "w1 18:27:58 WARN Segment 68: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/68/metrics\": control); keeping up to 600 s and trying again",
+     "w1 18:28:07 ERROR Segment 68: 7 second(s) of metrics could not be delivered and are lost",
+     "w1 18:28:24 ERROR Could not report the end of segment 68: I/O error on POST request for \"http://control:8080/internal/v1/segments/68/finish\": Connection refused (connect failed)",
+     "w2 18:27:58 WARN Segment 67: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/67/metrics\": control); keeping up to 600 s and trying again",
+     "w2 18:28:07 ERROR Segment 67: 8 second(s) of metrics could not be delivered and are lost",
+     "w2 18:28:24 ERROR Could not report the end of segment 67: I/O error on POST request for \"http://control:8080/internal/v1/segments/67/finish\": Connection refused (connect failed)"
+    ]
+   }
+  }
+ },
+ "R4": {
+  "title": "Kill the service in the half second between COMPLETED and the verdict (up to 5 tries to hit it)",
+  "at": "2026-12-31T18:34:14.091Z",
+  "tookSec": 55.8,
+  "signedInAgain": 1,
+  "result": {
+   "tries": [
+    {
+     "run": 67,
+     "seenAtKill": "COMPLETED/PENDING",
+     "killedAt": "2026-12-31T18:34:55.069Z",
+     "decidedAt": "2026-12-31T18:35:09.042344Z",
+     "decidedAfterRestart": true,
+     "gate": "PASS"
+    }
+   ]
+  }
+ },
+ "R5": {
+  "title": "Restart right after Start run, while the run is QUEUED",
+  "at": "2026-12-31T18:29:15.044Z",
+  "tookSec": 48.6,
+  "signedInAgain": 1,
+  "result": {
+   "restart": {
+    "at": "2026-12-31T18:29:15.272Z",
+    "stopSec": 1.1,
+    "downSec": 14.9
+   },
+   "seen": [
+    {
+     "state": "QUEUED/PENDING",
+     "after": 1
+    },
+    {
+     "state": "RUNNING/PENDING",
+     "after": 1.3
+    },
+    {
+     "state": "COMPLETED/PENDING",
+     "after": 32
+    }
+   ],
+   "outcome": {
+    "run": 59,
+    "status": "COMPLETED",
+    "verdict": "NO_BASELINE",
+    "reason": null,
+    "note": null,
+    "reassigned": false,
+    "plannedSec": 30,
+    "lastedSec": 30.9,
+    "segments": [
+     "FINISHED attempt 1 9e8e4cd0855d",
+     "FINISHED attempt 1 04c5c86c3632"
+    ],
+    "summary": {
+     "rps": 19.894736842105264,
+     "p95": 85.05070495605469,
+     "seconds": 19
+    },
+    "metricsKeys": null
+   },
+   "log": {
+    "control": [
+     "18:29:15 WARN HikariPool-1 - Connection org.postgresql.jdbc.PgConnection@62871522 marked as broken because of SQLSTATE(08003), ErrorCode(0)",
+     "18:29:30 WARN Worker 'a1dd473711b5' (id 3) is LOST: no heartbeat since 2026-12-31T18:29:14.233449Z",
+     "18:29:30 WARN Worker '51b95186cf7f' (id 4) is LOST: no heartbeat since 2026-12-31T18:29:14.238105Z"
+    ],
+    "workers": []
+   }
+  }
+ },
+ "R6": {
+  "title": "Cancel a run and restart in the same second",
+  "at": "2026-12-31T18:30:03.640Z",
+  "tookSec": 24.1,
+  "signedInAgain": 1,
+  "result": {
+   "cancel": 202,
+   "restart": {
+    "at": "2026-12-31T18:30:09.671Z",
+    "stopSec": 1.1,
+    "downSec": 15
+   },
+   "seen": [
+    {
+     "state": "CANCELLED/PENDING",
+     "after": 0.9
+    }
+   ],
+   "outcome": {
+    "run": 60,
+    "status": "CANCELLED",
+    "verdict": "ERROR",
+    "reason": "Not confirmed within 10 s that k6 stopped on workers '9e8e4cd0855d', '04c5c86c3632'. A worker that comes back is told to stop it; k6 also stops at the run's time limit.",
+    "note": null,
+    "reassigned": false,
+    "plannedSec": 60,
+    "lastedSec": 20.6,
+    "segments": [
+     "CANCELLED attempt 1 9e8e4cd0855d",
+     "CANCELLED attempt 1 04c5c86c3632"
+    ],
+    "summary": {
+     "rps": 18.636363636363637,
+     "p95": 85.70246124267578,
+     "seconds": 11
+    },
+    "metricsKeys": null
+   },
+   "k6Left": [
+    "ltp-k6-r60-s74-a1 grafana/k6:2.4.0"
+   ],
+   "log": {
+    "control": [
+     "18:30:09 WARN HikariPool-1 - Connection org.postgresql.jdbc.PgConnection@19b3d3a4 marked as broken because of SQLSTATE(08003), ErrorCode(0)",
+     "18:30:25 WARN Run 60 CANCELLED: Not confirmed within 10 s that k6 stopped on workers '9e8e4cd0855d', '04c5c86c3632'. A worker that comes back is told to stop it; k6 also stops at the run's time limit.",
+     "18:30:25 WARN Worker 'a1dd473711b5' (id 3) is LOST: no heartbeat since 2026-12-31T18:30:09.589572Z"
+    ],
+    "workers": [
+     "w1 18:30:11 WARN Segment 74: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/74/metrics\": Connection refused (connect failed)); keeping up to 600 s and trying again",
+     "w1 18:30:25 WARN The Control Service cancelled segment 74: stopping k6",
+     "w2 18:30:10 WARN Segment 73: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/73/metrics\": Connection refused (connect failed)); keeping up to 600 s and trying again",
+     "w2 18:30:24 WARN The Control Service cancelled segment 73: stopping k6"
+    ]
+   }
+  }
+ },
+ "R7": {
+  "title": "A pipeline waits with ltp-gate.sh (its default of 5 s between calls) while the Control Service restarts",
+  "at": "2026-12-31T18:30:27.721Z",
+  "tookSec": 54.9,
+  "signedInAgain": 0,
+  "result": {
+   "exit": 0,
+   "restart": {
+    "at": "2026-12-31T18:30:47.831Z",
+    "stopSec": 1.1,
+    "downSec": 16.3
+   },
+   "lines": [
+    "1.3 s: Run 61 started: scenario 20, 45 s on 2 worker(s), https://localhost:18543/runs/61",
+    "2 s: 19:30:29  PENDING  (QUEUED)",
+    "7.7 s: 19:30:35  PENDING  (RUNNING)",
+    "13.3 s: 19:30:41  PENDING  (RUNNING)",
+    "18.9 s: 19:30:46  PENDING  (RUNNING)",
+    "24.4 s: gate call answered HTTP 502, trying again",
+    "30 s: gate call answered HTTP 502, trying again",
+    "36.7 s: 19:31:04  PENDING  (RUNNING)",
+    "42.4 s: 19:31:10  PENDING  (RUNNING)",
+    "48.1 s: 19:31:15  PENDING  (RUNNING)",
+    "53.9 s: warning: Run 61 has no baseline to compare with; passing (--on-no-baseline pass). https://localhost:18543/runs/61"
+   ],
+   "log": {
+    "control": [
+     "18:30:47 WARN HikariPool-1 - Connection org.postgresql.jdbc.PgConnection@7c8a91e2 marked as broken because of SQLSTATE(08003), ErrorCode(0)"
+    ],
+    "workers": [
+     "w1 18:30:48 WARN Segment 76: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/76/metrics\": Connection refused (connect failed)); keeping up to 600 s and trying again",
+     "w2 18:30:51 WARN Segment 75: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/75/metrics\": Connection refused (connect failed)); keeping up to 600 s and trying again"
+    ]
+   }
+  }
+ },
+ "R8": {
+  "title": "The Control Service is killed (kill -9, no clean shutdown) in the middle of a 60 s run",
+  "at": "2026-12-31T18:31:22.632Z",
+  "tookSec": 65,
+  "signedInAgain": 2,
+  "result": {
+   "restart": {
+    "at": "2026-12-31T18:31:40.311Z",
+    "stopSec": 0.7,
+    "downSec": 15.4
+   },
+   "seen": [
+    {
+     "state": "RUNNING/PENDING",
+     "after": 0.6
+    },
+    {
+     "state": "COMPLETED/PENDING",
+     "after": 30.4
+    }
+   ],
+   "outcome": {
+    "run": 62,
+    "status": "COMPLETED",
+    "verdict": "NO_BASELINE",
+    "reason": null,
+    "note": null,
+    "reassigned": false,
+    "plannedSec": 60,
+    "lastedSec": 60.8,
+    "segments": [
+     "FINISHED attempt 1 9e8e4cd0855d",
+     "FINISHED attempt 1 04c5c86c3632"
+    ],
+    "summary": {
+     "rps": 19.979166666666668,
+     "p95": 80.65194206237788,
+     "seconds": 48
+    },
+    "metricsKeys": null
+   },
+   "log": {
+    "control": [
+     "18:31:56 WARN Worker '51b95186cf7f' (id 4) is LOST: no heartbeat since 2026-12-31T18:31:40.354374Z"
+    ],
+    "workers": [
+     "w1 18:31:41 WARN Segment 78: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/78/metrics\": Connection refused (connect failed)); keeping up to 600 s and trying again",
+     "w2 18:31:43 WARN Segment 77: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/77/metrics\": Connection refused (connect failed)); keeping up to 600 s and trying again"
+    ]
+   }
+  }
+ },
+ "R9": {
+  "title": "Four restarts of 8 s and more in one 170 s run on 2 of 4 workers: is a busy worker taken for lost?",
+  "at": "2026-12-31T18:35:09.900Z",
+  "tookSec": 174.5,
+  "signedInAgain": 4,
+  "result": {
+   "rounds": [
+    {
+     "downSec": 20.1,
+     "k6AtOnce": 2,
+     "attempts": [
+      1,
+      1
+     ]
+    },
+    {
+     "downSec": 20.2,
+     "k6AtOnce": 2,
+     "attempts": [
+      1,
+      1
+     ]
+    },
+    {
+     "downSec": 20.6,
+     "k6AtOnce": 2,
+     "attempts": [
+      1,
+      1
+     ]
+    },
+    {
+     "downSec": 21.1,
+     "k6AtOnce": 2,
+     "attempts": [
+      1,
+      1
+     ]
+    }
+   ],
+   "seen": [
+    {
+     "state": "RUNNING/PENDING",
+     "after": 0
+    },
+    {
+     "state": "COMPLETED/PENDING",
+     "after": 6
+    }
+   ],
+   "outcome": {
+    "run": 68,
+    "status": "COMPLETED",
+    "verdict": "NO_BASELINE",
+    "reason": null,
+    "note": null,
+    "reassigned": false,
+    "plannedSec": 170,
+    "lastedSec": 170.8,
+    "segments": [
+     "FINISHED attempt 1 9e8e4cd0855d",
+     "FINISHED attempt 1 04c5c86c3632"
+    ],
+    "summary": {
+     "rps": 20,
+     "p95": 77.17539880295432,
+     "seconds": 159
+    },
+    "metricsKeys": null
+   },
+   "log": {
+    "control": [
+     "18:35:20 WARN HikariPool-1 - Connection org.postgresql.jdbc.PgConnection@2d3768ce marked as broken because of SQLSTATE(08003), ErrorCode(0)",
+     "18:35:40 WARN Worker '51b95186cf7f' (id 4) is LOST: no heartbeat since 2026-12-31T18:35:18.690361Z",
+     "18:35:40 WARN Worker 'a1dd473711b5' (id 3) is LOST: no heartbeat since 2026-12-31T18:35:18.977305Z",
+     "18:36:00 WARN HikariPool-1 - Connection org.postgresql.jdbc.PgConnection@46c9ee28 marked as broken because of SQLSTATE(08003), ErrorCode(0)",
+     "18:36:41 WARN HikariPool-1 - Connection org.postgresql.jdbc.PgConnection@63896cf7 marked as broken because of SQLSTATE(08003), ErrorCode(0)",
+     "18:37:02 WARN Worker 'a1dd473711b5' (id 3) is LOST: no heartbeat since 2026-12-31T18:36:41.076287Z",
+     "18:37:02 WARN Worker '51b95186cf7f' (id 4) is LOST: no heartbeat since 2026-12-31T18:36:41.092686Z",
+     "18:37:23 WARN HikariPool-1 - Connection org.postgresql.jdbc.PgConnection@2d3768ce marked as broken because of SQLSTATE(08003), ErrorCode(0)"
+    ],
+    "workers": [
+     "w1 18:35:22 WARN Segment 86: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/86/metrics\": Connect timed out); keeping up to 600 s and trying again",
+     "w1 18:36:05 WARN Segment 86: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/86/metrics\": control); keeping up to 600 s and trying again",
+     "w1 18:36:42 WARN Segment 86: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/86/metrics\": Connection refused (connect failed)); keeping up to 600 s and trying again",
+     "w1 18:37:25 WARN Segment 86: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/86/metrics\": Connect timed out); keeping up to 600 s and trying again",
+     "w2 18:35:20 WARN Segment 85: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/85/metrics\": Connection refused (connect failed)); keeping up to 600 s and trying again",
+     "w2 18:36:05 WARN Segment 85: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/85/metrics\": control); keeping up to 600 s and trying again",
+     "w2 18:36:42 WARN Segment 85: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/85/metrics\": Connection refused (connect failed)); keeping up to 600 s and trying again",
+     "w2 18:37:25 WARN Segment 85: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/85/metrics\": Connect timed out); keeping up to 600 s and trying again"
+    ]
+   }
+  }
+ },
+ "R10": {
+  "title": "An ordinary restart (no extra wait) that begins 4 s before the end of a 20 s run, three times",
+  "at": "2026-12-31T18:38:04.410Z",
+  "tookSec": 129.3,
+  "signedInAgain": 3,
+  "result": {
+   "normalRun": 9,
+   "tries": [
+    {
+     "run": 70,
+     "downSec": 14,
+     "status": "COMPLETED",
+     "verdict": "PASS",
+     "reassigned": false,
+     "segments": [
+      "FINISHED attempt 1 9e8e4cd0855d",
+      "FINISHED attempt 1 04c5c86c3632"
+     ],
+     "secondsCounted": 4,
+     "lost": [
+      "w1 18:38:57 ERROR Segment 89: 6 second(s) of metrics could not be delivered and are lost",
+      "w2 18:38:57 ERROR Segment 88: 6 second(s) of metrics could not be delivered and are lost"
+     ]
+    },
+    {
+     "run": 71,
+     "downSec": 14.8,
+     "status": "COMPLETED",
+     "verdict": "PASS",
+     "reassigned": false,
+     "segments": [
+      "FINISHED attempt 1 9e8e4cd0855d",
+      "FINISHED attempt 1 04c5c86c3632"
+     ],
+     "secondsCounted": 5,
+     "lost": [
+      "w1 18:39:32 ERROR Segment 91: 5 second(s) of metrics could not be delivered and are lost",
+      "w2 18:39:30 ERROR Segment 90: 5 second(s) of metrics could not be delivered and are lost"
+     ]
+    },
+    {
+     "run": 72,
+     "downSec": 15.3,
+     "status": "COMPLETED",
+     "verdict": "PASS",
+     "reassigned": false,
+     "segments": [
+      "FINISHED attempt 1 9e8e4cd0855d",
+      "FINISHED attempt 1 04c5c86c3632"
+     ],
+     "secondsCounted": 4,
+     "lost": [
+      "w1 18:40:08 ERROR Segment 93: 6 second(s) of metrics could not be delivered and are lost",
+      "w2 18:40:08 ERROR Segment 92: 7 second(s) of metrics could not be delivered and are lost"
+     ]
+    }
+   ]
+  }
+ },
+ "G1": {
+  "title": "Ask the gate at odd moments: right after the start, while RUNNING, while CANCELLING, right at the end; and for wrong ids",
+  "at": "2026-12-31T18:23:11.168Z",
+  "tookSec": 54.3,
+  "signedInAgain": 0,
+  "result": {
+   "firstRun": "200 NO_BASELINE (COMPLETED): The scenario has no baseline yet, so there is nothing to compare with. Set a COMPLETED run as its baseline; the runs after it are compared with it.",
+   "seen": [
+    {
+     "after": 0,
+     "gate": "200 PENDING (QUEUED): The run is QUEUED. Ask again in a few seconds."
+    },
+    {
+     "after": 2.3,
+     "gate": "200 PENDING (RUNNING): The run is RUNNING. Ask again in a few seconds."
+    },
+    {
+     "after": 23.5,
+     "gate": "200 PENDING (COMPLETED): The run is COMPLETED; its verdict is being computed. Ask again in a few seconds."
+    },
+    {
+     "after": 24.2,
+     "gate": "200 PASS (COMPLETED): All 2 rules kept"
+    }
+   ],
+   "whileCancelling": "200 PENDING (CANCELLING): The run is CANCELLING. Ask again in a few seconds.",
+   "cancelled": "200 ERROR (CANCELLED): The run was CANCELLED, so it is not compared with the baseline. Only a COMPLETED run gets PASS or FAIL.",
+   "wrong": {
+    "0": "404 No run with id 0",
+    "99999": "404 No run with id 99999",
+    "-1": "404 No run with id -1",
+    "abc": "400 'id' in the address must be a whole number, but is 'abc'",
+    "1.5": "400 'id' in the address must be a whole number, but is '1.5'",
+    "99999999999999999999": "400 'id' in the address must be a whole number, but is '99999999999999999999'"
+   }
+  }
+ },
+ "B1": {
+  "title": "Set another run as the baseline while a run of the scenario goes",
+  "at": "2026-12-31T18:23:11.169Z",
+  "tookSec": 70.4,
+  "signedInAgain": 0,
+  "result": {
+   "first": 44,
+   "second": 48,
+   "runningRunAsBaseline": "409 Run 51 is RUNNING; only a COMPLETED run can be the baseline.",
+   "change": 200,
+   "gate": {
+    "runId": 51,
+    "gate": "FAIL",
+    "runStatus": "COMPLETED",
+    "reason": "1 of 2 rules broken: p95 <= baseline + 10 %",
+    "baselineRunId": 48,
+    "rulesChecked": 2,
+    "violatedRules": [
+     {
+      "ruleId": 18,
+      "metric": "P95",
+      "condition": "p95 <= baseline + 10 %",
+      "baseline": 73.09121704101562,
+      "actual": 112.665771484375,
+      "limit": 80.40033874511718,
+      "diffPct": 54.144062782744264,
+      "status": "FAIL",
+      "confirmRuns": 1,
+      "inARow": 1
+     }
+    ],
+    "runUrl": "https://localhost:18543/runs/51",
+    "decidedAt": "2026-12-31T18:24:21.114332Z"
+   }
+  }
+ },
+ "B2": {
+  "title": "Change, add and delete rules while a run goes; the verdict must use the rules as they are at the end",
+  "at": "2026-12-31T18:32:27.659Z",
+  "tookSec": 70.6,
+  "signedInAgain": 0,
+  "result": {
+   "put": 200,
+   "putWhy": "",
+   "del": 204,
+   "verdict": "PASS",
+   "gate": "200 PASS (COMPLETED): The rule was kept",
+   "deleted": [
+    "P95 409 Rule 26 (p95 <= baseline + 400 %) is the last rule of scenario 22, which has a baseline. A scenario with a baseline keeps at least one rule, so its runs are always checked: add another rule first, or change this one."
+   ],
+   "allRulesDeleted": "200 PASS (COMPLETED): The rule was kept"
+  }
+ },
+ "B3": {
+  "title": "Set the baseline and change a rule again and again, at the same moment, while a run ends",
+  "at": "2026-12-31T18:23:11.170Z",
+  "tookSec": 51.8,
+  "signedInAgain": 0,
+  "result": {
+   "codes": {
+    "baseline 200": 448,
+    "rule 200": 448
+   },
+   "baselineHistory": 1,
+   "gate": "200 PASS (COMPLETED): All 2 rules kept"
+  }
+ }
+}

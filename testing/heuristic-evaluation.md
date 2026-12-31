@@ -50,6 +50,39 @@ The second fix gives the cell a minimum width of 12 characters, so short logins 
 | HE-15 | H4 Consistency and standards | Audit log | Most actions have a label ("Run started", "Limits changed"), but *run.cancelled* and *run.reassigned* show their raw keys | 1 | [HE-10-retest.png](execution/cycle-2/HE-10-retest.png) | recommendation R-5; **fixed** after the Sprint 3 exit demo (by then 10 actions had no label): every action has one, and `web/src/audit/labels.test.ts` fails when the Control Service writes an action without one |
 | HE-16 | H1 / H4 | Run list, workers, segments | A badge was cut to "CANCE…", "v", "LOS…" when a long cell took the width | 2 | [DEF-10-cut-status.png](execution/cycle-2/DEF-10-cut-status.png) | DEF-10, fixed |
 
+## Cycle 3: the screens since 5 December
+
+The second evaluation, on 31 December 2026, with the same method, severity scale and evaluator. It covers the screens that did not
+exist in cycle 1.
+
+| | |
+|---|---|
+| **Build** | the build of cycle 3 (`6970131`) in the QA stack with demo data; screenshots of cycle 3, session ES-03 and [heuristic-walk-2.mjs](heuristic-walk-2.mjs), at 1 280 and 360 px |
+| **Tasks walked through** | T8 add a host and verify it · T9 create an API token for a pipeline · T10 watch a run live, on its page and on the overview · T11 make a run the baseline and change a rule · T12 find out why a run got FAIL · T13 find the failed runs of a scenario and compare one with the baseline · T14 read the p95 trend · T15 find the error in a script from the run page |
+
+| ID | Heuristic | Where | Problem | Sev. | Evidence | Action |
+|---|---|---|---|---|---|---|
+| HE-17 | H1 Visibility of system status | Run page, *Results* | A run that lost its last seconds shows PASS without a word, or says that workers were lost although none was | 3 | [R3-run-page.png](exploratory/evidence/session-03/R3-run-page.png) | DEF-17 |
+| HE-18 | H1 | Run page | A short outage replaces the whole page with "Could not load the run (HTTP 502)" | 2 | [R1-run-page-while-down.png](exploratory/evidence/session-03/R1-run-page-while-down.png) | DEF-18 |
+| HE-19 | H1 | Run page, *Now* | In the first 10 s *Requests/s* is far too low: at a constant 50 requests/s it climbs from 0.3 to 50, because the sum is always divided by 10 s. *Results* below shows another number, or "Waiting for the first seconds" while the chart already has four | 2 | [run-first-seconds.png](manual/evidence/heuristics-2/run-first-seconds.png), [TC-35-live.png](manual/evidence/cycle-3/TC-35-live.png) (84.6 and 211.5) | proposal: divide by the seconds there are |
+| HE-20 | H4 Consistency and standards | Run list, run page, compare | The baseline run shows the badges BASELINE and NO BASELINE side by side: it had none when it ended. That reads as a contradiction | 2 | [TC-35-scenario.png](manual/evidence/cycle-3/TC-35-scenario.png) | proposal: the label "Not compared" |
+| HE-21 | H8 Aesthetic and minimalist design | Run list, run page | The outcome is weaker than the status: a run with the verdict FAIL has a large green COMPLETED and a white badge with a small red dot | 2 | [TC-45-bar.png](manual/evidence/cycle-3/TC-45-bar.png), [TC-43-fail.png](manual/evidence/cycle-3/TC-43-fail.png) | proposal: a filled badge for FAIL and WARN |
+| HE-22 | H8 | Scenario page | The editor is 480 px high also for a script of 6 lines. The run history, the most used part, starts after 2 screens at 1 280 px and after 3.3 at 360 px | 2 | [scenario.png](manual/evidence/heuristics-2/scenario.png), [scenario-360.png](manual/evidence/heuristics-2/scenario-360.png) | proposal: height by content while reading |
+| HE-23 | H10 Help and documentation | API tokens | A new token shows only the header to send. Nothing leads to the ready script for pipelines (`ltp-gate.sh`) or to the API docs (see HE-14) | 2 | [token-new.png](manual/evidence/heuristics-2/token-new.png) | proposal: one sentence with the script's name |
+| HE-24 | H8 | Run page, chart | The label "Baseline p95 …" lies over the lines; at 360 px it is hard to read | 1 | [TC-40-viewer-360.png](manual/evidence/cycle-3/TC-40-viewer-360.png) | proposal: put it above the line |
+| HE-25 | H1 | Targets | "Added demo-target. Publish its token …, then press Verify now" stays after the host is verified | 1 | [TC-29-verified.png](manual/evidence/cycle-3/TC-29-verified.png) | proposal: remove it then |
+| HE-26 | H2 Match between system and the real world | Audit log | Details use technical names and UTC (`expiresAt 2027-03-31T17:10:51.591922Z`, `reason host_unknown`) next to a column in local time. The introduction does not name targets, tokens, baselines and rules | 1 | [TC-33-token-created.png](manual/evidence/cycle-3/TC-33-token-created.png), [TC-29-run-refused.png](manual/evidence/cycle-3/TC-29-run-refused.png) | proposal: complete the introduction, format times |
+| HE-27 | H4 | several | Small differences in writing: the filter offers "CANCELLED" but "Fail"; "1000 requests/s" next to "1 000"; "At most 1 requests/s"; "baseline - 5 %" next to "−5.3 %" | 1 | [TC-44-none.png](manual/evidence/cycle-3/TC-44-none.png), [TC-45-partial.png](manual/evidence/cycle-3/TC-45-partial.png), [TC-25-rps-1.png](manual/evidence/cycle-3/TC-25-rps-1.png) | proposal: text fixes |
+| HE-28 | H4 | Compare | The run page shades the warm-up in its chart; the comparison only mentions it in the text | 1 | [TC-45-compare.png](manual/evidence/cycle-3/TC-45-compare.png) | proposal: the same shading |
+| HE-29 | H8 | Run list at 360 px | On the card of a baseline run the verdict badge covers the edge of the link "Run #69" | 1 | [runs-360.png](manual/evidence/heuristics-2/runs-360.png) | proposal: let the badges wrap |
+| HE-30 | H8 | Targets | The instructions of every host that is not verified are always open: three such hosts fill about two screens | 1 | [targets.png](manual/evidence/heuristics-2/targets.png), [targets-360.png](manual/evidence/heuristics-2/targets-360.png) | proposal: closed, except for the newest |
+
+**Summary by severity:** 0 × 4 · 1 × 3 (HE-17) · 6 × 2 · 7 × 1. DEF-15, the chart shading in the dark theme, is listed with the
+defects only. What is fixed before v1.0.0 is decided with the defects of cycle 3.
+
+**Checked and not a problem:** the line numbers of the script editor looked shifted on two screenshots at 360 px. That came from
+resizing the window for the screenshot; opened at 360 px, every number is at its line ([notes.json](manual/evidence/heuristics-2/notes.json)).
+
 ## What works well (keep it)
 
 | Heuristic | Strength | Evidence |
@@ -59,6 +92,9 @@ The second fix gives the cell a minimum width of 12 characters, so short logins 
 | H5 | *Save* is disabled while nothing changed; limits and free workers are shown before you type; a double click starts one run | [TC-10-unchanged.png](manual/evidence/cycle-1/TC-10-unchanged.png), ES-01 P1 |
 | H9 | Refusals say what is wrong and what to do: "Host 'example.com' may not be load-tested. Allowed for now: demo-target. An administrator can add hosts …"; "5 workers were requested, but only 4 are free … Start more workers or ask for fewer." | [TC-19-1.png](manual/evidence/cycle-1/TC-19-1.png), [TC-20-5-workers.png](manual/evidence/cycle-1/TC-20-5-workers.png) |
 | H2 | Percentile tiles say what they mean ("95 % of requests were faster"); the results note says percentiles come from merged measurements, not averages | [TC-16-results.png](manual/evidence/cycle-1/TC-16-results.png) |
+| H1, new screens | The live overview keeps its last values in an outage and says that they are old; a verdict appears without a reload | [R1-live-while-down.png](exploratory/evidence/session-03/R1-live-while-down.png), [TC-15-completed.png](manual/evidence/cycle-3/TC-15-completed.png) |
+| H5, new screens | The rule form says in one sentence what later runs must keep; the last rule of a scenario with a baseline cannot be deleted | [TC-37-form.png](manual/evidence/cycle-3/TC-37-form.png), [TC-38-last.png](manual/evidence/cycle-3/TC-38-last.png) |
+| H9, new screens | A script error shows k6's message and the line; the comparison says which differences have other causes than the system | [TC-47-load-error.png](manual/evidence/cycle-3/TC-47-load-error.png), [TC-45-partial.png](manual/evidence/cycle-3/TC-45-partial.png) |
 | H7 Flexibility | *Start run* on a scenario pre-fills the form; deep links survive sign-in; the same actions exist as an API | [TC-05-after-sign-in.png](manual/evidence/cycle-1/TC-05-after-sign-in.png) |
 | H4 / adaptivity | At 360 px: burger menu, tables become cards, no horizontal scrolling (NFR-08) | [TC-27-menu.png](manual/evidence/cycle-1/TC-27-menu.png), [TC-27-run.png](manual/evidence/cycle-1/TC-27-run.png) |
 

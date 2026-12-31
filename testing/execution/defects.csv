@@ -15,3 +15,5 @@ DEF-13,A gRPC connect without a call reaches any host and is not detected,Medium
 DEF-14,Deleting a verified target does not stop the runs that load it,Low,P3,Error guessing,exploratory,after cycle-2,Closed,cycle-3,PASS,1
 DEF-15,The warm-up shading hides chart lines in the dark theme,Low,P3,Error guessing,manual case,cycle-3,Open,,,0
 DEF-16,Signing out while a page is open logs two errors with a stack trace,Low,P3,Error guessing,log review,cycle-3,Open,,,0
+DEF-17,The last seconds of a run are lost without a message when the Control Service is away at its end,Medium,P1,Error guessing,exploratory,cycle-3,Open,,,0
+DEF-18,The run page throws away its results when one read fails,Low,P3,Error guessing,exploratory,cycle-3,Open,,,0

@@ -1,0 +1,136 @@
+{
+ "token-new": "Token \"walk-mybwtuuh-token-new\" created\n\nCopy it now and store it as a secret of your pipeline. It is shown only this once.\n\nltp_<masked>\n\n⧉\n\nSend it with every call: Authorization: Bearer ltp_9pd9SxxM…. No cookie and no CSRF header needed.\n\nI have copied it",
+ "token-new-360": "Token \"walk-mybwtuuh-token-new-360\" created\n\nCopy it now and store it as a secret of your pipeline. It is shown only this once.\n\nltp_<masked>\n\n⧉\n\nSend it with every call: Authorization: Bearer ltp_EHQiYEHk…. No cookie and no CSRF header needed.\n\nI have copied it",
+ "nowAndResults": [
+  {
+   "after": 3,
+   "now": "0.3 "
+  },
+  {
+   "after": 4.1,
+   "now": "10.3 "
+  },
+  {
+   "after": 5.1,
+   "now": "15.3 "
+  },
+  {
+   "after": 6.2,
+   "now": "20.3 ",
+   "results": "40.6 "
+  },
+  {
+   "after": 7.2,
+   "now": "25.3 ",
+   "results": "40.6 "
+  },
+  {
+   "after": 8.3,
+   "now": "30.4 ",
+   "results": "40.6 "
+  },
+  {
+   "after": 9.3,
+   "now": "35.4 ",
+   "results": "40.6 "
+  },
+  {
+   "after": 10.3,
+   "now": "40.4 ",
+   "results": "40.6 "
+  },
+  {
+   "after": 11.3,
+   "now": "45.3 ",
+   "results": "45.3 "
+  },
+  {
+   "after": 12.3,
+   "now": "49.9 ",
+   "results": "45.3 "
+  },
+  {
+   "after": 13.3,
+   "now": "50.1 ",
+   "results": "45.3 "
+  },
+  {
+   "after": 14.4,
+   "now": "49.9 ",
+   "results": "45.3 "
+  },
+  {
+   "after": 15.4,
+   "now": "50 ",
+   "results": "45.3 "
+  },
+  {
+   "after": 16.4,
+   "now": "49.8 ",
+   "results": "49.75 "
+  },
+  {
+   "after": 17.4,
+   "now": "50 ",
+   "results": "49.75 "
+  },
+  {
+   "after": 18.4,
+   "now": "50 ",
+   "results": "49.75 "
+  },
+  {
+   "after": 19.4,
+   "now": "49.9 ",
+   "results": "49.75 "
+  },
+  {
+   "after": 20.5,
+   "now": "49.9 ",
+   "results": "49.75 "
+  },
+  {
+   "after": 21.5,
+   "now": "49.9 ",
+   "results": "50 "
+  }
+ ],
+ "editor": {
+  "gutter": [
+   "1@271",
+   "2@294",
+   "3@316",
+   "4@338",
+   "5@361",
+   "6@383"
+  ],
+  "lines": [
+   "1@271",
+   "2@294",
+   "3@316",
+   "4@338",
+   "5@361",
+   "6@383"
+  ]
+ },
+ "screensToHistory": 2,
+ "editor-360": {
+  "gutter": [
+   "1@264",
+   "2@286",
+   "3@309",
+   "4@331",
+   "5@376",
+   "6@398"
+  ],
+  "lines": [
+   "1@264",
+   "2@286",
+   "3@309",
+   "4@331",
+   "5@376",
+   "6@398"
+  ]
+ },
+ "screensToHistory-360": 3.3
+}

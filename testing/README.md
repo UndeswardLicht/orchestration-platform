@@ -24,7 +24,7 @@ not show: whether a result is understood correctly. Why: [strategy.md §1](strat
 | [test-design.md](test-design.md) | Design techniques: equivalence partitioning, boundary values, decision tables, state transitions (diagram), cause–effect, error guessing; what each found or saved |
 | [manual/test-cases.md](manual/test-cases.md) | **28 manual test cases** with priority, suite (Smoke / Regression), preconditions, steps, expected results |
 | [api/](api/README.md) | **Postman collection** run with Newman: 115 requests, ~375 assertions; configuration and purpose |
-| [exploratory/session-01.md](exploratory/session-01.md) | Exploratory session ES-01: charter, timeline, probes, findings |
+| [exploratory/](exploratory/) | Exploratory sessions [ES-01](exploratory/session-01.md) (starting runs), [ES-02](exploratory/session-02.md) (getting round the target check) and [ES-03](exploratory/session-03.md) (restarts): charter, timeline, probes, findings |
 | [heuristic-evaluation.md](heuristic-evaluation.md) | Heuristic evaluation of the UI against Nielsen's 10 heuristics, with screenshots and severity |
 | [execution/cycle-1.md](execution/cycle-1.md), [cycle-2.md](execution/cycle-2.md) | **Execution reports**: environment, verdict per case, defects, retest, artifacts |
 | [execution/defects.md](execution/defects.md) | Defects DEF-01…10: steps, expected / actual, root cause, fix, retest; GitHub issue texts |

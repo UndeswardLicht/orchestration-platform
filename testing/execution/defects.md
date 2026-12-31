@@ -33,6 +33,8 @@ failing case passes) → Closed. If the retest fails, the defect goes back to Op
 | [DEF-14](#def-14) | Deleting a verified target does not stop the runs that load it | Low | P3 | Exploratory ES-02 (V3) | after cycle 2 | **Closed** | cycle 3 (ES-02 probe V3, TC-48): PASS | _#_ |
 | [DEF-15](#def-15) | The warm-up shading hides chart lines in the dark theme | Low | P3 | TC-43 (dark theme) | cycle 3 | **Open** | — | _#_ |
 | [DEF-16](#def-16) | Signing out while a page is open logs two errors with a stack trace | Low | P3 | Log review after TC-06 | cycle 3 | **Open** | — | _#_ |
+| [DEF-17](#def-17) | The last seconds of a run are lost without a message when the Control Service is away at its end | Medium | P1 | Exploratory ES-03 (R3, R10) | cycle 3 | **Open** | — | _#_ |
+| [DEF-18](#def-18) | The run page throws away its results when one read fails | Low | P3 | Exploratory ES-03 (R1) | cycle 3 | **Open** | — | _#_ |
 
 Write the issue number in the *Issue* column once the issue exists. Retest results: [cycle 2](cycle-2.md); cycle 3: in each defect below.
 DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt service.
@@ -344,6 +346,40 @@ DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt
 
 ---
 
+## DEF-17
+**The last seconds of a run are lost without a message when the Control Service is away at its end** · Medium · P1
+
+- **Found by:** exploratory session ES-03, probes R3 and R10 ([session-03.md](../exploratory/session-03.md)).
+- **Steps:** start a 20 s run on 2 workers for a scenario with a baseline; 4 s before its end run
+  `docker restart ltp-qa-control-1`.
+- **Expected:** the workers deliver the last seconds when the service is back; or the run says that seconds are missing, and gets
+  no PASS or FAIL from the rest.
+- **Actual:** 3 of 3 ordinary restarts (away 14 to 15 s): the run is COMPLETED with the verdict PASS, but its results cover 4 to 5 s
+  instead of 9. Only the workers' logs say "6 second(s) of metrics could not be delivered and are lost". With an outage of 35 s
+  the results covered 2 s, still PASS, and the page said that both workers "were lost", although both had run to the end
+  ([shot](../exploratory/evidence/session-03/R3-run-page.png)).
+- **Cause:** while k6 runs, a worker keeps up to 10 min of seconds and sends them later. After k6 has ended it tries for only 7 s
+  (`MetricsReporter.FLUSH_RETRIES`) and then drops them; the end of the segment is reported for 15 s
+  (`SegmentExecutor.FINISH_RETRIES`). Neither the summary nor the verdict checks how many seconds are there.
+- **Why it matters:** a quality gate can pass, or fail, on a part of the data, and nobody notices. It needs an outage at the very
+  end of a run; runs that go on after the restart lose nothing (ES-03, R1, R2, R8, R9).
+- **Severity:** Medium, like DEF-08 (a bad run that looks good). Workaround: start the run again after a restart.
+
+---
+
+## DEF-18
+**The run page throws away its results when one read fails** · Low · P3
+
+- **Found by:** exploratory session ES-03, probe R1.
+- **Steps:** open the page of a running run; restart the Control Service.
+- **Expected:** the page keeps the last values with the warning "Live data is unavailable", as the live overview does.
+- **Actual:** after about 3 s everything is replaced with "Could not load the run (HTTP 502)."
+  ([shot](../exploratory/evidence/session-03/R1-run-page-while-down.png)).
+- **Cause:** `RunPage.tsx` shows the error whenever the latest read failed, also when it still has the data of the read before.
+- **Why it matters:** the user loses sight of a run that goes on. Nothing is lost on the server.
+
+---
+
 ## Issue drafts
 
 Copy each block into a new issue at https://github.com/UndeswardLicht/orchestration-platform/issues/new.
@@ -555,5 +591,27 @@ Title: DEF-16 Signing out while a page is open logs two errors with a stack trac
 Sign in, open any page, sign out: the Control Service logs AuthorizationDeniedException twice. The user sees nothing.
 Expected: no error in the log.
 Details: testing/execution/defects.md#def-16
+```
+</details>
+
+<details><summary>DEF-17 · labels: defect, severity:medium</summary>
+
+```
+Title: DEF-17 The last seconds of a run are lost without a message when the Control Service is away at its end
+
+Restart the Control Service 4 s before the end of a run: 3 of 3 runs lost 5 to 7 s per worker, and still got the verdict PASS.
+Expected: the workers deliver the seconds later, or the run says that seconds are missing and gets no PASS or FAIL.
+Details: testing/execution/defects.md#def-17
+```
+</details>
+
+<details><summary>DEF-18 · labels: defect, severity:low</summary>
+
+```
+Title: DEF-18 The run page throws away its results when one read fails
+
+Restart the Control Service while the page of a running run is open: the page shows only "Could not load the run (HTTP 502)."
+Expected: the last values stay, with a warning, as on the live overview.
+Details: testing/execution/defects.md#def-18
 ```
 </details>
