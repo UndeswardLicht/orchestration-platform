@@ -13,7 +13,7 @@ as current.
 | Trigger | The commit of a worker batch: the second is merged at once and announced with PostgreSQL `NOTIFY` |
 | Delivery | Server-Sent Events (`text/event-stream`) through Caddy, read by the browser's `EventSource` |
 | Real-time means | The value is on screen **≤ 2 s (p95)** after the first worker reported that second (NFR-01) |
-| Measured | p95 **0.97 s** over a 10-minute run on 4 workers, watched by 20 browser streams (12 080 samples) ([Measurements](#measurements)) |
+| Measured | p95 **1.16 s** on the public host over the internet, **0.97 s** on one laptop; each a 10-minute run on 4 workers, watched by 20 browser streams ([Measurements](#measurements)) |
 | Try it | [Try it yourself](#try-it-yourself): a run in the QA environment, watched in the browser |
 | Code | Backend module [`dev.ltp.control.live`](../control-service/src/main/java/dev/ltp/control/live); web [`src/live`](../web/src/live), [`src/runs/live.ts`](../web/src/runs/live.ts), [`LiveOverviewPage`](../web/src/pages/LiveOverviewPage.tsx) |
 
@@ -342,6 +342,40 @@ samples are in [`results/`](results).
 sh testing/qa-env.sh up
 cd web && node ../analytics/measure-latency.mjs 20 600   # clients, run seconds
 ```
+
+On the public host the same script needs its address and the admin password; type the password, never put it into a command. The host
+must have 4 workers ([how to add them for the measurement](../deploy/server/README.md#operating-it)):
+
+```sh
+export LTP_URL=https://<host>; read -rsp 'Admin password: ' LTP_ADMIN_PASSWORD; export LTP_ADMIN_PASSWORD
+cd web && node ../analytics/measure-latency.mjs 20 600; unset LTP_ADMIN_PASSWORD
+```
+
+The server and the browser then have different clocks. The script compares them every 30 s and corrects the delays; the largest possible error
+(`clock.errorMs`) is added before the result is judged. Since 31 Dec 2026 the load is a constant 200 requests/s (before: 20 VUs without a
+pause), so that the load itself does not fill the VM, and NFR-01 counts as met only if the run completed and at least 99 % of the seconds arrived.
+
+### On the public host (31 Dec 2026)
+
+One run of 10 minutes on the Google Cloud VM (`e2-standard-4`, 4 workers for the measurement), watched over the internet from a laptop.
+File: [`latency-2026-12-31T14-56-49-046Z.json`](results/latency-2026-12-31T14-56-49-046Z.json).
+
+| | p50 | p95 | max |
+|---|---|---|---|
+| **Worker → browser** (NFR-01: p95 ≤ 2 s) | 807 ms | **1 156 ms** | 1 753 ms |
+| Server (first report → `emittedAt`) | 641 ms | 988 ms | 1 076 ms |
+| Transport (`emittedAt` → browser) | 122 ms | 358 ms | 728 ms |
+
+**NFR-01 is met**, also with the largest clock error added (1 156 + 37 = 1 193 ms). 12 060 samples: each of the 20 streams got all 603 seconds, none
+connected again, and no single value was above 2 s.
+
+- **The clocks were 0.4 s apart.** 20 comparisons gave 400–408 ms, so the correction is stable. Without it the delays would have looked 0.4 s longer.
+- **The internet adds about 0.1 s** (0.36 s at p95) to the closing rule, which is still most of the delay.
+- **Late reports are rare:** 8 of 603 seconds were sent again as `second-updated`. 10 seconds were first pushed with fewer than 4 workers: 5 at the start and
+  end, 5 during the run.
+- **Limits:** one run, one viewer location, and workers on the same VM as the platform. 20 streams are not hundreds of viewers.
+
+### On one laptop (6 Dec 2026)
 
 Results (2026-12-06, QA environment on one Docker Desktop host, 4 workers, 20 VUs, demo target):
 

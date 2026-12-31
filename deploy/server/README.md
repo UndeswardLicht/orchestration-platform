@@ -157,6 +157,7 @@ Stopping, starting and deleting the VM itself: see your cloud's README.
 | Logs (JSON lines) | `docker compose $F logs -f control` |
 | Everything about one request or run | `docker compose $F logs control worker \| grep '"correlationId":"<id from the error or X-Correlation-Id>"'` or `grep '"runId":"42"'` ([backend/logging.md](../../backend/logging.md)) |
 | Roll back to an earlier version | `LTP_VERSION=sha-<older commit> docker compose $F up -d --no-build --wait` |
+| More workers for a measurement (until the next deploy; the other containers are not restarted) | `export LTP_VERSION=$(docker inspect -f '{{.Config.Image}}' ltp-control-1 \| sed 's/.*://')`, then `docker compose $F up -d --no-build --no-recreate --no-deps --wait --scale worker=4 worker`; back with `worker=2` |
 | Database backup | `docker compose $F exec -T postgres pg_dump -U ltp ltp \| gzip > ltp-$(date +%F).sql.gz` |
 | Change the host name (e.g. to your own domain) | point the domain's A record at `<ip>`, set `LTP_DOMAIN` in `deploy/.env`, `docker compose $F up -d caddy`; update `LTP_PUBLIC_URL` in GitHub |
 

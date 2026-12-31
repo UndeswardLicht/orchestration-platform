@@ -170,7 +170,7 @@ python testing/experiments/nfr02.py
 python testing/experiments/uptime.py report          # or: create | delete (report first)
 
 # Live latency (NFR-01): clients, seconds
-cd web && node ../analytics/measure-latency.mjs 20 600 && cd ..
+cd web && node ../analytics/measure-latency.mjs 20 600 && cd ..      # on the public host: analytics/README.md, Measurements
 
 # Test metrics, charts and dashboard
 python testing/metrics/collect.py

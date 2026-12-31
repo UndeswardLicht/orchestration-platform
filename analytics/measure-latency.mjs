@@ -6,12 +6,17 @@
 //   transport          received in the browser − emittedAt (Caddy, TLS, HTTP/2, browser)
 // It also counts `second-updated` events (seconds written again after a late report), the overview pushes,
 // and reports the stream's response headers (no compression, no buffering by the proxy).
-// Docker Desktop and the browser read the same host clock; a drift of a few ms is within the noise.
+// Times from the server are compared with the browser's clock. On another machine the two clocks differ, so the
+// script measures the difference every 30 s, before and during the run: GET /api/v1/live/overview carries the server's
+// time, which was read between sending and receiving. The fastest of 8 calls counts; the error is at most half its
+// duration (clockErrorMs), and it is added to the delay when NFR-01 is judged.
 //
 //   cd web && node ../analytics/measure-latency.mjs [clients] [durationSec]
 //
-// Needs the QA environment (sh testing/qa-env.sh up) and Playwright from web/. Writes the summary (over all
-// clients) and the first client's samples to analytics/results/latency-<timestamp>.json.
+// Needs 4 ONLINE workers and Playwright from web/. Default: the QA environment (sh testing/qa-env.sh up).
+// Another host: LTP_URL=https://<host> LTP_ADMIN_PASSWORD=… (never on the command line: read -rs, see README).
+// Writes the summary (over all clients) and the first client's samples to analytics/results/latency-<timestamp>.json;
+// the host's address is not written.
 import { execSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -20,14 +25,20 @@ import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const { chromium } = createRequire(join(process.cwd(), 'package.json'))('@playwright/test')
-const BASE = process.env.LTP_QA_URL ?? 'https://localhost:18543'
+const LOCAL = 'https://localhost:18543'
+const BASE = (process.env.LTP_URL ?? process.env.LTP_QA_URL ?? LOCAL).replace(/\/$/, '')
+const isLocal = new URL(BASE).hostname === 'localhost'
+const RATE = 200 // requests/s of the whole run: enough for every worker to report every second, far below the VM's limit
 const CLIENTS = Number(process.argv[2] ?? 20)
 const DURATION = Number(process.argv[3] ?? 600)
-const password = execSync(`sh "${join(here, '..', 'testing', 'qa-env.sh')}" password`, { encoding: 'utf8' }).trim()
+if (!isLocal && !process.env.LTP_ADMIN_PASSWORD) throw new Error('Set LTP_ADMIN_PASSWORD for ' + BASE)
+const password =
+  process.env.LTP_ADMIN_PASSWORD ??
+  execSync(`sh "${join(here, '..', 'testing', 'qa-env.sh')}" password`, { encoding: 'utf8' }).trim()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const browser = await chromium.launch()
-const context = await browser.newContext({ ignoreHTTPSErrors: true })
+const context = await browser.newContext({ ignoreHTTPSErrors: isLocal })
 const page = await context.newPage()
 await page.goto(BASE + '/login')
 await page.getByLabel('Login').fill('admin')
@@ -41,6 +52,24 @@ async function api(method, path, body) {
   return { status: res.status(), body: await res.json().catch(() => null) }
 }
 
+// Server clock minus this machine's clock, in ms, from the fastest of 8 calls
+const clock = []
+async function compareClocks() {
+  let best = null
+  for (let i = 0; i < 8; i++) {
+    const sent = Date.now()
+    const from = performance.now()
+    const { status, body } = await api('GET', '/api/v1/live/overview')
+    const took = performance.now() - from
+    if (status === 200 && (!best || took < best.took)) {
+      best = { at: sent, offset: Date.parse(body.at) - (sent + took / 2), took }
+    }
+  }
+  if (best) clock.push(best)
+}
+await compareClocks()
+if (!clock.length) throw new Error('GET /api/v1/live/overview gave no answer')
+
 const workers = (await api('GET', '/api/v1/workers')).body.filter((w) => w.status === 'ONLINE').length
 if (workers < 4) throw new Error(`Needs 4 ONLINE workers, found ${workers}`)
 const script = ["import http from 'k6/http';", 'export default function () {', "  http.get(__ENV.BASE_URL + '/');", '}', ''].join('\n')
@@ -48,7 +77,7 @@ const scenario = (await api('POST', '/api/v1/scenarios', { name: `Latency ${Date
 const started = await api('POST', '/api/v1/runs', {
   scenarioId: scenario,
   targetUrl: 'http://demo-target:8090',
-  profile: { type: 'constant-vus', vus: 20 },
+  profile: { type: 'constant-arrival-rate', rate: RATE, preAllocatedVus: RATE / 4, maxVus: RATE },
   durationSec: DURATION,
   workers: 4,
 })
@@ -103,7 +132,9 @@ await page.evaluate(
 
 for (const until = Date.now() + (DURATION + 120) * 1000; Date.now() < until; await sleep(1000)) {
   if (await page.evaluate(() => window.__ltp.summaryAt !== null)) break
+  if (Date.now() - clock.at(-1).at >= 30_000) await compareClocks().catch(() => {}) // a lost call: the next one counts
 }
+const run = (await api('GET', `/api/v1/runs/${runId}`)).body
 await sleep(2000)
 const log = await page.evaluate(() => window.__ltp)
 await browser.close()
@@ -118,16 +149,27 @@ const stats = (values) => ({
   p95: percentile(values, 95),
   max: Math.max(...values),
 })
-const samples = log.seconds
+// Both sides on the server's clock, with the comparison closest in time
+const offsetAt = (time) => clock.reduce((a, b) => (Math.abs(b.at - time) < Math.abs(a.at - time) ? b : a)).offset
+const samples = log.seconds.map((s) => ({ ...s, receivedAt: Math.round(s.receivedAt + offsetAt(s.receivedAt)) }))
+const clockErrorMs = Math.ceil(Math.max(...clock.map((c) => c.took / 2)))
+const p95 = percentile(samples.map((s) => s.receivedAt - s.workerReportedAt), 95)
 const overviewGaps = log.overview.slice(1).map((o, i) => o.receivedAt - log.overview[i].receivedAt)
 const summary = {
   executedAt: new Date().toISOString(),
-  base: BASE,
+  base: isLocal ? BASE : 'public host',
   runId,
+  runStatus: run?.run.status,
   workers: 4,
+  rate: RATE,
   durationSec: DURATION,
   clients: CLIENTS,
-  streamsOpened: log.opened,
+  streamsOpened: log.opened, // more than clients: some connected again
+  clock: {
+    comparisons: clock.length,
+    offsetMs: [Math.min(...clock.map((c) => c.offset)), Math.max(...clock.map((c) => c.offset))].map(Math.round),
+    errorMs: clockErrorMs,
+  },
   streamHeaders: headers,
   secondsPerClient: samples.length / CLIENTS,
   secondUpdatedEvents: log.updated,
@@ -140,7 +182,7 @@ const summary = {
   },
   secondsWithFewerWorkers: new Set(samples.filter((s) => s.workers < 4).map((s) => s.second)).size,
   overview: { events: log.overview.length, gapMs: overviewGaps.length ? stats(overviewGaps) : null },
-  nfr01Met: percentile(samples.map((s) => s.receivedAt - s.workerReportedAt), 95) <= 2000,
+  nfr01Met: run?.run.status === 'COMPLETED' && samples.length >= 0.99 * CLIENTS * DURATION && p95 + clockErrorMs <= 2000,
 }
 mkdirSync(join(here, 'results'), { recursive: true })
 const file = join(here, 'results', `latency-${summary.executedAt.replace(/[:.]/g, '-')}.json`)
