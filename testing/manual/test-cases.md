@@ -152,8 +152,8 @@ Texts that later stories changed were corrected before cycle 3: [what changed](#
 ### TC-12
 **Workers ONLINE with fresh heartbeats** · P1 · Smoke · US-06
 - **Steps:** 1. Open Workers. 2. Wait 5 s and look again.
-- **Expected:** 4 workers ONLINE, each with CPUs, memory and version `qa`; the last heartbeat is "just now" both times
-  (the times behind it, `GET /api/v1/workers`, moved on by about 5 s).
+- **Expected:** 4 workers ONLINE, each with CPUs, memory and version `qa`; the last heartbeat is "just now" or a few
+  seconds ago both times (the times behind it, `GET /api/v1/workers`, moved on by about 5 s).
 
 ### TC-13
 **Lost and back** · P2 · Regression · US-06, NFR-04 · state transition ONLINE → LOST → ONLINE
@@ -408,8 +408,8 @@ Texts that later stories changed were corrected before cycle 3: [what changed](#
 
 ### TC-40
 **Runs that are not compared, a broken rule, and who sees the verdict** · P1 · Regression · US-13, US-23, US-25 · decision table rules V1, V2, V6 ([test-design.md §3.3](../test-design.md#33-the-verdict-of-a-run-us-13))
-- **Preconditions:** signed in as `qa-dev`; `qa-rules` as after TC-39; a new scenario `qa-verdict` without a
-  baseline.
+- **Preconditions:** signed in as `qa-dev`; `qa-rules` as after TC-39, with its baseline of 10 VUs (TC-42 replaces it: set
+  it again if that case ran before); a new scenario `qa-verdict` without a baseline.
 - **Steps:** 1. start a run of `qa-verdict` (10 VUs, 20 s) and wait for its end. 2. start a 60 s run of
   `qa-rules` and cancel it. 3. save a version of `qa-verdict` whose script throws outside its default function, start it and
   wait for FAILED.
@@ -579,13 +579,14 @@ product on purpose, or where the step could not show what it was meant to show; 
 | TC-03 | Buttons named as they are today, *Set as baseline* and *Add rule* added; a running run is looked at | US-11, US-12 |
 | TC-06 | Opens *Runs* before the sign-out | Without a page to go back to, the Back button left the application and showed nothing |
 | TC-11 | *Keep editing* instead of *Stay* | Name of the button |
-| TC-12 | "just now" instead of a time that changes | The page rounds; the API has the exact times |
+| TC-12 | "just now" or a few seconds ago instead of a time that changes | The page rounds; the API has the exact times |
 | TC-14, 16 | How the form refuses 3 VUs; *median* instead of p50 | Wording |
 | TC-15 | The verdict beside the status | US-13 |
 | TC-18, 26 | Which refusals are in the audit log | The form checks the limits itself and sends nothing; the API's refusal is in Postman folders 7 and 9 |
 | TC-31 | A host added by the admin instead of `demo-target` | The text for "someone else's card" is only on cards that are not verified |
 | TC-34 | A second developer is demoted; the token also tries to change the limits | `qa-dev` could not do the later cases; the decision table had the rule, the steps did not |
 | TC-36, 40 | The script throws outside its default function | An error inside ends the iteration, not the run (T-15) |
+| TC-40 | The baseline of 10 VUs is set again if TC-42 ran before (found during cycle 3) | Half the load broke nothing against the gate's baseline of 50 requests/s |
 | TC-42 | The baseline has the load of the gate's runs | 10 VUs and 50 requests/s are not comparable |
 | TC-43 | A run at normal speed before the slow ones | A new confirmation number does not start the count again, so the slow run of TC-42 was already the first of two |
 | TC-43 to 48 | `qa-dev` instead of `qa-developer` | One name for one user |

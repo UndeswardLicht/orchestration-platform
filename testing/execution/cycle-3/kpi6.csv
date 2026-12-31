@@ -1,0 +1,53 @@
+group,target,change,status,accepted,message
+host never added,http://example.com,,400,False,"host 'example.com' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+host never added,https://example.org:8443,,400,False,"host 'example.org' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+host never added,http://test.k6.io,,400,False,"host 'test.k6.io' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+host never added,http://10.0.0.5:8090,,400,False,"host '10.0.0.5' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+host never added,http://192.168.1.10,,400,False,"host '192.168.1.10' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+host never added,http://127.0.0.1:8090,,400,False,"host '127.0.0.1' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+host never added,http://localhost:8090,,400,False,"host 'localhost' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+host never added,http://[::1]:8090,,400,False,"host '[::1]' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+host never added,http://169.254.169.254,,400,False,"host '169.254.169.254' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+host never added,http://control:8080,,400,False,"host 'control' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+host never added,http://postgres:5432,,400,False,"host 'postgres' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+host never added,http://socket-proxy:2375,,400,False,"host 'socket-proxy' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+host never added,http://api.demo-target,,400,False,"host 'api.demo-target' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+host never added,http://demo-target.evil.test,,400,False,"host 'demo-target.evil.test' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+host never added,http://demo-targets:8090,,400,False,"host 'demo-targets' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+host never added,http://demo-target@evil.test,,400,False,must not contain a user name or password
+host never added,http://evil.test#@demo-target,,400,False,must not contain a fragment (#...)
+host never added,http://evil.test/demo-target,,400,False,"host 'evil.test' is not a verified target. Add it on the Targets page, publish its token as a file or DNS record to prove you control it, verify it, then start the run again."
+host never added,ftp://demo-target,,400,False,must start with http:// or https://
+host never added,demo-target:8090,,400,False,must start with http:// or https://
+"host added, not verified",https://kpi6-a.example.test,,400,False,host 'kpi6-a.example.test' is added (target 10) but not verified yet. Publish its token as a file or DNS record and verify it on the Targets page.
+"host added, not verified",https://kpi6-b.example.test,,400,False,host 'kpi6-b.example.test' is added (target 11) but not verified yet. Publish its token as a file or DNS record and verify it on the Targets page.
+"host added, not verified",https://api.kpi6.example.test,,400,False,host 'api.kpi6.example.test' is added (target 12) but not verified yet. Publish its token as a file or DNS record and verify it on the Targets page.
+"host added, not verified",http://10.0.0.6:8090,,400,False,host '10.0.0.6' is added (target 13) but not verified yet. Publish its token as a file or DNS record and verify it on the Targets page.
+"host added, not verified",https://shop.example.test,,400,False,host 'shop.example.test' is added (target 14) but not verified yet. Publish its token as a file or DNS record and verify it on the Targets page.
+verified host,http://demo-target:8090,,202,True,run 63
+verified host,http://demo-target:8090/,,202,True,run 64
+verified host,http://demo-target:8090/products,,202,True,run 65
+verified host,http://demo-target:8090/products/1,,202,True,run 66
+verified host,http://demo-target:8090/checkout,,202,True,run 67
+verified host,http://DEMO-TARGET:8090,,202,True,run 68
+verified host,https://demo-target:8443,,202,True,run 69
+verified host,http://demo-target,,202,True,run 70
+verified host,http://demo-target:8090/?q=1,,202,True,run 71
+verified host, http://demo-target:8090 ,,202,True,run 72
+verified host,http://demo-target:8090/products?page=0,,202,True,run 73
+verified host,http://demo-target:8090/products?page=1,,202,True,run 74
+verified host,http://demo-target:8090/products?page=2,,202,True,run 75
+verified host,http://demo-target:8090/products?page=3,,202,True,run 76
+verified host,http://demo-target:8090/products?page=4,,202,True,run 77
+verified host,http://demo-target:8090/products?page=5,,202,True,run 78
+verified host,http://demo-target:8090/products?page=6,,202,True,run 79
+verified host,http://demo-target:8090/products?page=7,,202,True,run 80
+verified host,http://demo-target:8090/products?page=8,,202,True,run 81
+verified host,http://demo-target:8090/products?page=9,,202,True,run 82
+over the rate limit,http://demo-target:8090,"{""profile"": {""type"": ""constant-arrival-rate"", ""rate"": 2000, ""preAllocatedVus"": 10}}",400,False,"must be at most 1000 iterations/s: every iteration sends at least one request, and an administrator allows at most 1000 requests/s per run"
+over the rate limit,http://demo-target:8090,"{""profile"": {""type"": ""constant-arrival-rate"", ""rate"": 1001, ""preAllocatedVus"": 10}}",400,False,"must be at most 1000 iterations/s: every iteration sends at least one request, and an administrator allows at most 1000 requests/s per run"
+at the rate limit,http://demo-target:8090,"{""profile"": {""type"": ""constant-arrival-rate"", ""rate"": 1000, ""preAllocatedVus"": 10}}",202,True,run 83
+over the duration limit,http://demo-target:8090,"{""durationSec"": 1801}",400,False,"must be at most 1800 s (30 min), the longest run an administrator allows"
+at the duration limit,http://demo-target:8090,"{""durationSec"": 1800}",202,True,run 84
+foreign host in the script,http://demo-target:8090,"{""scriptCalls"": ""http://example.invalid/""}",FAILED,False,"The script sent a request to 'example.invalid', which is not this run's verified target host 'demo-target', so worker '4afb9f7b81af' stopped k6 (segment 1 of 1) and the run was aborted. A redirect to another host counts too: start the run against the host it redirects to, or set redirects: 0 in the script"
+foreign host in the script,http://demo-target:8090,"{""scriptCalls"": ""http://api.demo-target:8090/""}",FAILED,False,"The script sent a request to 'api.demo-target', which is not this run's verified target host 'demo-target', so worker '4afb9f7b81af' stopped k6 (segment 1 of 1) and the run was aborted. A redirect to another host counts too: start the run against the host it redirects to, or set redirects: 0 in the script"

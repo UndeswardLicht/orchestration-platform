@@ -667,7 +667,9 @@ export function register(h) {
 
   tc('TC-40', async () => {
     const page = await asDev()
-    const { id } = await rulesScenario(page)
+    const { id, run } = await rulesScenario(page)
+    // Step 4 needs the baseline of 10 VUs; TC-42 replaces it with one of the gate's load
+    await setBaseline(page, run)
     await defaultRules(page, id)
     const fresh = await newScenario(page, 'qa-verdict')
     const noBaseline = await seeRun(page, (await finishedRun(page, fresh)).id, 'TC-40-no-baseline')
@@ -750,10 +752,9 @@ export function register(h) {
   async function gateScenario(page) {
     const { id } = await rulesScenario(page)
     if (!state.rules.gateBaseline) {
-      const run = await finishedRun(page, id, { rate: 50, duration: 60 })
-      await setBaseline(page, run.id)
-      state.rules.gateBaseline = run.id
+      state.rules.gateBaseline = (await finishedRun(page, id, { rate: 50, duration: 60 })).id
     }
+    await setBaseline(page, state.rules.gateBaseline)
     await defaultRules(page, id)
     return id
   }

@@ -350,10 +350,18 @@ tc('TC-15', async () => {
     if (['COMPLETED', 'FAILED', 'CANCELLED'].includes(status)) break
     await sleep(500)
   }
+  // The verdict follows a moment after the end; the page shows it without a reload
+  const badge = () => text(page.getByText(/^Verdict: /).first())
+  const verdicts = [await badge()]
+  for (let i = 0; i < 20 && /pending/i.test(verdicts.at(-1) ?? 'pending'); i++) {
+    await sleep(500)
+    const now = await badge()
+    if (now !== verdicts.at(-1)) verdicts.push(now)
+  }
   const s2 = await shot(page, 'TC-15-completed')
   await page.goto(BASE + '/runs')
   await sleep(800)
-  return { runId: state.runId, statusesWithoutReload: seen, firstRow: (await page.getByRole('table', { name: 'Runs' }).getByRole('row').nth(1).innerText()).replace(/\s+/g, ' '), shots: [state.shotRunning, s2, await shot(page, 'TC-15-list')] }
+  return { runId: state.runId, statusesWithoutReload: seen, verdicts, firstRow: (await page.getByRole('table', { name: 'Runs' }).getByRole('row').nth(1).innerText()).replace(/\s+/g, ' '), shots: [state.shotRunning, s2, await shot(page, 'TC-15-list')] }
 })
 tc('TC-16', async () => {
   const page = await session(state.dev, userPassword)

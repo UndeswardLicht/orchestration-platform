@@ -1,0 +1,85 @@
+{
+  "TC-40": {
+    "executedAt": "2026-12-31T17:28:05.244Z",
+    "durationMs": 64067,
+    "observed": {
+      "noBaseline": {
+        "runId": 33,
+        "badge": "VERDICT: NO BASELINE",
+        "panel": "Verdict NO BASELINE The scenario has no baseline yet, so there is nothing to compare with. Set a COMPLETED run as its baseline; the runs after it are compared with it. To compare the runs of qa-verdict-mybtk8kd, a developer or admin opens a completed run of it and chooses Set as baseline (this run can be the one). The scenario then gets two default rules if it has none; see its threshold rules. Computed Dec 31, 2026, 6:28 PM, 0.7 s after the last worker report.",
+        "rows": [],
+        "shot": "TC-40-no-baseline.png"
+      },
+      "cancelled": {
+        "runId": 34,
+        "badge": "VERDICT: ERROR",
+        "panel": "Verdict ERROR The run was CANCELLED, so it is not compared with the baseline. Only a COMPLETED run gets PASS or FAIL. Computed Dec 31, 2026, 6:28 PM, 0.3 s after the last worker report.",
+        "rows": [],
+        "shot": "TC-40-cancelled.png"
+      },
+      "failed": {
+        "runId": 35,
+        "badge": "VERDICT: ERROR",
+        "panel": "Verdict ERROR The run FAILED, so it is not compared with the baseline. Only a COMPLETED run gets PASS or FAIL. Computed Dec 31, 2026, 6:28 PM, 0.2 s after the last worker report.",
+        "rows": [],
+        "shot": "TC-40-failed.png"
+      },
+      "broken": {
+        "runId": 36,
+        "badge": "VERDICT: PASS",
+        "panel": "Verdict PASS Every threshold rule was kept compared with the baseline: All 3 rules were kept. Compared with the baseline, run #11, under the rules as they were then. Rule Baseline value Actual value Limit Difference Status p95 ≤ baseline + 10 % 78.5 ms 73.4 ms ≤ 86.4 ms −5.14 ms (−6.5 %) KEPT error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT rps ≥ baseline - 0 % 50 req/s 105.25 req/s ≥ 50 req/s +55.25 req/s (+110.5 %) KEPT Computed Dec 31, 2026, 6:29 PM, 0.4 s after the last worker report.",
+        "rows": [
+          "Rule Baseline value Actual value Limit Difference Status",
+          "p95 ≤ baseline + 10 % 78.5 ms 73.4 ms ≤ 86.4 ms −5.14 ms (−6.5 %) KEPT",
+          "error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT",
+          "rps ≥ baseline - 0 % 50 req/s 105.25 req/s ≥ 50 req/s +55.25 req/s (+110.5 %) KEPT"
+        ],
+        "shot": "TC-40-fail.png"
+      },
+      "viewerSees": {
+        "runId": 36,
+        "badge": "VERDICT: PASS",
+        "panel": "Verdict PASS Every threshold rule was kept compared with the baseline: All 3 rules were kept. Compared with the baseline, run #11, under the rules as they were then. Rule Baseline value Actual value Limit Difference Status p95 ≤ baseline + 10 % 78.5 ms 73.4 ms ≤ 86.4 ms −5.14 ms (−6.5 %) KEPT error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT rps ≥ baseline - 0 % 50 req/s 105.25 req/s ≥ 50 req/s +55.25 req/s (+110.5 %) KEPT Computed Dec 31, 2026, 6:29 PM, 0.4 s after the last worker report.",
+        "rows": [
+          "Rule Baseline value Actual value Limit Difference Status",
+          "p95 ≤ baseline + 10 % 78.5 ms 73.4 ms ≤ 86.4 ms −5.14 ms (−6.5 %) KEPT",
+          "error rate ≤ baseline + 1 pp 0 % 0 % ≤ 1 % ±0 pp KEPT",
+          "rps ≥ baseline - 0 % 50 req/s 105.25 req/s ≥ 50 req/s +55.25 req/s (+110.5 %) KEPT"
+        ],
+        "shot": "TC-40-viewer.png",
+        "narrow": {
+          "overflow": 0,
+          "shot": "TC-40-viewer-360.png"
+        }
+      },
+      "afterDelete": "VERDICT: PASS"
+    }
+  },
+  "TC-15": {
+    "executedAt": "2026-12-31T17:10:02.126Z",
+    "durationMs": 34917,
+    "observed": {
+      "runId": 2,
+      "statusesWithoutReload": [
+        {
+          "status": "QUEUED",
+          "afterMs": 593
+        },
+        {
+          "status": "RUNNING",
+          "afterMs": 1636
+        },
+        {
+          "status": "COMPLETED",
+          "afterMs": 33317
+        }
+      ],
+      "firstRow": "Run #2 COMPLETED PENDING Manual TC-07 mybtk8kd v1 40 VUs on 4 workers, 30 s http://demo-target:8090 Dec 31, 2026, 6:10 PM by qa-dev-mybtk8kd",
+      "shots": [
+        "TC-15-running.png",
+        "TC-15-completed.png",
+        "TC-15-list.png"
+      ]
+    }
+  }
+}
