@@ -6,18 +6,21 @@
 // the verdict in testing/execution/<cycle>.md. That keeps these cases manual in judgement while making
 // their execution repeatable for the retest cycle.
 //
-//   cd web && node ../testing/manual/capture.mjs cycle-1 [TC-07 TC-09 …]      (default: all cases)
+//   cd web && node ../testing/manual/capture.mjs cycle-1 [TC-07 TC-09 …]      (default: all cases, in the order given)
 //
-// Needs: the QA environment (sh testing/qa-env.sh up), Docker CLI (TC-13, TC-22), Playwright from web/.
+// TC-01 to TC-28 are here, TC-29 to TC-48 in cases-29-48.mjs. Cases that stop a worker, remove the verified target or
+// slow the Demo Target down put it back themselves. TC-44 to TC-47 need the demo data (testing/README.md#reproduce).
+// Needs: the QA environment (sh testing/qa-env.sh up), Docker CLI, Playwright from web/, and sh, curl and jq (TC-42, TC-43).
 import { execSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { register } from './cases-29-48.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 // Playwright is a dependency of web/, so it is loaded from there (run this script with web/ as the working folder)
-const { chromium } = createRequire(join(process.cwd(), 'package.json'))('@playwright/test')
+const { chromium, request } = createRequire(join(process.cwd(), 'package.json'))('@playwright/test')
 const cycle = process.argv[2] ?? 'cycle-1'
 const only = process.argv.slice(3)
 const BASE = process.env.LTP_QA_URL ?? 'https://localhost:18543'
@@ -34,8 +37,8 @@ const browser = await chromium.launch()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 // ---- helpers -------------------------------------------------------------------------------------------
-async function session(login, password, viewport = { width: 1280, height: 900 }) {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport })
+async function session(login, password, viewport = { width: 1280, height: 900 }, options = {}) {
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport, ...options })
   const page = await context.newPage()
   state.lastPage = page
   await signIn(page, login, password)
@@ -66,8 +69,8 @@ async function waitStatus(page, runId, states, seconds) {
     await sleep(500)
   }
 }
-async function launch(page, { vus, rate, duration, workers, target }) {
-  await page.goto(BASE + `/runs/new?scenario=${state.scenarioId}`)
+async function launch(page, { vus, rate, duration, workers, target, scenarioId = state.scenarioId }) {
+  await page.goto(BASE + `/runs/new?scenario=${scenarioId}`)
   await page.getByRole('combobox', { name: 'Scenario' }).waitFor()
   const field = (name) => page.getByRole('textbox', { name, exact: true })
   if (target !== undefined) await field('Target URL').fill(target)
@@ -112,6 +115,7 @@ async function setUp() {
 tc('TC-01', async () => {
   const page = await session('admin', adminPassword)
   await page.waitForURL(/\/scenarios/)
+  await page.getByText('ADMIN', { exact: true }).waitFor()
   return { url: page.url(), header: await text(page.getByRole('banner')), menu: await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link').allInnerTexts(), shot: await shot(page, 'TC-01-signed-in') }
 })
 tc('TC-02', async () => {
@@ -138,17 +142,31 @@ tc('TC-03', async () => {
   await sleep(1000)
   const scenarioPage = { buttons: await page.getByRole('main').getByRole('button').allInnerTexts(), links: await page.getByRole('main').getByRole('link').allInnerTexts() }
   const s2 = await shot(page, 'TC-03-viewer-scenario')
+  // Step 3: the list and a run that goes, which a developer could cancel
+  const dev = await session(state.dev, userPassword)
+  const profile = { type: 'constant-vus', vus: 2 }
+  const started = await api(dev, 'POST', '/api/v1/runs', { scenarioId: state.scenarioId, targetUrl: 'http://demo-target:8090', profile, durationSec: 60, workers: 1 })
+  const runId = started.body.runId
+  await waitStatus(dev, runId, ['RUNNING'], 30)
+  await page.goto(BASE + '/runs')
+  await sleep(1000)
+  const runs = { firstRow: (await text(page.getByRole('table', { name: 'Runs' }).getByRole('row').nth(1)))?.replace(/\s+/g, ' '), startLinks: await page.getByRole('main').getByRole('link', { name: /start/i }).count() }
+  const s3 = await shot(page, 'TC-03-viewer-runs')
+  await page.goto(BASE + `/runs/${runId}`)
+  await sleep(1500)
+  const run = { buttons: await page.getByRole('main').getByRole('button').allInnerTexts(), startedBy: await text(page.getByRole('main').getByText(/\((API token|web app)\) on/)) }
+  const s4 = await shot(page, 'TC-03-viewer-run')
+  await api(dev, 'POST', `/api/v1/runs/${runId}/cancel`)
   await page.goto(BASE + '/runs/new')
   await sleep(1000)
-  return { scenarioButtons, scenarioLinks, scenarioPage, launchPage: await text(page.getByRole('main')), shots: [s1, s2, await shot(page, 'TC-03-viewer-launch')] }
+  return { scenarioButtons, scenarioLinks, scenarioPage, runs, run, launchPage: await text(page.getByRole('main')), shots: [s1, s2, s3, s4, await shot(page, 'TC-03-viewer-launch')] }
 })
 tc('TC-04', async () => {
   const page = await session(state.dev, userPassword)
   await page.waitForURL(/\/scenarios/)
   await page.goto(BASE + '/settings')
   await sleep(1000)
-  const fields = await page.getByRole('main').getByRole('textbox').evaluateAll((els) => els.map((e) => `${e.getAttribute('aria-label') ?? e.id}: disabled=${e.disabled} readonly=${e.readOnly}`))
-  return { fields, buttons: await page.getByRole('main').getByRole('button').allInnerTexts(), menu: await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link').allInnerTexts(), shot: await shot(page, 'TC-04-developer-settings') }
+  return { limits: await text(page.getByRole('main')), fields: await page.getByRole('main').getByRole('textbox').count(), buttons: await page.getByRole('main').getByRole('button').allInnerTexts(), menu: await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link').allInnerTexts(), shot: await shot(page, 'TC-04-developer-settings') }
 })
 tc('TC-05', async () => {
   const context = await browser.newContext({ ignoreHTTPSErrors: true })
@@ -165,12 +183,15 @@ tc('TC-05', async () => {
 tc('TC-06', async () => {
   const page = await session('admin', adminPassword)
   await page.waitForURL(/\/scenarios/)
+  // A page with data to go back to
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Runs' }).click()
+  await page.waitForURL(/\/runs$/)
   await page.getByRole('button', { name: 'Sign out' }).click()
   await sleep(1000)
   const afterSignOut = page.url()
   await page.goBack()
   await sleep(1500)
-  return { afterSignOut, afterBack: page.url(), shot: await shot(page, 'TC-06-after-back') }
+  return { afterSignOut, afterBack: page.url(), page: await text(page.locator('body')), shot: await shot(page, 'TC-06-after-back') }
 })
 tc('TC-07', async () => {
   const page = await session(state.dev, userPassword)
@@ -248,7 +269,10 @@ tc('TC-11', async () => {
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Runs' }).click()
   await sleep(800)
   const dialog = await text(page.getByRole('dialog'))
-  return { url: page.url(), dialog, shot: await shot(page, 'TC-11-guard') }
+  const s1 = await shot(page, 'TC-11-guard')
+  await page.getByRole('button', { name: 'Keep editing' }).click()
+  await sleep(500)
+  return { url: page.url(), dialog, textKept: (await page.getByRole('textbox', { name: /script/i }).first().innerText()).includes('// unsaved change'), shot: s1 }
 })
 tc('TC-12', async () => {
   const page = await session('admin', adminPassword)
@@ -257,8 +281,11 @@ tc('TC-12', async () => {
   await sleep(1000)
   const first = await page.getByRole('table', { name: 'Workers' }).getByRole('row').allInnerTexts()
   const s1 = await shot(page, 'TC-12-workers')
+  // The page says "just now" both times; the times behind it must move on
+  const heartbeats = async () => (await api(page, 'GET', '/api/v1/workers')).body.map((w) => `${w.name} ${w.lastHeartbeatAt}`)
+  const before = await heartbeats()
   await sleep(5000)
-  return { summary: await text(page.getByRole('main').locator('p').first()), first, later: await page.getByRole('table', { name: 'Workers' }).getByRole('row').allInnerTexts(), shot: s1 }
+  return { heartbeats: { before, after5s: await heartbeats() }, summary: await text(page.getByRole('main').locator('p').first()), first, later: await page.getByRole('table', { name: 'Workers' }).getByRole('row').allInnerTexts(), shot: s1 }
 })
 tc('TC-13', async () => {
   const page = await session('admin', adminPassword)
@@ -297,10 +324,13 @@ tc('TC-14', async () => {
   const preview = async (vus) => {
     await launch(page, { vus, workers: 4, duration: 30 })
     await sleep(600)
-    return { vus, text: await text(page.getByText(/Each worker|every worker|at least/i)), messages: await messages(page), startEnabled: await page.getByRole('button', { name: 'Start run' }).isEnabled() }
+    return { vus, text: await text(page.getByText(/^(Each worker|Every worker needs|\d+ workers? )/)), messages: await messages(page), startEnabled: await page.getByRole('button', { name: 'Start run' }).isEnabled() }
   }
   const r3 = await preview(3)
   const s1 = await shot(page, 'TC-14-3-vus')
+  await page.getByRole('button', { name: 'Start run' }).click()
+  await sleep(800)
+  r3.afterStart = { url: page.url(), messages: await messages(page) }
   const r4 = await preview(4)
   const r400 = await preview(400)
   return { r3, r4, r400, shots: [s1, await shot(page, 'TC-14-400-vus')] }
@@ -335,9 +365,12 @@ tc('TC-16', async () => {
 })
 async function tryStart(page, opts, name) {
   await launch(page, opts)
+  await sleep(400)
+  // What the form says about the target's host before the start (US-21)
+  const hint = await text(page.getByText(/(is|is not) a verified target|is added but not verified yet/))
   await page.getByRole('button', { name: 'Start run' }).click()
   await sleep(1200)
-  const r = { input: opts, url: page.url(), messages: await messages(page), shot: await shot(page, name) }
+  const r = { input: opts, hint, url: page.url(), messages: await messages(page), shot: await shot(page, name) }
   if (/\/runs\/\d+$/.test(page.url())) {
     r.runId = Number(page.url().match(/(\d+)$/)[1])
     r.cancel = (await api(page, 'POST', `/api/v1/runs/${r.runId}/cancel`)).status
@@ -519,57 +552,27 @@ tc('TC-28', async () => {
   await sleep(1200)
   return { unknown, run: await text(page.getByRole('main')), shots: [s1, await shot(page, 'TC-28-run')] }
 })
-// TC-29 (re-verify the Demo Target with a new token) changes the QA stack's target, so it is executed by hand
-tc('TC-30', async () => {
-  const page = await session(state.dev, userPassword)
-  await page.waitForURL(/\/scenarios/)
-  await page.goto(BASE + '/targets')
-  await page.getByRole('textbox', { name: /^Host/ }).fill('api.demo-target')
-  await page.getByRole('button', { name: 'Add host' }).click()
-  const card = page.getByRole('listitem', { name: 'api.demo-target' })
-  await card.getByRole('button', { name: 'Verify now' }).click()
-  await card.getByText('FAILED', { exact: true }).waitFor()
-  const both = { card: await text(card), shot: await shot(page, 'TC-30-verify') }
-  await card.getByRole('button', { name: 'DNS only' }).click()
-  await sleep(2500)
-  const dns = { card: await text(card), shot: await shot(page, 'TC-30-dns-only') }
-  const run = await tryStart(page, { vus: 2, workers: 1, duration: 10, target: 'http://api.demo-target:8090' }, 'TC-30-run')
-  return { both, dns, run }
-})
-tc('TC-31', async () => {
-  const viewer = await session(state.viewer, userPassword)
-  await viewer.waitForURL(/\/scenarios/)
-  await viewer.goto(BASE + '/targets')
-  await viewer.getByRole('list', { name: 'Targets' }).waitFor()
-  const asViewer = {
-    list: await text(viewer.getByRole('list', { name: 'Targets' })),
-    buttons: await viewer.getByRole('main').getByRole('button').count(),
-    form: await viewer.getByRole('textbox', { name: /^Host/ }).count(),
-    shot: await shot(viewer, 'TC-31-viewer'),
-  }
-  const admin = state.admin
-  await admin.goto(BASE + '/targets')
-  const card = admin.getByRole('listitem', { name: 'api.demo-target' })
-  await card.getByRole('button', { name: 'Delete' }).click()
-  const confirm = await shot(admin, 'TC-31-admin-delete')
-  await card.getByRole('button', { name: 'Delete target' }).click()
-  await sleep(1500)
-  return { asViewer, adminDelete: { confirm, gone: (await admin.getByRole('listitem', { name: 'api.demo-target' }).count()) === 0 } }
-})
+register({ tc, state, session, api, request, shot, text, sleep, messages, launch, tryStart, startAndGetRunId,
+  BASE, out, root: join(here, '..', '..'), stamp, adminPassword, userPassword })
 
 // ---- run ----------------------------------------------------------------------------------------------------
+const unknown = only.filter((id) => !cases[id])
+if (unknown.length) throw new Error(`no such case: ${unknown.join(', ')}`)
+// An API token is shown once and then never again; the evidence keeps only its prefix
+const withoutTokens = (json) => json.replace(/(ltp_[A-Za-z0-9_-]{8})[A-Za-z0-9_-]{35}/g, '$1…')
 await setUp()
-for (const [id, fn] of Object.entries(cases)) {
-  if (only.length && !only.includes(id)) continue
+for (const id of only.length ? only : Object.keys(cases)) {
   const t0 = Date.now()
   try {
-    results[id] = { executedAt: new Date().toISOString(), durationMs: 0, observed: await fn() }
+    results[id] = { executedAt: new Date().toISOString(), durationMs: 0, observed: await cases[id]() }
   } catch (e) {
     results[id] = { executedAt: new Date().toISOString(), error: String(e).split('\n')[0] }
     if (state.lastPage) await shot(state.lastPage, `${id}-error`).catch(() => {})
   }
   results[id].durationMs = Date.now() - t0
   console.log(id, results[id].error ? 'ERROR ' + results[id].error : 'done', `${Math.round(results[id].durationMs / 1000)} s`)
-  writeFileSync(join(out, 'observations.json'), JSON.stringify(results, null, 2))
+  writeFileSync(join(out, 'observations.json'), withoutTokens(JSON.stringify(results, null, 2)))
+  // Open pages keep live streams; only the admin's stays for the next case
+  for (const context of browser.contexts()) if (context !== state.admin.context()) await context.close()
 }
 await browser.close()

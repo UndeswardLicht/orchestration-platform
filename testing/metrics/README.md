@@ -8,7 +8,7 @@ and the dashboard follows.
 |---|---|
 | [dashboard.md](dashboard.md) | The dashboard: tables and charts, with the targets of [strategy.md §4](../strategy.md#4-goals) |
 | [metrics.json](metrics.json) | Every number of the dashboard, machine-readable |
-| [charts/](charts/) | `cycles.png` (cycle 1 vs cycle 2), `kpi2.png`, `risk-order.png`, `defects-by-technique.png`, `automated-suites.png`, `coverage.png` |
+| [charts/](charts/) | `cycles.png` (the cycles side by side), `kpi2.png`, `risk-order.png`, `defects-by-technique.png`, `automated-suites.png`, `coverage.png` |
 
 ## Run
 
@@ -31,10 +31,10 @@ summary, the whole output to the artifact `test-metrics` ([cicd/README.md](../..
 
 | Input | Metric | Definition |
 |---|---|---|
-| `execution/cycle-N-results.csv` | Pass rate; first-attempt pass rate; pass rate per priority | passed / cases; a case passed at the first attempt if `first_attempt` = PASS |
+| `execution/cycle-N-results.csv` | Pass rate; first-attempt pass rate; pass rate per priority; new cases; regression pass rate | passed / cases; a case passed at the first attempt if `first_attempt` = PASS; a case is new if no earlier cycle has it; regression = passed / cases that an earlier cycle has too, which is what makes cycles with different numbers of cases comparable |
 | `manual/evidence/cycle-N/observations.json` | Execution time per case; risk-based order effect | time of each case as recorded by `capture.mjs`; defects found over time, P1 first vs ID order |
 | `execution/cycle-N/newman-junit.xml` | API assertions passed / failed per cycle | Newman JUnit report of that cycle |
-| `execution/defects.csv` | Defects by severity, source, technique, status; open after each cycle; retest result | counted per column; "open after cycle N" = found in cycle N or before and not retested as passed by cycle N |
+| `execution/defects.csv` | Defects by severity, source, technique, status; open after each cycle; retest result | counted per column; "open after cycle N" = found in cycle N or before and not retested as passed by cycle N. `found_cycle` is `cycle-N`, or `after cycle-N` for a defect that a review or a session found before the next cycle started; any other value stops the script |
 | `traceability.csv` | Requirement coverage | requirement items covered by an automated test (backend, web, e2e or Postman), by a manual case, by an experiment; per priority; items only partly covered are listed |
 | `experiments/results/kpi2.csv` | KPI-2 accuracy | worst and mean error of the platform's p95/p99 against the exact value, per condition (load × workers); the same for the naive mean of the workers' percentiles; target: worst platform error ≤ 5 % |
 | `experiments/results/kpi5.csv` | KPI-5 completeness | complete run records / all run records |

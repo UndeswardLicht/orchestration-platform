@@ -79,10 +79,14 @@ Prerequisites: Docker with Compose 5.6 or newer, Node 24, Python 3.11+, Git Bash
 sh testing/qa-env.sh up
 
 # 2. Manual cases: follow manual/test-cases.md in a browser at https://localhost:18543.
-#    Assisted capture of the evidence (screenshots + observations, no verdicts):
+#    Assisted capture of the evidence (screenshots + observations, no verdicts); needs sh, curl and jq.
+#    Without case ids it runs all 48; TC-44 to TC-47 need the demo data, so they run last, on a new stack (step 7, step 1).
 cd web && npm ci && npx playwright install chromium
-node ../testing/manual/capture.mjs cycle-2          # Git Bash: prefix MSYS_NO_PATHCONV=1
+node ../testing/manual/capture.mjs cycle-3 TC-01 TC-02          # … the cases in the order given
 cd ..
+sh testing/qa-env.sh compose exec -T postgres sh -c \
+  'psql -q -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < database/seed/demo-data.sql
+cd web && node ../testing/manual/capture.mjs cycle-3 TC-44 TC-45 TC-46 TC-47 && cd ..
 
 # 3. API tests (Postman collection with Newman)
 cd testing/api && npm ci && npm test --silent -- --env-var "adminPassword=$(sh ../qa-env.sh password)" && cd ../..
