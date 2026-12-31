@@ -152,7 +152,7 @@ MSYS_NO_PATHCONV=1 node ../testing/manual/capture.mjs cycle-3 && cd ..
 
 # KPI experiments (testing/experiments/README.md)
 pip install -r testing/metrics/requirements.txt
-python testing/experiments/kpi.py all --reps 5       # kpi2 + kpi5 + kpi6, about 35 min
+python testing/experiments/kpi.py all --reps 5       # kpi2 + kpi5 + kpi6, about 15 min
 python testing/experiments/kpi.py kpi2 --reps 5      # or kpi5, kpi6 alone
 python testing/experiments/kpi.py analyse-kpi2       # re-analyse without new runs
 python testing/experiments/kpi.py kpi1               # KPI-1 + KPI-4, 30 repetitions, about 5 h; --resume goes on
@@ -161,6 +161,13 @@ LTP_QA_RAW_ARCHIVE_DIR= sh testing/qa-env.sh up      # before KPI-3: k6's raw ou
 python testing/experiments/kpi.py kpi3 --part scale  # or: --part kill; --resume goes on
 python testing/experiments/kpi.py kpi1 --reps 2 --out <dir>   # try one without touching the results
 python -m unittest discover testing/experiments      # tests of the experiments' own logic
+
+# Capacity of the Control Service (NFR-02), about 14 min
+LTP_WORKER_REPLICAS=8 LTP_QA_RAW_ARCHIVE_DIR= sh testing/qa-env.sh up
+python testing/experiments/nfr02.py
+
+# Availability of the public platform (NFR-04); needs gcloud, signed in
+python testing/experiments/uptime.py report          # or: create | delete (report first)
 
 # Live latency (NFR-01): clients, seconds
 cd web && node ../analytics/measure-latency.mjs 20 600 && cd ..

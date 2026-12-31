@@ -34,6 +34,10 @@ python testing/experiments/kpi.py kpi3 --part scale       # 1, 2 and 4 workers, 
 python testing/experiments/kpi.py kpi3 --part kill        # 10 repetitions: about 25 minutes
 python testing/experiments/kpi.py kpi3 --part scale --resume   # goes on where it was stopped, also with --part kill
 
+LTP_WORKER_REPLICAS=8 LTP_QA_RAW_ARCHIVE_DIR= sh testing/qa-env.sh up   # for NFR-02
+python testing/experiments/nfr02.py                       # NFR-02: 2 minutes of warm-up, 10 minutes of load
+python testing/experiments/uptime.py report               # NFR-04: availability so far; needs gcloud
+
 python testing/metrics/collect.py                         # dashboard and charts (KPI-2, 5, 6)
 python -m unittest discover testing/experiments           # tests of the experiments' own logic, no stack needed
 ```
@@ -48,6 +52,8 @@ python -m unittest discover testing/experiments           # tests of the experim
 | [stage.py](stage.py) | API client, access to the Demo Target and the workers' containers, result files |
 | [test_experiments.py](test_experiments.py) | unit tests: order of the trials, counting, lost connections, resume, the search for the highest rate |
 | [site.example.toml](site.example.toml) | describes another stack than the QA one (`--site`, for KPI-1, 3 and 5) |
+| [nfr02.py](nfr02.py) | NFR-02: CPU of the Control Service with 8 workers |
+| [uptime.py](uptime.py) | NFR-04: availability of the public platform, watched by Google Cloud |
 | [runbook-vms.md](runbook-vms.md) | KPI-3 on separate Google Cloud VMs, step by step |
 
 The script signs in as the admin. The password comes from the QA stack (`qa-env.sh password`), from the site file's command, from
@@ -388,6 +394,36 @@ read every run. The cause of the 502 was not examined. No run was cancelled on t
 | script that calls another host itself (T-06): an unknown one, a sub-domain of the Demo Target | started, then **2 of 2 FAILED** with the host named in the reason | all stopped |
 
 All 28 refusals (`run.refused`) and both stopped scripts (`egress.violation`) are in the audit log.
+
+### NFR-02, capacity of the Control Service (30 Dec 2026)
+
+The Control Service must handle 8 workers that report every second with less than 60 % of 2 CPUs. [nfr02.py](nfr02.py) on the QA stack (laptop, i5-1235U):
+one run of 10 minutes on 8 workers, 800 requests/s together, watched live by 5 clients. CPU time is the container's own counter, read every 5 s; 100 % = both
+CPUs of its limit. Files: [nfr02.csv](results/nfr02.csv), [nfr02.json](results/nfr02.json).
+
+| | Share of 2 CPUs | Limit | Met |
+|---|---|---|---|
+| **95 % of the 5-s values are below** | **33.1 %** | < 60 % | ✅ |
+| Mean | 19.5 % | — | — |
+| Highest 5-s value | 45.8 % | — | — |
+| Idle, 8 workers connected | 8.5 % | — | — |
+
+All 597 seconds between the first and the last complete one have the reports of all 8 workers, and every client got all 605 seconds of the run.
+
+- **The first minutes after a start cost more:** up to 62 % for 5 s, while Java still compiles its code (the warm-up run, in the CSV, not counted). Two trials of a
+  minute led to the warm-up and to judging completeness between the first and the last complete second; the limit and the p95 rule did not change.
+- **A laptop is not a cloud VM.** A cloud vCPU is slower, so the share there will be higher. On the other hand the load generators and the Demo Target kept
+  this laptop busy too, which makes everything on it slower. The distance to the limit is large, but it was not measured on the VM.
+- **It found a memory risk, now fixed.** In a first full run (p95 35.0 %, also within the limit) and 5 more minutes the service grew to 942 MB of its 1 GB limit. It
+  was no leak: after a full garbage collection 81 MB of the heap were in use. But Java was allowed 768 MB of heap and needs about 290 MB besides it, together more
+  than the limit. The heap may now take half of the limit (512 MB, [Dockerfile](../../control-service/Dockerfile)). The table is the repeat with that setting; after 5 more
+  minutes the memory stayed at 755 MB. The service was never stopped for lack of memory.
+
+### NFR-04, availability of the public platform (running since 30 Dec 2026)
+
+The target is 99 % per month. Google Cloud calls the public health page once a minute from 6 regions; a call passes if the platform answers `UP` (database included)
+within 10 s over HTTPS with a valid certificate. Nothing is taken out: deploys and planned restarts count as downtime. [uptime.py](uptime.py) holds the rules and
+writes the report. The measured period will be shorter than a month, so the result is a value for that period, not proof of the monthly target.
 
 ### KPI-2, KPI-5 and KPI-6 (cycle 2)
 

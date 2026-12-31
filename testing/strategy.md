@@ -48,9 +48,9 @@ NFR-08 (360/768/1280 px). The breakdown is in [requirements.md](requirements.md)
 | Scripts that hide where they send load (T-06.3, DEF-13) | egress control checks the URL of each request; a request `name` tag, the `hosts` option and a gRPC connect without a call are not seen (ES-02 E1, E2, E11) | with an IP check or an egress proxy (future work) |
 | KPI-1 (regression detection), KPI-3 (scaling), KPI-4 (verdict latency) | many hours of runs, KPI-3 on separate machines (evaluation plan: about 6 h). The short subset KPI-2/5/6 was chosen for this criterion. KPI-1 and KPI-4 were measured on 29–30 Dec 2026 ([results](experiments/README.md#results)) | KPI-3: measured on 30 Dec 2026 on separate VMs |
 | Usability with real users | an expert heuristic evaluation is done instead, with its limits stated | not planned |
-| NFR-01/02 throughput and resource limits under long load | needs separate hosts; one laptop measures the laptop | Sprint 6 |
+| NFR-01 live latency on the public host | measured on one laptop so far ([analytics](../analytics/README.md#measurements)). NFR-02 was measured on 30 Dec 2026, on a laptop ([results](experiments/README.md#nfr-02-capacity-of-the-control-service-30-dec-2026)) | Sprint 6 |
 | Browsers other than Chromium; screen readers | e2e runs Chromium at 3 widths with axe-core. Firefox and Safari are not in CI yet | before release |
-| Load testing of the Control Service itself | the platform's own capacity is part of KPI-3 | Sprint 6 |
+| Load testing of the Control Service itself | only its CPU with 8 workers (NFR-02) and KPI-3; no search for its limit | not planned |
 
 ## 4. Goals
 

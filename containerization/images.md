@@ -87,8 +87,8 @@ this stage except the built classes reaches the image.)
 **Runs as** `ltp` (uid 10001, from the base), no home directory, no login shell. The application files
 belong to root, so the process cannot change its own code.
 
-**Port:** `EXPOSE 8080`. **JVM:** `JAVA_OPTS="-XX:MaxRAMPercentage=75"` (from the base), so the heap
-follows the container memory limit (768 MB of a 1 GB limit). **Start:** `exec java …` (from the base), so
+**Port:** `EXPOSE 8080`. **JVM:** `JAVA_OPTS="-XX:MaxRAMPercentage=50"` (the base has 75), so the heap
+follows the container memory limit (512 MB of a 1 GB limit) and leaves room for the rest of the JVM (about 290 MB). **Start:** `exec java …` (from the base), so
 Java is PID 1 and receives SIGTERM itself (graceful shutdown).
 
 ## `ltp/worker` — Worker Service

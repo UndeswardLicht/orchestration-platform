@@ -1,0 +1,103 @@
+{
+ "runId": 2,
+ "rate": 800,
+ "durationSec": 600,
+ "warmUpSec": 120,
+ "liveClients": 5,
+ "secondsPushedPerClient": [
+  605,
+  605,
+  605,
+  605,
+  605
+ ],
+ "status": "COMPLETED",
+ "workers": 8,
+ "seconds": 605,
+ "secondsBetween": 597,
+ "secondsWithAllWorkersPct": 100.0,
+ "cpuPctMean": 19.5,
+ "cpuPctP95": 33.1,
+ "cpuPctMax": 45.75,
+ "cpuPctIdle": 8.5,
+ "cpuPctWarmUpMax": 61.96,
+ "throttledSec": 1.06,
+ "memoryMbMax": 753,
+ "limitPct": 60,
+ "valid": true,
+ "met": true,
+ "rps": 799.3059829059829,
+ "errorRate": 0.0,
+ "environment": {
+  "at": "2026-12-30T22:40:53+00:00",
+  "site": "QA stack (testing/qa-env.sh)",
+  "commit": "72becef + uncommitted changes",
+  "workers": [
+   {
+    "name": "2d0abc5e9b89",
+    "status": "ONLINE",
+    "cpus": 1.0,
+    "memMb": 512,
+    "version": "qa"
+   },
+   {
+    "name": "6de3e6b03a8b",
+    "status": "ONLINE",
+    "cpus": 1.0,
+    "memMb": 512,
+    "version": "qa"
+   },
+   {
+    "name": "74174b8b4873",
+    "status": "ONLINE",
+    "cpus": 1.0,
+    "memMb": 512,
+    "version": "qa"
+   },
+   {
+    "name": "a0d2d40a1e0a",
+    "status": "ONLINE",
+    "cpus": 1.0,
+    "memMb": 512,
+    "version": "qa"
+   },
+   {
+    "name": "b42ad715e638",
+    "status": "ONLINE",
+    "cpus": 1.0,
+    "memMb": 512,
+    "version": "qa"
+   },
+   {
+    "name": "c9f676fad893",
+    "status": "ONLINE",
+    "cpus": 1.0,
+    "memMb": 512,
+    "version": "qa"
+   },
+   {
+    "name": "d63531060357",
+    "status": "ONLINE",
+    "cpus": 1.0,
+    "memMb": 512,
+    "version": "qa"
+   },
+   {
+    "name": "f82697f412e3",
+    "status": "ONLINE",
+    "cpus": 1.0,
+    "memMb": 512,
+    "version": "qa"
+   }
+  ],
+  "limits": {
+   "maxRps": 1000,
+   "maxDurationSec": 1800,
+   "k6Cpus": 1,
+   "k6MemoryMb": 512,
+   "warmupSec": 10,
+   "updatedAt": "2026-12-30T22:27:29.949427Z"
+  },
+  "k6": "grafana/k6:2.4.0"
+ }
+}

@@ -74,8 +74,9 @@ Common to all Compose services:
 - **Health check.** `wget -qO /dev/null http://127.0.0.1:8080/actuator/health/readiness` every 10 s, timeout 3 s,
   12 retries, 30 s start period. *Readiness* (not just *liveness*) turns healthy only after Flyway has
   migrated the database and the application accepts traffic; Caddy starts only then.
-- **Limits.** 2 CPUs (NFR-02: 8 workers at < 60 % of 2 vCPU), 1 GB (heap 75 % = 768 MB). Peak under a
-  400 requests/s test with 2 workers: 314–331 MB, 30–72 % of one CPU (two runs).
+- **Limits.** 2 CPUs (NFR-02: 8 workers at < 60 % of 2 vCPU), 1 GB (heap 50 % = 512 MB). Peak under a
+  400 requests/s test with 2 workers: 314–331 MB, 30–72 % of one CPU (two runs). With 8 workers and 800 requests/s
+  for 15 minutes: 755 MB, p95 33 % of the 2 CPUs ([NFR-02](../testing/experiments/README.md#nfr-02-capacity-of-the-control-service-30-dec-2026)).
 - **Shutdown.** `server.shutdown: graceful`: stops accepting requests, finishes open ones for up to 30 s,
   closes the database pool. `stop_grace_period: 40s`.
 
