@@ -315,8 +315,8 @@ Workers, active runs and rolling windows over all runs
 | `at` | string (date-time) | yes | When it was computed. Example: `2026-11-30T10:00:20.104Z` |
 | `eventsPerSecond` | number (double) | yes | Live signals this instance processed per second, over the last 10 s. Example: `6.4` |
 | `history` | array of [LivePoint](#livepoint) | yes | The 60 seconds up to `upTo`, oldest first |
-| `last10s` | [LiveWindow](#livewindow) | yes | All runs together over a rolling window |
-| `last60s` | [LiveWindow](#livewindow) | yes | All runs together over a rolling window |
+| `last10s` | [LiveWindow](#livewindow) | yes | A rolling window: all runs together in the overview, one run in its own stream |
+| `last60s` | [LiveWindow](#livewindow) | yes | A rolling window: all runs together in the overview, one run in its own stream |
 | `runs` | array of [LiveActiveRun](#liveactiverun) | yes | QUEUED, RUNNING and CANCELLING runs, oldest first |
 | `upTo` | string (date-time) | yes | The newest second the windows include (the newest closed second, or 3 s ago). Example: `2026-11-30T10:00:17Z` |
 | `workers` | [LiveWorkerCounts](#liveworkercounts) | yes | Workers by status |
@@ -340,7 +340,7 @@ One cluster second of a run as it is pushed live
 |---|---|---|---|
 | `closedAt` | string (date-time) | yes | When the cluster second was written. Example: `2026-11-30T10:00:16.912Z` |
 | `emittedAt` | string (date-time) | yes | When the event left the Control Service. Example: `2026-11-30T10:00:16.925Z` |
-| `last10s` | [LiveWindow](#livewindow) | no | All runs together over a rolling window |
+| `last10s` | [LiveWindow](#livewindow) | no | A rolling window: all runs together in the overview, one run in its own stream |
 | `metrics` | [ClusterSecond](#clustersecond) | yes | One UTC second of the whole cluster: the workers' digests merged |
 | `segments` | array of [LiveSegmentShare](#livesegmentshare) | yes | Requests per segment in this second |
 | `workerReportedAt` | string (date-time), nullable | no | When the first worker's report of this second reached the Control Service. Example: `2026-11-30T10:00:16.31Z` |
@@ -357,7 +357,7 @@ What one segment's workers sent in the second
 
 ## LiveWindow
 
-All runs together over a rolling window
+A rolling window: all runs together in the overview, one run in its own stream
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -366,7 +366,7 @@ All runs together over a rolling window
 | `p95` | number (double), nullable | no | ms, from the merged digests; null without requests. Example: `77.9` |
 | `requests` | integer (int64) | yes | Requests of all runs that ended in the window. Example: `3981` |
 | `rps` | number (double) | yes | requests / seconds. Example: `398.1` |
-| `seconds` | integer (int32) | yes | Length of the window in seconds. Example: `10` |
+| `seconds` | integer (int32) | yes | Length of the window in seconds; shorter in the first seconds of a run's own stream. Example: `10` |
 
 ## LiveWorkerCounts
 

@@ -43,10 +43,10 @@ test('defines threshold rules on a scenario', async ({ page, baseURL }) => {
   await form.getByRole('button', { name: 'Add the rule' }).click()
   await expect(form.getByText('The tolerance must be at most 1,000 % of the baseline.')).toBeVisible()
   await tolerance.fill('5')
-  await expect(form.getByText('rps ≥ baseline - 5 %')).toBeVisible()
+  await expect(form.getByText('rps ≥ baseline − 5 %')).toBeVisible()
   await form.getByRole('button', { name: 'Add the rule' }).click()
   await expect(form).toBeHidden()
-  await expect(section.getByRole('listitem', { name: 'rps ≥ baseline - 5 %' })).toBeVisible()
+  await expect(section.getByRole('listitem', { name: 'rps ≥ baseline − 5 %' })).toBeVisible()
 
   // A second rule for the same metric and direction is refused by the server, with the reason
   await section.getByRole('button', { name: 'Add rule' }).click()
@@ -64,7 +64,7 @@ test('defines threshold rules on a scenario', async ({ page, baseURL }) => {
   await expect(changed).toContainText(/changed by admin on/)
 
   // Deleting down to one rule: the last one has no Delete button while the scenario has a baseline
-  for (const name of ['rps ≥ baseline - 5 %', 'error rate ≤ baseline + 1 pp']) {
+  for (const name of ['rps ≥ baseline − 5 %', 'error rate ≤ baseline + 1 pp']) {
     await section.getByRole('listitem', { name }).getByRole('button', { name: 'Delete' }).click()
     const confirmDelete = page.getByRole('dialog', { name: 'Delete the rule?' })
     await confirmDelete.getByRole('button', { name: 'Delete' }).click()

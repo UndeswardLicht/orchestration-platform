@@ -12,6 +12,7 @@ import dev.ltp.worker.config.CorrelationIdInterceptor;
 import dev.ltp.worker.heartbeat.SegmentWork.State;
 import dev.ltp.worker.heartbeat.WorkerAgent;
 import dev.ltp.worker.registration.ControlClient;
+import dev.ltp.worker.registration.Patience;
 import dev.ltp.worker.registration.HostResources;
 import java.time.Duration;
 import java.util.Map;
@@ -46,7 +47,7 @@ class SegmentCorrelationTest {
         ControlClient client = new ControlClient(builder.build());
         SegmentExecutorTest.FakeRunner runner = new SegmentExecutorTest.FakeRunner();
         SegmentExecutor executor =
-                new SegmentExecutor(client, runner, Duration.ofSeconds(30), SegmentExecutor.METRICS_GRACE);
+                new SegmentExecutor(client, runner, Duration.ofSeconds(30), SegmentExecutor.METRICS_GRACE, Patience.NONE);
         WorkerAgent agent = new WorkerAgent(
                 client, "token", "worker-1", "0.1.0", new HostResources(2, 4096), Duration.ofSeconds(2), executor);
 

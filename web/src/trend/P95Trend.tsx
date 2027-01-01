@@ -10,7 +10,7 @@ import { formatMs } from '../runs/describe.ts'
 import layout from '../styles/layout.module.css'
 import text from '../styles/text.module.css'
 import touch from '../styles/touch.module.css'
-import { VERDICT_LABEL } from '../verdicts/describe.ts'
+import { verdictLabel } from '../verdicts/describe.ts'
 import { VerdictBadge } from '../verdicts/VerdictBadge.tsx'
 import { DEFAULT_TREND_SIZE, TREND_SIZES, useTrend, type Trend, type TrendPoint } from './api.ts'
 import { describeNewest, kindOf, notes } from './describe.ts'
@@ -113,7 +113,9 @@ function TrendChart({ trend: { points, baseline, referenceRunId } }: { trend: Tr
         tooltipProps={{
           content: ({ payload }) => {
             const point = payload?.[0]?.payload as TrendPoint | undefined
-            return point ? <PointTooltip point={point} referenceRunId={referenceRunId} /> : null
+            return point ? (
+              <PointTooltip point={point} referenceRunId={referenceRunId} baseline={point.runId === baseline?.runId} />
+            ) : null
           },
         }}
       >
@@ -131,7 +133,15 @@ function TrendChart({ trend: { points, baseline, referenceRunId } }: { trend: Tr
   )
 }
 
-function PointTooltip({ point, referenceRunId }: { point: TrendPoint; referenceRunId: Trend['referenceRunId'] }) {
+function PointTooltip({
+  point,
+  referenceRunId,
+  baseline,
+}: {
+  point: TrendPoint
+  referenceRunId: Trend['referenceRunId']
+  baseline: boolean
+}) {
   return (
     <Paper withBorder shadow="md" px="sm" py="xs" maw={260}>
       <Text size="sm" fw={600}>
@@ -139,7 +149,7 @@ function PointTooltip({ point, referenceRunId }: { point: TrendPoint; referenceR
       </Text>
       <Text size="xs">
         Version {point.scenarioVersion}
-        {point.verdict && ` · verdict: ${VERDICT_LABEL[point.verdict]}`}
+        {point.verdict && ` · verdict: ${verdictLabel(point.verdict, baseline)}`}
       </Text>
       <Text size="xs">{formatDateTime(point.createdAt)}</Text>
       {notes(point, referenceRunId).map((note) => (
@@ -224,7 +234,9 @@ function EveryRun({ trend: { points, baseline, referenceRunId } }: { trend: Tren
                 </Anchor>
                 <Text size="sm">{formatMs(point.p95)}</Text>
                 {point.runId === baseline?.runId && <BaselineBadge />}
-                {point.verdict && <VerdictBadge verdict={point.verdict} labelled />}
+                {point.verdict && (
+                  <VerdictBadge verdict={point.verdict} baseline={point.runId === baseline?.runId} labelled />
+                )}
               </Group>
               <Text size="xs" c="dimmed" className={text.wrapAnywhere}>
                 {[

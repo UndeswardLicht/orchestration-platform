@@ -37,6 +37,19 @@ final class PlainReasons {
         return "The worker could not follow k6 to its end: " + cause(e) + ". " + TRY_AGAIN;
     }
 
+    /**
+     * Seconds k6 measured that never reached the Control Service (DEF-17); {@code null} if none is missing.
+     *
+     * @param seconds how many
+     */
+    static String missingSeconds(long seconds) {
+        if (seconds == 0) {
+            return null;
+        }
+        return "k6 ran to its end, but " + (seconds == 1 ? "1 second" : seconds + " seconds")
+                + " of its results did not reach the Control Service, so the results are not complete. Start the run again";
+    }
+
     private static String cause(RuntimeException e) {
         if (e instanceof K6ImageException) {
             return e.getMessage();

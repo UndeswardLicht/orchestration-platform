@@ -16,6 +16,7 @@ import dev.ltp.common.protocol.WorkerProtocol.Cancel;
 import dev.ltp.common.protocol.WorkerProtocol.WorkerStatus;
 import dev.ltp.worker.heartbeat.SegmentWork.State;
 import dev.ltp.worker.registration.ControlClient;
+import dev.ltp.worker.registration.Patience;
 import dev.ltp.worker.registration.Registration;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -30,12 +31,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.http.client.MockClientHttpRequest;
+import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -63,7 +66,8 @@ class SegmentExecutorTest {
         RestClient.Builder builder = RestClient.builder().baseUrl(CONTROL);
         control = MockRestServiceServer.bindTo(builder).build();
         runner = new FakeRunner();
-        executor = new SegmentExecutor(new ControlClient(builder.build()), runner, Duration.ofSeconds(30), SegmentExecutor.METRICS_GRACE);
+        executor = new SegmentExecutor(new ControlClient(builder.build()), runner, Duration.ofSeconds(30),
+                SegmentExecutor.METRICS_GRACE, new Patience(Duration.ofMillis(200), Duration.ofMillis(20)));
         stateChanges = new AtomicInteger();
         executor.onStateChange(stateChanges::incrementAndGet);
     }
@@ -114,6 +118,34 @@ class SegmentExecutorTest {
         executor.handle(List.of(ASSIGN), REGISTRATION);
         await().atMost(Duration.ofSeconds(5)).until(() -> runner.started.size() == 1);
         runner.exit(0);
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> executor.state().equals(State.IDLE));
+        control.verify();
+    }
+
+    /** DEF-17: a run whose last seconds are missing must not complete and get a verdict from the rest. */
+    @ParameterizedTest
+    @CsvSource({"0, true", "99, true", "107, false"})
+    void secondsThatNeverArriveFailASegmentThatEndedWell(int exitCode, boolean reported, @TempDir Path dir) throws Exception {
+        Path out = dir.resolve("out.json");
+        java.nio.file.Files.writeString(out, """
+                {"metric":"http_reqs","type":"Point","data":{"time":"2026-11-30T10:00:00.100Z","value":1,"tags":{}}}
+                {"metric":"http_reqs","type":"Point","data":{"time":"2026-11-30T10:00:01.100Z","value":1,"tags":{}}}
+                """);
+        runner.outputFile = out;
+        expectScript().andRespond(withSuccess(SCRIPT, MediaType.TEXT_PLAIN));
+        control.expect(ExpectedCount.manyTimes(), requestTo(CONTROL + "/internal/v1/segments/7/metrics"))
+                .andRespond(withStatus(HttpStatus.BAD_GATEWAY));
+        String reason = "k6 ran to its end, but 2 seconds of its results did not reach the Control Service";
+        control.expect(once(), requestTo(CONTROL + "/internal/v1/segments/7/finish"))
+                .andExpect(content().json("{\"attempt\": 1, \"exitCode\": " + exitCode + "}"))
+                .andExpect(request -> assertThat(((MockClientHttpRequest) request).getBodyAsString().contains(reason))
+                        .as("k6's own failure is the better reason").isEqualTo(reported))
+                .andRespond(withNoContent());
+
+        executor.handle(List.of(ASSIGN), REGISTRATION);
+        await().atMost(Duration.ofSeconds(5)).until(() -> runner.started.size() == 1);
+        runner.exit(exitCode);
 
         await().atMost(Duration.ofSeconds(10)).until(() -> executor.state().equals(State.IDLE));
         control.verify();

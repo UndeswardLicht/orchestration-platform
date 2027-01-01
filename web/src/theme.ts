@@ -66,9 +66,19 @@ export const theme = createTheme({
  * - `dimmed` text: gray.6 on white is 3.3:1; gray.7 is about 7.5:1, and dark.1 on dark.7 about 7:1;
  * - `error` (form errors, destructive outline buttons, error texts): red.6 on white is 3.3:1 and red.8 on
  *   dark.7 is 3.4:1; red.9 on white is 5.5:1 and red.4 on dark.7 is 6.7:1.
+ *
+ * `--ltp-chart-shading` marks the seconds a chart's results leave out: a light tint in each theme (DEF-15).
  */
 export const cssVariablesResolver: CSSVariablesResolver = (t) => ({
   variables: {},
-  light: { '--mantine-color-dimmed': t.colors.gray[7], '--mantine-color-error': t.colors.red[9] },
-  dark: { '--mantine-color-dimmed': t.colors.dark[1], '--mantine-color-error': t.colors.red[4] },
+  light: {
+    '--mantine-color-dimmed': t.colors.gray[7],
+    '--mantine-color-error': t.colors.red[9],
+    '--ltp-chart-shading': t.colors.gray[3],
+  },
+  dark: {
+    '--mantine-color-dimmed': t.colors.dark[1],
+    '--mantine-color-error': t.colors.red[4],
+    '--ltp-chart-shading': t.colors.dark[4],
+  },
 })

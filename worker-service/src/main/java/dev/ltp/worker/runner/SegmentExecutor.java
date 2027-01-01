@@ -8,6 +8,7 @@ import dev.ltp.common.protocol.WorkerProtocol.FinishRequest;
 import dev.ltp.common.protocol.WorkerProtocol.WorkerStatus;
 import dev.ltp.worker.heartbeat.SegmentWork;
 import dev.ltp.worker.registration.ControlClient;
+import dev.ltp.worker.registration.Patience;
 import dev.ltp.worker.registration.Registration;
 import dev.ltp.worker.reporter.MetricsReporter;
 import dev.ltp.worker.tailer.EgressCheck;
@@ -48,6 +49,10 @@ import org.springframework.web.client.RestClientException;
  * period, US-22) is stopped, and the end is reported with k6's exit code and the reason, which fails the
  * run.
  *
+ * <p>Missing seconds (DEF-17): the last seconds and the end report are delivered with {@link Patience}, which
+ * covers a restart of the Control Service. If seconds are still missing after that, the end is reported with
+ * that reason, which fails the run: its results would cover only a part of it.
+ *
  * <p>Egress (T-06): when k6 reports a request to a host other than {@link Assign#allowedHost}, the worker
  * stops k6 like on CANCEL and reports the end with that host ({@code foreignHost}) and the reason, which
  * fails the run. A foreign request in k6's last lines, read after k6 exited, is reported the same way.
@@ -56,6 +61,11 @@ public class SegmentExecutor implements SegmentWork {
 
     /** k6 exit code meaning "could not be started" (same value as the Control Service's). */
     public static final int NOT_STARTED = -1;
+
+    /** k6 exit codes of a run that went to its end: 99 means that the script's own thresholds were crossed. */
+    static final int K6_PASSED = 0;
+
+    static final int K6_THRESHOLDS_CROSSED = 99;
 
     /** Upper bound for one segment if the Control Service sends no {@link Assign#stopAfterSec}. */
     public static final Duration MAX_SEGMENT_TIME = Duration.ofHours(2);
@@ -69,9 +79,6 @@ public class SegmentExecutor implements SegmentWork {
     /** Time k6 gets between SIGTERM and SIGKILL on CANCEL (ADR-0007: it ends in about 2 s). */
     static final Duration STOP_GRACE = Duration.ofSeconds(3);
 
-    static final List<Duration> FINISH_RETRIES =
-            List.of(Duration.ofSeconds(1), Duration.ofSeconds(2), Duration.ofSeconds(4), Duration.ofSeconds(8));
-
     private static final Logger log = LoggerFactory.getLogger(SegmentExecutor.class);
 
     /** How long after a second's end k6's samples for it are awaited (ADR-0007: k6 writes in order). */
@@ -81,6 +88,7 @@ public class SegmentExecutor implements SegmentWork {
     private final SegmentRunner runner;
     private final Duration maxSegmentTime;
     private final Duration metricsGrace;
+    private final Patience patience;
     private volatile Runnable onStateChange = () -> {};
     private volatile Registration registration;
 
@@ -91,18 +99,21 @@ public class SegmentExecutor implements SegmentWork {
     private String foreignHost;
 
     public SegmentExecutor(ControlClient control, SegmentRunner runner) {
-        this(control, runner, MAX_SEGMENT_TIME, METRICS_GRACE);
+        this(control, runner, MAX_SEGMENT_TIME, METRICS_GRACE, Patience.DEFAULT);
     }
 
     /**
      * @param maxSegmentTime how long k6 may run if the assignment has no {@link Assign#stopAfterSec}
      * @param metricsGrace how long after a second's end its samples are awaited ({@link MetricsReporter})
+     * @param patience how long the last seconds and the end report are tried
      */
-    public SegmentExecutor(ControlClient control, SegmentRunner runner, Duration maxSegmentTime, Duration metricsGrace) {
+    public SegmentExecutor(
+            ControlClient control, SegmentRunner runner, Duration maxSegmentTime, Duration metricsGrace, Patience patience) {
         this.control = control;
         this.runner = runner;
         this.maxSegmentTime = maxSegmentTime;
         this.metricsGrace = metricsGrace;
+        this.patience = patience;
     }
 
     @Override
@@ -211,6 +222,7 @@ public class SegmentExecutor implements SegmentWork {
         String error = null;
         String overrun = null;
         String k6Errors = null;
+        String missing = null;
         try {
             String script = control.script(registration, assign.scriptRef());
             if (isCancelled()) {
@@ -230,7 +242,7 @@ public class SegmentExecutor implements SegmentWork {
             metrics = new MetricsReporter(
                     batch -> control.metrics(sender, assign.segmentId(), batch),
                     assign.segmentId(), assign.attempt(), started.outputFile(), metricsGrace,
-                    egress, host -> stopForForeignHost(assign, host)).start();
+                    egress, host -> stopForForeignHost(assign, host), patience).start();
             onStateChange.run();
             Duration stopAfter = stopAfter(assign);
             OptionalInt exit = runner.awaitExit(started, stopAfter);
@@ -260,8 +272,9 @@ public class SegmentExecutor implements SegmentWork {
                 // The last seconds, before the files go and before the end is reported. Metrics trouble
                 // must never keep the container or hold back the end of the segment
                 try {
-                    metrics.finish();
+                    missing = PlainReasons.missingSeconds(metrics.finish().dropped());
                 } catch (RuntimeException e) {
+                    missing = PlainReasons.missingSeconds(1);
                     log.error("Run {} segment {}: could not send the last metrics", assign.runId(), assign.segmentId(), e);
                 }
             }
@@ -276,8 +289,10 @@ public class SegmentExecutor implements SegmentWork {
             if (foreign == null && metrics != null) {
                 foreign = metrics.foreignHost();
             }
+            // k6's own failure says more than the seconds that are missing because of it
+            boolean ended = exitCode == K6_PASSED || exitCode == K6_THRESHOLDS_CROSSED;
             String reason = foreign == null
-                    ? overrun
+                    ? overrun == null && ended ? missing : overrun
                     : "k6 sent a request to '" + foreign + "', which is not the run's target host '"
                             + assign.allowedHost() + "'";
             // Also after CANCEL: the report is the Control Service's confirmation that k6 is gone (US-04)
@@ -295,9 +310,10 @@ public class SegmentExecutor implements SegmentWork {
         }
     }
 
-    /** Delivers the end of a segment, retrying a few times while the Control Service is unreachable. */
+    /** Delivers the end of a segment; keeps trying while the Control Service is unreachable ({@link Patience}). */
     private void report(Assign assign, FinishRequest finish) {
-        for (int attempt = 0; ; attempt++) {
+        Patience.Tries tries = patience.tries();
+        while (true) {
             try {
                 control.finish(registration, assign.segmentId(), finish);
                 return;
@@ -305,14 +321,8 @@ public class SegmentExecutor implements SegmentWork {
                 log.warn("The Control Service refused the end of segment {}: {}", assign.segmentId(), e.getStatusCode());
                 return;
             } catch (RestClientException e) {
-                if (attempt >= FINISH_RETRIES.size()) {
+                if (!tries.again()) {
                     log.error("Could not report the end of segment {}: {}", assign.segmentId(), e.getMessage());
-                    return;
-                }
-                try {
-                    Thread.sleep(FINISH_RETRIES.get(attempt));
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
                     return;
                 }
             }

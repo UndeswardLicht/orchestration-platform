@@ -136,13 +136,21 @@ final class LiveOverview {
 
     /**
      * One run's window of {@code length} seconds ending at {@code upToSecond} (the live tiles of its page);
-     * null if the store no longer holds that span.
+     * null if the store no longer holds that span. In the run's first seconds the window is as long as the run
+     * has reported, so its requests per second are not too low (HE-19).
      */
     synchronized OverviewSnapshot.Window runWindow(long runId, long upToSecond, int length, Instant now) {
         if (upToSecond - length + 1 < now.getEpochSecond() - KEEP_SECONDS) {
             return null;
         }
-        return window(length, upToSecond, runId);
+        long first = upToSecond;
+        for (Map.Entry<Long, Map<Long, Contribution>> second : seconds.headMap(upToSecond, true).entrySet()) {
+            if (second.getValue().containsKey(runId)) {
+                first = second.getKey();
+                break;
+            }
+        }
+        return window((int) Math.min(length, upToSecond - first + 1), upToSecond, runId);
     }
 
     private OverviewSnapshot.Window window(int length, long upTo) {

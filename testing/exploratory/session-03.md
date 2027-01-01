@@ -42,11 +42,11 @@ the probes were corrected and repeated. The table shows the repeats.
 
 | ID | Finding | Kind | Severity | What happens next |
 |---|---|---|---|---|
-| [DEF-17](../execution/defects.md#def-17) | When k6 ends while the Control Service is away for more than about 7 s, the last seconds are lost without a message, and the verdict is made from the rest | defect | Medium | fix before v1.0.0 |
-| [DEF-18](../execution/defects.md#def-18) | The run page throws away the results it shows as soon as one read fails | defect | Low | decide with the other Low defects |
-| O-1 | A restart signs everybody out: sessions are kept in memory. API tokens go on working. The guide [authentication.md](../../api-docs/guides/authentication.md) does not say so | observation | — | add it to the guide |
-| O-2 | `ltp-gate.sh` gives up after 5 failed calls in a row, about 20 s with its default of 5 s. A restart took 10 to 20 s, so a slower one fails the build (exit 2) | observation | — | a longer limit, or name `--poll` in the guide |
-| O-3 | After an outage of more than 13 s, the first check marks workers as LOST before they could send a heartbeat. They are back within about 2 s. In 8 restarts under load this never touched a busy worker of a running run, but the code does not rule it out | observation | — | known issue; a pause before the first check would close it |
+| [DEF-17](../execution/defects.md#def-17) | When k6 ends while the Control Service is away for more than about 7 s, the last seconds are lost without a message, and the verdict is made from the rest | defect | Medium | fixed on 1 Jan 2027; retest: [cycle 3](../execution/cycle-3.md#defects) |
+| [DEF-18](../execution/defects.md#def-18) | The run page throws away the results it shows as soon as one read fails | defect | Low | fixed on 1 Jan 2027, retested with R1 |
+| O-1 | A restart signs everybody out: sessions are kept in memory. API tokens go on working. The guide [authentication.md](../../api-docs/guides/authentication.md) does not say so | observation | — | done, 1 Jan 2027 |
+| O-2 | `ltp-gate.sh` gives up after 5 failed calls in a row, about 20 s with its default of 5 s. A restart took 10 to 20 s, so a slower one fails the build (exit 2) | observation | — | [known issue](../../KNOWN_ISSUES.md) |
+| O-3 | After an outage of more than 13 s, the first check marks workers as LOST before they could send a heartbeat. They are back within about 2 s. In 8 restarts under load this never touched a busy worker of a running run, but the code does not rule it out | observation | — | closed with the fix of DEF-17: no worker is marked LOST in the first 13 s after a start |
 
 ## What worked well (no issue found)
 

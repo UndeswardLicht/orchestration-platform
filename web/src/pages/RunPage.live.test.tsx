@@ -144,6 +144,45 @@ describe('RunPage live (US-09)', () => {
     expect(page().getByText('Live')).toBeInTheDocument()
   })
 
+  // DEF-18: a restart of the Control Service emptied the page
+  it('keeps the run and its seconds on the page when a later read fails', async () => {
+    let away = false
+    const api = signedInAs(DEVELOPER, {
+      'GET /api/v1/runs/481': () => (away ? new Response('Bad gateway', { status: 502 }) : json(200, RUN_DETAILS)),
+      'GET /api/v1/runs/481/metrics': () => (away ? new Response('Bad gateway', { status: 502 }) : json(200, SECONDS)),
+    })
+    renderRoute('/runs/481')
+    const source = await openedStream(STREAM)
+    expect(await screen.findByRole('img', { name: /^Response times per second/ })).toBeInTheDocument()
+
+    away = true
+    source.fail({ giveUp: true })
+    // Both tries of the first read have failed once the next read starts
+    await waitFor(() => expect(api.callsTo('GET /api/v1/runs/481').length).toBeGreaterThanOrEqual(4), {
+      timeout: 9_000,
+    })
+
+    expect(screen.getByText('Live data is unavailable')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Run #481' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /^Response times per second/ })).toBeInTheDocument()
+    expect(screen.queryByText('Could not load the run')).not.toBeInTheDocument()
+    expect(screen.queryByText('Could not load the seconds')).not.toBeInTheDocument()
+  }, 12_000)
+
+  // HE-19
+  it('says how long the window is in the first seconds of a run', async () => {
+    routes()
+    renderRoute('/runs/481')
+    const source = await openedStream(STREAM)
+    source.open()
+
+    source.emit('second', { ...LIVE_SECOND, last10s: { ...LIVE_SECOND.last10s!, seconds: 4 } }, '1764496872')
+    const now = await screen.findByRole('region', { name: 'Now' })
+    expect(within(now).getByText('last 4 s')).toBeInTheDocument()
+    expect(within(now).getByText('last 4 s, all workers merged')).toBeInTheDocument()
+    expect(within(now).getByText('4 failed in 4 s')).toBeInTheDocument()
+  })
+
   it('says so while the browser reconnects a broken stream', async () => {
     routes()
     renderRoute('/runs/481')

@@ -1,6 +1,7 @@
 import {
   ActionIcon,
   Alert,
+  Anchor,
   Badge,
   Button,
   Center,
@@ -200,6 +201,16 @@ function NewToken({ created, onDone }: { created: CreatedToken; onDone: () => vo
           Send it with every call:{' '}
           <Code className={text.wrapAnywhere}>Authorization: Bearer {created.token.prefix}…</Code>. No cookie and no
           CSRF header needed.
+        </Text>
+        <Text size="sm">
+          For a pipeline, use the ready script <Code className={text.wrapAnywhere}>scripts/ltp-gate.sh</Code> from the
+          LTP repository: it starts a run, waits for its verdict and fails the build if the run does not pass. Every
+          call is described in the{' '}
+          {/* The colour of the text: the link blue is only 4.3:1 on the green panel (NFR-08) */}
+          <Anchor href="/swagger-ui/index.html" target="_blank" rel="noreferrer" inherit c="inherit" underline="always">
+            API documentation
+          </Anchor>
+          .
         </Text>
         <Group>
           <Button size="xs" variant="default" onClick={onDone}>

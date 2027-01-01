@@ -1,8 +1,10 @@
 package dev.ltp.control.worker;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import dev.ltp.control.IntegrationTest;
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -30,9 +32,11 @@ class HeartbeatMonitorTickTests {
                         + " values (?, 'BUSY', 2, 4096, 'dev', 'hash', now() - interval '1 minute') returning id",
                 Long.class, "it-tick-worker-" + System.nanoTime());
         try {
-            monitor.tick();
-
-            assertThat(jdbc.queryForObject("select status from workers where id = ?", String.class, id)).isEqualTo("LOST");
+            // In the first 13 s after its first check the monitor marks nobody (DEF-17, HeartbeatMonitorTest)
+            await().atMost(Duration.ofSeconds(20)).pollInterval(Duration.ofMillis(500)).untilAsserted(() -> {
+                monitor.tick();
+                assertThat(jdbc.queryForObject("select status from workers where id = ?", String.class, id)).isEqualTo("LOST");
+            });
         } finally {
             jdbc.update("update workers set status = 'OFFLINE' where id = ?", id);
         }

@@ -1,7 +1,7 @@
 # Testing of LTP
 
 Everything about how LTP is tested: strategy, requirements breakdown, test design, manual cases, API tests,
-exploratory and heuristic evaluation, two execution cycles with defects and retests, KPI experiments,
+exploratory and heuristic evaluation, three execution cycles with defects and retests, KPI experiments,
 metrics with a dashboard, and the technical report. The automated suites live with the code (`*/src/test`,
 `web/src/**/*.test.tsx`, `web/e2e`) and run in CI ([cicd/README.md](../cicd/README.md)).
 
@@ -22,13 +22,13 @@ not show: whether a result is understood correctly. Why: [strategy.md §1](strat
 | [requirements.md](requirements.md) | Requirements breakdown: 40 testable items (features, user flows, components, NFRs) with priority and the tests that cover them |
 | [traceability.csv](traceability.csv) | The same as a matrix: requirement → manual cases, Postman folders, backend / web / e2e test classes, experiments |
 | [test-design.md](test-design.md) | Design techniques: equivalence partitioning, boundary values, decision tables, state transitions (diagram), cause–effect, error guessing; what each found or saved |
-| [manual/test-cases.md](manual/test-cases.md) | **28 manual test cases** with priority, suite (Smoke / Regression), preconditions, steps, expected results |
-| [api/](api/README.md) | **Postman collection** run with Newman: 115 requests, ~375 assertions; configuration and purpose |
+| [manual/test-cases.md](manual/test-cases.md) | **48 manual test cases** with priority, suite (Smoke / Regression), preconditions, steps, expected results |
+| [api/](api/README.md) | **Postman collection** run with Newman: 298 requests, 992 assertions; configuration and purpose |
 | [exploratory/](exploratory/) | Exploratory sessions [ES-01](exploratory/session-01.md) (starting runs), [ES-02](exploratory/session-02.md) (getting round the target check) and [ES-03](exploratory/session-03.md) (restarts): charter, timeline, probes, findings |
 | [heuristic-evaluation.md](heuristic-evaluation.md) | Heuristic evaluation of the UI against Nielsen's 10 heuristics, with screenshots and severity |
-| [execution/cycle-1.md](execution/cycle-1.md), [cycle-2.md](execution/cycle-2.md) | **Execution reports**: environment, verdict per case, defects, retest, artifacts |
-| [execution/defects.md](execution/defects.md) | Defects DEF-01…10: steps, expected / actual, root cause, fix, retest; GitHub issue texts |
-| [experiments/](experiments/README.md) | KPI experiments KPI-1 (regression detection), KPI-2 (percentile accuracy), KPI-3 (scaling, loss of a worker), KPI-4 (verdict latency), KPI-5 (complete run records), KPI-6 (misuse) |
+| [execution/cycle-1.md](execution/cycle-1.md), [cycle-2.md](execution/cycle-2.md), [cycle-3.md](execution/cycle-3.md) | **Execution reports**: environment, verdict per case, defects, retest, artifacts |
+| [execution/defects.md](execution/defects.md) | Defects DEF-01…18: steps, expected / actual, root cause, fix, retest; GitHub issue texts. What stays open: [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) |
+| [experiments/](experiments/README.md) | KPI experiments KPI-1 (regression detection), KPI-2 (percentile accuracy), KPI-3 (scaling, loss of a worker), KPI-4 (verdict latency), KPI-5 (complete run records), KPI-6 (misuse); NFR-02, NFR-04, NFR-09 and the comparison by hand (T-10) |
 | [metrics/](metrics/README.md) | `collect.py` computes every metric and draws the charts; [dashboard.md](metrics/dashboard.md) |
 
 ## Workflow
@@ -121,7 +121,7 @@ Criterion → where it is met → how to verify it. "Min" = minimum requirement,
 | Structured workflow; focus (qualitative / quantitative / both) | [Workflow](#workflow); [strategy.md §1](strategy.md#1-focus): combined, quantitative-led, with reasons | Read; the cycle reports follow the workflow step by step |
 | Scope, goals, objectives, entry/exit criteria, justified by complexity and risk | [strategy.md §3–§6](strategy.md#3-scope): out-of-scope table with reasons, goals G1–G8 with measures and targets, risk scores, entry/exit criteria | Each exit criterion is checked in [cycle-2.md](execution/cycle-2.md#exit-criteria) |
 | Requirements analysis / feature breakdown as the basis | [requirements.md](requirements.md) (40 items), [traceability.csv](traceability.csv) | Every case and Postman folder names its requirement; coverage per requirement in the [dashboard](metrics/dashboard.md) |
-| Manual test cases with preconditions, steps, expected results, priority | [manual/test-cases.md](manual/test-cases.md): 28 cases, P1–P4, Smoke / Regression | Read any case; the evidence of each execution is in `manual/evidence/cycle-N/` |
+| Manual test cases with preconditions, steps, expected results, priority | [manual/test-cases.md](manual/test-cases.md): 48 cases, P1–P4, Smoke / Regression | Read any case; the evidence of each execution is in `manual/evidence/cycle-N/` |
 | Key testing metrics (pass rate, defect density, leakage, execution time, coverage) | [metrics/dashboard.md](metrics/dashboard.md), definitions in [metrics/README.md](metrics/README.md) | `python testing/metrics/collect.py` recomputes them from the CSV/XML files |
 | Qualitative findings (usability, unclear flows) | [heuristic-evaluation.md](heuristic-evaluation.md), [exploratory/session-01.md](exploratory/session-01.md) | Screenshots linked from each finding |
 | Execution report: defects, environment, retest, artifacts | [execution/cycle-1.md](execution/cycle-1.md), [cycle-2.md](execution/cycle-2.md), [defects.md](execution/defects.md) | Each verdict links to its screenshot; Newman reports in `execution/cycle-N/` |

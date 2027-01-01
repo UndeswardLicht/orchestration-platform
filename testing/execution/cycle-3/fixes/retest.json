@@ -1,0 +1,125 @@
+{
+ "executedAt": "2027-01-01T17:08:58.157Z",
+ "DEF-16": {
+  "signOuts": 25,
+  "errorLines": 0
+ },
+ "HE-19": {
+  "rate": 50,
+  "said": [
+   "Now Requests/s 8 last 1 s p95 111 ms last 1 s, all workers merged Error rate 0 % 0 failed in 1 s VUs 0 1 of 1 workers reported Up to the second 6:09:22 PM, sent 0.0 s after the first worker reported it.",
+   "Now Requests/s 28.5 last 2 s p95 70.6 ms last 2 s, all workers merged Error rate 0 % 0 failed in 2 s VUs 2 1 of 1 workers reported Up to the second 6:09:23 PM, sent 0.0 s after the first worker reported it.",
+   "Now Requests/s 36 last 3 s p95 70.6 ms last 3 s, all workers merged Error rate 0 % 0 failed in 3 s VUs 3 1 of 1 workers reported Up to the second 6:09:24 PM, sent 0.0 s after the first worker reported it.",
+   "Now Requests/s 39.5 last 4 s p95 70.8 ms last 4 s, all workers merged Error rate 0 % 0 failed in 4 s VUs 2 1 of 1 workers reported Up to the second 6:09:25 PM, sent 0.0 s after the first worker reported it.",
+   "Now Requests/s 41.6 last 5 s p95 72.7 ms last 5 s, all workers merged Error rate 0 % 0 failed in 5 s VUs 3 1 of 1 workers reported Up to the second 6:09:26 PM, sent 0.0 s after the first worker reported it.",
+   "Now Requests/s 42.83 last 6 s p95 72.4 ms last 6 s, all workers merged Error rate 0 % 0 failed in 6 s VUs 4 1 of 1 workers reported Up to the second 6:09:27 PM, sent 0.0 s after the first worker reported it.",
+   "Now Requests/s 43.86 last 7 s p95 72.7 ms last 7 s, all workers merged Error rate 0 % 0 failed in 7 s VUs 3 1 of 1 workers reported Up to the second 6:09:28 PM, sent 0.0 s after the first worker reported it.",
+   "Now Requests/s 44.75 last 8 s p95 74.3 ms last 8 s, all workers merged Error rate 0 % 0 failed in 8 s VUs 2 1 of 1 workers reported Up to the second 6:09:29 PM, sent 0.0 s after the first worker reported it.",
+   "Now Requests/s 45.22 last 9 s p95 74.3 ms last 9 s, all workers merged Error rate 0 % 0 failed in 9 s VUs 2 1 of 1 workers reported Up to the second 6:09:30 PM, sent 0.0 s after the first worker reported it.",
+   "Now Requests/s 45.7 last 10 s p95 76.5 ms last 10 s, all workers merged Error rate 0 % 0 failed in 10 s VUs 3 1 of 1 workers reported Up to the second 6:09:31 PM, sent 0.0 s after the first worker reported it.",
+   "Now Requests/s 50 last 10 s p95 76.6 ms last 10 s, all workers merged Error rate 0 % 0 failed in 10 s VUs 3 1 of 1 workers reported Up to the second 6:09:32 PM, sent 0.0 s after the first worker reported it.",
+   "Now Requests/s 49.9 last 10 s p95 76.8 ms last 10 s, all workers merged Error rate 0 % 0 failed in 10 s VUs 2 1 of 1 workers reported Up to the second 6:09:33 PM, sent 0.0 s after the first worker reported it.",
+   "Now Requests/s 50 last 10 s p95 78.8 ms last 10 s, all workers merged Error rate 0 % 0 failed in 10 s VUs 3 1 of 1 workers reported Up to the second 6:09:34 PM, sent 0.0 s after the first worker reported it.",
+   "Now Requests/s 49.9 last 10 s p95 78.4 ms last 10 s, all workers merged Error rate 0 % 0 failed in 10 s VUs 3 1 of 1 workers reported Up to the second 6:09:35 PM, sent 0.0 s after the first worker reported it."
+  ]
+ },
+ "runs": {
+  "first": 10,
+  "slower": 11,
+  "baselineStatus": 200,
+  "verdict": "FAIL"
+ },
+ "screens": {
+  "360": {
+   "badges": [
+    "ADMIN",
+    "V1",
+    "ACTIVE",
+    "Verdict: Fail",
+    "Baseline",
+    "Verdict: No baseline",
+    "COMPLETED",
+    "VERDICT: FAIL",
+    "COMPLETED",
+    "VERDICT: NOT COMPARED",
+    "BASELINE"
+   ],
+   "editorPx": 142,
+   "historyAtScreens": 3.4,
+   "badgeOverLink": 0,
+   "scrollsSideways": false,
+   "shading": {
+    "fill": "rgb(222, 226, 230)",
+    "opacity": "0.5",
+    "page": "rgb(255, 255, 255)"
+   },
+   "chartHeading": "- - - Baseline p95 80 ms"
+  },
+  "1280": {
+   "badges": [
+    "ADMIN",
+    "V1",
+    "LATEST",
+    "ACTIVE",
+    "Verdict: Fail",
+    "Baseline",
+    "Verdict: No baseline",
+    "COMPLETED",
+    "FAIL",
+    "COMPLETED",
+    "BASELINE",
+    "NOT COMPARED"
+   ],
+   "editorPx": 120,
+   "historyAtScreens": 1.9,
+   "badgeOverLink": 0,
+   "scrollsSideways": false,
+   "shading": {
+    "fill": "rgb(222, 226, 230)",
+    "opacity": "0.5",
+    "page": "rgb(255, 255, 255)"
+   },
+   "chartHeading": "- - - Baseline p95 80 ms"
+  },
+  "dark": {
+   "badges": [
+    "ADMIN",
+    "V1",
+    "LATEST",
+    "ACTIVE",
+    "Verdict: Fail",
+    "Baseline",
+    "Verdict: No baseline",
+    "COMPLETED",
+    "FAIL",
+    "COMPLETED",
+    "BASELINE",
+    "NOT COMPARED"
+   ],
+   "editorPx": 120,
+   "historyAtScreens": 1.9,
+   "badgeOverLink": 0,
+   "scrollsSideways": false,
+   "shading": {
+    "fill": "rgb(66, 66, 66)",
+    "opacity": "0.5",
+    "page": "rgb(36, 36, 36)"
+   },
+   "chartHeading": "- - - Baseline p95 80 ms"
+  }
+ },
+ "HE-23": "For a pipeline, use the ready script scripts/ltp-gate.sh from the LTP repository: it starts a run, waits for its verdict and fails the build if the run does not pass. Every call is described in the API documentation.",
+ "HE-23 link": 200,
+ "HE-26": [
+  "Jan 1, 2027, 6:10 PM API token created admin 172.22.0.1 tokenId 1 prefix ltp_habFSSm8 name retest myd90k6c expiresAt Apr 1, 2027, 7:10 PM"
+ ],
+ "HE-27": [
+  "All statuses",
+  "Queued",
+  "Running",
+  "Cancelling",
+  "Completed",
+  "Failed",
+  "Cancelled"
+ ]
+}

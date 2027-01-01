@@ -1,0 +1,44 @@
+{
+ "at": "2027-01-01T17:12:37+00:00",
+ "site": "QA stack (testing/qa-env.sh)",
+ "commit": "5916c36 + uncommitted changes",
+ "workers": [
+  {
+   "name": "23760be91289",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  },
+  {
+   "name": "ef19ddba6650",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  },
+  {
+   "name": "f66022993621",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  },
+  {
+   "name": "fa9ba16c6f2c",
+   "status": "ONLINE",
+   "cpus": 1.0,
+   "memMb": 512,
+   "version": "qa"
+  }
+ ],
+ "limits": {
+  "maxRps": 1000,
+  "maxDurationSec": 1800,
+  "k6Cpus": 1,
+  "k6MemoryMb": 512,
+  "warmupSec": 10,
+  "updatedAt": "2027-01-01T16:48:15.091788Z"
+ },
+ "k6": "grafana/k6:2.4.0"
+}

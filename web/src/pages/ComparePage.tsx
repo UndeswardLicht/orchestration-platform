@@ -122,7 +122,7 @@ function Side({ side: { run }, role }: { side: ComparedRun; role: string }) {
             Run #{run.id}
           </Anchor>
           <RunStatusBadge status={run.status} />
-          {run.verdict && <VerdictBadge verdict={run.verdict} labelled />}
+          {run.verdict && <VerdictBadge verdict={run.verdict} baseline={run.baseline} labelled />}
           {run.reassigned && <ReassignedBadge />}
           {run.baseline && <BaselineBadge />}
         </Group>

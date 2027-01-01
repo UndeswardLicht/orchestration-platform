@@ -478,13 +478,13 @@ tc('TC-23', async () => {
   await page.waitForURL(/\/scenarios/)
   await page.goto(BASE + '/runs')
   const counts = {}
-  for (const status of ['COMPLETED', 'CANCELLED', 'All statuses']) {
+  for (const status of ['Completed', 'Cancelled', 'All statuses']) {
     await page.getByRole('combobox', { name: 'Status' }).click()
     await page.getByRole('option', { name: status }).click()
     await sleep(1000)
     const rows = await page.getByRole('table', { name: 'Runs' }).getByRole('row').allInnerTexts()
     counts[status] = { rows: rows.length - 1, statuses: [...new Set(rows.slice(1).map((r) => r.split(/\s+/).find((w) => /^[A-Z]{6,}$/.test(w))))] }
-    if (status === 'CANCELLED') await shot(page, 'TC-23-cancelled')
+    if (status === 'Cancelled') await shot(page, 'TC-23-cancelled')
   }
   return { counts }
 })

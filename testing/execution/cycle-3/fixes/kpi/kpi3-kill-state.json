@@ -1,0 +1,10 @@
+{
+ "reps": 3,
+ "seed": 2026,
+ "rate": 100,
+ "workers": 2,
+ "duration": 90,
+ "target": "http://demo-target:8090",
+ "scenarioId": 8,
+ "victim": null
+}

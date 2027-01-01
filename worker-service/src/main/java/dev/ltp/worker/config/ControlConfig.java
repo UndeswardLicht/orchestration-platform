@@ -5,6 +5,7 @@ import dev.ltp.worker.heartbeat.WorkerAgent;
 import dev.ltp.worker.heartbeat.WorkerAgentRunner;
 import dev.ltp.worker.registration.ControlClient;
 import dev.ltp.worker.registration.HostResources;
+import dev.ltp.worker.registration.Patience;
 import dev.ltp.worker.runner.SegmentExecutor;
 import dev.ltp.worker.runner.SegmentRunner;
 import java.time.Duration;
@@ -43,7 +44,7 @@ class ControlConfig {
     @Bean
     SegmentExecutor segmentExecutor(ControlClient controlClient, SegmentRunner segmentRunner, WorkerProperties properties) {
         return new SegmentExecutor(
-                controlClient, segmentRunner, SegmentExecutor.MAX_SEGMENT_TIME, properties.metricsGrace());
+                controlClient, segmentRunner, SegmentExecutor.MAX_SEGMENT_TIME, properties.metricsGrace(), Patience.DEFAULT);
     }
 
     @Bean

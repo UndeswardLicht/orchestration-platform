@@ -50,9 +50,9 @@ public record OverviewSnapshot(
             @Schema(example = "0.0025", nullable = true, description = "Failed share in its newest second") Double errorRate,
             @Schema(example = "77.4", nullable = true, description = "p95 in ms of its newest second") Double p95) {}
 
-    @Schema(name = "LiveWindow", description = "All runs together over a rolling window")
+    @Schema(name = "LiveWindow", description = "A rolling window: all runs together in the overview, one run in its own stream")
     public record Window(
-            @Schema(description = "Length of the window in seconds", example = "10", requiredMode = Schema.RequiredMode.REQUIRED) int seconds,
+            @Schema(description = "Length of the window in seconds; shorter in the first seconds of a run's own stream", example = "10", requiredMode = Schema.RequiredMode.REQUIRED) int seconds,
             @Schema(description = "Requests of all runs that ended in the window", example = "3981", requiredMode = Schema.RequiredMode.REQUIRED) long requests,
             @Schema(description = "Of those, the failed ones", example = "8", requiredMode = Schema.RequiredMode.REQUIRED) long failed,
             @Schema(example = "398.1", requiredMode = Schema.RequiredMode.REQUIRED, description = "requests / seconds") double rps,

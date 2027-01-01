@@ -5,6 +5,7 @@ resource-limited Docker containers), cluster-wide aggregation with merged t-dige
 SSE, run history, baseline comparison and a quality-gate REST API for CI.
 
 **All commands in one place** (build, local stack, tests, Google Cloud VM, production, CI): [COMMANDS.md](COMMANDS.md).
+What is known and not fixed: [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 ## Repository layout
 

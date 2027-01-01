@@ -1,0 +1,396 @@
+{
+ "R11": {
+  "title": "k6 ends while the Control Service is away, and it stays away for 3 min: more than the workers wait",
+  "at": "2027-01-01T16:49:57.691Z",
+  "tookSec": 328.9,
+  "signedInAgain": 1,
+  "result": {
+   "restart": {
+    "at": "2027-01-01T16:50:52.867Z",
+    "stopSec": 2.9,
+    "downSec": 258.8
+   },
+   "seen": [
+    {
+     "state": "FAILED/ERROR",
+     "after": 2.9
+    }
+   ],
+   "outcome": {
+    "run": 2,
+    "status": "FAILED",
+    "verdict": "ERROR",
+    "reason": "The run did not end within 120 s after its planned duration; no end reported by 'fa9ba16c6f2c', 'ef19ddba6650'",
+    "note": null,
+    "reassigned": false,
+    "plannedSec": 20,
+    "lastedSec": 273.1,
+    "segments": [
+     "FAILED attempt 1 fa9ba16c6f2c",
+     "FAILED attempt 1 ef19ddba6650"
+    ],
+    "summary": {
+     "rps": 19.666666666666668,
+     "p95": 97.3356704711914,
+     "seconds": 3
+    },
+    "metricsKeys": null
+   },
+   "gate": "200 ERROR (FAILED): The run FAILED, so it is not compared with the baseline. Only a COMPLETED run gets PASS or FAIL.",
+   "alerts": [
+    "The run failed The run did not end within 120 s after its planned duration; no end reported by 'fa9ba16c6f2c', 'ef19ddba6650'"
+   ],
+   "log": {
+    "control": [
+     "16:50:53 WARN HikariPool-1 - Connection org.postgresql.jdbc.PgConnection@62264d4f marked as broken because of SQLSTATE(08003), ErrorCode(0)",
+     "16:55:11 WARN Run 2 FAILED: The run did not end within 120 s after its planned duration; no end reported by 'fa9ba16c6f2c', 'ef19ddba6650'"
+    ],
+    "workers": [
+     "w1 16:50:54 WARN Segment 3: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/3/metrics\": Connection refused (connect failed)); keeping up to 600 s and trying again",
+     "w1 16:52:58 ERROR Segment 3: 7 second(s) of metrics could not be delivered and are lost",
+     "w1 16:54:57 ERROR Could not report the end of segment 3: I/O error on POST request for \"http://control:8080/internal/v1/segments/3/finish\": Connection refused (connect failed)",
+     "w3 16:50:54 WARN Segment 2: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/2/metrics\": Connection refused (connect failed)); keeping up to 600 s and trying again",
+     "w3 16:52:58 ERROR Segment 2: 4 second(s) of metrics could not be delivered and are lost",
+     "w3 16:54:57 ERROR Could not report the end of segment 2: I/O error on POST request for \"http://control:8080/internal/v1/segments/2/finish\": Connection refused (connect failed)"
+    ]
+   }
+  }
+ },
+ "R1": {
+  "title": "Restart in the middle of a 60 s run on 2 of 4 workers, with the run page and the live overview open",
+  "at": "2027-01-01T16:55:49.689Z",
+  "tookSec": 150.3,
+  "signedInAgain": 1,
+  "result": {
+   "restart": {
+    "at": "2027-01-01T16:56:18.571Z",
+    "stopSec": 5,
+    "downSec": 107.3
+   },
+   "seen": [
+    {
+     "state": "RUNNING/PENDING",
+     "after": 3.2
+    },
+    {
+     "state": "COMPLETED/PENDING",
+     "after": 5.8
+    }
+   ],
+   "outcome": {
+    "run": 3,
+    "status": "COMPLETED",
+    "verdict": "NO_BASELINE",
+    "reason": null,
+    "note": null,
+    "reassigned": false,
+    "plannedSec": 60,
+    "lastedSec": 127.5,
+    "segments": [
+     "FINISHED attempt 1 fa9ba16c6f2c",
+     "FINISHED attempt 1 ef19ddba6650"
+    ],
+    "summary": {
+     "rps": 19.895833333333332,
+     "p95": 107.69127807617187,
+     "seconds": 48
+    },
+    "metricsKeys": null
+   },
+   "pages": [
+    {
+     "page": "run",
+     "after": 9.2,
+     "state": "/runs/3 | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the run every 2 s; values may be a few seconds old. / / / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "live",
+     "after": 9.6,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "run",
+     "after": 19.1,
+     "state": "/runs/3 | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the run every 2 s; values may be a few seconds old. / / "
+    },
+    {
+     "page": "live",
+     "after": 19.8,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / "
+    },
+    {
+     "page": "run",
+     "after": 21.4,
+     "state": "/runs/3 | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the run every 2 s; values may be a few seconds old. / / / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "live",
+     "after": 21.9,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "run",
+     "after": 31.5,
+     "state": "/runs/3 | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the run every 2 s; values may be a few seconds old. / / "
+    },
+    {
+     "page": "live",
+     "after": 32.1,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / "
+    },
+    {
+     "page": "run",
+     "after": 34,
+     "state": "/runs/3 | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the run every 2 s; values may be a few seconds old. / / / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "live",
+     "after": 34,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "run",
+     "after": 44.3,
+     "state": "/runs/3 | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the run every 2 s; values may be a few seconds old. / / "
+    },
+    {
+     "page": "live",
+     "after": 44.3,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / "
+    },
+    {
+     "page": "run",
+     "after": 46.4,
+     "state": "/runs/3 | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the run every 2 s; values may be a few seconds old. / / / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "live",
+     "after": 46.4,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "run",
+     "after": 56.7,
+     "state": "/runs/3 | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the run every 2 s; values may be a few seconds old. / / "
+    },
+    {
+     "page": "live",
+     "after": 56.7,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / "
+    },
+    {
+     "page": "run",
+     "after": 58.8,
+     "state": "/runs/3 | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the run every 2 s; values may be a few seconds old. / / / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "live",
+     "after": 58.8,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "live",
+     "after": 68.9,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / "
+    },
+    {
+     "page": "run",
+     "after": 69.3,
+     "state": "/runs/3 | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the run every 2 s; values may be a few seconds old. / / "
+    },
+    {
+     "page": "live",
+     "after": 70.9,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "run",
+     "after": 71.2,
+     "state": "/runs/3 | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the run every 2 s; values may be a few seconds old. / / / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "live",
+     "after": 81.2,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / "
+    },
+    {
+     "page": "run",
+     "after": 81.6,
+     "state": "/runs/3 | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the run every 2 s; values may be a few seconds old. / / "
+    },
+    {
+     "page": "live",
+     "after": 83,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "run",
+     "after": 83.7,
+     "state": "/runs/3 | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the run every 2 s; values may be a few seconds old. / / / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "live",
+     "after": 93.5,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / "
+    },
+    {
+     "page": "run",
+     "after": 93.8,
+     "state": "/runs/3 | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the run every 2 s; values may be a few seconds old. / / "
+    },
+    {
+     "page": "live",
+     "after": 95.1,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "run",
+     "after": 95.8,
+     "state": "/runs/3 | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the run every 2 s; values may be a few seconds old. / / / Server error The Control Service is not available right now. Try again in a minute."
+    },
+    {
+     "page": "live",
+     "after": 105.5,
+     "state": "/live | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the overview every 5 s. / / "
+    },
+    {
+     "page": "run",
+     "after": 106.1,
+     "state": "/runs/3 | Live data is unavailable The server does not send live data right now. Trying again… Until then the page reads the run every 2 s; values may be a few seconds old. / / "
+    },
+    {
+     "page": "run",
+     "after": 107.1,
+     "state": "/runs/3 | Your session has ended. Sign in again."
+    },
+    {
+     "page": "live",
+     "after": 107.2,
+     "state": "/login | Your session has ended. Sign in again."
+    },
+    {
+     "page": "run",
+     "after": 107.5,
+     "state": "/login | Your session has ended. Sign in again."
+    }
+   ],
+   "log": {
+    "control": [
+     "16:56:20 WARN HikariPool-1 - Connection org.postgresql.jdbc.PgConnection@352a5141 marked as broken because of SQLSTATE(08006), ErrorCode(0)",
+     "16:56:20 WARN HikariPool-1 - Connection org.postgresql.jdbc.PgConnection@19b3d3a4 marked as broken because of SQLSTATE(08003), ErrorCode(0)",
+     "16:56:20 ERROR Application exception overridden by rollback exception",
+     "16:56:20 WARN Live view: could not process second:3:1798822577: Unable to rollback against JDBC Connection"
+    ],
+    "workers": [
+     "w1 16:56:20 WARN Segment 5: cannot send metrics (Could not retrieve response status code: java.net.SocketException: Unexpected end of file from server); keeping up to 600 s and trying again",
+     "w3 16:56:20 WARN Segment 4: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/4/metrics\": Connection refused (connect failed)); keeping up to 600 s and trying again"
+    ]
+   }
+  }
+ },
+ "R3": {
+  "title": "k6 ends while the Control Service is away: a 20 s run with a baseline and a rule, stopped at second 14, back 25 s later",
+  "at": "2027-01-01T16:58:19.987Z",
+  "tookSec": 183.3,
+  "signedInAgain": 1,
+  "result": {
+   "restart": {
+    "at": "2027-01-01T16:59:12.328Z",
+    "stopSec": 4.7,
+    "downSec": 107.1
+   },
+   "seen": [
+    {
+     "state": "COMPLETED/PENDING",
+     "after": 4.7
+    }
+   ],
+   "outcome": {
+    "run": 5,
+    "status": "COMPLETED",
+    "verdict": "FAIL",
+    "reason": null,
+    "note": null,
+    "reassigned": false,
+    "plannedSec": 20,
+    "lastedSec": 124.4,
+    "segments": [
+     "FINISHED attempt 1 fa9ba16c6f2c",
+     "FINISHED attempt 1 ef19ddba6650"
+    ],
+    "summary": {
+     "rps": 20,
+     "p95": 105.9443588256836,
+     "seconds": 8
+    },
+    "metricsKeys": null
+   },
+   "normalRun": {
+    "rps": 19.77777777777778,
+    "p95": 95.09808349609375,
+    "seconds": 9
+   },
+   "gate": "200 FAIL (COMPLETED): 1 of 2 rules broken: p95 <= baseline + 10 %",
+   "alerts": [],
+   "log": {
+    "control": [
+     "16:59:13 WARN HikariPool-1 - Connection org.postgresql.jdbc.PgConnection@eb6ccbc marked as broken because of SQLSTATE(08003), ErrorCode(0)"
+    ],
+    "workers": [
+     "w1 16:59:14 WARN Segment 8: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/8/metrics\": Connection refused (connect failed)); keeping up to 600 s and trying again",
+     "w3 16:59:14 WARN Segment 7: cannot send metrics (I/O error on POST request for \"http://control:8080/internal/v1/segments/7/metrics\": Connection refused (connect failed)); keeping up to 600 s and trying again"
+    ]
+   }
+  }
+ },
+ "R10": {
+  "title": "An ordinary restart (no extra wait) that begins 4 s before the end of a 20 s run, three times",
+  "at": "2027-01-01T17:01:23.311Z",
+  "tookSec": 355.7,
+  "signedInAgain": 3,
+  "result": {
+   "normalRun": 9,
+   "tries": [
+    {
+     "run": 7,
+     "downSec": 110.6,
+     "status": "COMPLETED",
+     "verdict": "PASS",
+     "reassigned": false,
+     "segments": [
+      "FINISHED attempt 1 fa9ba16c6f2c",
+      "FINISHED attempt 1 ef19ddba6650"
+     ],
+     "secondsCounted": 8,
+     "lost": []
+    },
+    {
+     "run": 8,
+     "downSec": 96.3,
+     "status": "COMPLETED",
+     "verdict": "PASS",
+     "reassigned": false,
+     "segments": [
+      "FINISHED attempt 1 fa9ba16c6f2c",
+      "FINISHED attempt 1 ef19ddba6650"
+     ],
+     "secondsCounted": 8,
+     "lost": []
+    },
+    {
+     "run": 9,
+     "downSec": 18,
+     "status": "COMPLETED",
+     "verdict": "PASS",
+     "reassigned": false,
+     "segments": [
+      "FINISHED attempt 1 fa9ba16c6f2c",
+      "FINISHED attempt 1 ef19ddba6650"
+     ],
+     "secondsCounted": 9,
+     "lost": []
+    }
+   ]
+  }
+ }
+}

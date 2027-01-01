@@ -5,6 +5,7 @@ import static dev.ltp.control.auth.AuthTestSupport.PASSWORD;
 import static dev.ltp.control.auth.AuthTestSupport.TEST_LOGIN_PREFIX;
 import static dev.ltp.control.auth.AuthTestSupport.login;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -107,6 +108,22 @@ class LiveStreamApiTests {
         return new long[] {runId, s};
     }
 
+    /** A COMPLETED run of one worker and 40 requests, with its summary and verdict. */
+    long endedRun() throws Exception {
+        FakeWorker one = worker();
+        long runId = start(1);
+        long segment = RunApiTests.startK6(one);
+        long s = Instant.now().getEpochSecond() - 2;
+        one.metrics(segment, 1, List.of(ClusterApiTests.second(s, latencies(40), 0, 5))).andExpect(status().isNoContent());
+        one.finish(segment, 1, 0, null).andExpect(status().is2xxSuccessful());
+        entityManager.flush();
+        cluster.aggregate(runId, Instant.now());
+        // The stream ends only once the verdict is stored too (US-13); written with plain SQL, so the cached run goes
+        assertThat(verdicts.decide(runId, Instant.now())).contains(Verdict.NO_BASELINE);
+        entityManager.clear();
+        return runId;
+    }
+
     @Test
     void onConnectTheStreamSendsTheRunThenEverySecondAndStaysOpenWhileTheRunGoes() throws Exception {
         long[] run = runWithTwoSeconds();
@@ -171,17 +188,7 @@ class LiveStreamApiTests {
 
     @Test
     void anEndedRunGetsItsSummaryAndThenTheStreamEnds() throws Exception {
-        FakeWorker one = worker();
-        long runId = start(1);
-        long segment = RunApiTests.startK6(one);
-        long s = Instant.now().getEpochSecond() - 2;
-        one.metrics(segment, 1, List.of(ClusterApiTests.second(s, latencies(40), 0, 5))).andExpect(status().isNoContent());
-        one.finish(segment, 1, 0, null).andExpect(status().is2xxSuccessful());
-        entityManager.flush();
-        cluster.aggregate(runId, Instant.now());
-        // The stream ends only once the verdict is stored too (US-13); written with plain SQL, so the cached run goes
-        assertThat(verdicts.decide(runId, Instant.now())).contains(Verdict.NO_BASELINE);
-        entityManager.clear();
+        long runId = endedRun();
 
         MvcResult result = mvc.perform(get("/api/v1/runs/" + runId + "/stream").session(developer))
                 .andExpect(request().asyncStarted())
@@ -196,6 +203,21 @@ class LiveStreamApiTests {
         assertThat(summary.path("summary").path("requests").asLong()).isEqualTo(40);
         assertThat(summary.path("run").path("verdict").asString()).isEqualTo("NO_BASELINE");
         assertThat(summary.path("verdict").path("verdict").asString()).isEqualTo("NO_BASELINE");
+    }
+
+    /** DEF-16: the container's last dispatch of a stream comes after the sign-out; it logged an error each time. */
+    @Test
+    void aStreamThatEndsAfterTheSignOutIsNotRefused() throws Exception {
+        long runId = endedRun();
+        MvcResult stream = mvc.perform(get("/api/v1/runs/" + runId + "/stream").session(developer))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        stream.getAsyncResult(5_000);
+
+        developer.invalidate();
+
+        mvc.perform(asyncDispatch(stream)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/runs/" + runId + "/stream")).andExpect(status().isUnauthorized());
     }
 
     @Test

@@ -222,7 +222,7 @@ Texts that later stories changed were corrected before cycle 3: [what changed](#
 
 ### TC-23
 **Run list filter** · P3 · Regression · US-03
-- **Steps:** Runs → status filter: COMPLETED, then CANCELLED, then all.
+- **Steps:** Runs → status filter: *Completed*, then *Cancelled*, then all.
 - **Expected:** only runs of that status; the counts match the runs started in this cycle.
 
 ### TC-24

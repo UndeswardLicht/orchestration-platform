@@ -22,6 +22,8 @@ interface ScriptEditorProps {
   description?: string
   error?: string
   height?: string
+  /** Instead of `height`: as tall as the script, up to this; longer scripts scroll inside. */
+  maxHeight?: string
 }
 
 /**
@@ -36,6 +38,7 @@ export function ScriptEditor({
   description,
   error,
   height = '320px',
+  maxHeight,
 }: ScriptEditorProps) {
   const id = useId()
   const labelId = `${id}-label`
@@ -67,7 +70,8 @@ export function ScriptEditor({
           onChange={onChange}
           readOnly={readOnly}
           editable={!readOnly}
-          height={height}
+          height={maxHeight ? undefined : height}
+          maxHeight={maxHeight}
           // Light in both app themes: CodeMirror's dark theme shows comments at 3.9:1 (NFR-08)
           theme="light"
           extensions={extensions}

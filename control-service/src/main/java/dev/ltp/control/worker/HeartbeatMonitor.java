@@ -16,6 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
  * (US-06; NFR-04: timeout 13 s, checked every second, so a lost worker shows within about 14 s of its
  * last heartbeat). {@code RunWatchdog} then reissues its segment (US-07). The bulk update bypasses the
  * entity listeners of the live view, so it announces the change on the live bus itself (US-09).
+ *
+ * <p>Silence counts only while this service could hear a heartbeat: in the first 13 s after its own start it
+ * marks no worker, because a restart would otherwise take busy workers for lost (DEF-17).
  */
 @Component
 public class HeartbeatMonitor {
@@ -27,6 +30,9 @@ public class HeartbeatMonitor {
     private final Clock clock;
     private final LiveBus bus;
 
+    /** The first check after the start; workers can reach the service since about then. */
+    private Instant listeningSince;
+
     HeartbeatMonitor(WorkerRepository workers, WorkerProperties properties, Clock clock, LiveBus bus) {
         this.workers = workers;
         this.properties = properties;
@@ -36,7 +42,14 @@ public class HeartbeatMonitor {
 
     @Scheduled(fixedDelay = 1000, initialDelay = 1000)
     void tick() {
-        markLost(clock.instant());
+        Instant now = clock.instant();
+        if (listeningSince == null) {
+            listeningSince = now;
+        }
+        if (now.isBefore(listeningSince.plus(properties.heartbeatTimeout()))) {
+            return;
+        }
+        markLost(now);
     }
 
     /** Marks every worker LOST whose last heartbeat is older than the timeout at {@code now}. */

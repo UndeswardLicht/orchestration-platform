@@ -3,7 +3,7 @@ import { notifications } from '@mantine/notifications'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError, sentence } from '../api/problem.ts'
 import { useCurrentUser } from '../auth/session.ts'
-import { formatDateTime, formatMemory, formatNumber } from '../format.ts'
+import { formatDateTime, formatMemory, formatNumber, formatRequestRate } from '../format.ts'
 import { formatDuration } from '../runs/describe.ts'
 import { describeK6Resources, LIMIT_BOUNDS, useLimits, useUpdateLimits, type RunLimits } from '../settings/api.ts'
 
@@ -162,7 +162,7 @@ function LimitsForm({ limits }: { limits: RunLimits }) {
             color: 'green',
             title: 'Run limits saved',
             message:
-              `At most ${formatNumber(saved.maxRps)} requests/s and ${formatDuration(saved.maxDurationSec)} per run; ` +
+              `At most ${formatRequestRate(saved.maxRps)} and ${formatDuration(saved.maxDurationSec)} per run; ` +
               `k6 gets ${describeK6Resources(saved.k6Cpus, saved.k6MemoryMb)} on each worker; warm-up ${formatDuration(saved.warmupSec)}. ` +
               'From the next run on.',
           }),

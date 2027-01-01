@@ -7,6 +7,7 @@ import dev.ltp.control.token.TokenService;
 import dev.ltp.control.worker.WorkerAuthenticationFilter;
 import dev.ltp.control.worker.WorkerProperties;
 import dev.ltp.control.worker.WorkerRepository;
+import jakarta.servlet.DispatcherType;
 import java.util.List;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -261,7 +262,12 @@ public class SecurityConfig {
                 // Logout is a documented endpoint (AuthController), not Spring's built-in /logout
                 .logout(logout -> logout.disable())
                 .requestCache(cache -> cache.disable())
-                .authorizeHttpRequests(auth -> auth.requestMatchers(PUBLIC_PATHS.toArray(String[]::new))
+                // The container ends a live stream with an ASYNC dispatch of the request that was allowed when the
+                // stream opened. After a sign-out that dispatch has no user any more: checking it again protects
+                // nothing, it only logged an error with a stack trace (DEF-16)
+                .authorizeHttpRequests(auth -> auth.dispatcherTypeMatchers(DispatcherType.ASYNC)
+                        .permitAll()
+                        .requestMatchers(PUBLIC_PATHS.toArray(String[]::new))
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/**")
                         .hasRole(Role.VIEWER.name())

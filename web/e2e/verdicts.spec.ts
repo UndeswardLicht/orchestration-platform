@@ -46,7 +46,8 @@ test('shows the verdict of a run with each rule: baseline value, actual value an
   // Only the rows: the verdict filter offers the same words
   const runs = page.getByRole('table', { name: 'Runs' }).or(page.getByRole('list', { name: 'Runs' }))
   await expect(runs.getByText(/^(Verdict: )?Fail$/)).toBeVisible()
-  await expect(runs.getByText(/^(Verdict: )?No baseline$/)).toBeVisible()
+  // The baseline run itself had none to be compared with (HE-20)
+  await expect(runs.getByText(/^(Verdict: )?Not compared$/)).toBeVisible()
 })
 
 // US-14 acceptance criterion: a rule with confirmation on 2 runs; the first violating run is WARN, and only the

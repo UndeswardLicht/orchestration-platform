@@ -19,7 +19,7 @@ import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/problem.ts'
 import { canChange } from '../auth/roles.ts'
 import { useCurrentUser } from '../auth/session.ts'
-import { formatDateTime, formatNumber } from '../format.ts'
+import { formatDateTime, formatRequestRate } from '../format.ts'
 import { comparePath } from '../compare/api.ts'
 import { LiveStatus } from '../live/LiveStatus.tsx'
 import {
@@ -109,13 +109,14 @@ function RunView({ id }: { id: number }) {
       </Center>
     )
   }
-  if (query.isError) {
-    if (query.error instanceof ApiError && query.error.status === 404) return <NotFound />
+  if (query.isError && query.error instanceof ApiError && query.error.status === 404) return <NotFound />
+  // A later read that fails keeps what the page shows (DEF-18); the live status says that it may be old
+  if (!query.data) {
     return (
       <Stack>
         <BackLink />
         <Alert color="red" title="Could not load the run">
-          {query.error.message}
+          {query.error?.message}
         </Alert>
       </Stack>
     )
@@ -129,7 +130,7 @@ function RunView({ id }: { id: number }) {
         <Group gap="sm" wrap="wrap">
           <Title order={2}>Run #{run.id}</Title>
           <RunStatusBadge status={run.status} />
-          {run.verdict && <VerdictBadge verdict={run.verdict} labelled />}
+          {run.verdict && <VerdictBadge verdict={run.verdict} baseline={run.baseline} labelled />}
           {run.reassigned && <ReassignedBadge />}
           {run.baseline && <BaselineBadge />}
         </Group>
@@ -181,7 +182,7 @@ function RunView({ id }: { id: number }) {
           baselineP95={run.baseline ? undefined : baseline?.p95}
         />
       )}
-      {seconds.error && (
+      {seconds.error && !seconds.data && (
         <Alert color="yellow" title="Could not load the seconds">
           {seconds.error.message}
         </Alert>
@@ -334,7 +335,7 @@ function Parameters({ run }: { run: RunSummary }) {
         <Parameter label="Request rate cap">
           {run.rpsLimit == null
             ? 'None (started before the limits)'
-            : `${formatNumber(run.rpsLimit)} requests/s (${sharePerWorker(run.rpsLimit, run.workers)} per worker)`}
+            : `${formatRequestRate(run.rpsLimit)} (${sharePerWorker(run.rpsLimit, run.workers)} per worker)`}
         </Parameter>
         <Parameter label="k6 container">
           {run.k6Cpus == null || run.k6MemoryMb == null
@@ -419,7 +420,7 @@ function SegmentTable({ segments }: { segments: RunSegment[] }) {
               {describeSegmentLoad(segment.load)}
               {segment.rpsLimit != null && (
                 <Text size="xs" c="dimmed">
-                  at most {formatNumber(segment.rpsLimit)} requests/s
+                  at most {formatRequestRate(segment.rpsLimit)}
                 </Text>
               )}
             </Table.Td>
@@ -457,7 +458,7 @@ function SegmentCards({ segments }: { segments: RunSegment[] }) {
             <Earlier segment={segment} />
             <Text size="sm">
               Load {describeSegmentLoad(segment.load)}
-              {segment.rpsLimit != null && `, at most ${formatNumber(segment.rpsLimit)} requests/s`}
+              {segment.rpsLimit != null && `, at most ${formatRequestRate(segment.rpsLimit)}`}
             </Text>
             <Text size="sm">{reportedLine(segment)}</Text>
             <Text size="sm">

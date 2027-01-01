@@ -50,9 +50,9 @@ Follow step 1 of your cloud: [Google Cloud](../gcp/README.md#1--create-the-vm) o
 [Azure](../azure/README.md#1--create-the-vm). The VM's first boot clones `main` of this repository, so
 everything in this folder must be on `main` before the VM is created.
 
-**NFR-09 (deploy ≤ 15 min on a fresh VM):** to measure it, start a stopwatch (or a screen recording) when you
-run `create-vm.sh` and stop it when `setup-server.sh` with `LTP_VERSION` (step 3) prints the last `PASS` of the
-public check.
+**NFR-09 (deploy ≤ 15 min on a fresh VM):** [`deploy/gcp/time-deploy.sh`](../gcp/time-deploy.sh) runs steps 1 to 3 on a VM of
+its own, prints the time of each and writes the result to `testing/experiments/results/nfr09.json`. The clock stops at the last
+`PASS` of the public check. `time-deploy.sh remove` deletes that VM and its address; it costs credit until then.
 
 ## 2 · Let the VM pull the images
 

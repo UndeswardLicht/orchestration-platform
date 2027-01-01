@@ -169,7 +169,10 @@ public class RunCoordinator implements WorkerCommands {
                     cancelSegment(run, segment, null, "is idle again", now);
                 } else if (segment.getStatus() == SegmentStatus.RUNNING && reported == WorkerStatus.ONLINE) {
                     // The worker is free and runs nothing, but never reported the end: it restarted, or k6 vanished
-                    if (run.getStatus() == RunStatus.RUNNING) {
+                    if (isOverdue(run, now)) {
+                        // It gave up reporting while this service was away: seconds may be missing (DEF-17)
+                        failOverdue(run, all, now);
+                    } else if (run.getStatus() == RunStatus.RUNNING) {
                         if (!endedInstead(run, all, segment, EndedBecause.RESTARTED, now)) {
                             // It is free again, so it takes its own segment back (US-07)
                             reissue(run, segment, segment.getWorker(), EndedBecause.RESTARTED, now);
@@ -327,7 +330,10 @@ public class RunCoordinator implements WorkerCommands {
         if (run.getStatus() != RunStatus.RUNNING || !isOverdue(run, now)) {
             return;
         }
-        List<RunSegment> all = segments.findByRunId(runId);
+        failOverdue(run, segments.findByRunId(runId), now);
+    }
+
+    private void failOverdue(Run run, List<RunSegment> all, Instant now) {
         String open = all.stream()
                 .filter(segment -> segment.getStatus().isActive())
                 .map(segment -> "'" + segment.getWorker().getName() + "'")

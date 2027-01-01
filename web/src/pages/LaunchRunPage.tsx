@@ -18,7 +18,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ApiError, sentence } from '../api/problem.ts'
 import { canChange } from '../auth/roles.ts'
 import { useCurrentUser } from '../auth/session.ts'
-import { formatNumber } from '../format.ts'
+import { formatNumber, formatRequestRate } from '../format.ts'
 import { useStartRun, type StartRunRequest } from '../runs/api.ts'
 import { formatDuration, ratePerWorker, sharePerWorker, vusPerWorker } from '../runs/describe.ts'
 import { useScenarios, useScenarioVersions } from '../scenarios/api.ts'
@@ -98,7 +98,7 @@ function validate(form: Form, limits: RunLimits | undefined): FieldErrors {
   } else {
     if (!isWhole(form.rate)) errors.rate = 'At least 1 per second.'
     else if (limits && Number(form.rate) > limits.maxRps) {
-      errors.rate = `At most ${formatNumber(limits.maxRps)}: every iteration sends at least one request, and the limit is ${formatNumber(limits.maxRps)} requests/s per run.`
+      errors.rate = `At most ${formatNumber(limits.maxRps)}: every iteration sends at least one request, and the limit is ${formatRequestRate(limits.maxRps)} per run.`
     }
     errors.preAllocatedVus = atLeastWorkers(form.preAllocatedVus)
     if (form.maxVus !== '' && (!isWhole(form.maxVus) || Number(form.maxVus) < Number(form.preAllocatedVus))) {
@@ -267,7 +267,7 @@ function LaunchForm() {
 
         {limits.data && (
           <Text size="sm" c="dimmed">
-            Limits per run, set by an administrator: at most {formatNumber(limits.data.maxRps)} requests/s and{' '}
+            Limits per run, set by an administrator: at most {formatRequestRate(limits.data.maxRps)} and{' '}
             {formatDuration(limits.data.maxDurationSec)}; k6 gets{' '}
             {describeK6Resources(limits.data.k6Cpus, limits.data.k6MemoryMb)} on each worker.
           </Text>

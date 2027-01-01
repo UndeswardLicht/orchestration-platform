@@ -21,6 +21,20 @@ Not built yet. Each item is a minor version (additions only) unless it says othe
 Not planned: an `Idempotency-Key` on `POST /api/v1/runs` (left out of US-15, Sprint 4 decision D-4; see
 [conventions](guides/conventions.md#retries-and-idempotency)).
 
+## [1.16.0] – 2027-01-01
+
+### Changed
+
+- **A run whose results did not all arrive is `FAILED`**, and its verdict and gate are `ERROR` (DEF-17). Before, such a run
+  was `COMPLETED` and could get `PASS` from a part of its seconds. Workers now keep trying for two minutes, so a restart of
+  the Control Service at the end of a run loses nothing. `run.failureReason` says how many seconds are missing.
+- **After its own start the Control Service waits 13 s** before it marks a silent worker `LOST` (DEF-17). Before, a restart could
+  take busy workers for lost.
+- **`last10s` of a run's live stream is shorter in the run's first seconds**: `seconds` says how long it is, and `rps` is divided by
+  it (HE-19). Before, the sum was always divided by 10, so a run seemed to speed up slowly. The windows of the live overview are unchanged.
+
+No field, path or status code changed.
+
 ## [1.15.0] – 2026-12-26
 
 ### Changed

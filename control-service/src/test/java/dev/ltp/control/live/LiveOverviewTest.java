@@ -83,6 +83,20 @@ class LiveOverviewTest {
         assertThat(overview.runWindow(1, T0 + 5, 10, Instant.ofEpochSecond(T0 + 300))).as("older than the store keeps").isNull();
     }
 
+    /** HE-19: a constant 50 requests/s showed 5, 10, 15, ... in the first ten seconds. */
+    @Test
+    void inARunsFirstSecondsItsWindowIsOnlyAsLongAsTheRun() {
+        second(2, T0 - 20, 100, 0, 1.0); // another run: does not count
+        for (long s = T0; s < T0 + 12; s++) {
+            second(1, s, 50, 0, 1.0);
+            OverviewSnapshot.Window window = overview.runWindow(1, s, 10, Instant.ofEpochSecond(s + 2));
+            assertThat(window.seconds()).isEqualTo((int) Math.min(10, s - T0 + 1));
+            assertThat(window.rps()).isEqualTo(50.0);
+        }
+        assertThat(overview.runWindow(1, T0 + 15, 10, Instant.ofEpochSecond(T0 + 16)).seconds())
+                .as("seconds without requests later on count").isEqualTo(10);
+    }
+
     @Test
     void aSecondMergedAgainReplacesWhatTheRunHadForIt() {
         overview.updateRun(run(1, RunStatus.RUNNING));

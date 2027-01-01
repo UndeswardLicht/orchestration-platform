@@ -63,6 +63,9 @@ class RunReassignApiTests {
     JdbcTemplate jdbc;
 
     @Autowired
+    jakarta.persistence.EntityManager entityManager;
+
+    @Autowired
     UserService userService;
 
     @Autowired
@@ -391,6 +394,27 @@ class RunReassignApiTests {
         assertThat(one.busy(segment)).isEmpty();
         one.finish(segment, 2, 0, null).andExpect(status().isNoContent());
         assertThat(details(runId).path("run").path("status").asString()).isEqualTo("COMPLETED");
+    }
+
+    /**
+     * DEF-17: the Control Service was away at the run's end and for so long that the worker gave up reporting. Its first
+     * heartbeat must not complete the run as if a worker had been lost in the last seconds: results are missing.
+     */
+    @Test
+    void anIdleWorkerLongAfterThePlannedEndFailsTheRunInsteadOfCompletingIt() throws Exception {
+        FakeWorker one = worker();
+        long runId = start(1, 30);
+        startK6(one);
+        entityManager.flush();
+        jdbc.update("update runs set started_at = started_at - interval '3 minutes' where id = ?", runId);
+        entityManager.clear();
+
+        assertThat(one.idle()).isEmpty();
+
+        JsonNode run = details(runId).path("run");
+        assertThat(run.path("status").asString()).isEqualTo("FAILED");
+        assertThat(run.path("reassigned").asBoolean()).isFalse();
+        assertThat(run.path("failureReason").asString()).contains("did not end within 120 s").contains("'" + one.name + "'");
     }
 
     // --- Both load profiles --------------------------------------------------------------------------

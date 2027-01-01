@@ -40,7 +40,7 @@ sequenceDiagram
 | Cookie | `LTP_SESSION`, `HttpOnly`, `Secure`, `SameSite=Lax`, path `/` |
 | Lifetime | Ends after 8 h without a request (`LTP_SESSION_TIMEOUT`); every request resets the clock |
 | On sign-in | A new session id (no session fixation) and a new CSRF token |
-| Ended by | `POST /api/v1/auth/logout`; the timeout; an administrator changing your role (every session of the user ends at once: `401 Your access has changed. Sign in again.`) |
+| Ended by | `POST /api/v1/auth/logout`; the timeout; an administrator changing your role (every session of the user ends at once: `401 Your access has changed. Sign in again.`); a restart of the Control Service, for example a new deployment: sessions are kept in memory. API tokens go on working |
 | Who am I | `GET /api/v1/auth/me` |
 | Parallel sessions | Allowed (a browser and a CI job may use the same account) |
 
