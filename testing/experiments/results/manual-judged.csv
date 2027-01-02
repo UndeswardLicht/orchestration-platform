@@ -1,0 +1,11 @@
+pair,answer,expected,right,seconds,p95OlderMs,p95NewerMs,errorOlderPct,errorNewerPct
+1,fail,fail,True,20.1,74.25,102.49,0.0,0.0
+2,pass,pass,True,25.3,75.82,77.6,0.0,0.0
+3,fail,fail,True,8.0,75.72,127.14,0.0,0.0
+4,pass,pass,True,10.7,77.27,77.76,0.0,0.0
+5,fail,fail,True,21.0,74.58,76.92,0.0,2.92
+6,pass,pass,True,20.5,74.2,79.86,0.0,0.0
+7,pass,pass,True,12.1,76.63,75.74,0.0,0.0
+8,fail,fail,True,23.1,79.08,108.68,0.0,0.0
+9,pass,pass,True,8.1,76.17,78.1,0.0,0.0
+10,fail,fail,True,11.0,76.04,106.51,0.0,3.46

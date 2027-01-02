@@ -320,6 +320,24 @@ probe('R10', 'An ordinary restart (no extra wait) that begins 4 s before the end
   }
   return { normalRun: (await outcome(first)).summary.seconds, tries }
 })
+// Added with the fix of DEF-17: longer than the workers keep trying (2 min), so these seconds are really gone
+probe('R11', 'k6 ends while the Control Service is away, and it stays away for 3 min: more than the workers wait', async () => {
+  const { id } = await withBaseline('R11')
+  const run = await start(id, 20)
+  await waitFor(run, ['RUNNING'])
+  await sleep(14_000)
+  const r = await restart({ down: 180 })
+  const { seen } = await waitFor(run, ENDED)
+  const result = await outcome(run)
+  const browser = await chromium.launch()
+  const page = await signedInPage(browser)
+  await page.goto(`${BASE}/runs/${run}`)
+  await sleep(2500)
+  await page.screenshot({ path: join(out, 'R11-run-page.png'), fullPage: true })
+  const alerts = (await page.locator('[role=alert]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' '))
+  await browser.close()
+  return { restart: r, seen, outcome: result, gate: await gateOf(run), alerts, log: logged(r.at) }
+})
 probe('G1', 'Ask the gate at odd moments: right after the start, while RUNNING, while CANCELLING, right at the end; and for wrong ids', async () => {
   const { id, first } = await withBaseline('G1')
   const run = await start(id, 20, 1)

@@ -41,6 +41,9 @@ const WIDE = '(min-width: 62em)'
 
 const ALL = 'ALL'
 
+/** A server timestamp, e.g. when an API token expires. */
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$/
+
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 /**
@@ -102,8 +105,9 @@ function AuditLog() {
       <Stack gap={4}>
         <Title order={2}>Audit log</Title>
         <Text size="sm" c="dimmed">
-          Run starts and refusals, changes of limits and users, and failed sign-ins. Entries older than the retention
-          period (90 days unless an administrator changed it) are deleted.
+          Run starts, refusals, cancellations and replaced workers; changes of baselines, rules, targets, API tokens,
+          limits and users; and failed sign-ins. Entries older than the retention period (90 days unless an
+          administrator changed it) are deleted.
         </Text>
       </Stack>
 
@@ -273,6 +277,8 @@ function renderValue(key: string, value: unknown): ReactNode {
     )
   }
   if (value === null || value === undefined) return '—'
+  // In the reader's time zone, like the Time column (HE-26)
+  if (typeof value === 'string' && INSTANT.test(value)) return <time dateTime={value}>{formatDateTime(value)}</time>
   return typeof value === 'object' ? JSON.stringify(value) : String(value)
 }
 

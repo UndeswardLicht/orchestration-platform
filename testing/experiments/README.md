@@ -37,6 +37,10 @@ python testing/experiments/kpi.py kpi3 --part scale --resume   # goes on where i
 LTP_WORKER_REPLICAS=8 LTP_QA_RAW_ARCHIVE_DIR= sh testing/qa-env.sh up   # for NFR-02
 python testing/experiments/nfr02.py                       # NFR-02: 2 minutes of warm-up, 10 minutes of load
 python testing/experiments/uptime.py report               # NFR-04: availability so far; needs gcloud
+bash deploy/gcp/time-deploy.sh                            # NFR-09: the whole stack on a new VM; costs credit until "remove"
+
+python testing/experiments/manual.py prepare              # T-10: pairs of k6 summaries, about 6 minutes, QA stack
+python testing/experiments/manual.py compare              # T-10: a person compares them, timed
 
 python testing/metrics/collect.py                         # dashboard and charts (KPI-2, 5, 6)
 python -m unittest discover testing/experiments           # tests of the experiments' own logic, no stack needed
@@ -54,6 +58,7 @@ python -m unittest discover testing/experiments           # tests of the experim
 | [site.example.toml](site.example.toml) | describes another stack than the QA one (`--site`, for KPI-1, 3 and 5) |
 | [nfr02.py](nfr02.py) | NFR-02: CPU of the Control Service with 8 workers |
 | [uptime.py](uptime.py) | NFR-04: availability of the public platform, watched by Google Cloud |
+| [manual.py](manual.py) | T-10: time and right answers of a person who compares two runs by hand |
 | [runbook-vms.md](runbook-vms.md) | KPI-3 on separate Google Cloud VMs, step by step |
 
 The script signs in as the admin. The password comes from the QA stack (`qa-env.sh password`), from the site file's command, from
@@ -227,6 +232,18 @@ The URL check has a known, accepted gap: a request `name` tag that names the ver
 option, hides where a request went ([DEF-07, residual risk](../execution/defects.md#def-07)).
 
 **Keep the computer awake that runs `kpi.py`:** in standby the experiment pauses and takes longer. On Windows, plug it in and set *Settings → System → Power* → *sleep* to *Never* for that night.
+
+## T-10 · comparison by hand
+
+*Question:* what does the verdict save? KPI-4 measures how long the platform needs; this measures a person who does the same with k6 alone.
+
+*Design:* 10 pairs of runs at the Demo Target (50 requests/s, 15 s), an older and a newer one each: 5 with the same speed, 3 that are 30 to 60 % slower, 2 with errors.
+They are shuffled, and one more pair in front is for practice. The person sees the two end-of-test summaries k6 prints and decides with two rules: p95 at
+most 10 % higher, error rate at most 1 percentage point higher. The clock runs from showing the pair to the answer. The right answer is worked out from the same
+printed numbers, so it does not depend on how a run was planned.
+
+*Limits:* one person, the author, who knows k6's output. Only the comparison is timed, not finding the two summaries or starting the runs,
+so the real work by hand takes longer. The rules are simpler than the platform's: one generator, no warm-up, no second run to confirm.
 
 ## Dry run
 
@@ -425,6 +442,9 @@ The target is 99 % per month. Google Cloud calls the public health page once a m
 within 10 s over HTTPS with a valid certificate. Nothing is taken out: deploys and planned restarts count as downtime. [uptime.py](uptime.py) holds the rules and
 writes the report. The measured period will be shorter than a month, so the result is a value for that period, not proof of the monthly target.
 
+**Interim value, 1 Jan 2027: 99.927 %** of 13 654 calls in 1.58 days, every minute observed. Two outages of about one minute each, on 31 Dec at 14:22 and 19:36 UTC,
+17 and 16 minutes after a merge into `main`, so most likely the restarts of those deployments ([uptime.json](results/uptime.json), [failed calls](results/uptime-failures.csv)). The probe goes on.
+
 ### KPI-2, KPI-5 and KPI-6 (cycle 2)
 
 Cycle 2, 2026-12-05, QA stack with 4 workers (1 CPU, 512 MB for k6 each), build = cycle-2 build
@@ -476,3 +496,38 @@ first result is kept as [kpi6-before-def-09-fix.csv](../execution/cycle-2/kpi6-b
 
 **DEF-01 retest:** all 25 KPI-2 runs and the 22 accepted KPI-6 runs started without a Docker connection error
 (on the build with the first fix, 4 of the first 9 had failed: [log](../execution/cycle-2/def-01-first-fix-retest.log)).
+
+### NFR-09, deployment on a new server (1 Jan 2027)
+
+A new Google Cloud VM (`e2-standard-4`, Ubuntu 24.04), the published images of commit `5916c36`, and only the documented steps
+([time-deploy.sh](../../deploy/gcp/time-deploy.sh)). File: [nfr09.json](results/nfr09.json).
+
+| Step | Time |
+|---|---|
+| The VM and its address are created | 45 s |
+| First boot: Docker installed, repository cloned | 118 s |
+| Secrets created, images pulled, stack started, 9 public checks passed (HTTPS certificate, UI, health, API refuses anonymous calls) | 74 s |
+| **Total** (target: at most 15 min) | **3 min 57 s** |
+
+- **Demo run:** afterwards the author added and verified the Demo Target in the browser and started one run (10 VUs, 60 s, 1 worker). It was
+  COMPLETED 61 s after its start. The steps by hand are not in the time above.
+- It is one measurement, in one region. The download of packages and images depends on the day, but the value is a quarter of the limit.
+- Not in the time: the network, the firewall rules and the SSH key, which were there from the production VM.
+
+### T-10, comparison by hand (2 Jan 2027)
+
+The author compared the 10 pairs with k6's text output only ([design](#t-10--comparison-by-hand)). Files: [manual-judged.csv](results/manual-judged.csv),
+[manual.json](results/manual.json), the summaries in [manual-pairs/](results/manual-pairs/).
+
+| | By hand | Platform (KPI-4, 240 verdicts) |
+|---|---|---|
+| Time to the decision, median (fastest to slowest) | **16.1 s** (8.0 to 25.3) | **0.41 s** (slowest 0.76) |
+| Right decisions | 10 of 10 (95 % interval 69–100 %); no slower run missed, no false alarm | see KPI-1 |
+
+- **The comparison itself is quick for a person who knows k6.** The platform's gain is not mainly these 16 seconds: nobody has to be there when a run
+  ends, find the two summaries and report the answer to the pipeline. That work was not timed, so the real time by hand is longer.
+- **By hand is not less accurate here, because the pairs were clear.** The four slower runs were 37 to 68 % above the older one and the runs with errors
+  had 2.9 and 3.5 %. The closest pair was at +7.6 % with a limit of 10 %. The result says nothing about small differences.
+- **The two times do not measure the same thing.** By hand: from seeing both summaries to the answer. Platform: from the last worker report to the
+  stored verdict, including the merge of the workers' results, which a person could not do from several k6 summaries.
+- One person, who chose the rules of the experiment and knows k6's output. The practice pair took 505 s; it does not count, as planned beforehand.

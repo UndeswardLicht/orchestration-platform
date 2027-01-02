@@ -12,7 +12,8 @@ function secondsBetween(from: string | null | undefined, to: string): string | n
 }
 
 /**
- * The run right now (US-09): the last 10 seconds of all workers together, pushed once a second. Requests/s
+ * The run right now (US-09): the last 10 seconds of all workers together, pushed once a second; in a run's
+ * first seconds the window is as long as the run so far, and the tiles say so (HE-19). Requests/s
  * and the error rate are sums over the window; p95 comes from the window's merged digests, never from
  * averaged percentiles. The line under the tiles says how old the values are.
  */
@@ -20,13 +21,14 @@ export function LiveNow({ latest, workers }: { latest: LiveSecond; workers: numb
   const window = latest.last10s
   const second = latest.metrics
   const delay = secondsBetween(latest.workerReportedAt, latest.emittedAt)
+  const last = `last ${window?.seconds ?? 10} s`
   const tiles: [string, string, string][] = [
-    ['Requests/s', window ? formatRate(window.rps) : '–', 'last 10 s'],
-    ['p95', formatMs(window?.p95), 'last 10 s, all workers merged'],
+    ['Requests/s', window ? formatRate(window.rps) : '–', last],
+    ['p95', formatMs(window?.p95), `${last}, all workers merged`],
     [
       'Error rate',
       window?.errorRate == null ? '–' : formatPercent(window.errorRate),
-      window ? `${formatNumber(window.failed)} failed in 10 s` : 'last 10 s',
+      window ? `${formatNumber(window.failed)} failed in ${window.seconds} s` : last,
     ],
     ['VUs', formatNumber(second.vus), `${second.workers} of ${workers} workers reported`],
   ]

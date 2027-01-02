@@ -1,0 +1,31 @@
+{
+ "from": "2026-12-30T21:59:00+00:00",
+ "to": "2027-01-01T11:57:00+00:00",
+ "days": 1.58,
+ "regions": [
+  "apac-singapore",
+  "eur-belgium",
+  "sa-brazil-sao_paulo",
+  "usa-iowa",
+  "usa-oregon",
+  "usa-virginia"
+ ],
+ "calls": 13654,
+ "passed": 13644,
+ "availabilityPct": 99.927,
+ "targetPct": 99.0,
+ "met": true,
+ "minutesObserved": 2278,
+ "minutesNotObserved": 0,
+ "minutesDown": 2,
+ "outages": [
+  {
+   "from": "2026-12-31T14:22:00+00:00",
+   "minutes": 1
+  },
+  {
+   "from": "2026-12-31T19:36:00+00:00",
+   "minutes": 1
+  }
+ ]
+}

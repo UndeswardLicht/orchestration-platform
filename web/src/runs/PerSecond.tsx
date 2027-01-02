@@ -57,19 +57,13 @@ export function PerSecond({
         <ReferenceArea
           x1={first}
           x2={from - 0.5}
-          fill="var(--mantine-color-gray-3)"
+          fill="var(--ltp-chart-shading)"
           fillOpacity={0.5}
           ifOverflow="hidden"
         />
       )}
       {to !== undefined && to < last && (
-        <ReferenceArea
-          x1={to + 0.5}
-          x2={last}
-          fill="var(--mantine-color-gray-3)"
-          fillOpacity={0.5}
-          ifOverflow="hidden"
-        />
+        <ReferenceArea x1={to + 0.5} x2={last} fill="var(--ltp-chart-shading)" fillOpacity={0.5} ifOverflow="hidden" />
       )}
     </>
   )
@@ -98,9 +92,13 @@ export function PerSecond({
           role="img"
           aria-label={`Response times per second: p50, p95 and p99 in ms over ${data.length} seconds; highest p95 ${formatMs(peak('p95'))}${baselineP95 != null ? `; dashed line: the baseline's p95, ${formatMs(baselineP95)}` : ''}. Every value is in the table below.`}
         >
-          <Text size="sm" fw={600} mb={4} aria-hidden>
-            Response time (ms)
-          </Text>
+          <Group gap="sm" mb={4} wrap="wrap" aria-hidden>
+            <Text size="sm" fw={600}>
+              Response time (ms)
+            </Text>
+            {/* Above the chart, not on the line: there it covered the p50 and p95 lines (HE-24) */}
+            {baselineP95 != null && <Text size="xs">- - - Baseline p95 {formatMs(baselineP95)}</Text>}
+          </Group>
           <LineChart
             h={220}
             data={data}
@@ -126,12 +124,6 @@ export function PerSecond({
                 stroke="var(--mantine-color-text)"
                 strokeDasharray="6 4"
                 ifOverflow="extendDomain"
-                label={{
-                  value: `Baseline p95 ${formatMs(baselineP95)}`,
-                  position: 'insideTopRight',
-                  fill: 'var(--mantine-color-text)',
-                  fontSize: 12,
-                }}
               />
             )}
           </LineChart>

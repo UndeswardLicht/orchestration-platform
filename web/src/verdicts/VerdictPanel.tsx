@@ -40,7 +40,7 @@ export function VerdictPanel({
           <Title order={3} size="h4" id="verdict-title">
             Verdict
           </Title>
-          {run.verdict && <VerdictBadge verdict={run.verdict} />}
+          {run.verdict && <VerdictBadge verdict={run.verdict} baseline={run.baseline} />}
         </Group>
         <Body run={run} verdict={verdict} wide={wide} />
       </Stack>

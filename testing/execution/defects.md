@@ -31,12 +31,12 @@ failing case passes) → Closed. If the retest fails, the defect goes back to Op
 | [DEF-12](#def-12) | A script importing a `k6/x/…` extension makes k6 download and try to run a custom k6 binary | Medium | P1 | Exploratory ES-02 (E10) | after cycle 2 | **Closed** | cycle 3 (ES-02 probe E10): PASS | _#_ |
 | [DEF-13](#def-13) | A gRPC `connect` without a call reaches any host and is not detected | Medium | P3 | Exploratory ES-02 (E11) | after cycle 2 | **Open**, risk accepted (26 Dec 2026) | — | _#_ |
 | [DEF-14](#def-14) | Deleting a verified target does not stop the runs that load it | Low | P3 | Exploratory ES-02 (V3) | after cycle 2 | **Closed** | cycle 3 (ES-02 probe V3, TC-48): PASS | _#_ |
-| [DEF-15](#def-15) | The warm-up shading hides chart lines in the dark theme | Low | P3 | TC-43 (dark theme) | cycle 3 | **Open** | — | _#_ |
-| [DEF-16](#def-16) | Signing out while a page is open logs two errors with a stack trace | Low | P3 | Log review after TC-06 | cycle 3 | **Open** | — | _#_ |
-| [DEF-17](#def-17) | The last seconds of a run are lost without a message when the Control Service is away at its end | Medium | P1 | Exploratory ES-03 (R3, R10) | cycle 3 | **Open** | — | _#_ |
-| [DEF-18](#def-18) | The run page throws away its results when one read fails | Low | P3 | Exploratory ES-03 (R1) | cycle 3 | **Open** | — | _#_ |
+| [DEF-15](#def-15) | The warm-up shading hides chart lines in the dark theme | Low | P3 | TC-43 (dark theme) | cycle 3 | **Closed** | cycle 3: PASS | _#_ |
+| [DEF-16](#def-16) | Signing out while a page is open logs two errors with a stack trace | Low | P3 | Log review after TC-06 | cycle 3 | **Closed** | cycle 3: PASS | _#_ |
+| [DEF-17](#def-17) | The last seconds of a run are lost without a message when the Control Service is away at its end | Medium | P1 | Exploratory ES-03 (R3, R10) | cycle 3 | **Closed** | cycle 3 (R3, R10, R11): PASS | _#_ |
+| [DEF-18](#def-18) | The run page throws away its results when one read fails | Low | P3 | Exploratory ES-03 (R1) | cycle 3 | **Closed** | cycle 3 (R1): PASS | _#_ |
 
-Write the issue number in the *Issue* column once the issue exists. Retest results: [cycle 2](cycle-2.md); cycle 3: in each defect below.
+Write the issue number in the *Issue* column once the issue exists. Retest results: [cycle 2](cycle-2.md), [cycle 3](cycle-3.md), and in each defect below.
 DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt service.
 
 ---
@@ -329,6 +329,10 @@ DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt
 - **Cause:** the shading has a fixed light colour (`--mantine-color-gray-3`, `web/src/runs/PerSecond.tsx`). The automated
   contrast check covers text, not chart areas.
 - **Why it matters:** cosmetic; the results above the chart and the table of every second are not affected.
+- **Fix (Sprint 7):** the shading has its own colour per theme (`--ltp-chart-shading` in `web/src/theme.ts`). No automated test: the
+  contrast check does not cover chart areas; the retest looks at the screen.
+- **Retest, cycle 3 (1 Jan): PASS.** Dark theme: the shading is a dark grey just lighter than the page, every line is visible
+  ([shot](cycle-3/fixes/run-dark.png)).
 
 ---
 
@@ -343,6 +347,10 @@ DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt
 - **Cause:** every page keeps a live stream open. Signing out ends it, and the server's last internal step for the stream
   (an asynchronous dispatch) is checked again, now without a user (`SecurityConfig` has no rule for this kind of dispatch).
 - **Why it matters:** false alarms hide real errors in the log.
+- **Fix (Sprint 7):** `SecurityConfig` lets the asynchronous dispatch of a request that was already checked pass. The request itself is
+  still checked, so nothing is open that was closed before. Test: `LiveStreamApiTests.aStreamThatEndsAfterTheSignOutIsNotRefused`, fails
+  without the fix.
+- **Retest, cycle 3 (1 Jan): PASS.** 25 sign-outs with the live overview open: no ERROR line (before: 34).
 
 ---
 
@@ -364,6 +372,17 @@ DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt
 - **Why it matters:** a quality gate can pass, or fail, on a part of the data, and nobody notices. It needs an outage at the very
   end of a run; runs that go on after the restart lose nothing (ES-03, R1, R2, R8, R9).
 - **Severity:** Medium, like DEF-08 (a bad run that looks good). Workaround: start the run again after a restart.
+- **Fix (Sprint 7):** four changes.
+  1. Workers keep trying for 2 minutes instead of 7 s and 15 s, for the last seconds and for the report of the end (`Patience`).
+  2. If seconds are still missing, the run is FAILED, its verdict and gate are ERROR, and the reason says how many seconds did not arrive.
+  3. After its own start the Control Service waits 13 s before it marks a silent worker LOST (observation O-3 of ES-03).
+  4. An idle worker that still owns a segment of a run past its planned end fails the run; before, the run was COMPLETED.
+
+  Tests: `PatienceTest`, `MetricsReporterTest`, `SegmentExecutorTest`, `HeartbeatMonitorTest`, `RunReassignApiTests`.
+- **Retest, cycle 3 (1 Jan): PASS.** R10, three restarts 4 s before the end, away 18 to 111 s (the browser suite ran on the same machine, so two
+  were slow): COMPLETED, no second lost. R3, away 107 s: the same. In every segment the platform has exactly as many requests as k6's own output
+  ([requests.csv](cycle-3/fixes/es-03/requests.csv)). R11, away for 259 s, more than the workers wait: **FAILED**, verdict and gate ERROR
+  ([shot](cycle-3/fixes/es-03/R11-run-page.png)).
 
 ---
 
@@ -377,6 +396,10 @@ DEF-09 and DEF-10 were found in cycle 2, fixed in it and retested on the rebuilt
   ([shot](../exploratory/evidence/session-03/R1-run-page-while-down.png)).
 - **Cause:** `RunPage.tsx` shows the error whenever the latest read failed, also when it still has the data of the read before.
 - **Why it matters:** the user loses sight of a run that goes on. Nothing is lost on the server.
+- **Fix (Sprint 7):** the page shows the error only when it has no data yet; otherwise the values stay and the warning says that they may be
+  old. Test: `RunPage.live.test.tsx`.
+- **Retest, cycle 3 (1 Jan): PASS.** R1, away 107 s: the page kept its values under "Live data is unavailable"
+  ([shot](cycle-3/fixes/es-03/R1-run-page-while-down.png)).
 
 ---
 

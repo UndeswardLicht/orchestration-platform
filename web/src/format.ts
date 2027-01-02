@@ -37,6 +37,11 @@ export function formatNumber(value: number): string {
   return new Intl.NumberFormat('en-US').format(value).replace(/,/g, '\u00a0')
 }
 
+/** A request rate limit in words: "1 request/s", "1 000 requests/s". */
+export function formatRequestRate(perSecond: number): string {
+  return `${formatNumber(perSecond)} ${perSecond === 1 ? 'request' : 'requests'}/s`
+}
+
 /** The start of a local day as an instant: `2026-12-01` → midnight of 1 Dec where the user is. */
 export function startOfDay(day: string): string | undefined {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day)

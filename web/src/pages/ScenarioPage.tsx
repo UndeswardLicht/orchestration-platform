@@ -235,7 +235,8 @@ function ScenarioView({ id }: { id: number }) {
           height="480px"
         />
       ) : shown !== undefined ? (
-        <ScriptEditor label={`Script of version ${shown.version}`} value={shown.script} readOnly height="480px" />
+        // Only as tall as the script, so the run history below is nearer (HE-22)
+        <ScriptEditor label={`Script of version ${shown.version}`} value={shown.script} readOnly maxHeight="480px" />
       ) : older.isError ? (
         <Alert color="red" title={`Version ${selected} cannot be shown`}>
           <Stack gap="xs" align="flex-start">

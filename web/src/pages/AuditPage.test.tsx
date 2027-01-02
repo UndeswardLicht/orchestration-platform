@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AuditEntry } from '../audit/api.ts'
-import { endOfDay, startOfDay } from '../format.ts'
+import { endOfDay, formatDateTime, startOfDay } from '../format.ts'
 import { ADMIN, DEVELOPER, json, signedInAs } from '../test/fakeApi.ts'
 import { renderRoute } from '../test/render.tsx'
 
@@ -120,6 +120,26 @@ describe('AuditPage', () => {
     expect(row.textContent).toMatch(/maxRps1000->500$/)
     expect(within(row).queryByText('maxDurationSec')).not.toBeInTheDocument()
     expect(within(row).getByRole('button', { name: 'admin' }).closest('td')).toHaveStyle({ minWidth: '12ch' })
+  })
+
+  it('shows timestamps in the details in local time, like the Time column (HE-26)', async () => {
+    const created: AuditEntry = {
+      id: 814,
+      at: '2026-12-31T17:10:51Z',
+      action: 'token.created',
+      actorKind: 'USER',
+      actor: 'admin',
+      ip: null,
+      details: { name: 'ci', expiresAt: '2027-03-31T17:10:51.591922Z' },
+    }
+    signedInAs(ADMIN, {
+      'GET /api/v1/admin/audit': () => page([created]),
+      'GET /api/v1/admin/audit/actions': actions,
+    })
+    renderRoute('/audit')
+
+    expect(await screen.findByText(formatDateTime('2027-03-31T17:10:51.591922Z'))).toBeInTheDocument()
+    expect(screen.queryByText(/591922Z/)).not.toBeInTheDocument()
   })
 
   it('filters by action, and the filter is in the address', async () => {

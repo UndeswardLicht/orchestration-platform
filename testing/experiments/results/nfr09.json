@@ -1,0 +1,10 @@
+{
+ "startedAt": "2027-01-01T18:36:46Z",
+ "version": "sha-5916c36",
+ "machine": "e2-standard-4",
+ "zone": "europe-west1-b",
+ "steps": [{"step": "VM created", "sec": 45}, {"step": "Docker and the repository installed", "sec": 118}, {"step": "Stack started and checked", "sec": 74}],
+ "totalSec": 237,
+ "limitSec": 900,
+ "met": true
+}

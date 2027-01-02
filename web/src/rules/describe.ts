@@ -59,16 +59,16 @@ export function describeTolerance(metric: RuleMetric, type: ToleranceType, toler
   return `${tolerance} ${tolerance === 1 && unit === 'percentage points' ? 'percentage point' : unit}`
 }
 
-/** The Control Service's condition (`p95 <= baseline + 10 %`) with the mathematical signs. */
+/** The Control Service's condition (`p95 <= baseline + 10 %`) with the mathematical signs, also the minus. */
 export function showCondition(rule: Pick<Rule, 'condition'>): string {
-  return rule.condition.replace('<=', '≤').replace('>=', '≥')
+  return rule.condition.replace('<=', '≤').replace('>=', '≥').replace('baseline - ', 'baseline − ')
 }
 
 /** The same condition for a rule that is still a form, e.g. `p95 ≤ baseline + 10 %`. */
 export function previewCondition(metric: RuleMetric, operator: RuleOperator, type: ToleranceType, tolerance: number) {
   const name = { P95: 'p95', P99: 'p99', AVG: 'avg', ERROR_RATE: 'error rate', RPS: 'rps' }[metric]
   const unit = type === 'PERCENT' ? '%' : metric === 'ERROR_RATE' ? 'pp' : absoluteUnit(metric)
-  return `${name} ${operator === 'LTE' ? '≤' : '≥'} baseline ${operator === 'LTE' ? '+' : '-'} ${tolerance} ${unit}`
+  return `${name} ${operator === 'LTE' ? '≤' : '≥'} baseline ${operator === 'LTE' ? '+' : '−'} ${tolerance} ${unit}`
 }
 
 /**

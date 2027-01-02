@@ -913,7 +913,7 @@ export function register(h) {
     await list.getByRole('link', { name: /^Run #/ }).first().waitFor()
     const back = await runLinks(list)
     await list.getByRole('button', { name: 'Clear filters' }).click()
-    await choose(page, list, 'Status', 'CANCELLED')
+    await choose(page, list, 'Status', 'Cancelled')
     const cancelled = { empty: await list.getByText('No runs match these filters').count(), shot: await shot(page, 'TC-44-none') }
 
     await page.goto(BASE + '/runs')

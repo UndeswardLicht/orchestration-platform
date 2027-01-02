@@ -34,13 +34,13 @@ describe('rule descriptions (US-12)', () => {
 
   it('shows the server condition with mathematical signs', () => {
     expect(showCondition({ condition: 'p95 <= baseline + 10 %' })).toBe('p95 ≤ baseline + 10 %')
-    expect(showCondition({ condition: 'rps >= baseline - 5 %' })).toBe('rps ≥ baseline - 5 %')
+    expect(showCondition({ condition: 'rps >= baseline - 5 %' })).toBe('rps ≥ baseline − 5 %')
   })
 
   it('previews a rule as the server will write it', () => {
     expect(previewCondition('P95', 'LTE', 'PERCENT', 10)).toBe('p95 ≤ baseline + 10 %')
     expect(previewCondition('ERROR_RATE', 'LTE', 'ABSOLUTE', 1)).toBe('error rate ≤ baseline + 1 pp')
-    expect(previewCondition('RPS', 'GTE', 'ABSOLUTE', 20)).toBe('rps ≥ baseline - 20 req/s')
+    expect(previewCondition('RPS', 'GTE', 'ABSOLUTE', 20)).toBe('rps ≥ baseline − 20 req/s')
     expect(previewCondition('AVG', 'LTE', 'ABSOLUTE', 50)).toBe('avg ≤ baseline + 50 ms')
   })
 

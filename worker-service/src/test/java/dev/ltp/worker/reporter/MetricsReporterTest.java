@@ -6,6 +6,7 @@ import static org.awaitility.Awaitility.await;
 import dev.ltp.common.digest.DigestCodec;
 import dev.ltp.common.protocol.WorkerProtocol.MetricsBatch;
 import dev.ltp.common.protocol.WorkerProtocol.SecondMetrics;
+import dev.ltp.worker.registration.Patience;
 import dev.ltp.worker.tailer.EgressCheck;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -30,6 +31,8 @@ class MetricsReporterTest {
     static final Instant T0 = Instant.parse("2026-11-30T10:00:00Z");
     static final long S = T0.getEpochSecond();
     static final Duration GRACE = Duration.ofMillis(500);
+
+    static final Patience QUICK = new Patience(Duration.ofSeconds(30), Duration.ofMillis(10));
 
     @TempDir
     Path dir;
@@ -78,12 +81,32 @@ class MetricsReporterTest {
             sent.add(batch);
         };
         MetricsReporter reporter =
-                new MetricsReporter(flaky, 7, 1, out, GRACE, List.of(Duration.ofMillis(10), Duration.ofMillis(10))).start();
+                new MetricsReporter(flaky, 7, 1, out, GRACE, QUICK).start();
 
         await().atMost(Duration.ofSeconds(10)).until(() -> !sent.isEmpty());
         MetricsReporter.Stats stats = reporter.finish();
 
         assertThat(seconds()).extracting(SecondMetrics::epochSecond).containsExactly(S, S + 1, S + 2, S + 3, S + 4);
+        assertThat(stats.dropped()).isZero();
+    }
+
+    /** DEF-17: a restart takes 10 to 20 s; the last seconds were given up after 7 s. */
+    @Test
+    void theLastSecondsWaitForARestartOfTheControlService() throws Exception {
+        Path out = dir.resolve("out.json");
+        request(out, T0, 10, false);
+        AtomicInteger tries = new AtomicInteger();
+        MetricsReporter.Sink away = batch -> {
+            if (tries.incrementAndGet() <= 20) {
+                throw new ResourceAccessException("Connection refused");
+            }
+            sent.add(batch);
+        };
+
+        MetricsReporter.Stats stats = new MetricsReporter(away, 7, 1, out, GRACE, QUICK).finish();
+
+        assertThat(seconds()).extracting(SecondMetrics::epochSecond).containsExactly(S);
+        assertThat(stats.sent()).isEqualTo(1);
         assertThat(stats.dropped()).isZero();
     }
 
@@ -96,7 +119,7 @@ class MetricsReporterTest {
         }
         Files.writeString(out, lines);
         MetricsReporter reporter = new MetricsReporter(
-                batch -> { throw new ResourceAccessException("Connection refused"); }, 7, 1, out, GRACE, List.of());
+                batch -> { throw new ResourceAccessException("Connection refused"); }, 7, 1, out, GRACE, Patience.NONE);
 
         MetricsReporter.Stats stats = reporter.start().finish();
 

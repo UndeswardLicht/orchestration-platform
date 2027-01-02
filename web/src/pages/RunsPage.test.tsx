@@ -100,7 +100,7 @@ describe('RunsPage', () => {
     expect(await screen.findByText('No runs yet')).toBeInTheDocument()
 
     await user.click(screen.getByRole('combobox', { name: 'Status' }))
-    await user.click(await screen.findByRole('option', { name: 'FAILED', hidden: true }))
+    await user.click(await screen.findByRole('option', { name: 'Failed', hidden: true }))
 
     expect(await screen.findByText('No runs match these filters')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Start your first run' })).not.toBeInTheDocument()

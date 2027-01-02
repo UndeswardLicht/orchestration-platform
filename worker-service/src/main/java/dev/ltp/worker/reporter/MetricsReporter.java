@@ -3,6 +3,7 @@ package dev.ltp.worker.reporter;
 import dev.ltp.common.logging.Correlation;
 import dev.ltp.common.protocol.WorkerProtocol.MetricsBatch;
 import dev.ltp.common.protocol.WorkerProtocol.SecondMetrics;
+import dev.ltp.worker.registration.Patience;
 import dev.ltp.worker.tailer.EgressCheck;
 import dev.ltp.worker.tailer.K6JsonTailer;
 import dev.ltp.worker.tailer.SecondAggregator;
@@ -30,9 +31,10 @@ import org.springframework.web.client.RestClientException;
  * #MAX_BUFFERED} seconds (10 min) are kept; older ones are dropped and counted. A refusal (4xx: the
  * segment ended, was given to another worker, or the batch is invalid) stops the sending for good.
  *
- * <p>{@link #finish()} reads what k6 wrote last, closes all seconds and delivers them with a few
- * retries; the worker calls it before it reports the end of the segment, so a finished segment has all
- * its seconds at the Control Service.
+ * <p>{@link #finish()} reads what k6 wrote last, closes all seconds and delivers them; while the Control
+ * Service is away it keeps trying for two minutes ({@link Patience}, DEF-17). The worker calls it before it
+ * reports the end of the segment, so a finished segment has all its seconds at the Control Service.
+ * {@link Stats#dropped()} tells what is missing if it did not work; the worker then fails the segment.
  *
  * <p>Egress (T-06): with an {@link EgressCheck}, the first request to a host other than the run's
  * verified one is handed to {@code onForeignHost} once, from the reporter's thread, within about one poll
@@ -60,15 +62,13 @@ public final class MetricsReporter {
     /** Seconds per batch; a backlog after an outage goes out in several batches. */
     static final int MAX_PER_BATCH = 120;
 
-    static final List<Duration> FLUSH_RETRIES = List.of(Duration.ofSeconds(1), Duration.ofSeconds(2), Duration.ofSeconds(4));
-
     private static final Logger log = LoggerFactory.getLogger(MetricsReporter.class);
 
     private final Sink sink;
     private final long segmentId;
     private final int attempt;
     private final Duration grace;
-    private final List<Duration> flushRetries;
+    private final Patience patience;
     private final K6JsonTailer tailer;
     private final Consumer<String> onForeignHost;
     private final SecondAggregator aggregator = new SecondAggregator();
@@ -82,7 +82,7 @@ public final class MetricsReporter {
     private boolean foreignHostReported;
 
     public MetricsReporter(Sink sink, long segmentId, int attempt, Path outputFile, Duration grace) {
-        this(sink, segmentId, attempt, outputFile, grace, null, host -> {}, FLUSH_RETRIES);
+        this(sink, segmentId, attempt, outputFile, grace, null, host -> {}, Patience.DEFAULT);
     }
 
     /**
@@ -97,14 +97,15 @@ public final class MetricsReporter {
             Duration grace,
             EgressCheck egress,
             Consumer<String> onForeignHost) {
-        this(sink, segmentId, attempt, outputFile, grace, egress, onForeignHost, FLUSH_RETRIES);
+        this(sink, segmentId, attempt, outputFile, grace, egress, onForeignHost, Patience.DEFAULT);
     }
 
-    MetricsReporter(Sink sink, long segmentId, int attempt, Path outputFile, Duration grace, List<Duration> flushRetries) {
-        this(sink, segmentId, attempt, outputFile, grace, null, host -> {}, flushRetries);
+    MetricsReporter(Sink sink, long segmentId, int attempt, Path outputFile, Duration grace, Patience patience) {
+        this(sink, segmentId, attempt, outputFile, grace, null, host -> {}, patience);
     }
 
-    MetricsReporter(
+    /** @param patience how long {@link #finish()} keeps trying while the Control Service is away */
+    public MetricsReporter(
             Sink sink,
             long segmentId,
             int attempt,
@@ -112,12 +113,12 @@ public final class MetricsReporter {
             Duration grace,
             EgressCheck egress,
             Consumer<String> onForeignHost,
-            List<Duration> flushRetries) {
+            Patience patience) {
         this.sink = sink;
         this.segmentId = segmentId;
         this.attempt = attempt;
         this.grace = grace;
-        this.flushRetries = flushRetries;
+        this.patience = patience;
         this.tailer = new K6JsonTailer(outputFile, egress);
         this.onForeignHost = Objects.requireNonNull(onForeignHost);
     }
@@ -158,18 +159,10 @@ public final class MetricsReporter {
         }
         read();
         buffer(aggregator.drainAll());
-        for (int retry = 0; !pending.isEmpty() && !refused; retry++) {
+        Patience.Tries tries = patience.tries();
+        do {
             sendPending();
-            if (pending.isEmpty() || refused || retry >= flushRetries.size()) {
-                break;
-            }
-            try {
-                Thread.sleep(flushRetries.get(retry));
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                break;
-            }
-        }
+        } while (!pending.isEmpty() && !refused && tries.again());
         dropped += pending.size();
         if (!pending.isEmpty() && !refused) {
             log.error("Segment {}: {} second(s) of metrics could not be delivered and are lost", segmentId, pending.size());

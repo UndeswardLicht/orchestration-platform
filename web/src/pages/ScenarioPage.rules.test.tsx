@@ -47,7 +47,7 @@ describe('ScenarioPage: threshold rules (US-12)', () => {
       ),
     ).toBeInTheDocument()
     expect(within(p95).getByText(/^Added by d\*\*\* on/)).toBeInTheDocument()
-    const rps = section.getByRole('listitem', { name: 'rps ≥ baseline - 5 %' })
+    const rps = section.getByRole('listitem', { name: 'rps ≥ baseline − 5 %' })
     expect(within(rps).getByText(/changed by o\*\*\* on/)).toBeInTheDocument()
     expect(section.queryByRole('button', { name: 'Add rule' })).not.toBeInTheDocument()
     expect(section.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()
@@ -69,7 +69,7 @@ describe('ScenarioPage: threshold rules (US-12)', () => {
         'Error rate at most the baseline plus 1 percentage point. Fails the first run that breaks it.',
       ),
     ).toBeInTheDocument()
-    const half = section.getByRole('listitem', { name: 'error rate ≥ baseline - 0.5 pp' })
+    const half = section.getByRole('listitem', { name: 'error rate ≥ baseline − 0.5 pp' })
     expect(
       within(half).getByText(/^Error rate at least the baseline minus 0\.5 percentage points\./),
     ).toBeInTheDocument()
@@ -94,10 +94,10 @@ describe('ScenarioPage: threshold rules (US-12)', () => {
     const tolerance = dialog.getByRole('textbox', { name: /^Tolerance/ })
     await user.clear(tolerance)
     await user.type(tolerance, '5')
-    expect(dialog.getByText('rps ≥ baseline - 5 %')).toBeInTheDocument()
+    expect(dialog.getByText('rps ≥ baseline − 5 %')).toBeInTheDocument()
     await user.click(dialog.getByRole('button', { name: 'Add the rule' }))
 
-    expect(await (await rulesSection()).findByRole('listitem', { name: 'rps ≥ baseline - 5 %' })).toBeInTheDocument()
+    expect(await (await rulesSection()).findByRole('listitem', { name: 'rps ≥ baseline − 5 %' })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     const [post] = api.callsTo('POST /api/v1/scenarios/12/rules')
     expect(post!.headers.get('X-XSRF-TOKEN')).toBe(CSRF_TOKEN)

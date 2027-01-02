@@ -26,6 +26,14 @@ export const VERDICT_HINT: Record<Verdict, string> = {
   ERROR: 'The run could not be compared: it did not complete, or it measured nothing to compare',
 }
 
+/** "Not compared" instead of "No baseline" for the run that is the baseline itself (HE-20). */
+export function verdictLabel(verdict: Verdict, baseline = false): string {
+  return baseline && verdict === 'NO_BASELINE' ? 'Not compared' : VERDICT_LABEL[verdict]
+}
+
+/** NO_BASELINE of the run that became the baseline afterwards. */
+export const FIRST_BASELINE_HINT = 'The scenario had no baseline when this run ended; later runs are compared with it'
+
 /**
  * The dot's colour. WARN keeps its own colour (yellow) in both themes for US-14, apart from FAIL's red and
  * ERROR's orange. The text is the theme's text colour (theme.ts), so every verdict keeps 4.5:1 (NFR-08).

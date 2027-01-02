@@ -83,7 +83,10 @@ export function RunList({ label, live, scenarioId, whenEmpty }: RunListProps) {
         <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="sm">
           <Select
             label="Status"
-            data={[{ value: ALL, label: 'All statuses' }, ...RUN_STATUSES.map((value) => ({ value, label: value }))]}
+            data={[
+              { value: ALL, label: 'All statuses' },
+              ...RUN_STATUSES.map((value) => ({ value, label: statusWord(value) })),
+            ]}
             value={filter.status ?? ALL}
             onChange={(value) => setFilter({ status: value === ALL ? undefined : (value as RunStatus) })}
             allowDeselect={false}
@@ -219,6 +222,11 @@ function RunLink({ run }: { run: RunSummary }) {
   )
 }
 
+/** "Cancelled" for CANCELLED, like the verdicts in the filter next to it (HE-27). */
+function statusWord(status: RunStatus): string {
+  return status.charAt(0) + status.slice(1).toLowerCase()
+}
+
 function load(run: RunSummary): string {
   return `${describeProfile(run.profile)} on ${run.workers} ${run.workers === 1 ? 'worker' : 'workers'}, ${formatDuration(run.durationSec)}`
 }
@@ -256,7 +264,7 @@ function RunTable({ runs, label, withScenario, selection }: RowsProps) {
                 {run.baseline && <BaselineBadge />}
               </Group>
             </Table.Td>
-            <Table.Td>{run.verdict ? <VerdictBadge verdict={run.verdict} /> : '–'}</Table.Td>
+            <Table.Td>{run.verdict ? <VerdictBadge verdict={run.verdict} baseline={run.baseline} /> : '–'}</Table.Td>
             <Table.Td className={text.wrapAnywhere}>
               {withScenario ? `${run.scenarioName} v${run.scenarioVersion}` : `v${run.scenarioVersion}`}
             </Table.Td>
@@ -278,11 +286,12 @@ function RunCards({ runs, label, withScenario, selection }: RowsProps) {
       {runs.map((run) => (
         <Paper key={run.id} withBorder p="md" component="li">
           <Stack gap={4}>
-            <Group justify="space-between" wrap="nowrap" gap="xs">
+            {/* The badges go below the link when both do not fit in one line (HE-29) */}
+            <Group justify="space-between" wrap="wrap" gap="xs">
               <RunLink run={run} />
-              <Group gap={4} wrap="wrap" justify="flex-end">
+              <Group gap={4} wrap="wrap">
                 <RunStatusBadge status={run.status} />
-                {run.verdict && <VerdictBadge verdict={run.verdict} labelled />}
+                {run.verdict && <VerdictBadge verdict={run.verdict} baseline={run.baseline} labelled />}
                 {run.reassigned && <ReassignedBadge />}
                 {run.baseline && <BaselineBadge />}
               </Group>

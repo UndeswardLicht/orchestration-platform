@@ -1675,7 +1675,7 @@ export interface components {
              */
             requests: number;
         };
-        /** @description All runs together over a rolling window */
+        /** @description A rolling window: all runs together in the overview, one run in its own stream */
         LiveWindow: {
             /**
              * Format: double
@@ -1709,7 +1709,7 @@ export interface components {
             rps: number;
             /**
              * Format: int32
-             * @description Length of the window in seconds
+             * @description Length of the window in seconds; shorter in the first seconds of a run's own stream
              * @example 10
              */
             seconds: number;

@@ -20,6 +20,7 @@ from unittest import mock
 
 import kpi1
 import kpi3
+import manual
 import nfr02
 import stage
 import uptime
@@ -619,6 +620,70 @@ class StageTest(unittest.TestCase):
 
     def test_docker_times_have_nanoseconds(self):
         self.assertEqual(stage.seconds_between("2026-12-26T10:00:00.123456789Z", "2026-12-26T10:00:15.623456Z"), 15.5)
+
+
+K6_SUMMARY = """
+    HTTP
+    http_req_duration..............: avg=47.13ms min=12.4ms med=40.02ms max=1.2s p(90)=71.5ms p(95)={p95}
+      { expected_response:true }...: avg=47.13ms min=12.4ms med=40.02ms max=1.2s p(90)=71.5ms p(95)=1ms
+    http_req_failed................: {failed}% 3 out of 750
+    http_reqs......................: 750 49.9/s
+"""
+
+
+def k6_summary(p95: str, failed: str) -> str:
+    return K6_SUMMARY.replace("{p95}", p95).replace("{failed}", failed)
+
+
+class ManualComparison(Results):
+    """T-10: the right answers come from the numbers the person read."""
+
+    def test_reads_the_two_numbers_of_a_summary(self):
+        self.assertEqual(manual.numbers(k6_summary("82.5ms", "0.40")), {"p95Ms": 82.5, "errorPct": 0.4})
+
+    def test_reads_every_way_k6_writes_a_duration(self):
+        for text, expected in {"812.5µs": 0.8125, "47.13ms": 47.13, "1.2s": 1200, "1m2s": 62_000}.items():
+            self.assertAlmostEqual(manual.milliseconds(text), expected)
+
+    def test_the_rules_allow_exactly_their_limit(self):
+        older = {"p95Ms": 100.0, "errorPct": 0.0}
+        for p95, errors, expected in ((110.0, 1.0, "pass"), (110.1, 0.0, "fail"), (90.0, 1.01, "fail"), (90.0, 0.0, "pass")):
+            self.assertEqual(manual.right_answer(older, {"p95Ms": p95, "errorPct": errors}), expected, (p95, errors))
+
+    def test_ten_pairs_in_a_mixed_order_after_one_for_practice(self):
+        pairs = manual.plan(10)
+        self.assertEqual(len(pairs), 11)
+        self.assertEqual(Counter(pairs[1:]), Counter(manual.CONDITIONS))
+        self.assertNotEqual(pairs[1:], manual.CONDITIONS)
+
+    def prepare_pairs(self, newer: list[str]) -> None:
+        manual.folder().mkdir()
+        for pair, p95 in enumerate(newer):
+            manual.summary_file(pair, "older").write_text(k6_summary("100ms", "0.00"), encoding="utf-8")
+            manual.summary_file(pair, "newer").write_text(k6_summary(p95, "0.00"), encoding="utf-8")
+
+    def test_practice_does_not_count_and_wrong_answers_are_told_apart(self):
+        self.prepare_pairs(["200ms", "105ms", "150ms", "104ms"])
+        #      practice: Enter, f | right: Enter, a typing mistake, p | missed: Enter, p | false alarm: Enter, f
+        with mock.patch("builtins.input", side_effect=["", "f", "", "x", "p", "", "p", "", "f"]):
+            manual.compare()
+        result = json.loads((stage.RESULTS / "manual.json").read_text(encoding="utf-8"))
+        self.assertEqual({k: result[k] for k in ("pairs", "right", "missed", "falseAlarms")},
+                         {"pairs": 3, "right": 1, "missed": 1, "falseAlarms": 1})
+
+    def test_goes_on_after_a_stop_without_asking_again(self):
+        self.prepare_pairs(["200ms", "105ms", "150ms"])
+        with mock.patch("builtins.input", side_effect=["", "f", "", "p", KeyboardInterrupt]), self.assertRaises(KeyboardInterrupt):
+            manual.compare()
+        with mock.patch("builtins.input", side_effect=["", "f"]) as asked:
+            manual.compare()
+        self.assertEqual(asked.call_count, 2)
+        self.assertEqual([row["pair"] for row in stage.read_csv("manual.csv")], ["0", "1", "2"])
+
+    def test_new_pairs_never_replace_answered_ones(self):
+        stage.write_csv("manual.csv", [{"pair": 1, "answer": "pass", "seconds": 9.5}])
+        with self.assertRaises(SystemExit):
+            manual.prepare(10)
 
 
 if __name__ == "__main__":

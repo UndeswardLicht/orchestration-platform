@@ -87,7 +87,7 @@ describe('ScenarioPage: p95 trend (US-20)', () => {
     expect(rows[0]).toHaveTextContent(/^Run #10494 msVerdict: FailVersion 2 · /)
     expect(within(rows[0]!).getByRole('link', { name: 'Run #104' })).toHaveAttribute('href', '/runs/104')
     expect(rows[1]).toHaveTextContent(/Cancelled: partial results · Other load and number of workers than run #100$/)
-    expect(rows[4]).toHaveTextContent('Baseline')
+    expect(rows[4]).toHaveTextContent(/BaselineVerdict: Not compared/)
     expect(trend.getByRole('button', { name: 'Hide the values' })).toHaveAttribute('aria-expanded', 'true')
   })
 

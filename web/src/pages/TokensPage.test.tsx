@@ -69,6 +69,9 @@ describe('TokensPage', () => {
     expect(await screen.findByTestId('new-token')).toHaveTextContent(VALUE)
     expect(screen.getByText(/It is shown only this once/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Copy the token' })).toBeInTheDocument()
+    // HE-23: what to do with it in a pipeline
+    expect(screen.getByText('scripts/ltp-gate.sh')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'API documentation' })).toHaveAttribute('href', '/swagger-ui/index.html')
     const [post] = api.callsTo('POST /api/v1/tokens')
     expect(post.headers.get('X-XSRF-TOKEN')).toBe(CSRF_TOKEN)
     expect(await post.json()).toEqual({ name: 'nightly smoke', expiry: 'NEVER' })
