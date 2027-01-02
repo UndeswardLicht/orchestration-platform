@@ -1,0 +1,9 @@
+{
+ "pairs": 10,
+ "medianSec": 16.1,
+ "minSec": 8.0,
+ "maxSec": 25.3,
+ "right": 10,
+ "missed": 0,
+ "falseAlarms": 0
+}

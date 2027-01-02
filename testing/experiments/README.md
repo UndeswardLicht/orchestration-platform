@@ -513,3 +513,21 @@ A new Google Cloud VM (`e2-standard-4`, Ubuntu 24.04), the published images of c
   COMPLETED 61 s after its start. The steps by hand are not in the time above.
 - It is one measurement, in one region. The download of packages and images depends on the day, but the value is a quarter of the limit.
 - Not in the time: the network, the firewall rules and the SSH key, which were there from the production VM.
+
+### T-10, comparison by hand (2 Jan 2027)
+
+The author compared the 10 pairs with k6's text output only ([design](#t-10--comparison-by-hand)). Files: [manual-judged.csv](results/manual-judged.csv),
+[manual.json](results/manual.json), the summaries in [manual-pairs/](results/manual-pairs/).
+
+| | By hand | Platform (KPI-4, 240 verdicts) |
+|---|---|---|
+| Time to the decision, median (fastest to slowest) | **16.1 s** (8.0 to 25.3) | **0.41 s** (slowest 0.76) |
+| Right decisions | 10 of 10 (95 % interval 69–100 %); no slower run missed, no false alarm | see KPI-1 |
+
+- **The comparison itself is quick for a person who knows k6.** The platform's gain is not mainly these 16 seconds: nobody has to be there when a run
+  ends, find the two summaries and report the answer to the pipeline. That work was not timed, so the real time by hand is longer.
+- **By hand is not less accurate here, because the pairs were clear.** The four slower runs were 37 to 68 % above the older one and the runs with errors
+  had 2.9 and 3.5 %. The closest pair was at +7.6 % with a limit of 10 %. The result says nothing about small differences.
+- **The two times do not measure the same thing.** By hand: from seeing both summaries to the answer. Platform: from the last worker report to the
+  stored verdict, including the merge of the workers' results, which a person could not do from several k6 summaries.
+- One person, who chose the rules of the experiment and knows k6's output. The practice pair took 505 s; it does not count, as planned beforehand.
